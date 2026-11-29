@@ -108,6 +108,28 @@ enum AlarmController {
         ownsAlert(for: payload) && AlarmManager.shared.authorizationState == .authorized
     }
 
+    /// For the foreground ticks that advance a sequence without re-arming while AlarmKit
+    /// owns its alert: true when any occurrence a fresh reschedule would arm (the next
+    /// `sequenceWindow` that should ring) has no alarm. Without this a longer sequence
+    /// went silent from its 9th occurrence while the app stayed open — the warm
+    /// foreground refill never ran, since the tick had already stored the advanced copy.
+    /// Checking the whole window (not only when it runs out) tops it up at every phase
+    /// change, so locking the phone mid-sequence still leaves 8 occurrences armed — the
+    /// app can't run while locked (owner's call, 2026-11-29). With 8 or fewer left, all
+    /// are armed and nothing changes. Re-arming is safe with an alert up: an earlier
+    /// occurrence still ringing is never cancelled, and kept alarms aren't re-created
+    /// (performSequenceReschedule).
+    static func sequenceWindowRanOut(for advanced: TimerPayload) -> Bool {
+        guard advanced.sequence != nil, !advanced.isPaused, advanced.remaining > 0,
+              AlarmManager.shared.authorizationState == .authorized else { return false }
+        let ringing = advanced.upcomingSequencePhases(limit: sequenceWindow).filter { occurrence in
+            ownsAlert(for: advanced.materializingPhase(globalIndex: occurrence.globalIndex, startingAt: occurrence.endDate.addingTimeInterval(-occurrence.phase.duration)))
+        }
+        guard !ringing.isEmpty else { return false }
+        let armed = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
+        return ringing.contains { !armed.contains(phaseAlarmID(timerID: advanced.id, globalIndex: $0.globalIndex)) }
+    }
+
     @discardableResult
     private static func ensureAuthorized() async -> Bool {
         let manager = AlarmManager.shared
@@ -484,7 +506,12 @@ enum AlarmController {
         var signatures = (defaults.dictionary(forKey: signatureKey) as? [String: String] ?? [:]).filter { live.contains($0.key) }
         signatures[id.uuidString] = signature
         defaults.set(signatures, forKey: signatureKey)
-        var ends = (defaults.dictionary(forKey: intendedEndKey) as? [String: Double] ?? [:]).filter { live.contains($0.key) }
+        // A fired alarm someone stopped is no longer listed, but `dismissedFinishes` needs
+        // its fire time to end the overtime count: keep it for the count's hour, or any
+        // alarm scheduled in between (Siri, a pull, another timer) erased it first.
+        let overtimeCutoff = Date().addingTimeInterval(-TimerPayload.overtimeLimit).timeIntervalSince1970
+        var ends = (defaults.dictionary(forKey: intendedEndKey) as? [String: Double] ?? [:])
+            .filter { live.contains($0.key) || ($0.value >= overtimeCutoff && $0.value <= Date().timeIntervalSince1970) }
         ends[id.uuidString] = end.timeIntervalSince1970
         defaults.set(ends, forKey: intendedEndKey)
     }
@@ -566,6 +593,8 @@ enum AlarmController {
         TimerStore.setAlarmKitArmed(id: id, false)
         enqueue(id) {
             NotificationScheduler.cancel(id: id)
+            // Again inside the queue: a reschedule queued earlier sets it back to true.
+            TimerStore.setAlarmKitArmed(id: id, false)
             await cancelEveryDerivedAlarm(id: id)
         }
     }
@@ -577,6 +606,7 @@ enum AlarmController {
         TimerStore.setAlarmKitArmed(id: id, false)
         await Serializer.shared.runAndWait(id) {
             NotificationScheduler.cancel(id: id)
+            TimerStore.setAlarmKitArmed(id: id, false)
             await cancelEveryDerivedAlarm(id: id)
         }
     }
@@ -665,6 +695,7 @@ enum AlarmController {
         TimerStore.setAlarmKitArmed(id: payload.id, false)
         enqueue(payload.id) {
             NotificationScheduler.cancel(id: payload.id)
+            TimerStore.setAlarmKitArmed(id: payload.id, false)
             await cancelAllAlarms(for: payload)
         }
     }
@@ -884,14 +915,18 @@ enum AlarmController {
             $0.phaseIndex == $0.phases.count - 1 && $0.loopIndex == $0.loopCount - 1
         } ?? false
         let readOnly = TimerStore.isReadOnly(id: payload.id)
+        // The label goes into the alarm's attributes up to four times; a long typed or
+        // pasted one (only link labels are capped) must not push them past ActivityKit's
+        // 4 KB, as the custom card already clamps (LiveActivityController).
+        let label = TimerPayload.clampedLabel(payload.label, maxBytes: 256)
         let alert: AlarmPresentation.Alert
         if readOnly {
             // View-only share: no button may change it (see OpenTimerAppIntent).
-            alert = AlarmPresentation.Alert(title: LocalizedStringResource("\(payload.label)"),
+            alert = AlarmPresentation.Alert(title: LocalizedStringResource("\(label)"),
                 secondaryButton: AlarmButton(text: "Open", textColor: .white, systemImageName: "arrow.up.forward.app"),
                 secondaryButtonBehavior: .custom)
         } else if let recurrence = payload.recurrence {
-            alert = AlarmPresentation.Alert(title: LocalizedStringResource("\(payload.label)"),
+            alert = AlarmPresentation.Alert(title: LocalizedStringResource("\(label)"),
                 secondaryButton: AlarmButton(text: recurrence.frequency.nextTitle, textColor: .white, systemImageName: "calendar.badge.clock"),
                 secondaryButtonBehavior: .custom)
         } else if payload.sequence != nil {
@@ -899,7 +934,7 @@ enum AlarmController {
                 ? AlarmButton(text: "Cancel", textColor: .white, systemImageName: "xmark")
                 : AlarmButton(text: "Next", textColor: .white, systemImageName: "forward.fill")
             alert = AlarmPresentation.Alert(
-                title: LocalizedStringResource("\(payload.label)"),
+                title: LocalizedStringResource("\(label)"),
                 secondaryButton: button,
                 secondaryButtonBehavior: .custom
             )
@@ -909,13 +944,13 @@ enum AlarmController {
             // restart the countdown (for `postAlert` seconds) with no intent of ours.
             let repeatButton = AlarmButton(text: "Repeat", textColor: .white, systemImageName: "repeat")
             alert = AlarmPresentation.Alert(
-                title: LocalizedStringResource("\(payload.label)"),
+                title: LocalizedStringResource("\(label)"),
                 secondaryButton: repeatButton,
                 secondaryButtonBehavior: .countdown
             )
         }
         let countdown = AlarmPresentation.Countdown(
-            title: LocalizedStringResource("\(payload.label)")
+            title: LocalizedStringResource("\(label)")
         )
         // A Paused presentation is what lets `AlarmManager.pause(id:)` keep the alarm
         // (and its Live Activity, now with a Resume button) alive while the timer is
@@ -924,7 +959,7 @@ enum AlarmController {
         // running any of our code, desyncing TimerStore; our own Live Activity buttons
         // (LiveActivityIntents.swift) drive pause/resume instead.
         let paused = AlarmPresentation.Paused(
-            title: LocalizedStringResource("\(payload.label)"),
+            title: LocalizedStringResource("\(label)"),
             resumeButton: AlarmButton(text: "Resume", textColor: .white, systemImageName: "play.fill")
         )
         let presentation = payload.recurrence != nil ? AlarmPresentation(alert: alert) : AlarmPresentation(alert: alert, countdown: countdown, paused: paused)
@@ -932,7 +967,7 @@ enum AlarmController {
         let attributes = AlarmAttributes<TimerAlarmMetadata>(
             presentation: presentation,
             metadata: TimerAlarmMetadata(
-                timerID: payload.id, label: payload.label, kind: payload.kind,
+                timerID: payload.id, label: label, kind: payload.kind,
                 sequenceCaption: payload.sequenceCaption,
                 phaseIndex: payload.sequenceGlobalIndex,
                 isFinalPhase: payload.sequence == nil ? nil : isFinalSequencePhase,

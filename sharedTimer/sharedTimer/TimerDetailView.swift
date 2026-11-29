@@ -298,6 +298,7 @@ struct TimerDetailView: View {
                 if payload.sequence != nil || payload.recurrence != nil {
                     let advanced = payload.advancedSequence()
                     let rearm = payload.recurrence != nil || !AlarmController.alarmKitOwnsAlert(for: payload)
+                        || AlarmController.sequenceWindowRanOut(for: advanced)
                     payload = advanced
                     onSequenceAdvance(advanced, rearm)
                     // Not exhausted -> a new phase just started and can finish again

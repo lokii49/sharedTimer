@@ -22,6 +22,11 @@ class MessagesViewController: MSMessagesAppViewController {
     /// Timers deleted or removed from here this session: a bubble of one, or an accept
     /// that was still in flight, must not bring it back.
     private var deletedHere: Set<String> = []
+    /// Timers this session showed from the store. One that has left the store when
+    /// Messages comes back was deleted elsewhere (the app, Siri, a remote delete): the
+    /// still-selected bubble must not save its old snapshot back (it also re-joined a
+    /// share the person had just left). An explicit bubble tap still re-adds it.
+    private var shownStored: Set<String> = []
     /// A Delete / Remove from My Timers that can still be undone (owner's pick 4A, 5 s,
     /// like the app). The timer is already gone from this phone; for a share, the
     /// participant `pushDelete` waits until the window ends (`finishPendingRemoval`).
@@ -110,7 +115,10 @@ class MessagesViewController: MSMessagesAppViewController {
         #endif
         finishPendingRemoval()
         leftMessageURL = nil
-        if let id = TimerPayload.from(url: message.url)?.id { deletedHere.remove(id) }
+        if let id = TimerPayload.from(url: message.url)?.id {
+            deletedHere.remove(id)
+            shownStored.remove(id)
+        }
         presentView(for: conversation)
     }
 
@@ -124,6 +132,11 @@ class MessagesViewController: MSMessagesAppViewController {
                 return presentComposeView()
             }
             let existing = TimerStore.loadAll().first { $0.id == payload.id }
+            if existing == nil && shownStored.contains(payload.id) {
+                deletedHere.insert(payload.id)
+                return presentComposeView()
+            }
+            shownStored.insert(payload.id)
             // A newer re-shared plain link updates the copy we have (CloudKit-linked
             // timers stay with sync) — same rule as the main app's handleIncoming.
             let adoptLink = existing.map { CloudLinkStore.get(timerID: payload.id) == nil && $0.shouldAdopt(payload) } ?? false
@@ -143,7 +156,10 @@ class MessagesViewController: MSMessagesAppViewController {
                 NotificationScheduler.scheduleAlert(for: stored)
                 // Paused: update an existing card, never request one (a paused card has
                 // no stale date and would stay forever) — as every other path here does.
-                if stored.isPaused { LiveActivityController.update(for: stored) }
+                // A timer already on this phone (Messages reopened, its bubble still
+                // selected) only updates its card: requesting one brought back a card
+                // the person had swiped away, every time — the app never does that.
+                if stored.isPaused || (existing != nil && !adoptLink) { LiveActivityController.update(for: stored) }
                 else { LiveActivityController.start(for: stored) }
             }
             presentRunningView(payload: stored)

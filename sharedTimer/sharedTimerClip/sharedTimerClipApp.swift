@@ -21,9 +21,15 @@ final class ClipNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
         }
     }
 
-    /// In front, the Clip's own loop is the alert — same as before it had a delegate.
+    /// The timer on screen (ContentView keeps it current).
+    nonisolated(unsafe) static var shownTimerID: String?
+
+    /// In front, the Clip's own loop is the alert for the timer on screen. Another
+    /// timer this Clip holds (a second link) has no loop running, so its notification
+    /// shows — it used to be silenced too, and that timer finished with no alert.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        []
+        let id = notification.request.content.userInfo["timerID"] as? String
+        return id != nil && id == Self.shownTimerID ? [] : [.banner, .list, .sound]
     }
 }
 

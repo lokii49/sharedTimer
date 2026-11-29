@@ -183,7 +183,10 @@ struct ContentView: View {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
               TimerStore.hasStoredData, let stored = TimerStore.loadAllIfComplete() else { return }
         TimerTagStore.update { $0.prune(keeping: Set(stored.map(\.id))) }
-        TimerPhotos.prune(keeping: Set(stored.map(\.id)))
+        TimerPhotos.prune(keeping: Set(stored.map(\.id)), backfillInBackground: true)
+        TimerReminders.prune(keeping: Set(stored.map(\.id)))
+        // Never the test alarm's id (Settings → Test my alarm), which no timer stores.
+        TimerStore.pruneIDSets(keeping: Set(stored.map(\.id)).union([AlarmController.testAlarmTimerID]))
     }
 
     /// N6 / N7 at the top of the list (not under a tag filter — they have no tags): the
@@ -904,7 +907,9 @@ struct ContentView: View {
         // device, back when every phase shared one alarm id).
         for payload in finished where payload.sequence != nil || payload.recurrence != nil {
             let advanced = payload.advancedSequence(at: date)
-            apply(advanced, action: "sequenceAdvanced", rearm: payload.recurrence != nil || !AlarmController.alarmKitOwnsAlert(for: payload))
+            // …unless the pre-armed window ran out (a sequence longer than it).
+            apply(advanced, action: "sequenceAdvanced", rearm: payload.recurrence != nil || !AlarmController.alarmKitOwnsAlert(for: payload)
+                  || AlarmController.sequenceWindowRanOut(for: advanced))
             if !advanced.isExpired {
                 armedIDs.insert(advanced.id)
             }

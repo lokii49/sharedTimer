@@ -62,6 +62,43 @@ final class AlarmKitDeviceTests {
         range.map { AlarmController.phaseAlarmID(timerID: payload.id, globalIndex: $0) }
     }
 
+    /// 1.0.11 audit: with the app open, the foreground ticks advance a sequence without
+    /// re-arming while AlarmKit owns its alert, so past the 8 pre-armed occurrences
+    /// nothing refilled the window and the sequence went silent from its 9th. Now
+    /// `sequenceWindowRanOut` has the tick top the window up at every phase change
+    /// (owner's call: a lock mid-sequence still leaves 8 armed), and the top-up adds
+    /// only the one new occurrence — every kept alarm stays as it is.
+    @Test func longSequenceWindowIsToppedUpAtEachPhaseChange() async {
+        let start = sequence(loops: 6, end: Date().addingTimeInterval(60))  // 12 occurrences
+        created.append(start)
+        await AlarmController.rescheduleAwaiting(for: start)
+        var alarms = alarmsByID()
+        #expect(phaseIDs(start, 0..<8).allSatisfy { alarms[$0] != nil })
+        #expect(phaseIDs(start, 8..<12).allSatisfy { alarms[$0] == nil })
+        #expect(!AlarmController.sequenceWindowRanOut(for: start))
+
+        // The clock moves it to occurrence 1 on the same date chain (as advancedSequence
+        // does at the boundary): occurrence 8 now belongs in the window and has no alarm.
+        let occurrences = start.upcomingSequencePhases(limit: 2)
+        let onOne = start.materializingPhase(globalIndex: 1, startingAt: occurrences[1].endDate.addingTimeInterval(-occurrences[1].phase.duration))
+        #expect(onOne.endDate == occurrences[1].endDate)
+        #expect(AlarmController.sequenceWindowRanOut(for: onOne))
+        let before = AlarmController.scheduledAlarmCount
+        await AlarmController.rescheduleAwaiting(for: onOne)
+        #expect(AlarmController.scheduledAlarmCount == before + 1, "only occurrence 8 is new; 1–7 are kept")
+        alarms = alarmsByID()
+        #expect(phaseIDs(start, 1..<9).allSatisfy { alarms[$0] != nil })
+        #expect(!AlarmController.sequenceWindowRanOut(for: onOne))
+
+        // With 8 or fewer left, everything is already armed: no re-arm at all.
+        let near = start.upcomingSequencePhases(limit: 12)
+        let onFour = start.materializingPhase(globalIndex: 4, startingAt: near[4].endDate.addingTimeInterval(-near[4].phase.duration))
+        await AlarmController.rescheduleAwaiting(for: onFour)
+        let onFive = start.materializingPhase(globalIndex: 5, startingAt: near[5].endDate.addingTimeInterval(-near[5].phase.duration))
+        #expect(!AlarmController.sequenceWindowRanOut(for: onFive), "occurrences 5–11 are all armed")
+        await tearDown()
+    }
+
     @Test func sequencePrearmsWindowOfEightWithFixedFuturePhases() async {
         let payload = sequence(loops: 6, end: Date().addingTimeInterval(60))  // 12 occurrences
         created.append(payload)

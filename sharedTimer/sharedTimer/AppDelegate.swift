@@ -39,6 +39,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         }
         application.registerForRemoteNotifications()
         CloudSyncController.registerSubscriptionsIfNeeded()
+        // Switched Apple ID while running: reset what belonged to the old account and
+        // register the new account's subscriptions (CloudSyncController.checkAccount).
+        NotificationCenter.default.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { _ in
+            CloudSyncController.registerSubscriptionsIfNeeded()
+        }
         WatchSyncController.activate()
         TimerSpotlightIndex.shared.start()
         // After Spotlight: chains onto the same TimerStore.didPersist hook. Not in the

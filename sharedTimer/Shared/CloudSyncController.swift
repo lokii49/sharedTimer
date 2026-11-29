@@ -109,6 +109,40 @@ enum CloudSyncController {
     /// `CKQuerySubscription` doesn't work on the shared database, which is why this is a
     /// database subscription rather than one scoped to the Timer record type.
     static func registerSubscriptionsIfNeeded() {
+        checkAccount { registerSubscriptionsNow() }
+    }
+
+    private static let accountUserKey = "cloudAccountUserRecordName"
+
+    /// Signed in to a different Apple ID: everything this device kept for iCloud —
+    /// subscriptions flag, change tokens, links, sync bases — belongs to the old account.
+    /// Kept, it registered no subscription in the new account (no change alerts) and
+    /// pointed pushes at the old account's zones, which failed silently. Timers stay on
+    /// this phone as local ones. Main app: at launch and on `CKAccountChanged`.
+    static func checkAccount(completion: @escaping () -> Void = {}) {
+        container.fetchUserRecordID { recordID, _ in
+            // Signed out or offline: leave everything as it is.
+            guard let name = recordID?.recordName else { return completion() }
+            let previous = groupDefaults?.string(forKey: accountUserKey)
+            groupDefaults?.set(name, forKey: accountUserKey)
+            if let previous, previous != name {
+                log("iCloud account changed — resetting links, tokens and subscriptions")
+                groupDefaults?.removeObject(forKey: subscriptionsRegisteredKey)
+                for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys
+                where key.hasPrefix("zoneChangeToken.") || key.hasPrefix("dbChangeToken.") {
+                    clearToken(key: key)
+                }
+                for id in CloudLinkStore.all().keys {
+                    CloudLinkStore.remove(timerID: id)
+                    SyncBase.remove(timerID: id)
+                }
+                DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: nil) }
+            }
+            completion()
+        }
+    }
+
+    private static func registerSubscriptionsNow() {
         if groupDefaults?.bool(forKey: subscriptionsRegisteredKey) == true { return }
 
         let group = DispatchGroup()
@@ -429,6 +463,12 @@ enum CloudSyncController {
         private let lock = NSLock()
         private var waiting: [String: [(@escaping () -> Void) -> Void]] = [:]
 
+        /// A push for this id is running or waiting (this process only).
+        func isBusy(_ id: String) -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            return waiting[id] != nil
+        }
+
         func run(_ id: String, _ work: @escaping (@escaping () -> Void) -> Void) {
             lock.lock()
             if waiting[id] != nil {
@@ -517,6 +557,18 @@ enum CloudSyncController {
             }
             operation.modifyRecordsResultBlock = { _ in completion() }
             container.privateCloudDatabase.add(operation)
+        }
+    }
+
+    /// Turning sync on also forgets the private database's change tokens, so the next
+    /// pull fetches this person's own records again: while sync was off, pulls skipped
+    /// the ones other devices uploaded (see `fetchZoneChanges`) and moved past them, so
+    /// those timers never arrived until each changed again.
+    static func refetchOwnRecords() {
+        clearToken(key: "dbChangeToken.\(SyncScope.owner.rawValue)")
+        let ownZones = "zoneChangeToken.\(CKCurrentUserDefaultName)."
+        for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys where key.hasPrefix(ownZones) {
+            clearToken(key: key)
         }
     }
 
@@ -1108,10 +1160,11 @@ enum CloudSyncController {
         var updated: [TimerPayload] = []
         var deletedIDs: [String] = []
         let lock = NSLock()
+        let batch = PullBatch()
 
         for scope in SyncScope.allCases {
             group.enter()
-            pullChanges(scope: scope, peek: peek) { u, d in
+            pullChanges(scope: scope, peek: peek, batch: batch) { u, d in
                 lock.lock()
                 updated.append(contentsOf: u)
                 deletedIDs.append(contentsOf: d)
@@ -1123,7 +1176,45 @@ enum CloudSyncController {
         group.notify(queue: .main) {
             // A share this device left (participant delete) keeps reporting changes —
             // don't resurrect it. See CloudLinkStore.markLeft.
-            completion(updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) }, deletedIDs)
+            // Nor a timer whose push this process still has in flight: storing the pulled
+            // copy erased that tap here (the phone showed it running, and rang, while
+            // everyone else saw it paused) and the push's settle then saw an outside
+            // change and left it. Its settle stores the server's copy instead, with the
+            // pulled change merged in (`settle`).
+            let kept = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !pushQueue.isBusy($0.id) }
+            // Bases and change tokens are written here, together with the stored copies
+            // the caller saves synchronously in `completion` — not as records arrived.
+            // A base written early, before the stored copy, made a tap in that gap push
+            // the old values as this phone's edits (undoing another phone's change); a
+            // token saved early skipped records if the process ended before storing them.
+            batch.commit(basesFor: Set(kept.map(\.id)))
+            completion(kept, deletedIDs)
+        }
+    }
+
+    /// What a pull writes once its results are handed to the caller (see above).
+    final class PullBatch: @unchecked Sendable {
+        private let lock = NSLock()
+        private var bases: [String: CKRecord] = [:]
+        private var tokens: [String: CKServerChangeToken] = [:]
+
+        func storeBase(_ record: CKRecord, timerID: String) {
+            lock.withLock { bases[timerID] = record }
+        }
+
+        func saveToken(_ token: CKServerChangeToken, key: String) {
+            lock.withLock { tokens[key] = token }
+        }
+
+        /// Forgets a token queued for `key` (it expired and was cleared meanwhile).
+        func dropToken(key: String) {
+            lock.withLock { tokens[key] = nil }
+        }
+
+        func commit(basesFor ids: Set<String>) {
+            let (bases, tokens) = lock.withLock { (self.bases, self.tokens) }
+            for (id, record) in bases where ids.contains(id) { SyncBase.store(record, timerID: id) }
+            for (key, token) in tokens { CloudSyncController.saveToken(token, key: key) }
         }
     }
 
@@ -1131,7 +1222,7 @@ enum CloudSyncController {
     /// `ignoringTokens`: fetch from scratch without touching the stored tokens — how a
     /// peek recovers from an expired token (Messages peeks too, and a person who rarely
     /// opens the app would otherwise see every Messages pull fail until it does).
-    private static func pullChanges(scope: SyncScope, isRetry: Bool = false, peek: Bool = false, ignoringTokens: Bool = false, completion: @escaping ([TimerPayload], [String]) -> Void) {
+    private static func pullChanges(scope: SyncScope, isRetry: Bool = false, peek: Bool = false, ignoringTokens: Bool = false, batch: PullBatch, completion: @escaping ([TimerPayload], [String]) -> Void) {
         let database = scope.database
         let tokenKey = "dbChangeToken.\(scope.rawValue)"
 
@@ -1162,8 +1253,11 @@ enum CloudSyncController {
                     log("pullChanges(\(scope.rawValue)) database token expired — refetching from scratch")
                     // A peek reads from scratch but leaves the token for the app's own
                     // pull to clear and replace.
-                    if !peek { clearToken(key: tokenKey) }
-                    pullChanges(scope: scope, isRetry: true, peek: peek, ignoringTokens: peek, completion: completion)
+                    if !peek {
+                        batch.dropToken(key: tokenKey)
+                        clearToken(key: tokenKey)
+                    }
+                    pullChanges(scope: scope, isRetry: true, peek: peek, ignoringTokens: peek, batch: batch, completion: completion)
                     return
                 }
                 log("pullChanges(\(scope.rawValue)) fetchDatabaseChanges failed: \(error)")
@@ -1183,13 +1277,13 @@ enum CloudSyncController {
             }
 
             guard !changedZoneIDs.isEmpty else {
-                if !peek { saveToken(databaseToken, key: tokenKey) }
+                if !peek { batch.saveToken(databaseToken, key: tokenKey) }
                 completion([], deletedIDs)
                 return
             }
-            fetchZoneChanges(changedZoneIDs, database: database, peek: peek, ignoringTokens: ignoringTokens) { updated, deleted, complete in
+            fetchZoneChanges(changedZoneIDs, database: database, peek: peek, ignoringTokens: ignoringTokens, batch: batch) { updated, deleted, complete in
                 if complete && !peek {
-                    saveToken(databaseToken, key: tokenKey)
+                    batch.saveToken(databaseToken, key: tokenKey)
                 }
                 completion(updated, deletedIDs + deleted)
             }
@@ -1201,7 +1295,7 @@ enum CloudSyncController {
     /// zone itself being gone) — the caller then keeps its old database token so the
     /// next pull reports those zones again. A zone whose own token expired is retried
     /// once immediately from a nil token, same recovery as the database level.
-    private static func fetchZoneChanges(_ zoneIDs: [CKRecordZone.ID], database: CKDatabase, isRetry: Bool = false, peek: Bool = false, ignoringTokens: Bool = false, completion: @escaping ([TimerPayload], [String], _ complete: Bool) -> Void) {
+    private static func fetchZoneChanges(_ zoneIDs: [CKRecordZone.ID], database: CKDatabase, isRetry: Bool = false, peek: Bool = false, ignoringTokens: Bool = false, batch: PullBatch, completion: @escaping ([TimerPayload], [String], _ complete: Bool) -> Void) {
         var configs: [CKRecordZone.ID: CKFetchRecordZoneChangesOperation.ZoneConfiguration] = [:]
         for zoneID in zoneIDs {
             configs[zoneID] = CKFetchRecordZoneChangesOperation.ZoneConfiguration(
@@ -1284,8 +1378,8 @@ enum CloudSyncController {
                         refreshPermissions(for: [payload.id])
                     }
                     // Every caller stores what this returns (peeks too), so the base moves
-                    // with the stored copy.
-                    SyncBase.store(record, timerID: payload.id)
+                    // with the stored copy — written with it, when the pull completes.
+                    batch.storeBase(record, timerID: payload.id)
                     updated.append(payload)
                 } else {
                     log("fetchZoneChanges: record \(recordID.recordName) fetched but unparseable")
@@ -1308,18 +1402,21 @@ enum CloudSyncController {
             SyncBase.remove(timerID: recordID.recordName)
         }
         operation.recordZoneChangeTokensUpdatedBlock = { zoneID, token, _ in
-            if let token, !peek, !failedZoneIDs.contains(zoneID) { saveToken(token, key: zoneTokenKey(zoneID)) }
+            if let token, !peek, !failedZoneIDs.contains(zoneID) { batch.saveToken(token, key: zoneTokenKey(zoneID)) }
         }
         operation.recordZoneFetchResultBlock = { zoneID, result in
             switch result {
             case .success(let value):
-                if !peek, !failedZoneIDs.contains(zoneID) { saveToken(value.serverChangeToken, key: zoneTokenKey(zoneID)) }
+                if !peek, !failedZoneIDs.contains(zoneID) { batch.saveToken(value.serverChangeToken, key: zoneTokenKey(zoneID)) }
             case .failure(let error):
                 switch (error as? CKError)?.code {
                 case .changeTokenExpired?:
                     // A peek refetches from scratch too, but leaves the token for the
                     // app's own pull to clear and replace.
-                    if !peek { clearToken(key: zoneTokenKey(zoneID)) }
+                    if !peek {
+                        batch.dropToken(key: zoneTokenKey(zoneID))
+                        clearToken(key: zoneTokenKey(zoneID))
+                    }
                     expiredZoneIDs.append(zoneID)
                 case .zoneNotFound?, .userDeletedZone?:
                     // Gone for good — nothing left to fetch, so this doesn't hold back
@@ -1349,7 +1446,7 @@ enum CloudSyncController {
                 completion(updated, deletedIDs, false)
                 return
             }
-            fetchZoneChanges(expiredZoneIDs, database: database, isRetry: true, peek: peek, ignoringTokens: peek) { retryUpdated, retryDeleted, retryComplete in
+            fetchZoneChanges(expiredZoneIDs, database: database, isRetry: true, peek: peek, ignoringTokens: peek, batch: batch) { retryUpdated, retryDeleted, retryComplete in
                 completion(updated + retryUpdated, deletedIDs + retryDeleted, complete && retryComplete)
             }
         }
@@ -1495,9 +1592,23 @@ enum CloudSyncController {
     /// Share creates a fresh record + share; a participant is marked as having left so
     /// later changes from the old share don't bring it back.
     static func didStopSharing(timerID: String) {
-        let wasOwner = CloudLinkStore.get(timerID: timerID)?.isOwner ?? true
-        CloudLinkStore.remove(timerID: timerID)
-        if !wasOwner { CloudLinkStore.markLeft(timerID: timerID) }
+        if let link = CloudLinkStore.get(timerID: timerID) {
+            if link.isOwner {
+                // Stopping sharing deletes only the CKShare; the Timer record stays in this
+                // person's private zone. Keep the link, minus the share ("synced only", as
+                // `dropShareIfGone` does): dropping it orphaned the record — with Sync with
+                // iCloud on the next push re-uploaded against the existing record and was
+                // refused every time, and a Delete here never removed it, so the person's
+                // other devices kept the timer. The next Share attaches a new share to the
+                // same record (`createShare` → `shareExistingRecord`).
+                CloudLinkStore.set(CloudLink(timerID: link.timerID, recordName: link.recordName, zoneName: link.zoneName,
+                                             zoneOwnerName: link.zoneOwnerName, isOwner: true, shareRecordName: nil))
+                CloudLinkStore.setShareURL(nil, timerID: timerID)
+            } else {
+                CloudLinkStore.remove(timerID: timerID)
+                CloudLinkStore.markLeft(timerID: timerID)
+            }
+        }
         DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: timerID) }
     }
 

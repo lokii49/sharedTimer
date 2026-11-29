@@ -89,11 +89,18 @@ enum TimerReminders {
 
     static func set(_ reminders: Set<TimerReminder>, for timerID: String) {
         var map = defaults?.dictionary(forKey: key) as? [String: [String]] ?? [:]
-        // Prune timers that no longer exist while we're here.
-        let stored = Set(TimerStore.loadAll().map(\.id))
-        map = map.filter { stored.contains($0.key) }
         map[timerID] = reminders.isEmpty ? nil : reminders.map(\.rawValue).sorted()
         defaults?.set(map, forKey: key)
+    }
+
+    /// Choices of timers no longer stored. App foreground only, with a complete store —
+    /// `set` used to prune against whatever loaded, which dropped a timer's choices
+    /// while it sat deleted in the 5 s Undo window (Undo then re-armed no heads-ups)
+    /// and those of timers a newer build stored.
+    static func prune(keeping timerIDs: Set<String>) {
+        let map = defaults?.dictionary(forKey: key) as? [String: [String]] ?? [:]
+        let kept = map.filter { timerIDs.contains($0.key) }
+        if kept.count != map.count { defaults?.set(kept, forKey: key) }
     }
 
     static func identifier(_ timerID: String, _ reminder: TimerReminder) -> String {
