@@ -299,6 +299,9 @@ struct TimerDetailView: View {
                     let advanced = payload.advancedSequence()
                     let rearm = payload.recurrence != nil || !AlarmController.alarmKitOwnsAlert(for: payload)
                         || AlarmController.sequenceWindowRanOut(for: advanced)
+                    #if DEBUG
+                    AlarmController.logAlertButton("detail-advance timer=\(payload.id.prefix(8)) to=\(advanced.sequenceGlobalIndex ?? -1) rearm=\(rearm)")
+                    #endif
                     payload = advanced
                     onSequenceAdvance(advanced, rearm)
                     // Not exhausted -> a new phase just started and can finish again

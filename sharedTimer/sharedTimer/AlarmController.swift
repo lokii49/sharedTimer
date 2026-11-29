@@ -389,6 +389,15 @@ enum AlarmController {
         // the just-finished phase's alert the user hasn't dismissed yet.
         stale += (0..<min(current, total)).map { phaseAlarmID(timerID: payload.id, globalIndex: $0) }
             .filter { existing[$0].map { $0.state != .alerting } ?? false }
+        #if DEBUG
+        func occ(_ id: UUID) -> String {
+            (0..<total).first { phaseAlarmID(timerID: payload.id, globalIndex: $0) == id }.map(String.init) ?? "?"
+        }
+        let states = (0..<total).compactMap { i -> String? in
+            existing[phaseAlarmID(timerID: payload.id, globalIndex: i)].map { "\(i):\($0.state)" }
+        }.joined(separator: ",")
+        logAlertButton("seq-rearm timer=\(payload.id.prefix(8)) current=\(current) existing=[\(states)] kept=[\(kept.map(occ).sorted().joined(separator: ","))] cancel=[\(stale.filter { existing[$0] != nil && !kept.contains($0) }.map(occ).joined(separator: ","))] new=[\(toSchedule.map { String($0.occurrence.globalIndex) }.joined(separator: ","))]")
+        #endif
         for id in stale where existing[id] != nil && !kept.contains(id) {
             try? AlarmManager.shared.cancel(id: id)
         }
@@ -405,6 +414,9 @@ enum AlarmController {
             if result == .limitReached {
                 print("AlarmController: AlarmKit alarm limit reached pre-arming \(payload.id) at phase occurrence \(entry.occurrence.globalIndex)")
             }
+            #if DEBUG
+            if result != .scheduled { logAlertButton("seq-rearm timer=\(payload.id.prefix(8)) occurrence=\(entry.occurrence.globalIndex) result=\(result)") }
+            #endif
             if result != .scheduled && entry.id != currentID { break }
         }
         TimerStore.setAlarmKitArmed(id: payload.id, currentArmed || !covered.isEmpty)
@@ -573,12 +585,25 @@ enum AlarmController {
         return abs(end.timeIntervalSince(endDate)) < 1
     }
 
+    /// The `.fixed` date for an alarm with a `countdown`-long countdown that must ring at
+    /// `fireAt`. AlarmKit changed its meaning: on iOS 26 it was confirmed on device to be
+    /// the fire date; on iOS 27 (iPhone 14 Pro, 27.2, 2026-11-29) it is when the countdown
+    /// *starts* — a pre-armed phase set to its end rang one whole phase late (probe:
+    /// fixed = end, preAlert 8 s, rang end + 8.1 s), so a phase seemed silent and every
+    /// later alert belonged to the phase before. Alert-only alarms (annual, no
+    /// countdown) still fire at their date. Re-verify on each new iOS (device test
+    /// `prearmedPhaseRingsAtItsEnd`).
+    static func countdownScheduleDate(fireAt: Date, countdown: TimeInterval) -> Date {
+        if #available(iOS 27, *) { return fireAt.addingTimeInterval(-countdown) }
+        return fireAt
+    }
+
     /// True when `alarm` is already the pre-armed `.fixed` alarm for this occurrence.
     /// Never a paused one: this only runs for a running sequence, and a phase paused in
     /// place then resumed within 1 s kept its paused alarm — the phase never rang.
     private static func matchesPrearmed(_ alarm: Alarm, endDate: Date, duration: TimeInterval) -> Bool {
         guard alarm.state != .paused, case .fixed(let date)? = alarm.schedule,
-              abs(date.timeIntervalSince(endDate)) < 1,
+              abs(date.timeIntervalSince(countdownScheduleDate(fireAt: endDate, countdown: duration))) < 1,
               let preAlert = alarm.countdownDuration?.preAlert,
               abs(preAlert - duration) < 1 else { return false }
         return true
@@ -684,7 +709,7 @@ enum AlarmController {
         let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
         var log = defaults?.stringArray(forKey: alertButtonLogKey) ?? []
         log.append("\(Date().formatted(date: .omitted, time: .standard)) \(line)")
-        defaults?.set(Array(log.suffix(30)), forKey: alertButtonLogKey)
+        defaults?.set(Array(log.suffix(120)), forKey: alertButtonLogKey)
     }
     #endif
 
@@ -993,7 +1018,11 @@ enum AlarmController {
         // checked against the swiftinterface) -- confirmed on device that the alarm
         // rings at `endDate`, not `endDate + duration`; re-verify after an SDK change
         // (CLAUDE.md has the procedure).
-        let scheduleOverride: Alarm.Schedule? = fixedAt.map { .fixed($0) }
+        // `fixedAt` is the fire date; with a countdown, AlarmKit's fixed date may mean
+        // the countdown's start instead (iOS 27 — see countdownScheduleDate).
+        let scheduleOverride: Alarm.Schedule? = fixedAt.map {
+            .fixed(payload.recurrence == nil ? countdownScheduleDate(fireAt: $0, countdown: payload.duration) : $0)
+        }
         // Loud alarm.caf when the alarm toggle is on; otherwise (vibration-only)
         // vibration_silent.caf — a digitally-silent .caf of the same format/duration.
         // AlarmKit's `sound:` param is non-optional and has no explicit "no sound"

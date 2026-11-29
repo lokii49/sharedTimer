@@ -911,8 +911,12 @@ struct ContentView: View {
         for payload in finished where payload.sequence != nil || payload.recurrence != nil {
             let advanced = payload.advancedSequence(at: date)
             // …unless the pre-armed window ran out (a sequence longer than it).
-            apply(advanced, action: "sequenceAdvanced", rearm: payload.recurrence != nil || !AlarmController.alarmKitOwnsAlert(for: payload)
-                  || AlarmController.sequenceWindowRanOut(for: advanced))
+            let rearm = payload.recurrence != nil || !AlarmController.alarmKitOwnsAlert(for: payload)
+                || AlarmController.sequenceWindowRanOut(for: advanced)
+            #if DEBUG
+            AlarmController.logAlertButton("tick-advance timer=\(payload.id.prefix(8)) to=\(advanced.sequenceGlobalIndex ?? -1) rearm=\(rearm)")
+            #endif
+            apply(advanced, action: "sequenceAdvanced", rearm: rearm)
             if !advanced.isExpired {
                 armedIDs.insert(advanced.id)
             }
