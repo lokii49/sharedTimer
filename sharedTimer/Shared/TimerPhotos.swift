@@ -6,8 +6,9 @@
 //  a timer's own photo in place of its sky, on its list card and its screen. Picked with
 //  the system PhotosPicker (runs outside the app — no photo-library permission, no usage
 //  string). Downscaled to a JPEG file in the App Group, one per timer id; never uploaded,
-//  never in a link, share preview, iCloud, widget or the Watch — the privacy label stays
-//  "Data Not Collected". Messages compiles this only because the shared Edit sheet does;
+//  never in a link, share preview, iCloud, home-screen widget or the Watch — the privacy
+//  label stays "Data Not Collected". Since 1.0.11 small card copies (TimerCardPhoto) are
+//  drawn behind the timer's Live Activity card, blurred while locked. Messages compiles this only because the shared Edit sheet does;
 //  it never shows the picker (`EditTimerSheet.showsTagsAndNote`).
 //
 
@@ -80,7 +81,7 @@ enum TimerPhotos {
 
     /// Photos of timers no longer stored, and remembered name + length photos past the
     /// newest `maxRemembered`. App only, complete store only (see the caller).
-    static func prune(keeping timerIDs: Set<String>) {
+    static func prune(keeping timerIDs: Set<String>, backfillInBackground: Bool = false) {
         guard let dir = directory, let files = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return }
         var remembered: [(URL, Date)] = []
         for file in files where file.hasSuffix(".jpg") {
@@ -96,7 +97,7 @@ enum TimerPhotos {
         for (url, _) in remembered.sorted(by: { $0.1 > $1.1 }).dropFirst(maxRemembered) {
             try? FileManager.default.removeItem(at: url)
         }
-        TimerCardPhoto.prune(keeping: timerIDs, photoURL: { url(for: $0) })
+        TimerCardPhoto.prune(keeping: timerIDs, photoURL: { url(for: $0) }, backfillInBackground: backfillInBackground)
     }
 
     // MARK: Remembered by name + length (owner's call, as for tags and notes)
@@ -121,7 +122,11 @@ enum TimerPhotos {
         } else if fm.fileExists(atPath: keyURL.path) {
             try? fm.createDirectory(at: timerURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? fm.copyItem(at: keyURL, to: timerURL)
-            TimerCardPhoto.write(fromPhotoAt: timerURL, for: timerID)
+            // A decode + crop + blur: off the main thread (starting from Recents, Siri).
+            DispatchQueue.global(qos: .userInitiated).async {
+                TimerCardPhoto.write(fromPhotoAt: timerURL, for: timerID)
+                if !FileManager.default.fileExists(atPath: timerURL.path) { TimerCardPhoto.remove(timerID) }
+            }
             // Touch it: least recently used goes first.
             try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: keyURL.path)
             cache.removeObject(forKey: timerID as NSString)

@@ -21,8 +21,13 @@ import SwiftUI
 import UIKit
 
 enum TimerCardPhoto {
-    /// Card-shaped (the Lock Screen card is about 2.3:1) and below its size in pixels.
-    static let pixelSize = CGSize(width: 900, height: 390)
+    /// Apple: an image larger than the Live Activity's presentation can stop it from
+    /// starting — without saying whether in points or pixels — so the copies fit under
+    /// both on the smallest phone iOS 26 runs on. The card is about 3.3:1 (seen 374 x
+    /// 113 pt on an iPhone 17); the iPhone SE (2nd gen) at 2x gives about 343 x 106 pt =
+    /// 686 x 212 px. 680 x 206 px, loaded at scale 2 (340 x 103 pt), is under both.
+    static let pixelSize = CGSize(width: 680, height: 206)
+    static let loadScale: CGFloat = 2
 
     /// Show the plain photo once the phone is unlocked (Face ID recognized). Needs the
     /// device check that iOS hands a Live Activity `redactionReasons.privacy` while
@@ -36,7 +41,7 @@ enum TimerCardPhoto {
     /// Settable for tests only (they write to a temporary directory).
     nonisolated(unsafe) static var directory: URL? = FileManager.default
         .containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer")?
-        .appendingPathComponent("TimerPhotos/Cards", isDirectory: true)
+        .appendingPathComponent("TimerPhotos/LiveCards", isDirectory: true)
 
     static func url(for timerID: String, blurred: Bool) -> URL? {
         // Timer ids are UUID strings; anything else (path characters) never names a file.
@@ -46,8 +51,8 @@ enum TimerCardPhoto {
 
     /// Widget side: the copy to draw, or nil (the card keeps its sky).
     static func image(for timerID: String, blurred: Bool) -> UIImage? {
-        guard let url = url(for: timerID, blurred: blurred) else { return nil }
-        return UIImage(contentsOfFile: url.path)
+        guard let url = url(for: timerID, blurred: blurred), let data = try? Data(contentsOf: url) else { return nil }
+        return UIImage(data: data, scale: loadScale)
     }
 
     static func exists(for timerID: String) -> Bool {
@@ -77,19 +82,31 @@ enum TimerCardPhoto {
         }
     }
 
-    /// Copies of timers no longer stored go; a kept timer whose photo has no copies yet
-    /// (picked before this build) gets them. `photoURL` maps a timer id to its photo.
-    static func prune(keeping timerIDs: Set<String>, photoURL: (String) -> URL?) {
+    /// Copies of timers no longer stored go (at once, against the caller's snapshot); a
+    /// kept timer whose photo has no copies yet (picked before this build) gets them —
+    /// off the main thread when `backfillInBackground`, since each is a decode + blur.
+    static func prune(keeping timerIDs: Set<String>, photoURL: @escaping @Sendable (String) -> URL?, backfillInBackground: Bool = false) {
         let fm = FileManager.default
+        // Copies from pre-release builds (900 x 390, before the size check above).
+        if let legacy = directory?.deletingLastPathComponent().appendingPathComponent("Cards", isDirectory: true),
+           fm.fileExists(atPath: legacy.path) { try? fm.removeItem(at: legacy) }
         if let dir = directory, let files = try? fm.contentsOfDirectory(atPath: dir.path) {
             for file in files where file.hasSuffix(".jpg") {
                 let id = file.hasSuffix("-blur.jpg") ? String(file.dropLast(9)) : String(file.dropLast(4))
                 if !timerIDs.contains(id) { try? fm.removeItem(at: dir.appendingPathComponent(file)) }
             }
         }
-        for id in timerIDs where !exists(for: id) {
-            if let photo = photoURL(id), fm.fileExists(atPath: photo.path) { write(fromPhotoAt: photo, for: id) }
+        let missing = timerIDs.filter { !exists(for: $0) }
+        guard !missing.isEmpty else { return }
+        let backfill = {
+            for id in missing {
+                guard let photo = photoURL(id), FileManager.default.fileExists(atPath: photo.path) else { continue }
+                write(fromPhotoAt: photo, for: id)
+                // The photo was removed while this ran: don't leave its card copies.
+                if !FileManager.default.fileExists(atPath: photo.path) { remove(id) }
+            }
         }
+        if backfillInBackground { DispatchQueue.global(qos: .utility).async(execute: backfill) } else { backfill() }
     }
 
     /// Centre crop to the card's shape, scaled down to `pixelSize` (never up).
@@ -116,11 +133,13 @@ enum TimerCardPhoto {
         }
     }
 
+    private static let context = CIContext()
+
     /// Strong enough that faces and writing can't be made out, only colours.
     static func blurredCopy(_ image: UIImage) -> UIImage? {
         guard let input = CIImage(image: image) else { return nil }
-        let blur = input.clampedToExtent().applyingGaussianBlur(sigma: 18).cropped(to: input.extent)
-        guard let cg = CIContext().createCGImage(blur, from: input.extent) else { return nil }
+        let blur = input.clampedToExtent().applyingGaussianBlur(sigma: 14).cropped(to: input.extent)
+        guard let cg = context.createCGImage(blur, from: input.extent) else { return nil }
         return UIImage(cgImage: cg)
     }
 }
@@ -130,11 +149,14 @@ enum TimerCardPhoto {
 /// phone is locked) or always, until the device check passes (`plainWhenUnlocked`).
 struct CardPhotoBackground: View {
     let timerID: String
+    /// Drawn when the copy can't be read, for a card already styled for a photo (the
+    /// AlarmKit card goes dark and white): never white text on nothing.
+    var fallback: Color? = nil
     @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         let blurred = !TimerCardPhoto.plainWhenUnlocked || redaction.contains(.privacy)
-        if let image = TimerCardPhoto.image(for: timerID, blurred: blurred) {
+        if let image = TimerCardPhoto.image(for: timerID, blurred: blurred) ?? TimerCardPhoto.image(for: timerID, blurred: true) {
             GeometryReader { geo in
                 Image(uiImage: image)
                     .resizable()
@@ -149,6 +171,8 @@ struct CardPhotoBackground: View {
                                startPoint: .top, endPoint: .bottom)
             }
             .accessibilityHidden(true)
+        } else if let fallback {
+            fallback
         }
     }
 }

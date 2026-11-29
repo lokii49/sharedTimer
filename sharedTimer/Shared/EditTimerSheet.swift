@@ -206,9 +206,21 @@ struct EditTimerSheet: View {
                                 }
                                 if photoChange != nil {
                                     TimerPhotos.remember(timerID: original.id, recentKey: TimerTagStore.load().recentOf[original.id])
+                                    // The quiet card only redraws on an update; give it one so
+                                    // the new (or removed) photo shows. (AlarmKit's card follows
+                                    // at its next re-arm: pause, resume, extend, edit.)
+                                    if let latest = TimerStore.loadAll().first(where: { $0.id == original.id }) {
+                                        LiveActivityController.update(for: latest)
+                                    }
                                 }
                             }
                             if timerFieldsChanged, let edited = editedLatest() {
+                                // Renamed: it no longer is the name + length its tags, note
+                                // and photo are remembered under — later changes here must
+                                // not rewrite what the old name brings back from Recents.
+                                if edited.label != original.label {
+                                    TimerTagStore.update { $0.recentOf[original.id] = nil }
+                                }
                                 onSave(edited)
                             } else if let latest = TimerStore.loadAll().first(where: { $0.id == original.id }) {
                                 // Only the reminders (a setting on this iPhone): re-plan them,

@@ -51,7 +51,7 @@ struct TimerAlarmActivityWidget: Widget {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
             .background {
-                if let photoID { CardPhotoBackground(timerID: photoID) }
+                if let photoID { CardPhotoBackground(timerID: photoID, fallback: Color(white: 0.14)) }
             }
             .darkOverPhoto(photoID != nil)
             // Tapping the card opens that timer's details.
