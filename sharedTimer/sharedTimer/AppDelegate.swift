@@ -83,11 +83,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         }
 
         CloudSyncController.pullChanges { updated, deletedIDs in
+            // Stored in the same main-thread turn the pull wrote the sync bases (a Task
+            // hop first left a gap where a tap pushed old values as edits).
+            TimerStore.save(contentsOf: updated)
             // iOS may suspend the app as soon as `completionHandler` runs, so every
             // alarm/notification change is awaited before it — a fire-and-forget
             // reschedule left a locked recipient's alarm at the old time.
             Task { @MainActor in
-                TimerStore.save(contentsOf: updated)
                 for payload in updated {
                     // Same arming sequence as ContentView.armAlerts: AlarmKit alarm when
                     // either toggle is on (either kind), local notification only when both

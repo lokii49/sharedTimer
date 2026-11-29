@@ -439,6 +439,9 @@ struct ContentView: View {
                 // alert's second button depends on it (Open when view only).
                 rearmAfterSharingChange(ids: notification.object as? [String] ?? [])
             }
+            .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.pullRequested)) { _ in
+                pullCloudChanges()
+            }
             .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { notification in
                 // Shared or unshared (Stop Sharing / Remove Me): a timer that left a
                 // view-only share needs its normal alert buttons back.
@@ -1488,7 +1491,9 @@ struct ContentView: View {
     private func pullCloudChanges() {
         CloudSyncController.retryPendingDeletes()
         CloudSyncController.pullChanges { updated, deletedIDs in
-            DispatchQueue.main.async {
+            // Called on main. Saved right here, in the same turn the pull wrote the sync
+            // bases — a hop first left a tap in between pushing old values as edits.
+            MainActor.assumeIsolated {
                 TimerStore.save(contentsOf: updated)
                 for payload in updated {
                     // Before the reassign below: it reads the old (finished) copy.

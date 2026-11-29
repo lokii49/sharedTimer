@@ -570,7 +570,13 @@ enum CloudSyncController {
         for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys where key.hasPrefix(ownZones) {
             clearToken(key: key)
         }
+        // Pull now (the list does it, so the results are armed like any pull) rather
+        // than at the next foreground.
+        DispatchQueue.main.async { NotificationCenter.default.post(name: pullRequested, object: nil) }
     }
+
+    /// Asks the main app's list to pull now (`refetchOwnRecords`).
+    static let pullRequested = Notification.Name("SharedTimerCloudPullRequested")
 
     /// Turning sync on uploads every timer that isn't in iCloud yet.
     static func adoptAllOwnTimers() {
@@ -1181,13 +1187,16 @@ enum CloudSyncController {
             // everyone else saw it paused) and the push's settle then saw an outside
             // change and left it. Its settle stores the server's copy instead, with the
             // pulled change merged in (`settle`).
-            let kept = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !pushQueue.isBusy($0.id) }
+            let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) }
+            let kept = notLeft.filter { !pushQueue.isBusy($0.id) }
             // Bases and change tokens are written here, together with the stored copies
             // the caller saves synchronously in `completion` — not as records arrived.
             // A base written early, before the stored copy, made a tap in that gap push
             // the old values as this phone's edits (undoing another phone's change); a
             // token saved early skipped records if the process ended before storing them.
-            batch.commit(basesFor: Set(kept.map(\.id)))
+            // A copy skipped for a push in flight keeps this pull's tokens unsaved, so the
+            // next pull reports that change again if the push fails before it settles.
+            batch.commit(basesFor: Set(kept.map(\.id)), tokens: kept.count == notLeft.count)
             completion(kept, deletedIDs)
         }
     }
@@ -1211,11 +1220,15 @@ enum CloudSyncController {
             lock.withLock { tokens[key] = nil }
         }
 
-        func commit(basesFor ids: Set<String>) {
+        func commit(basesFor ids: Set<String>, tokens saveTokens: Bool = true) {
             let (bases, tokens) = lock.withLock { (self.bases, self.tokens) }
             for (id, record) in bases where ids.contains(id) { SyncBase.store(record, timerID: id) }
+            guard saveTokens else { return }
             for (key, token) in tokens { CloudSyncController.saveToken(token, key: key) }
         }
+
+        /// The tokens this pull would save (tests).
+        var queuedTokenKeys: Set<String> { lock.withLock { Set(tokens.keys) } }
     }
 
     /// `isRetry` bounds the `.changeTokenExpired` recovery below to a single re-run.

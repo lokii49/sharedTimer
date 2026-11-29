@@ -355,6 +355,12 @@ class MessagesViewController: MSMessagesAppViewController {
         let appAlarmStillRight = action == "edited" && TimerStore.isAlarmKitArmed(id: payload.id)
             && !TimerStore.finishMoved(from: prior, to: payload)
         TimerStore.save(payload)
+        // Moved here (pause, extend, repeat…): the app's AlarmKit alarm still rings at the
+        // old finish until the app re-arms it (no AlarmKit in extensions), so it no longer
+        // covers this one — Messages' own notification and in-view alarm must.
+        if action != "sequenceAdvanced", TimerStore.isAlarmKitArmed(id: payload.id), TimerStore.finishMoved(from: prior, to: payload) {
+            TimerStore.setAlarmKitArmed(id: payload.id, false)
+        }
         // Reminders were planned for the old finish: re-plan them for the new one (none
         // while paused). The app re-plans them too when it next arms this timer.
         if action != "sequenceAdvanced" { TimerReminders.sync(payload) }
