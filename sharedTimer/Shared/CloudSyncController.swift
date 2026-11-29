@@ -566,8 +566,10 @@ enum CloudSyncController {
     /// those timers never arrived until each changed again.
     static func refetchOwnRecords() {
         clearToken(key: "dbChangeToken.\(SyncScope.owner.rawValue)")
-        let ownZones = "zoneChangeToken.\(CKCurrentUserDefaultName)."
-        for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys where key.hasPrefix(ownZones) {
+        // Every zone token, not only the private zone's: its key embeds the owner name
+        // CloudKit reports, which hasn't been read back on a device. Shared zones are
+        // simply refetched too (one larger pull; nothing is skipped).
+        for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys where key.hasPrefix("zoneChangeToken.") {
             clearToken(key: key)
         }
         // Pull now (the list does it, so the results are armed like any pull) rather
