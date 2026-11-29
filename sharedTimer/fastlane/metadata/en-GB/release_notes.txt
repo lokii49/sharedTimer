@@ -1,5 +1,6 @@
 • Done: a finished timer with no alarm can now be cleared. Tap Done to stop its overtime count.
 • Your timer's photo now appears behind its Lock Screen card, blurred so it stays private.
+• On iOS 27, each phase of a sequence now rings at its own time. Some phases rang one phase late.
 • Long sequences keep ringing past their eighth phase while Timer stays open.
 • Stopping a full-screen alarm now reliably ends its overtime count.
 • Turning on Sync with iCloud now brings in timers already on your other devices.

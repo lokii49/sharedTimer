@@ -1,5 +1,6 @@
 • OK: agora dá para limpar um timer terminado sem alarme. Toque em OK para parar a contagem de tempo extra.
 • A foto do timer agora aparece atrás do cartão na Tela Bloqueada, desfocada para continuar privada.
+• No iOS 27, cada fase de uma sequência agora toca na hora certa. Algumas fases tocavam uma fase atrasadas.
 • Sequências longas continuam tocando depois da oitava fase enquanto o Timer fica aberto.
 • Parar um alarme em tela cheia agora encerra a contagem de tempo extra com segurança.
 • Ativar Sincronizar com o iCloud agora traz os timers que já estão nos seus outros dispositivos.

@@ -1,5 +1,6 @@
 • OK: ahora puedes borrar un temporizador terminado sin alarma. Toca OK para detener su tiempo extra.
 • La foto del temporizador ahora aparece detrás de su tarjeta en la pantalla bloqueada, desenfocada para que siga siendo privada.
+• En iOS 27, cada fase de una secuencia ahora suena a su hora. Algunas fases sonaban una fase tarde.
 • Las secuencias largas siguen sonando después de su octava fase mientras Timer está abierto.
 • Detener una alarma de pantalla completa ahora termina siempre su tiempo extra.
 • Al activar Sincronizar con iCloud ahora llegan los temporizadores que ya tienes en tus otros dispositivos.

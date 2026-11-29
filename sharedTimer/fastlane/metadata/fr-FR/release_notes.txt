@@ -1,5 +1,6 @@
 • OK : un minuteur terminé sans alarme peut maintenant être effacé. Touchez OK pour arrêter son temps de dépassement.
 • La photo du minuteur apparaît désormais derrière sa carte sur l’écran verrouillé, floutée pour rester privée.
+• Sur iOS 27, chaque phase d’une séquence sonne désormais à son heure. Certaines phases sonnaient avec une phase de retard.
 • Les longues séquences continuent de sonner après leur huitième phase quand Timer reste ouvert.
 • Arrêter une alarme plein écran met désormais fin au temps de dépassement à coup sûr.
 • Activer Synchroniser avec iCloud récupère maintenant les minuteurs déjà présents sur vos autres appareils.

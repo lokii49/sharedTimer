@@ -1,5 +1,6 @@
 • Selesai: timer yang selesai tanpa alarm kini bisa dihapus. Ketuk Selesai untuk menghentikan hitungan waktu lebih.
 • Foto timer kini muncul di belakang kartunya di Layar Terkunci, diburamkan agar tetap pribadi.
+• Di iOS 27, setiap fase urutan kini berbunyi tepat waktunya. Sebelumnya beberapa fase berbunyi terlambat satu fase.
 • Urutan panjang tetap berbunyi setelah fase kedelapan selama Timer tetap terbuka.
 • Menghentikan alarm layar penuh kini selalu mengakhiri hitungan waktu lebihnya.
 • Menyalakan Sinkronkan dengan iCloud kini membawa timer yang sudah ada di perangkat lain Anda.
