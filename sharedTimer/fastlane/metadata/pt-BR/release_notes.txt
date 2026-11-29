@@ -1,15 +1,8 @@
-• Etiquetas e notas: marque timers como Cozinha ou Trabalho, filtre a lista e adicione uma nota que volta na próxima vez que você iniciar esse timer.
-• Estatísticas: o Histórico agrupa repetições, e uma nova página de estatísticas mostra sua semana, seu mês e suas sequências, com exportação para planilha.
-• Testar meu alarme, em Ajustes, toca um alarme de verdade em cinco segundos e mostra o que mudar se ele não chegar.
-• Um novo botão − tira tempo de um timer, também no Mensagens, no Apple Watch e com a Siri.
-• Mensagens: edite um timer, inicie uma sequência salva, faça uma contagem regressiva se repetir, adicione lembretes antecipados e desfaça uma remoção.
-• Avisos falados nas sequências: nome das fases, aviso de um minuto e bipes enquanto o Timer está aberto.
-• Filtros de foco: mantenha em silêncio os lembretes e as novidades de timers compartilhados durante um Foco.
-• Apple Watch: uma complicação de canto com o tempo restante e um arco que esvazia.
-• O Atalhos encontra timers por nome, tipo ou estado, e uma pausa ou extensão pedida à Siri pode ser desfeita.
-• Dias desde: conte os dias desde algo, e um cronômetro com voltas, os dois no +.
-• Use sua própria foto como fundo de um timer.
-• Quatro novos toques de alarme: Sino, Ascensão, Flor e Marimba.
-• Uma sequência silenciosa agendada para as próximas 7 horas mostra sua Atividade ao Vivo na hora, mesmo com o Timer fechado.
-• A contagem de tempo extra para quando você dispensa o alarme em tela cheia.
-• E muitas correções menores.
+• OK: agora dá para limpar um timer terminado sem alarme. Toque em OK para parar a contagem de tempo extra.
+• A foto do timer agora aparece atrás do cartão na Tela Bloqueada, desfocada para continuar privada.
+• Sequências longas continuam tocando depois da oitava fase enquanto o Timer fica aberto.
+• Parar um alarme em tela cheia agora encerra a contagem de tempo extra com segurança.
+• Ativar Sincronizar com o iCloud agora traz os timers que já estão nos seus outros dispositivos.
+• O Mensagens não traz mais de volta um timer apagado no app nem uma Atividade ao Vivo que você fechou, e não toca mais um segundo alarme.
+• O App Clip agora avisa quando outro timer guardado nele termina.
+• E outras pequenas correções.
