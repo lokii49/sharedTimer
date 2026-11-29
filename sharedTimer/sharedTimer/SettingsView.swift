@@ -255,7 +255,10 @@ struct SettingsView: View {
         .onChange(of: syncOwnTimers) { _, on in
             CloudSyncController.syncOwnTimers = on
             // Off only stops syncing new timers (see CloudSyncController).
-            if on { CloudSyncController.adoptAllOwnTimers() }
+            if on {
+                CloudSyncController.refetchOwnRecords()
+                CloudSyncController.adoptAllOwnTimers()
+            }
         }
     }
 

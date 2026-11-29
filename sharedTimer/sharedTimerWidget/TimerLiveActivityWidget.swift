@@ -18,9 +18,11 @@ struct TimerLiveActivityWidget: Widget {
                     .background {
                         ZStack {
                             Sky.gradient(endDate: liveState(context).endDate, pausedRemaining: liveState(context).pausedRemaining)
-                            SkyCornerScrim(widthFraction: 0.6, heightFraction: 1.2, anchorY: 0.7)
                             // The timer's own photo over its sky, when it has one.
                             CardPhotoBackground(timerID: context.attributes.timerID)
+                            // Above the photo too: the digits and caption sit at the
+                            // trailing edge, bright on a sky or a sunny picture.
+                            SkyCornerScrim(widthFraction: 0.6, heightFraction: 1.2, anchorY: 0.7)
                         }
                     }
                     // Tapping the card opens that timer's details.

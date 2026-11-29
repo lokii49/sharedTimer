@@ -39,6 +39,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         }
         application.registerForRemoteNotifications()
         CloudSyncController.registerSubscriptionsIfNeeded()
+        // Switched Apple ID while running: reset what belonged to the old account and
+        // register the new account's subscriptions (CloudSyncController.checkAccount).
+        NotificationCenter.default.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { _ in
+            CloudSyncController.registerSubscriptionsIfNeeded()
+        }
         WatchSyncController.activate()
         TimerSpotlightIndex.shared.start()
         // After Spotlight: chains onto the same TimerStore.didPersist hook. Not in the
@@ -78,11 +83,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         }
 
         CloudSyncController.pullChanges { updated, deletedIDs in
+            // Stored in the same main-thread turn the pull wrote the sync bases (a Task
+            // hop first left a gap where a tap pushed old values as edits).
+            TimerStore.save(contentsOf: updated)
             // iOS may suspend the app as soon as `completionHandler` runs, so every
             // alarm/notification change is awaited before it — a fire-and-forget
             // reschedule left a locked recipient's alarm at the old time.
             Task { @MainActor in
-                TimerStore.save(contentsOf: updated)
                 for payload in updated {
                     // Same arming sequence as ContentView.armAlerts: AlarmKit alarm when
                     // either toggle is on (either kind), local notification only when both

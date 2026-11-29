@@ -76,7 +76,7 @@ struct ContentView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 // Paused shows its frozen time too, so +1:00 while paused visibly lands.
                 HStack(spacing: 4) {
-                    Text(TimeFormat.display(payload.remaining, at: context.date))
+                    Text(TimeFormat.display(payload.remaining(at: context.date), at: context.date))
                         .monospacedDigit()
                     if payload.isPaused { Text("Paused") }
                 }
@@ -105,8 +105,8 @@ private struct TimerDetailView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let remaining = payload.remaining
-            let done = payload.isExpired
+            let remaining = payload.remaining(at: context.date)
+            let done = payload.isExpired(at: context.date)
 
             VStack(spacing: 10) {
                 Text(payload.label)

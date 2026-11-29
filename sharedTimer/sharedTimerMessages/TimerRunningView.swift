@@ -231,9 +231,13 @@ struct TimerRunningView: View {
             .onChange(of: done) { _, isExpired in
                 guard isExpired, !hasBuzzedFinish else { return }
                 hasBuzzedFinish = true
-                if payload.alarmEnabled { alarm.start() }
+                // The app arms this timer through AlarmKit: its full-screen alert already
+                // rings and buzzes. Our loop on top was a second alarm, and stopping one
+                // left the other going (the app checks the same: shouldSoundInAppAlarm).
+                let alarmKitRings = TimerStore.isAlarmKitArmed(id: payload.id)
+                if payload.alarmEnabled && !alarmKitRings { alarm.start() }
                 // Independent of the alarm path — vibration has its own toggle.
-                if payload.vibrationEnabled {
+                if payload.vibrationEnabled && !alarmKitRings {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                     vibration.start()
                 }

@@ -125,6 +125,9 @@ struct TimerPhotosTests {
             TimerPhotos.adopt(timerID: first, recentKey: key)
             TimerPhotos.adopt(timerID: second, recentKey: key)
             #expect(TimerPhotos.has(second))
+            // Written off the main thread.
+            let deadline = Date().addingTimeInterval(5)
+            while !TimerCardPhoto.exists(for: second) && Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
             #expect(TimerCardPhoto.exists(for: second))
         }
     }

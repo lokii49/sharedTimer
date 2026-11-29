@@ -11,6 +11,8 @@ struct ContentView: View {
     /// The "get the full app" banner, until dismissed; held back while a timer rings
     /// (it sits over the Stop button).
     @State private var wantsAppOverlay = true
+    /// Ticks once a second so the banner also steps aside while Done shows.
+    @State private var now = Date()
     @ObservedObject private var alarm = AlarmPlayer.shared
     @ObservedObject private var vibration = VibrationPlayer.shared
 
@@ -28,6 +30,13 @@ struct ContentView: View {
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
             handle(url: activity.webpageURL)
         }
+        .onChange(of: payload?.id, initial: true) { _, id in ClipNotificationDelegate.shownTimerID = id }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                now = Date()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: ClipNotificationDelegate.opened)) { note in
             if let id = note.object as? String { show(storedID: id) }
         }
@@ -44,11 +53,19 @@ struct ContentView: View {
         // `SKOverlay.present`, run from `.task`, found no active scene on a cold launch
         // and never retried).
         .appStoreOverlay(isPresented: Binding(
-            get: { wantsAppOverlay && !(alarm.isPlaying || vibration.isVibrating) },
-            set: { if !$0 && !(alarm.isPlaying || vibration.isVibrating) { wantsAppOverlay = false } }
+            get: { wantsAppOverlay && !(alarm.isPlaying || vibration.isVibrating) && !showsDone(at: now) },
+            set: { if !$0 && !(alarm.isPlaying || vibration.isVibrating) && !showsDone(at: now) { wantsAppOverlay = false } }
         )) {
             SKOverlay.AppClipConfiguration(position: .bottom)
         }
+    }
+
+    /// The orange overtime count (and so the Done pill, where Stop sits) is showing:
+    /// the banner would cover it, as it would Stop.
+    private func showsDone(at date: Date) -> Bool {
+        guard let payload else { return false }
+        let current = (TimerStore.loadAll().first { $0.id == payload.id } ?? payload).advancedSequence(at: date)
+        return current.isExpired && current.overtime(at: date) != nil && !TimerStore.isFinishAcknowledged(id: current.id)
     }
 
     private func show(storedID id: String) {

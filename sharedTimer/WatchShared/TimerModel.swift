@@ -96,15 +96,21 @@ struct TimerPayload: Codable, Identifiable {
         pausedRemaining != nil
     }
 
-    var remaining: TimeInterval {
+    var remaining: TimeInterval { remaining(at: Date()) }
+
+    /// At a given moment — a TimelineView's `context.date`, which watchOS can render
+    /// ahead of time (Always On), unlike `Date()` read while drawing.
+    func remaining(at date: Date) -> TimeInterval {
         if let pausedRemaining {
             return max(0, pausedRemaining)
         }
-        return max(0, endDate.timeIntervalSinceNow)
+        return max(0, endDate.timeIntervalSince(date))
     }
 
-    var isExpired: Bool {
-        !isPaused && remaining <= 0
+    var isExpired: Bool { isExpired(at: Date()) }
+
+    func isExpired(at date: Date) -> Bool {
+        !isPaused && remaining(at: date) <= 0
     }
 
     /// True once remaining time has reached zero, whether or not the timer is

@@ -35,7 +35,9 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         guard CKNotification(fromRemoteNotificationDictionary: request.content.userInfo) != nil else { return deliver() }
 
-        let prior = Dictionary(TimerStore.loadAll().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Projected like the pulled copies (decode advances them to the current phase or
+        // occurrence): a stored sequence that only the clock moved on is not a change.
+        let prior = Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first })
         CloudSyncController.pullChanges(peek: true) { [weak self] updated, _ in
             guard let self else { return }
             // Only what actually changed here. CloudKit keeps dates to the millisecond,

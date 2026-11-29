@@ -62,6 +62,69 @@ final class AlarmKitDeviceTests {
         range.map { AlarmController.phaseAlarmID(timerID: payload.id, globalIndex: $0) }
     }
 
+    /// 1.0.11 audit: with the app open, the foreground ticks advance a sequence without
+    /// re-arming while AlarmKit owns its alert, so past the 8 pre-armed occurrences
+    /// nothing refilled the window and the sequence went silent from its 9th. Now
+    /// `sequenceWindowRanOut` has the tick top the window up at every phase change
+    /// (owner's call: a lock mid-sequence still leaves 8 armed), and the top-up adds
+    /// only the one new occurrence — every kept alarm stays as it is.
+    @Test func longSequenceWindowIsToppedUpAtEachPhaseChange() async {
+        let start = sequence(loops: 6, end: Date().addingTimeInterval(60))  // 12 occurrences
+        created.append(start)
+        await AlarmController.rescheduleAwaiting(for: start)
+        var alarms = alarmsByID()
+        #expect(phaseIDs(start, 0..<8).allSatisfy { alarms[$0] != nil })
+        #expect(phaseIDs(start, 8..<12).allSatisfy { alarms[$0] == nil })
+        #expect(!AlarmController.sequenceWindowRanOut(for: start))
+
+        // The clock moves it to occurrence 1 on the same date chain (as advancedSequence
+        // does at the boundary): occurrence 8 now belongs in the window and has no alarm.
+        let occurrences = start.upcomingSequencePhases(limit: 2)
+        let onOne = start.materializingPhase(globalIndex: 1, startingAt: occurrences[1].endDate.addingTimeInterval(-occurrences[1].phase.duration))
+        #expect(onOne.endDate == occurrences[1].endDate)
+        #expect(AlarmController.sequenceWindowRanOut(for: onOne))
+        let before = AlarmController.scheduledAlarmCount
+        await AlarmController.rescheduleAwaiting(for: onOne)
+        #expect(AlarmController.scheduledAlarmCount == before + 1, "only occurrence 8 is new; 1–7 are kept")
+        alarms = alarmsByID()
+        #expect(phaseIDs(start, 1..<9).allSatisfy { alarms[$0] != nil })
+        #expect(!AlarmController.sequenceWindowRanOut(for: onOne))
+
+        // With 8 or fewer left, everything is already armed: no re-arm at all.
+        let near = start.upcomingSequencePhases(limit: 12)
+        let onFour = start.materializingPhase(globalIndex: 4, startingAt: near[4].endDate.addingTimeInterval(-near[4].phase.duration))
+        await AlarmController.rescheduleAwaiting(for: onFour)
+        let onFive = start.materializingPhase(globalIndex: 5, startingAt: near[5].endDate.addingTimeInterval(-near[5].phase.duration))
+        #expect(!AlarmController.sequenceWindowRanOut(for: onFive), "occurrences 5–11 are all armed")
+        await tearDown()
+    }
+
+    /// When a pre-armed phase actually rings, not just how it's configured: AlarmKit's
+    /// `.fixed` date with a countdown means the countdown's start on iOS 27 (it rang one
+    /// whole phase late, 1.0.4–1.0.10), the fire date on iOS 26 — `countdownScheduleDate`.
+    /// Rings two real 6-second alarms and stops them.
+    @Test func prearmedPhaseRingsAtItsEnd() async {
+        let length: TimeInterval = 6
+        let phases = [SequencePhase(label: "Work", duration: length), SequencePhase(label: "Rest", duration: length)]
+        let payload = TimerPayload(id: UUID().uuidString, label: "Work", endDate: Date().addingTimeInterval(length), duration: length, kind: .timer,
+                                   sequence: SequenceInfo(phases: phases, loopCount: 1, phaseIndex: 0, loopIndex: 0))
+        created.append(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let next = AlarmController.phaseAlarmID(timerID: payload.id, globalIndex: 1)
+        let secondEnd = payload.endDate.addingTimeInterval(length)
+        var rangAt: Date?
+        while rangAt == nil && Date() < secondEnd.addingTimeInterval(length + 4) {
+            for alarm in (try? AlarmManager.shared.alarms) ?? [] where alarm.state == .alerting {
+                if alarm.id == next { rangAt = Date() } else { try? AlarmManager.shared.stop(id: alarm.id) }
+            }
+            if rangAt == nil { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        try? AlarmManager.shared.stop(id: next)
+        let offset = rangAt.map { $0.timeIntervalSince(secondEnd) }
+        #expect(offset.map { abs($0) < 2 } == true, "phase 2 rang \(offset.map { String(format: "%+.1f", $0) } ?? "never") s from its end")
+        await tearDown()
+    }
+
     @Test func sequencePrearmsWindowOfEightWithFixedFuturePhases() async {
         let payload = sequence(loops: 6, end: Date().addingTimeInterval(60))  // 12 occurrences
         created.append(payload)
@@ -90,7 +153,7 @@ final class AlarmKitDeviceTests {
                 Issue.record("occurrence \(occurrence.globalIndex) not .fixed: \(String(describing: alarm?.schedule))")
                 continue
             }
-            #expect(abs(date.timeIntervalSince(occurrence.endDate)) < 1)
+            #expect(abs(date.timeIntervalSince(AlarmController.countdownScheduleDate(fireAt: occurrence.endDate, countdown: occurrence.phase.duration))) < 1)
             #expect(abs((alarm?.countdownDuration?.preAlert ?? 0) - occurrence.phase.duration) < 1)
             #expect(alarm?.state == .scheduled)
         }
@@ -189,7 +252,7 @@ final class AlarmKitDeviceTests {
                 Issue.record("occurrence \(occurrence.globalIndex) not re-armed")
                 continue
             }
-            #expect(abs(date.timeIntervalSince(occurrence.endDate)) < 1)
+            #expect(abs(date.timeIntervalSince(AlarmController.countdownScheduleDate(fireAt: occurrence.endDate, countdown: occurrence.phase.duration))) < 1)
         }
         await tearDown()
     }
@@ -227,7 +290,7 @@ final class AlarmKitDeviceTests {
             await tearDown()
             return
         }
-        #expect(abs(date.timeIntervalSince(start.addingTimeInterval(60))) < 1)
+        #expect(abs(date.timeIntervalSince(AlarmController.countdownScheduleDate(fireAt: start.addingTimeInterval(60), countdown: 60))) < 1)
         #expect(abs((first?.countdownDuration?.preAlert ?? 0) - 60) < 1)
         await tearDown()
     }
@@ -748,7 +811,7 @@ final class AlarmKitDeviceTests {
                     Issue.record("Future phase missing its fixed schedule")
                     continue
                 }
-                #expect(abs(date.timeIntervalSince(occurrence.endDate)) < 1)
+                #expect(abs(date.timeIntervalSince(AlarmController.countdownScheduleDate(fireAt: occurrence.endDate, countdown: occurrence.phase.duration))) < 1)
             }
         } catch {
             Issue.record(error)
@@ -800,7 +863,7 @@ final class AlarmKitDeviceTests {
                 Issue.record("Shared future phase missing")
                 continue
             }
-            #expect(abs(date.timeIntervalSince(occurrence.endDate)) < 1)
+            #expect(abs(date.timeIntervalSince(AlarmController.countdownScheduleDate(fireAt: occurrence.endDate, countdown: occurrence.phase.duration))) < 1)
         }
         await tearDown()
     }

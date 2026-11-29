@@ -183,7 +183,10 @@ struct ContentView: View {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
               TimerStore.hasStoredData, let stored = TimerStore.loadAllIfComplete() else { return }
         TimerTagStore.update { $0.prune(keeping: Set(stored.map(\.id))) }
-        TimerPhotos.prune(keeping: Set(stored.map(\.id)))
+        TimerPhotos.prune(keeping: Set(stored.map(\.id)), backfillInBackground: true)
+        TimerReminders.prune(keeping: Set(stored.map(\.id)))
+        // Never the test alarm's id (Settings → Test my alarm), which no timer stores.
+        TimerStore.pruneIDSets(keeping: Set(stored.map(\.id)).union([AlarmController.testAlarmTimerID]))
     }
 
     /// N6 / N7 at the top of the list (not under a tag filter — they have no tags): the
@@ -435,6 +438,9 @@ struct ContentView: View {
                 // re-arm just the timers whose permission changed: their full-screen
                 // alert's second button depends on it (Open when view only).
                 rearmAfterSharingChange(ids: notification.object as? [String] ?? [])
+            }
+            .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.pullRequested)) { _ in
+                pullCloudChanges()
             }
             .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { notification in
                 // Shared or unshared (Stop Sharing / Remove Me): a timer that left a
@@ -904,7 +910,13 @@ struct ContentView: View {
         // device, back when every phase shared one alarm id).
         for payload in finished where payload.sequence != nil || payload.recurrence != nil {
             let advanced = payload.advancedSequence(at: date)
-            apply(advanced, action: "sequenceAdvanced", rearm: payload.recurrence != nil || !AlarmController.alarmKitOwnsAlert(for: payload))
+            // …unless the pre-armed window ran out (a sequence longer than it).
+            let rearm = payload.recurrence != nil || !AlarmController.alarmKitOwnsAlert(for: payload)
+                || AlarmController.sequenceWindowRanOut(for: advanced)
+            #if DEBUG
+            AlarmController.logAlertButton("tick-advance timer=\(payload.id.prefix(8)) to=\(advanced.sequenceGlobalIndex ?? -1) rearm=\(rearm)")
+            #endif
+            apply(advanced, action: "sequenceAdvanced", rearm: rearm)
             if !advanced.isExpired {
                 armedIDs.insert(advanced.id)
             }
@@ -1483,7 +1495,9 @@ struct ContentView: View {
     private func pullCloudChanges() {
         CloudSyncController.retryPendingDeletes()
         CloudSyncController.pullChanges { updated, deletedIDs in
-            DispatchQueue.main.async {
+            // Called on main. Saved right here, in the same turn the pull wrote the sync
+            // bases — a hop first left a tap in between pushing old values as edits.
+            MainActor.assumeIsolated {
                 TimerStore.save(contentsOf: updated)
                 for payload in updated {
                     // Before the reassign below: it reads the old (finished) copy.

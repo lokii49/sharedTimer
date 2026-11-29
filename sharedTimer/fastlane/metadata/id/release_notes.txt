@@ -1,15 +1,9 @@
-• Tag dan catatan: beri tag pada timer seperti Dapur atau Kerja, saring daftarnya, dan tambahkan catatan yang kembali saat Anda memulai timer itu lagi.
-• Statistik: Riwayat mengelompokkan putaran berulang, dan halaman Statistik baru menampilkan minggu, bulan, dan rentetan hari Anda, dengan ekspor ke spreadsheet.
-• Uji alarm saya, di Pengaturan, membunyikan alarm sungguhan dalam lima detik dan menunjukkan apa yang perlu diubah jika tidak sampai.
-• Tombol − baru mengurangi waktu timer, juga di Pesan, Apple Watch, dan dengan Siri.
-• Pesan: edit timer, mulai urutan tersimpan, buat hitung mundur berulang, tambahkan pengingat awal, dan batalkan penghapusan.
-• Isyarat suara untuk urutan: nama fase, peringatan satu menit, dan bunyi bip selama Timer terbuka.
-• Filter Fokus: buat pengingat dan kabar timer bersama tetap senyap selama Fokus.
-• Apple Watch: komplikasi sudut dengan sisa waktu dan busur yang menyusut.
-• Pintasan dapat menemukan timer berdasarkan nama, jenis, atau status, dan jeda atau tambahan waktu yang diminta ke Siri bisa dibatalkan.
-• Hari sejak: hitung hari sejak sesuatu, plus stopwatch dengan putaran, keduanya di +.
-• Jadikan foto Anda sendiri sebagai latar timer.
-• Empat nada alarm baru: Lonceng, Naik, Mekar, dan Marimba.
-• Urutan senyap yang dijadwalkan dalam 7 jam ke depan menampilkan Aktivitas Langsung tepat waktu, meski Timer tertutup.
-• Hitungan waktu lebih kini berhenti saat Anda menutup alarm layar penuh.
-• Plus banyak perbaikan kecil.
+• Selesai: timer yang selesai tanpa alarm kini bisa dihapus. Ketuk Selesai untuk menghentikan hitungan waktu lebih.
+• Foto timer kini muncul di belakang kartunya di Layar Terkunci, diburamkan agar tetap pribadi.
+• Di iOS 27, setiap fase urutan kini berbunyi tepat waktunya. Sebelumnya beberapa fase berbunyi terlambat satu fase.
+• Urutan panjang tetap berbunyi setelah fase kedelapan selama Timer tetap terbuka.
+• Menghentikan alarm layar penuh kini selalu mengakhiri hitungan waktu lebihnya.
+• Menyalakan Sinkronkan dengan iCloud kini membawa timer yang sudah ada di perangkat lain Anda.
+• Pesan tidak lagi memunculkan kembali timer yang dihapus di app atau Aktivitas Langsung yang Anda tutup, dan tidak lagi membunyikan alarm kedua.
+• App Clip kini memberi tahu saat timer lain yang disimpannya selesai.
+• Serta perbaikan kecil lainnya.

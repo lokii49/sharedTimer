@@ -27,10 +27,12 @@ struct RecentTimer: Codable, Hashable, Identifiable {
     /// is then the whole run (every phase, every loop), for the length text.
     var sequence: SequenceInfo?
 
-    /// Same label + length = same recent, whatever the toggles were.
+    /// Same label + length = same recent, whatever the toggles were. Rounded, like the
+    /// chip's text: the wheel's minutes * 60 can land just under a whole second (245 s
+    /// came out 244.99999…), and truncating keyed "4m 4s" and "4m 5s" alike.
     var id: String {
-        guard let sequence else { return "\(label)|\(Int(duration))" }
-        return "seq|\(label)|\(sequence.phases.count)|\(sequence.loopCount)|\(Int(duration))"
+        guard let sequence else { return "\(label)|\(Int(duration.rounded()))" }
+        return "seq|\(label)|\(sequence.phases.count)|\(sequence.loopCount)|\(Int(duration.rounded()))"
     }
 
     var isSequence: Bool { sequence != nil }

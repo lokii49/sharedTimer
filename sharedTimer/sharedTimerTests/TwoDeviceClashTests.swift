@@ -11,7 +11,7 @@
 //    race    (both, together)     CLASH_TIMER_ID, CLASH_T0 (epoch s), CLASH_ACTION
 //                                 (pause | extend), CLASH_ROUNDS, CLASH_RESET=1 on the owner
 //    cleanup (both)               owner deletes the record; participant leaves
-//    solo / forced / stale (one phone)  see each function; each ends with `purge`
+//    solo / forced / stale / pullpath (one phone)  see each function; each ends with `purge`
 //
 //  Each round: the owner resets the record to "running, 30 min left"; both read it;
 //  at T the owner pauses and, 0.3 s later, the participant adds 5 min — each pushing from
@@ -41,6 +41,7 @@ struct TwoDeviceClashTests {
         case "forced": try await forced()
         case "purge": await purge()
         case "stale": try await stale()
+        case "pullpath": try await pullpath()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -275,6 +276,68 @@ struct TwoDeviceClashTests {
 
     /// Removes every "Clash test" timer this phone holds — records (awaited), links and
     /// stored copies — so nothing from these runs lingers in the person's app.
+    /// 1.0.11 sync fixes against real CloudKit, one phone: another phone's change arrives
+    /// through a pull with the sync base written to match it (PullBatch), the next pull
+    /// doesn't report it again (tokens saved), and after the owner stops sharing the
+    /// record stays linked and still takes this phone's changes (no orphan).
+    private func pullpath() async throws {
+        await diagnose()
+        let seed = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
+        _ = await withCheckedContinuation { continuation in
+            CloudSyncController.createShare(for: seed, timeout: 60) { continuation.resume(returning: $0) }
+        }
+        let link = try #require(CloudLinkStore.get(timerID: seed.id), "record created")
+        defer { print("CLASH_PULLPATH id=\(seed.id)") }
+        TimerStore.save(seed)
+        func pull() async -> [TimerPayload] {
+            await withCheckedContinuation { continuation in
+                CloudSyncController.pullChanges { updated, _ in continuation.resume(returning: updated) }
+            }
+        }
+        _ = await pull()  // the creation itself
+
+        // 1. The other phone adds 5 min (fetch, change, save — never this phone's push).
+        let before = try #require(await serverPayload(link), "server read")
+        let remote = try #require(await record(link))
+        remote["endDate"] = before.endDate.addingTimeInterval(300) as CKRecordValue
+        remote["updatedAt"] = Date() as CKRecordValue
+        remote["lastActorName"] = "Other phone" as CKRecordValue
+        remote["lastAction"] = "extended" as CKRecordValue
+        _ = try await Self.container.privateCloudDatabase.modifyRecords(saving: [remote], deleting: [], savePolicy: .ifServerRecordUnchanged)
+        var arrived: TimerPayload?
+        for _ in 0..<15 where arrived == nil {
+            arrived = await pull().first { $0.id == seed.id }
+            if arrived == nil { try await Task.sleep(for: .seconds(2)) }
+        }
+        let pulled = try #require(arrived, "the other phone's extend arrives through a pull")
+        print("CLASH_PULLPATH 1 endOffset=\(Int(pulled.endDate.timeIntervalSince(before.endDate).rounded()))s")
+        #expect(abs(pulled.endDate.timeIntervalSince(before.endDate) - 300) <= 1)
+        let base = CloudSyncController.SyncBase.load(timerID: seed.id).flatMap(CloudSyncController.makePayload(from:))
+        #expect(base.map { abs($0.endDate.timeIntervalSince(pulled.endDate)) <= 1 } == true, "base written with the pulled copy")
+        TimerStore.save(pulled)  // as the app does, in the same turn
+        let again = await pull()
+        print("CLASH_PULLPATH 2 reportedAgain=\(again.contains { $0.id == seed.id })")
+        #expect(!again.contains { $0.id == seed.id }, "tokens were saved: not reported twice")
+
+        // 2. The owner stops sharing (Manage Sharing deletes the CKShare on the server).
+        if let shareName = link.shareRecordName {
+            let zone = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
+            _ = try? await Self.container.privateCloudDatabase.modifyRecords(saving: [], deleting: [CKRecord.ID(recordName: shareName, zoneID: zone)])
+        }
+        CloudSyncController.didStopSharing(timerID: seed.id)
+        let unshared = try #require(CloudLinkStore.get(timerID: seed.id), "still linked")
+        #expect(!unshared.isShared)
+
+        // 3. A pause afterwards still reaches the record.
+        let paused = pulled.paused(at: Date())
+        TimerStore.save(paused)
+        await CloudSyncController.pushUpAwaiting(paused, action: "paused")
+        let after = try #require(await serverPayload(link), "record still there")
+        print("CLASH_PULLPATH 3 paused=\(after.isPaused)")
+        #expect(after.isPaused, "the unshared record takes this phone's change")
+        await purge()
+    }
+
     private func purge() async {
         var removed = 0
         for link in CloudLinkStore.all().values where link.isOwner {

@@ -102,6 +102,20 @@ enum TimerStore {
     }
 
     /// Adds/removes `id` in a string-set key. Caller holds the write lock.
+    /// Drops ids of timers no longer stored from the acknowledged / AlarmKit-armed /
+    /// view-only registries: only `delete` removed them, so every pruned timer left its
+    /// id behind, and each check (some in the 1 s tick) scans the whole list. App
+    /// foreground only, with a complete store (see the caller).
+    static func pruneIDSets(keeping timerIDs: Set<String>) {
+        withWriteLock {
+            for key in [acknowledgedFinishKey, alarmKitArmedKey, readOnlyKey] {
+                let ids = defaults?.stringArray(forKey: key) ?? []
+                let kept = ids.filter { timerIDs.contains($0) }
+                if kept.count != ids.count { defaults?.set(kept, forKey: key) }
+            }
+        }
+    }
+
     private static func updateIDSet(_ key: String, id: String, member: Bool) {
         var ids = Set(defaults?.stringArray(forKey: key) ?? [])
         let changed = member ? ids.insert(id).inserted : ids.remove(id) != nil
