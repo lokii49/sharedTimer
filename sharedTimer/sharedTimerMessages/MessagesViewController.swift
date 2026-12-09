@@ -591,35 +591,20 @@ class MessagesViewController: MSMessagesAppViewController {
             TimerReminders.cancel(id: timerID)
             LiveActivityController.end(id: timerID)
             NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil)
-            presentComposeView()
         }
-        guard presentedViewController == nil, view.window != nil else { return }
-        let owner = request.ownerName ?? String(localized: "the owner")
-        let alert = UIAlertController(
-            title: String(localized: "Someone else joined with this link"),
-            message: String(localized: "Each invite is for one person. Ask \(owner) to let you in; they choose what you can do."),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: String(localized: "Not Now"), style: .cancel))
-        alert.addAction(UIAlertAction(title: String(localized: "Ask to Join"), style: .default) { [weak self] _ in
-            Task { @MainActor in
-                let sent = await ShareInvites.withTimeout(10) { await ShareInvites.requestAccess(request.shareURL) } ?? false
-                if sent {
-                    ShareInvites.PendingRequests.set(.init(shareURL: request.shareURL, label: request.label, ownerName: request.ownerName, askedAt: Date()),
-                                                     timerID: timerID)
-                }
-                guard let self, self.presentedViewController == nil else { return }
-                let done = UIAlertController(
-                    title: sent ? String(localized: "Asked to join") : String(localized: "Couldn't send the request"),
-                    message: sent ? String(localized: "Waiting for \(owner). It shows up in Timer when they let you in.")
-                                  : String(localized: "iCloud didn't answer. Open the link again to try once more."),
-                    preferredStyle: .alert)
-                done.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-                self.present(done, animated: true)
+        // Full-height screen in place of the compose view (owner's pick, 2026-12-09).
+        showingCompose = false
+        presentRoot(AnyView(AskToJoinView(label: request.label, ownerName: request.ownerName, onAsk: {
+            let sent = await ShareInvites.withTimeout(10) { await ShareInvites.requestAccess(request.shareURL) } ?? false
+            if sent {
+                ShareInvites.PendingRequests.set(.init(shareURL: request.shareURL, label: request.label, ownerName: request.ownerName, askedAt: Date()),
+                                                 timerID: timerID)
             }
-        })
-        alert.preferredAction = alert.actions.last
-        present(alert, animated: true)
+            return sent
+        }, onClose: { [weak self] in
+            self?.presentComposeView()
+        }).id(timerID)))
+        if presentationStyle == .compact { requestPresentationStyle(.expanded) }
     }
 
     private var isSending = false

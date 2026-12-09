@@ -2908,64 +2908,6 @@
         }
       }
     },
-    "Asked to join": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "طلب انضمام"
-          }
-        },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "যোগ দেওয়ার অনুরোধ"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solicitud para unirse"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demande pour rejoindre"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "शामिल होने का अनुरोध"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meminta bergabung"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pedido para participar"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запрос на доступ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已请求加入"
-          }
-        }
-      }
-    },
     "Background": {
       "localizations": {
         "zh-Hans": {
@@ -3720,6 +3662,64 @@
         }
       }
     },
+    "Couldn't answer the request: iCloud didn't respond. Open People to try again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الرد على الطلب: لم يستجب iCloud. افتح الأشخاص للمحاولة مرة أخرى."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "অনুরোধের উত্তর দেওয়া যায়নি: iCloud সাড়া দেয়নি। আবার চেষ্টা করতে লোকজন খুলুন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo responder a la solicitud: iCloud no respondió. Abre Personas para intentarlo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de répondre à la demande : iCloud n’a pas répondu. Ouvrez Personnes pour réessayer."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अनुरोध का जवाब नहीं दिया जा सका: iCloud ने जवाब नहीं दिया। फिर से कोशिश करने के लिए लोग खोलें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak dapat menjawab permintaan: iCloud tidak merespons. Buka Orang untuk mencoba lagi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível responder à solicitação: o iCloud não respondeu. Abra Pessoas para tentar de novo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось ответить на запрос: iCloud не ответил. Откройте «Люди», чтобы попробовать снова."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法回复请求：iCloud 没有响应。打开“成员”再试一次。"
+          }
+        }
+      }
+    },
     "Couldn't make the invite": {
       "localizations": {
         "ar": {
@@ -4416,60 +4416,60 @@
         }
       }
     },
-    "Each invite is for one person. Ask %@ to let you in; they choose what you can do.": {
+    "Each invite to “%@” is for one person. Ask %@ to let you in; they choose what you can do.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "كل دعوة مخصصة لشخص واحد. اطلب من %@ السماح لك بالانضمام، فهو من يحدد ما يمكنك فعله."
+            "value": "كل دعوة إلى “%1$@” مخصصة لشخص واحد. اطلب من %2$@ السماح لك بالانضمام، فهو من يحدد ما يمكنك فعله."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "প্রতিটি আমন্ত্রণ একজনের জন্য। যোগ দিতে অনুরোধ করুন; আপনি কী করতে পারবেন তা ঠিক করবেন %@।"
+            "value": "“%1$@”-এর প্রতিটি আমন্ত্রণ একজনের জন্য। %2$@-কে আপনাকে যোগ করতে বলুন; আপনি কী করতে পারবেন তা উনিই ঠিক করবেন।"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada invitación es para una sola persona. Pide que %@ te deje entrar; elegirá qué puedes hacer."
+            "value": "Cada invitación a “%1$@” es para una sola persona. Pide que %2$@ te deje entrar; elegirá qué puedes hacer."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque invitation est pour une seule personne. Demandez l’accès : %@ choisit ce que vous pouvez faire."
+            "value": "Chaque invitation à « %1$@ » est pour une seule personne. Demandez à %2$@ de vous laisser entrer : c’est lui ou elle qui choisit ce que vous pouvez faire."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "हर आमंत्रण एक व्यक्ति के लिए है। %@ से आपको शामिल करने के लिए कहें; आप क्या कर सकते हैं, यह वे तय करेंगे।"
+            "value": "“%1$@” का हर आमंत्रण एक व्यक्ति के लिए है। %2$@ से आपको शामिल करने के लिए कहें; आप क्या कर सकते हैं, यह वे तय करेंगे।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setiap undangan hanya untuk satu orang. Minta %@ untuk mengizinkan Anda masuk; mereka yang memilih apa yang bisa Anda lakukan."
+            "value": "Setiap undangan ke “%1$@” hanya untuk satu orang. Minta %2$@ untuk mengizinkan Anda masuk; mereka yang memilih apa yang bisa Anda lakukan."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada convite é para uma pessoa só. Peça para %@ deixar você entrar e escolher o que você pode fazer."
+            "value": "Cada convite para “%1$@” é para uma pessoa só. Peça para %2$@ deixar você entrar e escolher o que você pode fazer."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каждое приглашение — для одного человека. Попросите доступ: %@ решит, что вам можно делать."
+            "value": "Каждое приглашение в «%1$@» — для одного человека. Попросите %2$@ впустить вас: он или она решит, что вам можно делать."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个邀请只供一人使用。请 %@ 让你加入；你能做什么由对方决定。"
+            "value": "“%1$@”的每个邀请只供一人使用。请 %2$@ 让你加入；你能做什么由对方决定。"
           }
         }
       }
@@ -5132,6 +5132,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 已结束"
+          }
+        }
+      }
+    },
+    "From %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "من %@"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@-এর কাছ থেকে"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ से"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dari %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "От: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@"
           }
         }
       }
@@ -6582,64 +6640,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Catatan"
-          }
-        }
-      }
-    },
-    "OK": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حسنًا"
-          }
-        },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ঠিক আছে"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ठीक है"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "好"
           }
         }
       }
@@ -8396,6 +8396,64 @@
         }
       }
     },
+    "Sending request": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ إرسال الطلب"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "অনুরোধ পাঠানো হচ্ছে"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando la solicitud"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoi de la demande"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अनुरोध भेजा जा रहा है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mengirim permintaan"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando a solicitação"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправка запроса"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在发送请求"
+          }
+        }
+      }
+    },
     "Sends a notification from here. Opening Timer makes it ring full-screen.": {
       "localizations": {
         "ar": {
@@ -9788,6 +9846,64 @@
         }
       }
     },
+    "They get your request now. “%@” shows up in Timer when they let you in.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يصله طلبك الآن. سيظهر “%@” في Timer عندما يسمح لك بالانضمام."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "উনি এখনই আপনার অনুরোধ পাচ্ছেন। আপনাকে যোগ করলে “%@” Timer অ্যাপে দেখাবে।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya le llega tu solicitud. “%@” aparecerá en Timer cuando te deje entrar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre demande lui parvient maintenant. « %@ » apparaîtra dans Timer dès que vous serez accepté."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उन्हें अभी आपका अनुरोध मिल रहा है। आपको शामिल करते ही “%@” Timer में दिखेगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mereka menerima permintaan Anda sekarang. “%@” akan muncul di Timer setelah mereka mengizinkan Anda masuk."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sua solicitação já está chegando. “%@” aparece no Timer quando deixarem você entrar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрос уже отправлен. «%@» появится в Timer, когда вас впустят."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方现在会收到你的请求。对方让你加入后，“%@”会出现在 Timer 中。"
+          }
+        }
+      }
+    },
     "This matches what your friend sees": {
       "localizations": {
         "ar": {
@@ -10658,60 +10774,60 @@
         }
       }
     },
-    "Waiting for %@. It shows up in Timer when they let you in.": {
+    "Waiting for %@": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "في انتظار أن يسمح لك %@ بالانضمام. سيظهر في Timer عندما يسمح لك."
+            "value": "في انتظار %@"
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ এখনো অনুমতি দেননি। অনুমতি দিলে এটি Timer অ্যাপে দেখাবে।"
+            "value": "%@-এর অপেক্ষায়"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Esperando que %@ te deje entrar. Aparecerá en Timer cuando lo haga."
+            "value": "Esperando a %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "En attente : %@ doit vous laisser entrer. Le minuteur apparaîtra alors dans Timer."
+            "value": "En attente de %@"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ की मंज़ूरी का इंतज़ार है। आपको शामिल करते ही यह Timer में दिखेगा।"
+            "value": "%@ का इंतज़ार है"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menunggu %@. Timer ini akan muncul di aplikasi Timer setelah mereka mengizinkan Anda masuk."
+            "value": "Menunggu %@"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aguardando %@ deixar você entrar. Ele aparece no Timer quando isso acontecer."
+            "value": "Aguardando %@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ждём, пока %@ впустит вас. Таймер появится в Timer, когда это произойдёт."
+            "value": "Ждём ответа: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在等待 %@。对方让你加入后，它会出现在 Timer 中。"
+            "value": "正在等待 %@"
           }
         }
       }
@@ -11412,60 +11528,60 @@
         }
       }
     },
-    "iCloud didn't answer. Open the link again to try once more.": {
+    "iCloud didn't answer. Check you're signed in to iCloud, then try again.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لم يستجب iCloud. افتح الرابط مجددًا لإعادة المحاولة."
+            "value": "لم يستجب iCloud. تأكد من تسجيل الدخول إلى iCloud، ثم حاول مرة أخرى."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud সাড়া দেয়নি। আবার চেষ্টা করতে লিঙ্কটি আবার খুলুন।"
+            "value": "iCloud সাড়া দেয়নি। iCloud-এ সাইন ইন আছেন কিনা দেখে আবার চেষ্টা করুন।"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud no respondió. Abre el enlace otra vez para volver a intentarlo."
+            "value": "iCloud no respondió. Comprueba que hayas iniciado sesión en iCloud y vuelve a intentarlo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud n’a pas répondu. Rouvrez le lien pour réessayer."
+            "value": "iCloud n’a pas répondu. Vérifiez que vous êtes connecté à iCloud, puis réessayez."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud ने जवाब नहीं दिया। फिर से कोशिश करने के लिए लिंक दोबारा खोलें।"
+            "value": "iCloud ने जवाब नहीं दिया। जाँच लें कि आप iCloud में साइन इन हैं, फिर दोबारा कोशिश करें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud tidak merespons. Buka tautan lagi untuk mencoba sekali lagi."
+            "value": "iCloud tidak merespons. Pastikan Anda sudah masuk ke iCloud, lalu coba lagi."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O iCloud não respondeu. Abra o link de novo para tentar outra vez."
+            "value": "O iCloud não respondeu. Confira se você está conectado ao iCloud e tente de novo."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud не ответил. Откройте ссылку ещё раз, чтобы повторить попытку."
+            "value": "iCloud не ответил. Проверьте, что вы вошли в iCloud, и попробуйте снова."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud 没有响应。再次打开链接即可重试。"
+            "value": "iCloud 没有响应。请确认你已登录 iCloud，然后再试一次。"
           }
         }
       }
