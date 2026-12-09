@@ -440,7 +440,20 @@ enum CloudSyncController {
     /// CKAcceptSharesOperation — never relies on the scene-delegate
     /// `userDidAcceptCloudKitShareWith` callback, since the raw icloud.com share URL is
     /// never the tappable link a recipient sees.
-    static func acceptShare(from url: URL, completion: @escaping (TimerPayload?) -> Void) {
+    /// A per-person share this account isn't on (a used or cancelled invite, or the plain
+    /// link someone forwarded): the person can only ask the owner to let them in.
+    struct AccessRequestNeeded: Equatable, Identifiable {
+        let shareURL: URL
+        let timerID: String
+        let label: String
+        let ownerName: String?
+        var id: String { timerID }
+    }
+
+    /// `needsRequest` is called (before `completion(nil)`) when the share can't be joined
+    /// with this link but the owner can be asked (ShareInvites.requestAccess).
+    static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
+                            completion: @escaping (TimerPayload?) -> Void) {
         let metadataOp = CKFetchShareMetadataOperation(shareURLs: [url])
         metadataOp.shouldFetchRootRecord = true
         // Set once a per-share result arrives; an operation that fails outright (no
@@ -454,6 +467,19 @@ enum CloudSyncController {
                 if case .failure(let error) = result {
                     log("acceptShare fetchMetadata failed: \(error)")
                 }
+                completion(nil)
+                return
+            }
+            // Not a member and no way in with this link (seen on a used or cancelled
+            // invite and on a per-person share's plain link: role and status unknown).
+            if metadata.participantRole == .unknown, metadata.participantStatus != .accepted {
+                let name = metadata.ownerIdentity.nameComponents
+                    .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+                    .flatMap { $0.isEmpty ? nil : $0 }
+                let title = metadata.share[CKShare.SystemFieldKey.title] as? String
+                needsRequest?(AccessRequestNeeded(shareURL: url, timerID: metadata.hierarchicalRootRecordID?.recordName ?? "",
+                                                  label: title ?? "", ownerName: name))
+                log("acceptShare: not a member of this share; asking is possible")
                 completion(nil)
                 return
             }

@@ -509,6 +509,38 @@ enum ShareInvites {
 
     // MARK: - Someone opening a link
 
+    /// Requests to join this phone sent and is waiting on, by timer id, so the timer is
+    /// added once the owner lets them in (checked when the app comes to the front).
+    enum PendingRequests {
+        struct Entry: Codable, Equatable {
+            let shareURL: URL
+            let label: String
+            let ownerName: String?
+            let askedAt: Date
+        }
+        static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+        private static let key = "shareAccessRequests.v1"
+        private static let lock = NSLock()
+        /// Older requests are dropped: the owner said no, or never looked.
+        static let lifetime: TimeInterval = 14 * 24 * 3600
+
+        static func all(now: Date = Date()) -> [String: Entry] {
+            lock.withLock {
+                guard let data = defaults?.data(forKey: key),
+                      let entries = try? JSONDecoder().decode([String: Entry].self, from: data) else { return [:] }
+                return entries.filter { now.timeIntervalSince($0.value.askedAt) < lifetime }
+            }
+        }
+
+        static func set(_ entry: Entry?, timerID: String) {
+            lock.withLock {
+                var entries = (defaults?.data(forKey: key)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
+                entries[timerID] = entry
+                if let data = try? JSONEncoder().encode(entries) { defaults?.set(data, forKey: key) }
+            }
+        }
+    }
+
     /// Asks the owner to let this account in (a used invite, or the share's plain link).
     /// CloudKit doesn't say whether the share exists, so true means the request was sent.
     static func requestAccess(_ shareURL: URL) async -> Bool {

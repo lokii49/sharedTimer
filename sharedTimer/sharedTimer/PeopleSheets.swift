@@ -583,6 +583,86 @@ struct InviteSheet: View {
     }
 }
 
+/// Someone opened a link to a per-person share they aren't on (a used invite, or a
+/// forwarded link): ask the owner to let them in. Mockup "Asked to join, waiting".
+struct AskToJoinSheet: View {
+    let request: CloudSyncController.AccessRequestNeeded
+    /// What the link itself said (label, length), shown above the ask.
+    let preview: TimerPayload?
+    @Environment(\.dismiss) private var dismiss
+    @State private var sending = false
+    @State private var sent = false
+    @State private var failed = false
+
+    private var owner: String { request.ownerName ?? String(localized: "the owner") }
+    private var label: String { request.label.isEmpty ? (preview?.label ?? "") : request.label }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 18) {
+                if let preview {
+                    SkyCard(payload: preview, date: Date())
+                        .padding(.horizontal, 20)
+                }
+                VStack(spacing: 8) {
+                    Text(sent ? "Asked to join" : "Someone else joined with this link")
+                        .font(.title3.weight(.semibold))
+                        .multilineTextAlignment(.center)
+                    Text(sent ? String(localized: "Waiting for \(owner). It shows up in your timers when they let you in.")
+                              : String(localized: "Each invite to “\(label)” is for one person. Ask \(owner) to let you in; they choose what you can do."))
+                        .font(.subheadline)
+                        .foregroundStyle(Sky.roomInk)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if failed {
+                        Label("Couldn't send the request. iCloud didn't answer.", systemImage: "icloud.slash")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                }
+                .padding(.horizontal, 28)
+                Spacer()
+                if sent {
+                    Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }
+                        .buttonStyle(.glassPill)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 16)
+                } else {
+                    Button {
+                        Task { await ask() }
+                    } label: {
+                        Group { if sending { ProgressView() } else { Text(failed ? "Try Again" : "Ask to Join") } }
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassPill)
+                    .disabled(sending)
+                    .padding(.horizontal, 20)
+                    Button("Not Now") { dismiss() }
+                        .font(.footnote)
+                        .foregroundStyle(Sky.roomInk)
+                        .padding(.bottom, 16)
+                }
+            }
+            .padding(.top, 26)
+            .background(Sky.room)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
+        .onAppear { sent = ShareInvites.PendingRequests.all()[request.timerID] != nil }
+    }
+
+    private func ask() async {
+        sending = true
+        let ok = await ShareInvites.withTimeout(10) { await ShareInvites.requestAccess(request.shareURL) } ?? false
+        sending = false
+        failed = !ok
+        guard ok else { return }
+        ShareInvites.PendingRequests.set(.init(shareURL: request.shareURL, label: label, ownerName: request.ownerName, askedAt: Date()),
+                                         timerID: request.timerID)
+        withAnimation { sent = true }
+    }
+}
+
 struct ActivityItems: Identifiable {
     let id = UUID()
     let items: [Any]

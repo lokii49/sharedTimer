@@ -29,6 +29,8 @@ struct ShareTimerSheet: View {
     @State private var showingQR = false
     @State private var cloudShare: CloudShareItem?
     @State private var loadingShare = false
+    /// A per-person share: whoever gets this link asks the owner to join.
+    @State private var asksOwner = false
     @ObservedObject private var sharePlay = SharePlayController.shared
 
     /// Owner or not shared yet: People. Read once, so the sheet doesn't switch under the
@@ -113,7 +115,8 @@ struct ShareTimerSheet: View {
     @ViewBuilder
     private var participantSection: some View {
         if let preparedURL {
-            Label(isLive ? (TimerStore.isReadOnly(id: payload.id) ? "Live link · view only" : "Live link · changes sync for everyone")
+            Label(isLive ? (asksOwner ? "Live link · new people ask the owner to join"
+                            : TimerStore.isReadOnly(id: payload.id) ? "Live link · view only" : "Live link · changes sync for everyone")
                          : "Snapshot · won't update after sending",
                   systemImage: isLive ? "icloud" : "camera.viewfinder")
                 .font(.footnote)
@@ -183,6 +186,12 @@ struct ShareTimerSheet: View {
             CloudSyncController.createShare(for: current) { continuation.resume(returning: $0) }
         } : nil
         isLive = shareURL != nil
+        if isLive {
+            let share: CKShare? = await withCheckedContinuation { continuation in
+                CloudSyncController.fetchShare(for: current) { continuation.resume(returning: $0?.0) }
+            }
+            asksOwner = share?.publicPermission == CKShare.ParticipantPermission.none
+        }
         prepared = current
         snapshotURL = current.url()
         // `url(liveShare:)` keeps `url()`'s encoding (re-setting `queryItems` turned a

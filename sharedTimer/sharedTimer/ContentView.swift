@@ -28,6 +28,9 @@ struct ContentView: View {
     /// for something specific, so the What's New tour stays out of the way.
     @State private var deepLinkArrived = false
     @State private var incomingPayload: TimerPayload?
+    /// A link to a per-person share this account isn't on: Ask to Join instead of Add.
+    @State private var accessRequest: CloudSyncController.AccessRequestNeeded?
+    @State private var accessRequestPreview: TimerPayload?
     /// Live shares the person dismissed without adding. `acceptShare` runs before they
     /// decide (so the sheet shows the authoritative state), which joins the share zone —
     /// without leaving again, the declined timer appeared on the next pull anyway.
@@ -482,6 +485,9 @@ struct ContentView: View {
                     onDismiss: { incomingPayload = nil }
                 )
             }
+            .sheet(item: $accessRequest) { request in
+                AskToJoinSheet(request: request, preview: accessRequestPreview)
+            }
     }
 
     var body: some View {
@@ -546,6 +552,7 @@ struct ContentView: View {
             TimerSpotlightIndex.shared.requestRefresh()
         }
         .onAppear {
+            checkPendingAccessRequests()
             TimerShortcuts.updateAppShortcutParameters()
             TimerSpotlightIndex.shared.requestRefresh()
             timers = TimerStore.loadAll()
@@ -623,6 +630,7 @@ struct ContentView: View {
             // no CloudLink, so pullCloudChanges alone would never surface it here.
             let beforeBackground = Dictionary(timers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             timers = TimerStore.loadAll()
+            checkPendingAccessRequests()
             // Same sequence re-derivation as onAppear, and for the same reason: must
             // run before reconcileRepeat, since a mid-sequence payload sitting
             // un-advanced also reads as `isFinished`.
@@ -1432,6 +1440,41 @@ struct ContentView: View {
     /// change made since (and tell every participant "updated") — save the newest copy
     /// here instead. A plain link's snapshot goes through `apply` as before (with Sync
     /// with iCloud on, that uploads it as this person's own timer).
+    /// Replaces the Add sheet with Ask to Join: adding would only make a copy that never
+    /// follows the owner's timer.
+    private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, preview: TimerPayload) {
+        let request = request.timerID.isEmpty
+            ? CloudSyncController.AccessRequestNeeded(shareURL: request.shareURL, timerID: preview.id, label: request.label, ownerName: request.ownerName)
+            : request
+        accessRequestPreview = preview
+        if incomingPayload?.id == preview.id {
+            freshOfferIDs.remove(preview.id)
+            incomingPayload = nil
+            // A sheet presented while another is dismissing is dropped.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { accessRequest = request }
+        } else {
+            accessRequest = request
+        }
+    }
+
+    /// Requests to join sent from this phone: once the owner lets them in, joining works,
+    /// so the timer is added (the request is forgotten after two weeks).
+    private func checkPendingAccessRequests() {
+        for (id, entry) in ShareInvites.PendingRequests.all() {
+            if CloudLinkStore.get(timerID: id) != nil, TimerStore.loadAll().contains(where: { $0.id == id }) {
+                ShareInvites.PendingRequests.set(nil, timerID: id)
+                continue
+            }
+            CloudSyncController.acceptShare(from: entry.shareURL) { payload in
+                guard let payload else { return }
+                DispatchQueue.main.async {
+                    ShareInvites.PendingRequests.set(nil, timerID: id)
+                    addOffered(payload)
+                }
+            }
+        }
+    }
+
     private func addOffered(_ accepted: TimerPayload) {
         addedOfferID = accepted.id
         guard CloudLinkStore.get(timerID: accepted.id) != nil else {
@@ -1483,7 +1526,9 @@ struct ContentView: View {
 
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: parsed.id, true)
-        CloudSyncController.acceptShare(from: shareURL) { authoritative in
+        CloudSyncController.acceptShare(from: shareURL, needsRequest: { request in
+            DispatchQueue.main.async { offerAccessRequest(request, preview: parsed) }
+        }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
             guard let authoritative else {
                 // Failed: a timer added meanwhile skipped its upload — push it now
