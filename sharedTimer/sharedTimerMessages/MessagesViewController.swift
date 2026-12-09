@@ -175,7 +175,7 @@ class MessagesViewController: MSMessagesAppViewController {
                 else { LiveActivityController.start(for: stored) }
             }
             presentRunningView(payload: stored)
-            acceptShareIfNeeded(from: conversation.selectedMessage?.url, localPayloadID: stored.id)
+            acceptShareIfNeeded(from: conversation.selectedMessage?.url, localPayloadID: stored.id, wasNew: existing == nil)
             if CloudLinkStore.get(timerID: stored.id) != nil {
                 // Peek: Messages can't move AlarmKit, so it must not consume these changes
                 // (tokens, link drops) — the main app's own pull has to see them too, or a
@@ -213,7 +213,7 @@ class MessagesViewController: MSMessagesAppViewController {
     /// write, so it goes through TimerStore/NotificationScheduler/LiveActivityController
     /// directly rather than persist(_:action:) — never pushUp here, which would echo the
     /// remote state straight back to the server (see CloudSyncController's own invariant).
-    private func acceptShareIfNeeded(from url: URL?, localPayloadID: String) {
+    private func acceptShareIfNeeded(from url: URL?, localPayloadID: String, wasNew: Bool = false) {
         guard CloudLinkStore.get(timerID: localPayloadID) == nil,
               let url,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
@@ -222,7 +222,9 @@ class MessagesViewController: MSMessagesAppViewController {
 
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, true)
-        CloudSyncController.acceptShare(from: shareURL) { [weak self] authoritative in
+        CloudSyncController.acceptShare(from: shareURL, needsRequest: { [weak self] request in
+            DispatchQueue.main.async { self?.offerAccessRequest(request, timerID: localPayloadID, removeCopy: wasNew) }
+        }) { [weak self] authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, false)
             guard let authoritative else {
                 // Failed: a change made meanwhile skipped its upload — push it now
@@ -268,7 +270,7 @@ class MessagesViewController: MSMessagesAppViewController {
         showingCompose = true
         let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, onUndo: { [weak self] in
             self?.undoRemoval()
-        }) { [weak self] payload, mode, isExisting, access in
+        }, otherPeople: max(1, activeConversation?.remoteParticipantIdentifiers.count ?? 1)) { [weak self] payload, mode, isExisting, access in
             self?.send(payload: payload, mode: mode, isExisting: isExisting, access: access)
         }.id(composeGeneration))
         presentRoot(root)
@@ -502,8 +504,9 @@ class MessagesViewController: MSMessagesAppViewController {
         }
 
         promptForDisplayNameIfNeeded { [weak self] in
-            if access == .viewOnly {
-                self?.sendViewOnly(payload: payload, mode: mode, conversation: conversation)
+            // A new timer: one invite for this message, with its rights (ShareInvites).
+            if let access {
+                self?.sendInvite(payload: payload, mode: mode, access: access, conversation: conversation)
                 return
             }
             CloudSyncController.createShare(for: payload) { [weak self] shareURL in
@@ -516,26 +519,40 @@ class MessagesViewController: MSMessagesAppViewController {
         }
     }
 
-    /// View only: send only once iCloud confirms a read-only share. A copy would let the
+    /// Sends only once iCloud made the invite (with its rights). A copy would let the
     /// person who gets it change their own version, so it is sent only if they say so.
     /// The timer is already running here either way (no rollback, as in `deliver`).
-    private func sendViewOnly(payload: TimerPayload, mode: TimerShareMode, conversation: MSConversation) {
-        CloudSyncController.prepareShare(for: payload, access: .viewOnly, timeout: 6) { [weak self] share in
+    /// `pendingID`: an invite that timed out, looked up before another is made.
+    private func sendInvite(payload: TimerPayload, mode: TimerShareMode, access: CloudSyncController.ShareAccess,
+                            conversation: MSConversation, pendingID: String? = nil) {
+        Task { @MainActor [weak self] in
+            var url: URL?
+            var timedOut: String?
+            if let pendingID {
+                url = await ShareInvites.withTimeout(6) { await ShareInvites.inviteURL(for: payload, participantID: pendingID) } ?? nil
+            }
+            if url == nil {
+                switch await ShareInvites.createInvite(for: payload, access: access, label: nil, timeout: 6) {
+                case .link(let made, _): url = made
+                case .timedOut(let id): timedOut = id
+                default: break
+                }
+            }
             guard let self else { return }
-            if let share, share.access == .viewOnly {
-                self.deliver(payload: payload, mode: mode, shareURL: share.url, conversation: conversation)
+            if let url {
+                self.deliver(payload: payload, mode: mode, shareURL: url, conversation: conversation)
                 return
             }
             guard self.presentedViewController == nil, self.view.window != nil else {
                 return self.endSendWithoutSending()
             }
             let alert = UIAlertController(
-                title: String(localized: "Couldn't make a view-only link"),
+                title: String(localized: "Couldn't make the invite"),
                 message: String(localized: "iCloud didn't answer. Without it, Timer can only send a copy, and whoever gets a copy can change their own version."),
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: String(localized: "Try Again"), style: .default) { [weak self] _ in
-                self?.sendViewOnly(payload: payload, mode: mode, conversation: conversation)
+                self?.sendInvite(payload: payload, mode: mode, access: access, conversation: conversation, pendingID: timedOut)
             })
             alert.addAction(UIAlertAction(title: String(localized: "Send a Copy Anyway"), style: .default) { [weak self] _ in
                 self?.deliver(payload: payload, mode: mode, shareURL: nil, conversation: conversation)
@@ -554,6 +571,47 @@ class MessagesViewController: MSMessagesAppViewController {
         isSending = false
         composeGeneration = UUID()
         if showingCompose { presentComposeView() }
+    }
+
+    /// A per-person share this person isn't on (a used invite, or a forwarded link): the
+    /// copy this bubble just saved would never follow the owner's timer, so it goes, and
+    /// they can ask the owner to let them in (the app adds the timer once they do).
+    private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, timerID: String, removeCopy: Bool) {
+        if removeCopy, CloudLinkStore.get(timerID: timerID) == nil {
+            TimerStore.delete(id: timerID)
+            NotificationScheduler.cancel(id: timerID)
+            TimerReminders.cancel(id: timerID)
+            LiveActivityController.end(id: timerID)
+            NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil)
+            presentComposeView()
+        }
+        guard presentedViewController == nil, view.window != nil else { return }
+        let owner = request.ownerName ?? String(localized: "the owner")
+        let alert = UIAlertController(
+            title: String(localized: "Someone else joined with this link"),
+            message: String(localized: "Each invite is for one person. Ask \(owner) to let you in; they choose what you can do."),
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: String(localized: "Not Now"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Ask to Join"), style: .default) { [weak self] _ in
+            Task { @MainActor in
+                let sent = await ShareInvites.withTimeout(10) { await ShareInvites.requestAccess(request.shareURL) } ?? false
+                if sent {
+                    ShareInvites.PendingRequests.set(.init(shareURL: request.shareURL, label: request.label, ownerName: request.ownerName, askedAt: Date()),
+                                                     timerID: timerID)
+                }
+                guard let self, self.presentedViewController == nil else { return }
+                let done = UIAlertController(
+                    title: sent ? String(localized: "Asked to join") : String(localized: "Couldn't send the request"),
+                    message: sent ? String(localized: "Waiting for \(owner). It shows up in Timer when they let you in.")
+                                  : String(localized: "iCloud didn't answer. Open the link again to try once more."),
+                    preferredStyle: .alert)
+                done.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+                self.present(done, animated: true)
+            }
+        })
+        alert.preferredAction = alert.actions.last
+        present(alert, animated: true)
     }
 
     private var isSending = false

@@ -17,8 +17,9 @@ struct TimerComposeView: View {
     /// Heads-up reminders for this phone (owner's pick 5A), as in the app.
     @State private var reminders: Set<TimerReminder> = []
     @State private var shareMode: TimerShareMode = .link
-    /// "View only" for a newly composed timer (parent → child, owner's pick A): its iCloud
-    /// share is created read-only. Not offered when re-sharing an existing timer.
+    /// "They can": what the person who opens the invite can do (per-person invites, owner's
+    /// picks 2026-12-09; mockup "Messages compose: invite rights"). Each send is one invite.
+    /// Not offered when re-sharing an existing timer.
     @State private var viewOnly = false
     @State private var activeTimers: [TimerPayload] = TimerStore.loadAll().map { $0.advancedSequence() }.filter { !$0.isExpired }
     @State private var pickedExisting: TimerPayload?
@@ -32,9 +33,11 @@ struct TimerComposeView: View {
     var removed: TimerPayload? = nil
     var onUndo: () -> Void = {}
     @State private var undoVisible = true
+    /// People in the conversation besides this person (a group chat when more than one).
+    var otherPeople: Int = 1
 
     /// (payload, mode, isExisting, access) — `isExisting` when re-sharing a picked timer;
-    /// `access` is `.viewOnly` only for a new timer with View only on, else nil.
+    /// `access` is what the invite allows for a new timer (or saved sequence), nil when re-sharing.
     let onStart: (TimerPayload, TimerShareMode, Bool, CloudSyncController.ShareAccess?) -> Void
 
     private func canStart(at date: Date) -> Bool {
@@ -131,13 +134,27 @@ struct TimerComposeView: View {
 
             if pickedExisting == nil {
                 Section {
-                    Toggle(isOn: $viewOnly) {
-                        Label("View only", systemImage: "eye")
+                    Picker("They can", selection: $viewOnly) {
+                        Text("View only").tag(true)
+                        Text("Make changes").tag(false)
                     }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("TheyCan")
+                } header: {
+                    Text("They can")
                 } footer: {
-                    Text(viewOnly
-                         ? "They can't pause, add time or edit. It rings for them only if they have Timer and allow alerts."
-                         : "Anyone who opens it can pause, add time or edit.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(viewOnly
+                             ? "They can't pause, add time or edit. You'll see when they open it. It rings for them only if they have Timer and allow alerts."
+                             : "They can pause, add time and edit, and everyone sees the change.")
+                        if otherPeople > 1 {
+                            Label(String(localized: "Group chat · \(otherPeople + 1) people"), systemImage: "person.3")
+                                .font(.footnote.weight(.semibold))
+                            Text(viewOnly
+                                 ? "The first person to open it joins, view only. Everyone else can tap it to ask to join, and you choose what each person can do."
+                                 : "The first person to open it joins, able to make changes. Everyone else can tap it to ask to join, and you choose what each person can do.")
+                        }
+                    }
                 }
             }
         }
@@ -179,7 +196,7 @@ struct TimerComposeView: View {
                         // Set before onStart: its arm plans them. Never for a re-shared timer.
                         TimerReminders.set(reminders.filter { $0.fits(span: toShare.span) && TimerReminder.choices(for: toShare.kind).contains($0) }, for: toShare.id)
                     }
-                    onStart(toShare, shareMode, pickedExisting != nil, pickedExisting == nil && viewOnly ? .viewOnly : nil)
+                    onStart(toShare, shareMode, pickedExisting != nil, pickedExisting == nil ? (viewOnly ? .viewOnly : .canChange) : nil)
                 } label: {
                     Label(pickedExisting == nil ? "Start & Share" : "Share", systemImage: "paperplane.fill")
                         .frame(maxWidth: .infinity)
@@ -226,7 +243,7 @@ struct TimerComposeView: View {
         return Button {
             guard let fresh = saved.shareablePayload() else { return }
             labelFocused = false
-            onStart(fresh, shareMode, false, viewOnly ? .viewOnly : nil)
+            onStart(fresh, shareMode, false, viewOnly ? .viewOnly : .canChange)
         } label: {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
