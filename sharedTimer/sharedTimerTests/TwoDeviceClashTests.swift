@@ -86,6 +86,7 @@ struct TwoDeviceClashTests {
         case "layer-decide": await layerDecide()
         case "layer-pull": await layerPull()
         case "layer-delivered": await layerDelivered()
+        case "layer-fresh": try await layerFresh()
         case "layer-accept": await layerAccept()
         case "invite-changes": await inviteChanges(mark: false)
         default: Issue.record("unknown CLASH_ROLE")
@@ -674,8 +675,21 @@ struct TwoDeviceClashTests {
         print("CLASH_LAYER delivered all=\(delivered.count) requests=\(requests.count)")
         for item in requests {
             let by = item.request.identifier.hasPrefix("access-request-") ? "app" : "service"
-            print("CLASH_LAYER   by=\(by) at=\(Int(Date().timeIntervalSince(item.date)))s-ago hasRequester=\((item.request.content.userInfo["requesterID"] as? String)?.isEmpty == false)")
+            print("CLASH_LAYER   by=\(by) at=\(Int(Date().timeIntervalSince(item.date)))s-ago timer=\(((item.request.content.userInfo["timerID"] as? String) ?? "-").prefix(8)) hasRequester=\((item.request.content.userInfo["requesterID"] as? String)?.isEmpty == false)")
         }
+    }
+
+    /// A new per-person timer with two invites ("Used", "Unused"), for the missed-leave
+    /// and closed-app checks: prints its id, plain share URL and the "Used" invite link.
+    private func layerFresh() async throws {
+        await diagnose()
+        let payload = clashPayload()
+        let used = await ShareInvites.createInvite(for: payload, access: .canChange, label: "Used", timeout: 30)
+        let unused = await ShareInvites.createInvite(for: payload, access: .viewOnly, label: "Unused", timeout: 30)
+        let share = try await ownerShare(payload.id)
+        print("CLASH_FRESH id=\(payload.id) plain=\(share.url?.absoluteString ?? "nil")")
+        if case .link(let url, _) = used { print("CLASH_FRESH used=\(payload.url(liveShare: url).absoluteString)") }
+        print("CLASH_FRESH unused=\(outcome(unused).prefix(20))")
     }
 
     /// acceptShare as the app calls it: joins, or says the owner must be asked.
