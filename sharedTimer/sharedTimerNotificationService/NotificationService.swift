@@ -43,10 +43,12 @@ final class NotificationService: UNNotificationServiceExtension {
             // Only what actually changed here. CloudKit keeps dates to the millisecond,
             // so compare with a tolerance — an echo of this phone's own change, or a
             // record already stored as is, is not news.
+            // Every field the pulled record carries: the pull also wrote each copy's sync
+            // base, so a change left unstored here (a toggle flipped within a second of
+            // the last stamp) made the app's next tap push the old value back as an edit.
             let changed = updated.filter { payload in
                 guard let old = prior[payload.id] else { return true }
-                return Self.differs(old.endDate, payload.endDate) || Self.differs(old.updatedAt, payload.updatedAt)
-                    || old.isPaused != payload.isPaused || old.label != payload.label
+                return CloudSyncController.pulledCopyDiffers(stored: old, pulled: payload)
             }
             // Delivering lets the system end this extension, so the moved notifications
             // must be handed over first (`scheduleAlert` cancels synchronously and adds
@@ -67,17 +69,10 @@ final class NotificationService: UNNotificationServiceExtension {
                     NotificationScheduler.scheduleAlert(for: payload) { scheduled.leave() }
                 }
             }
+            if !changed.isEmpty { CloudSyncController.postStoreChangedAcrossProcesses() }
             scheduled.notify(queue: .global(qos: .userInitiated)) {
                 self.describe(changed.first, more: changed.count - 1)
             }
-        }
-    }
-
-    private static func differs(_ a: Date?, _ b: Date?) -> Bool {
-        switch (a, b) {
-        case let (a?, b?): return abs(a.timeIntervalSince(b)) >= 1
-        case (nil, nil): return false
-        default: return true
         }
     }
 

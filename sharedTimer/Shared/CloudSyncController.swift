@@ -457,12 +457,52 @@ enum CloudSyncController {
     /// Per-timer FIFO for `pushUp`: the next push for an id starts when the previous
     /// one called back. Process-local; pushes from another process (Messages) still
     /// interleave, and the sync base covers those.
-    private static let pushQueue = PushQueue()
+    /// Posted (Darwin, crosses processes) by the notification service after it stores
+    /// pulled copies. The app turns it into `.externalTimerStoreChange`: while it sat in
+    /// front, its list kept the old copy, and a tap pushed those values back as edits
+    /// (the base the notification service wrote already described the new copy).
+    static let storeChangedDarwinName = "com.lokesh.sharedTimer.storeChanged"
+
+    /// Whether a pulled copy says something the stored one doesn't (the notification
+    /// service's "is this news" test): every field the record carries, because the pull
+    /// also wrote the copy's sync base. Both sides projected to the same moment by the
+    /// caller. CloudKit keeps dates to the millisecond, hence the 1 s tolerances. Pure;
+    /// tested through a record round trip so an echo never reads as a change.
+    static func pulledCopyDiffers(stored old: TimerPayload, pulled new: TimerPayload) -> Bool {
+        func differs(_ a: Date?, _ b: Date?) -> Bool {
+            switch (a, b) {
+            case let (a?, b?): return abs(a.timeIntervalSince(b)) >= 1
+            case (nil, nil): return false
+            default: return true
+            }
+        }
+        return differs(old.endDate, new.endDate) || differs(old.updatedAt, new.updatedAt)
+            || old.isPaused != new.isPaused || old.label != new.label
+            || old.alarmEnabled != new.alarmEnabled || old.vibrationEnabled != new.vibrationEnabled
+            || old.kind != new.kind || abs(old.duration - new.duration) >= 1
+            || abs((old.pausedRemaining ?? 0) - (new.pausedRemaining ?? 0)) >= 1
+            || old.sequence?.phaseIndex != new.sequence?.phaseIndex || old.sequence?.loopIndex != new.sequence?.loopIndex
+            || old.recurrence != new.recurrence || differs(old.scheduledStartDate, new.scheduledStartDate)
+    }
+
+    static func postStoreChangedAcrossProcesses() {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                             CFNotificationName(storeChangedDarwinName as CFString), nil, nil, true)
+    }
+
+    private static let pushQueue = PushQueue(onBusyChange: { CloudLinkStore.setPushInFlight(timerID: $0, $1) })
 
 
     final class PushQueue: @unchecked Sendable {
         private let lock = NSLock()
         private var waiting: [String: [(@escaping () -> Void) -> Void]] = [:]
+        /// Told when a timer's queue starts (true) and empties (false) — the shared queue
+        /// mirrors it into the App Group for other processes.
+        private let onBusyChange: ((String, Bool) -> Void)?
+
+        init(onBusyChange: ((String, Bool) -> Void)? = nil) {
+            self.onBusyChange = onBusyChange
+        }
 
         /// A push for this id is running or waiting (this process only).
         func isBusy(_ id: String) -> Bool {
@@ -478,6 +518,9 @@ enum CloudSyncController {
                 return
             }
             waiting[id] = []
+            // Under the lock, so a queue emptying on another thread can't write its
+            // "false" after this "true".
+            onBusyChange?(id, true)
             lock.unlock()
             start(id, work)
         }
@@ -491,6 +534,7 @@ enum CloudSyncController {
                 finished = true
                 guard var queue = waiting[id], !queue.isEmpty else {
                     waiting[id] = nil
+                    onBusyChange?(id, false)
                     lock.unlock()
                     return
                 }
@@ -525,6 +569,7 @@ enum CloudSyncController {
         // owner's other devices.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil, syncOwnTimers, CloudLinkStore.get(timerID: payload.id) == nil,
               !CloudLinkStore.hasLeft(timerID: payload.id),
+              !CloudLinkStore.isAcceptInFlight(timerID: payload.id),
               // A push queued before a delete (here, or a remote one a pull applied) found
               // the link gone and re-created the deleted record for every device.
               !CloudLinkStore.pendingDeletes().contains(where: { $0.timerID == payload.id }),
@@ -1199,7 +1244,7 @@ enum CloudSyncController {
             // delete between that and now stored it again, unlinked — and with Sync with
             // iCloud on, its next push uploaded it again.
             let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !batch.lostLink($0.id) }
-            let kept = notLeft.filter { !pushQueue.isBusy($0.id) }
+            let kept = notLeft.filter { !pushQueue.isBusy($0.id) && !CloudLinkStore.isPushInFlight(timerID: $0.id) }
             // Bases and change tokens are written here, together with the stored copies
             // the caller saves synchronously in `completion` — not as records arrived.
             // A base written early, before the stored copy, made a tap in that gap push

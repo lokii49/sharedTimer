@@ -108,6 +108,22 @@ enum AlarmController {
         ownsAlert(for: payload) && AlarmManager.shared.authorizationState == .authorized
     }
 
+    /// Whether this phone runs the custom Live Activity for `payload`: both toggles off,
+    /// or a toggle on with AlarmKit *denied* (the alert falls back to a notification,
+    /// and there was no card at all). Every place that starts, updates or ends the custom
+    /// card decides by this, so the two cards never show together. Not when AlarmKit is
+    /// `.notDetermined`: the permission prompt runs inside the queued reschedule, so a
+    /// card started now would sit beside AlarmKit's once the person taps Allow. Not
+    /// covered: a denial at that prompt (card from the next arm) and AlarmKit authorized
+    /// but at capacity (only known after scheduling).
+    static func usesCustomCard(for payload: TimerPayload) -> Bool {
+        usesCustomCard(ownsAlert: ownsAlert(for: payload), authorization: AlarmManager.shared.authorizationState)
+    }
+
+    static func usesCustomCard(ownsAlert: Bool, authorization: AlarmManager.AuthorizationState) -> Bool {
+        !ownsAlert || authorization == .denied
+    }
+
     /// For the foreground ticks that advance a sequence without re-arming while AlarmKit
     /// owns its alert: true when any occurrence a fresh reschedule would arm (the next
     /// `sequenceWindow` that should ring) has no alarm. Without this a longer sequence

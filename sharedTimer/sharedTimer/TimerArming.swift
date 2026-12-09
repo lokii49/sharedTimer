@@ -34,7 +34,7 @@ enum TimerArming {
         await TimerReminders.syncAwaiting(payload)
         // Awaited too: a Live Activity button's intent returned before the card was
         // updated or ended, and could be torn down first.
-        if AlarmController.ownsAlert(for: payload) {
+        if !AlarmController.usesCustomCard(for: payload) {
             await LiveActivityController.endAwaiting(id: payload.id)
         } else if payload.isPaused {
             await LiveActivityController.updateAwaiting(for: payload)
@@ -44,7 +44,7 @@ enum TimerArming {
     }
 
     private static func armLiveActivity(for payload: TimerPayload) {
-        guard !AlarmController.ownsAlert(for: payload) else {
+        guard AlarmController.usesCustomCard(for: payload) else {
             // Not ours to run here — but the Messages extension may have started one for
             // this same id before the main app armed AlarmKit; end it so the two don't
             // double up. A no-op when there's none.
