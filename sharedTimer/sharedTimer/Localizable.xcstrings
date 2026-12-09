@@ -13018,6 +13018,64 @@
         }
       }
     },
+    "Live link · couldn't check who can change it" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رابط مباشر · تعذّر التحقق ممن يمكنه تغييره"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লাইভ লিঙ্ক · কে বদলাতে পারেন তা যাচাই করা যায়নি"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace en directo · no se pudo comprobar quién puede cambiarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien en direct · impossible de vérifier qui peut le modifier"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइव लिंक · यह नहीं जाँच सके कि कौन बदल सकता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tautan langsung · tidak bisa memeriksa siapa yang bisa mengubah"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link ao vivo · não foi possível verificar quem pode alterar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Живая ссылка · не удалось проверить, кто может менять"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时链接 · 无法确认谁可以更改"
+          }
+        }
+      }
+    },
     "Live link · only you can change it" : {
       "localizations" : {
         "ar" : {

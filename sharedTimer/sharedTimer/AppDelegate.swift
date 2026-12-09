@@ -27,6 +27,16 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedPhoto"), i + 1 < ProcessInfo.processInfo.arguments.count {
             TimerPhotos.seedForScreenshots(timerID: ProcessInfo.processInfo.arguments[i + 1])
         }
+        // View-only share sheet UI test: an owner share iCloud can't reach (the simulator
+        // has no account). `-SeedShare <timer id> viewonly` marks it confirmed view only;
+        // `-SeedShare <timer id> unknown` leaves only a cached live URL.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedShare"), i + 2 < ProcessInfo.processInfo.arguments.count {
+            let id = ProcessInfo.processInfo.arguments[i + 1]
+            CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: CKCurrentUserDefaultName,
+                                         isOwner: true, shareRecordName: "seeded-share-\(id)"))
+            CloudLinkStore.setShareURL(URL(string: "https://www.icloud.com/share/seeded"), timerID: id)
+            CloudLinkStore.setShareViewOnly(ProcessInfo.processInfo.arguments[i + 2] == "viewonly", timerID: id)
+        }
         #endif
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in
         // the store — arm to it before that push (and any intent awaiting it) returns.

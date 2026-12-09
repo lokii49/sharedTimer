@@ -328,6 +328,74 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Done"].tap()
     }
 
+    /// View only, with iCloud out of reach (the simulator has no account): a share last
+    /// confirmed view only shows "Couldn't make a view-only link" instead of an editable
+    /// copy; a share with only a cached URL is offered live, saying it couldn't check who
+    /// can change it. Neither offers a QR code (always an editable copy).
+    @MainActor
+    func testViewOnlyShareSheetWhenICloudIsUnreachable() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "label", value: "View Only Test"),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(900).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "900"),
+            URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"),
+            URLQueryItem(name: "vib", value: "0")
+        ]
+        let link = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+
+        func openShareSheet(_ mode: String) {
+            app.terminate()
+            app.launchArguments = ["-SeedShare", id, mode]
+            app.launch()
+            app.open(link)
+            let shareButton = app.buttons["Share"]
+            XCTAssertTrue(shareButton.waitForExistence(timeout: 10))
+            shareButton.tap()
+            let skipName = app.alerts.buttons["Skip"]
+            if skipName.waitForExistence(timeout: 3) { skipName.tap() }
+        }
+
+        openShareSheet("viewonly")
+        let failure = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Couldn't make a view-only link")).firstMatch
+        XCTAssertTrue(failure.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Try Again"].exists)
+        XCTAssertTrue(app.buttons["Send a Copy Anyway"].exists)
+        XCTAssertFalse(app.buttons["Share Link"].exists)
+        XCTAssertFalse(app.buttons["QR Code"].exists)
+        let failed = XCTAttachment(screenshot: app.screenshot()); failed.name = "View only, iCloud unreachable"; failed.lifetime = .keepAlways; add(failed)
+        app.buttons["Done"].tap()
+
+        openShareSheet("unknown")
+        XCTAssertTrue(app.buttons["Share Link"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Live link · couldn't check who can change it"].exists)
+        XCTAssertFalse(app.buttons["QR Code"].exists)
+        XCTAssertFalse(app.staticTexts["Who can change it"].exists)
+        let unknown = XCTAttachment(screenshot: app.screenshot()); unknown.name = "Cached live link, permission unknown"; unknown.lifetime = .keepAlways; add(unknown)
+        app.buttons["Done"].tap()
+
+        // The seeded link makes this "Delete for Everyone" (a confirmation first).
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        delete.tap()
+        // The detail button carries the same label: tap the dialog's (the last match).
+        let confirms = app.buttons.matching(NSPredicate(format: "label == %@", "Delete for Everyone"))
+        if confirms.element(boundBy: 1).waitForExistence(timeout: 3) { confirms.element(boundBy: confirms.count - 1).tap() }
+        XCTAssertFalse(app.buttons["Share"].waitForExistence(timeout: 3))
+        app.terminate()
+        #endif
+    }
+
     /// A friend's link opened while a detail screen is pushed must still offer the timer:
     /// the Add sheet hung off the list root inside the NavigationStack and never appeared
     /// there (1.0.9 moved it outside the stack, like the share sheet).

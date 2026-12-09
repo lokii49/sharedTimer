@@ -36,6 +36,10 @@ struct ShareTimerSheet: View {
     @State private var accessChangeFailed = false
     /// Only the owner (or a timer not shared yet) decides who can change it.
     @State private var canChooseAccess = false
+    /// A live link from the cache whose permission iCloud couldn't confirm (a share made
+    /// view only elsewhere carries no mark): offered without a picker or QR code, and
+    /// without saying who can change it. iCloud still enforces whatever the share says.
+    @State private var accessUnknown = false
     @ObservedObject private var sharePlay = SharePlayController.shared
 
     var body: some View {
@@ -72,7 +76,8 @@ struct ShareTimerSheet: View {
                         ProgressView()
                             .padding(.vertical, 8)
                     } else if let preparedURL {
-                        Label(isLive ? (access == .viewOnly ? "Live link · only you can change it"
+                        Label(isLive ? (accessUnknown ? "Live link · couldn't check who can change it"
+                                        : access == .viewOnly ? "Live link · only you can change it"
                                         : !canChooseAccess && TimerStore.isReadOnly(id: payload.id) ? "Live link · view only"
                                         : "Live link · changes sync for everyone") : "Snapshot · won't update after sending",
                               systemImage: isLive ? "icloud" : "camera.viewfinder")
@@ -91,7 +96,7 @@ struct ShareTimerSheet: View {
                         .padding(.horizontal, 20)
 
                         HStack(spacing: 12) {
-                            if access != .viewOnly, let snapshotURL, QRCode.fits(snapshotURL) {
+                            if access != .viewOnly, !accessUnknown, let snapshotURL, QRCode.fits(snapshotURL) {
                                 Button {
                                     withAnimation { showingQR.toggle() }
                                 } label: {
@@ -121,7 +126,7 @@ struct ShareTimerSheet: View {
                                 .padding(.horizontal, 28)
                         }
 
-                        if showingQR, access != .viewOnly, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
+                        if showingQR, access != .viewOnly, !accessUnknown, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
                             VStack(spacing: 8) {
                                 Image(uiImage: image)
                                     .interpolation(.none)
@@ -163,6 +168,7 @@ struct ShareTimerSheet: View {
                 CloudSyncController.didStopSharing(timerID: payload.id)
                 isLive = false
                 access = nil
+                accessUnknown = false
                 // Snapshot only: re-preparing a live link here silently created a fresh
                 // read-write share right after the person stopped sharing.
                 Task { await prepare(live: false) }
@@ -215,6 +221,16 @@ struct ShareTimerSheet: View {
             accessChangeFailed = true
             return
         }
+        if live, requested == nil, share == nil, link?.isShared == true, let cached = CloudLinkStore.shareURL(timerID: payload.id) {
+            access = nil
+            accessUnknown = true
+            isLive = true
+            prepared = current
+            snapshotURL = current.url()
+            preparedURL = current.url(liveShare: cached)
+            return
+        }
+        accessUnknown = false
         let shareURL = share?.url
         access = share?.access
         if let confirmed = share?.access { choice = confirmed }

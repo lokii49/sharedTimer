@@ -362,16 +362,19 @@ struct TwoDeviceClashTests {
                 CloudSyncController.prepareShare(for: payload, access: access, timeout: 60) { continuation.resume(returning: $0) }
             }
         }
-        let created = await prepare(.viewOnly)
-        let reread = await prepare(nil)
-        let opened = await prepare(.canChange)
-        let closed = await prepare(.viewOnly)
+        var marks: [Bool] = []
+        let created = await prepare(.viewOnly); marks.append(CloudLinkStore.isShareViewOnly(timerID: payload.id))
+        let reread = await prepare(nil); marks.append(CloudLinkStore.isShareViewOnly(timerID: payload.id))
+        let opened = await prepare(.canChange); marks.append(CloudLinkStore.isShareViewOnly(timerID: payload.id))
+        let closed = await prepare(.viewOnly); marks.append(CloudLinkStore.isShareViewOnly(timerID: payload.id))
         print("CLASH_VIEWONLY created=\(String(describing: created?.access)) reread=\(String(describing: reread?.access)) opened=\(String(describing: opened?.access)) closed=\(String(describing: closed?.access)) sameURL=\(Set([created?.url, reread?.url, opened?.url, closed?.url]).count == 1)")
         #expect(created?.access == .viewOnly)
         #expect(reread?.access == .viewOnly)
         #expect(opened?.access == .canChange)
         #expect(closed?.access == .viewOnly)
         #expect(created?.url != nil && Set([created?.url, reread?.url, opened?.url, closed?.url]).count == 1)
+        // The mark the sheet falls back on when iCloud doesn't answer follows each change.
+        #expect(marks == [true, true, false, true])
         // The server copy, not just what prepareShare reported.
         if let link = CloudLinkStore.get(timerID: payload.id), let record = await record(link), let shareID = record.share?.recordID,
            let share = try? await Self.container.privateCloudDatabase.record(for: shareID) as? CKShare {
