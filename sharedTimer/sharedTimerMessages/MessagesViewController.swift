@@ -585,16 +585,23 @@ class MessagesViewController: MSMessagesAppViewController {
     /// copy this bubble just saved would never follow the owner's timer, so it goes, and
     /// they can ask the owner to let them in (the app adds the timer once they do).
     private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, timerID: String, removeCopy: Bool) {
+        // CloudKit can answer seconds later: only take over the screen while this
+        // timer's bubble is still the one open, nothing is presented and no send runs.
+        let stillOpen = TimerPayload.from(url: activeConversation?.selectedMessage?.url)?.id == timerID
         if removeCopy, CloudLinkStore.get(timerID: timerID) == nil {
             TimerStore.delete(id: timerID)
             NotificationScheduler.cancel(id: timerID)
             TimerReminders.cancel(id: timerID)
             LiveActivityController.end(id: timerID)
             NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil)
+            if stillOpen, !showingCompose { presentComposeView() }
         }
+        guard stillOpen, presentedViewController == nil, view.window != nil, !isSending else { return }
         // Full-height screen in place of the compose view (owner's pick, 2026-12-09).
+        // Reopened after asking: it says so rather than offering to ask again.
+        let asked = ShareInvites.PendingRequests.all()[timerID] != nil
         showingCompose = false
-        presentRoot(AnyView(AskToJoinView(label: request.label, ownerName: request.ownerName, onAsk: {
+        presentRoot(AnyView(AskToJoinView(label: request.label, ownerName: request.ownerName, step: asked ? .waiting : .ask, onAsk: {
             let sent = await ShareInvites.withTimeout(10) { await ShareInvites.requestAccess(request.shareURL) } ?? false
             if sent {
                 ShareInvites.PendingRequests.set(.init(shareURL: request.shareURL, label: request.label, ownerName: request.ownerName, askedAt: Date()),
@@ -602,7 +609,12 @@ class MessagesViewController: MSMessagesAppViewController {
             }
             return sent
         }, onClose: { [weak self] in
-            self?.presentComposeView()
+            // A copy that stayed (it was already here) goes back to its running view.
+            if let kept = TimerStore.loadAll().first(where: { $0.id == timerID }) {
+                self?.presentRunningView(payload: kept.advancedSequence())
+            } else {
+                self?.presentComposeView()
+            }
         }).id(timerID)))
         if presentationStyle == .compact { requestPresentationStyle(.expanded) }
     }
