@@ -142,7 +142,7 @@ enum ShareInvites {
         /// Not shared yet (or shared and then stopped): the first invite creates the share.
         case notShared
         /// A share from before invites: one permission for everyone on the link.
-        case everyone(access: CloudSyncController.ShareAccess?, joined: Int)
+        case everyone(access: CloudSyncController.ShareAccess?, joined: Int, url: URL?)
         case invites([Person])
     }
 
@@ -235,9 +235,17 @@ enum ShareInvites {
         DispatchQueue.main.async { NotificationCenter.default.post(name: CloudSyncController.sharingChanged, object: timerID) }
     }
 
+    #if DEBUG
+    /// UI tests (`-SeedPeople`, simulator): a fixed answer for `load`.
+    nonisolated(unsafe) static var seeded: [String: Mode] = [:]
+    #endif
+
     /// The owner's view of a timer's sharing. nil: iCloud didn't answer.
     /// Cancels the invites of people who left (see `reconcile`), so their links stop working.
     static func load(for payload: TimerPayload) async -> Mode? {
+        #if DEBUG
+        if let seeded = seeded[payload.id] { return seeded }
+        #endif
         guard let link = CloudLinkStore.get(timerID: payload.id) else { return .notShared }
         guard link.isOwner else { return nil }
         do {
@@ -255,7 +263,8 @@ enum ShareInvites {
     private static func mode(of share: CKShare, timerID: String) async -> Mode {
         if share.publicPermission != .none {
             let joined = share.participants.filter { $0.role != .owner && $0.acceptanceStatus == .accepted }.count
-            return .everyone(access: CloudSyncController.ShareAccess(share.publicPermission), joined: joined)
+            if let url = share.url { CloudLinkStore.setShareURL(url, timerID: timerID) }
+            return .everyone(access: CloudSyncController.ShareAccess(share.publicPermission), joined: joined, url: share.url)
         }
         let result = reconcile(members: members(of: share), requesters: requesters(of: share), memory: MemoryStore.get(timerID))
         MemoryStore.update(timerID) { $0 = result.memory }
@@ -479,6 +488,23 @@ enum ShareInvites {
             _ = await mode(of: share, timerID: link.timerID)
             notifyChanged(link.timerID)
         }
+    }
+
+    /// Stops sharing: deletes the share (the record stays, synced only), so everyone on
+    /// it loses the timer and every link stops working.
+    static func stopSharing(_ payload: TimerPayload) async -> Bool {
+        guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner,
+              let (_, found) = try? await ownerRecordAndShare(link) else { return false }
+        if let share = found {
+            do {
+                _ = try await database.modifyRecords(saving: [], deleting: [share.recordID])
+            } catch {
+                CloudSyncController.log("ShareInvites.stopSharing(\(payload.id)) failed: \(error)")
+                return false
+            }
+        }
+        await MainActor.run { CloudSyncController.didStopSharing(timerID: payload.id) }
+        return true
     }
 
     // MARK: - Someone opening a link

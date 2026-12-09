@@ -1022,7 +1022,9 @@ struct ContentView: View {
             }
             if CloudLinkStore.get(timerID: payload.id)?.isShared == true {
                 Button {
-                    manageSharing(payload)
+                    // The owner manages people in the share sheet (each with their own
+                    // rights); Apple's screen would offer "anyone with the link".
+                    if CloudLinkStore.get(timerID: payload.id)?.isOwner == true { sharingPayload = payload } else { manageSharing(payload) }
                 } label: {
                     Label("Manage Sharing", systemImage: "person.2")
                 }

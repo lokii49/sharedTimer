@@ -1,0 +1,600 @@
+//
+//  PeopleSheets.swift
+//  sharedTimer
+//
+//  The owner's side of per-person sharing (ShareInvites): the People list in the share
+//  sheet, the Invite sheet, and an older "everyone on the link" share with its switch.
+//  Mockups: canvas AToqhPSKMx8otVCHVW3sLP, row "Per person" (owner's picks 2026-12-09).
+//  Opening any of these never creates an invite: only Send Invite does.
+//
+
+import SwiftUI
+import UIKit
+
+/// The owner's share sheet content (or a timer not shared yet), below the sky card.
+struct PeopleShareSection: View {
+    let payload: TimerPayload
+    /// The copy to build links from (newest stored).
+    let current: () -> TimerPayload
+    let previewImage: Image?
+
+    private enum LoadState: Equatable {
+        case loading
+        case failed
+        case loaded(ShareInvites.Mode)
+    }
+
+    @State private var state: LoadState = .loading
+    @State private var inviting: InviteDraft?
+    @State private var showingCopy = false
+    @State private var confirmingSwitch = false
+    @State private var switching = false
+    @State private var busy: Set<String> = []
+    @State private var removing: ShareInvites.Person?
+    @State private var problem: String?
+    @State private var activity: ActivityItems?
+    @State private var confirmingStop = false
+
+    var body: some View {
+        VStack(spacing: 16) {
+            switch state {
+            case .loading:
+                ProgressView("Checking who has it…")
+                    .padding(.vertical, 12)
+            case .failed:
+                failedCard
+            case .loaded(.notShared):
+                peopleList([])
+            case .loaded(.invites(let people)):
+                peopleList(people)
+            case .loaded(.everyone(let access, let joined, let url)):
+                everyoneCard(access: access, joined: joined, url: url)
+            }
+            copySection
+            if isShared {
+                Button("Stop Sharing", role: .destructive) { confirmingStop = true }
+                    .font(.subheadline)
+                    .padding(.top, 4)
+            }
+        }
+        .padding(.horizontal, 20)
+        .task { await reload() }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { note in
+            guard note.object as? String == payload.id else { return }
+            Task { await reload(quietly: true) }
+        }
+        .sheet(item: $inviting) { draft in
+            InviteSheet(payload: payload, current: current, draft: draft) {
+                if let replacing = draft.replacing { ShareInvites.forgetRemoved(replacing, in: payload.id) }
+                Task { await reload(quietly: true) }
+            }
+        }
+        .sheet(item: $activity) { items in
+            ActivityView(items: items.items).ignoresSafeArea()
+        }
+        .alert("Switch to invites?", isPresented: $confirmingSwitch) {
+            Button("Switch", role: .destructive) { Task { await switchToInvites() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(switchMessage)
+        }
+        .alert(removing.map { removeTitle($0) } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+               presenting: removing) { person in
+            Button(person.status == .opened ? "Remove" : "Cancel Invite", role: .destructive) {
+                Task { await run(person.id) { await ShareInvites.remove(person.id, from: current()) } }
+            }
+            Button("Keep", role: .cancel) {}
+        } message: { person in
+            Text(person.status == .opened ? "They lose the timer, and their link stops working." : "The link stops working.")
+        }
+        .alert("Stop sharing?", isPresented: $confirmingStop) {
+            Button("Stop Sharing", role: .destructive) {
+                Task {
+                    let ok = await ShareInvites.withTimeout(8) { await ShareInvites.stopSharing(current()) } ?? false
+                    if !ok { problem = String(localized: "iCloud didn't answer. Nothing changed; try again in a moment.") }
+                    await reload()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Everyone loses the timer, and every link to it stops working. It stays on this phone.")
+        }
+        .alert("Couldn't change it", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(problem ?? "")
+        }
+    }
+
+    private var isShared: Bool {
+        switch state {
+        case .loaded(.everyone): true
+        case .loaded(.invites(let people)): people.contains { $0.status != .owner }
+        default: false
+        }
+    }
+
+    // MARK: Loading
+
+    private func reload(quietly: Bool = false) async {
+        if !quietly { state = .loading }
+        let mode = await ShareInvites.withTimeout(8) { await ShareInvites.load(for: current()) } ?? nil
+        if let mode {
+            state = .loaded(mode)
+        } else if !quietly || state == .loading {
+            state = .failed
+        }
+    }
+
+    /// Runs a change for one row; on failure says so (the list re-reads either way).
+    private func run(_ id: String, _ change: @escaping () async -> Bool) async {
+        busy.insert(id)
+        let ok = await ShareInvites.withTimeout(8) { await change() } ?? false
+        busy.remove(id)
+        if !ok { problem = String(localized: "iCloud didn't answer. Try again in a moment.") }
+        await reload(quietly: true)
+    }
+
+    // MARK: People
+
+    @ViewBuilder
+    private func peopleList(_ people: [ShareInvites.Person]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("People")
+                .font(.footnote.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(Sky.roomInk)
+            VStack(spacing: 0) {
+                if people.isEmpty {
+                    ownerRow(name: nil)
+                }
+                ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
+                    if index > 0 || people.isEmpty { Divider().overlay(Color.white.opacity(0.08)) }
+                    row(person)
+                }
+            }
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+        }
+
+        Button {
+            inviting = InviteDraft(label: "", access: .viewOnly, replacing: nil)
+        } label: {
+            Label("Invite Someone", systemImage: "person.badge.plus")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassPill)
+        .accessibilityIdentifier("InviteSomeone")
+    }
+
+    @ViewBuilder
+    private func row(_ person: ShareInvites.Person) -> some View {
+        switch person.status {
+        case .owner:
+            ownerRow(name: person.name)
+        case .opened:
+            PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
+                      subtitle: String(localized: "Opened")) {
+                accessToggle(person)
+            }
+            .contextMenu { Button("Remove…", systemImage: "person.badge.minus", role: .destructive) { removing = person } }
+        case .notOpened:
+            PersonRow(initial: nil, title: person.label.map { String(localized: "For \($0)") } ?? String(localized: "Invite"),
+                      subtitle: person.access == .canChange ? String(localized: "Can make changes · not opened yet")
+                                                            : String(localized: "View only · not opened yet")) {
+                HStack(spacing: 6) {
+                    Button("Invite…") { Task { await resend(person) } }
+                        .buttonStyle(.glassPill)
+                        .controlSize(.small)
+                        .disabled(busy.contains(person.id))
+                    Menu {
+                        if person.access == .canChange {
+                            Button("Make View Only", systemImage: "eye") { Task { await run(person.id) { await ShareInvites.setAccess(.viewOnly, for: person.id, in: current()) } } }
+                        } else {
+                            Button("Allow Changes", systemImage: "pencil") { Task { await run(person.id) { await ShareInvites.setAccess(.canChange, for: person.id, in: current()) } } }
+                        }
+                        Button("Cancel Invite…", systemImage: "xmark", role: .destructive) { removing = person }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").font(.title3)
+                    }
+                    .accessibilityLabel("More")
+                }
+            }
+        case .removed:
+            PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
+                      subtitle: String(localized: "Removed it")) {
+                Button("Invite Again") {
+                    let last = ShareInvites.MemoryStore.get(payload.id).lastAccess[person.id]
+                    inviting = InviteDraft(label: person.displayName ?? "", access: last == "change" ? .canChange : .viewOnly, replacing: person.id)
+                }
+                .buttonStyle(.glassPill)
+                .controlSize(.small)
+            }
+            .contextMenu { Button("Clear", systemImage: "xmark") { ShareInvites.forgetRemoved(person.id, in: payload.id) } }
+        case .asked:
+            VStack(alignment: .leading, spacing: 10) {
+                PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
+                          subtitle: String(localized: "Asked to join")) { EmptyView() }
+                if let rid = person.requesterID {
+                    HStack(spacing: 8) {
+                        Button("Let Them View") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .viewOnly, in: current()) } } }
+                        Button("Let Them Change") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .canChange, in: current()) } } }
+                        Button("Don't Allow", role: .destructive) { Task { await run(person.id) { await ShareInvites.deny(rid, in: current()) } } }
+                    }
+                    .buttonStyle(.glassPill)
+                    .controlSize(.small)
+                    .disabled(busy.contains(person.id))
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 12)
+                }
+            }
+        }
+    }
+
+    private func ownerRow(name: String?) -> some View {
+        let shown = name ?? DisplayNameStore.name
+        return PersonRow(initial: shown.flatMap { $0.first.map(String.init) },
+                         title: shown.map { String(localized: "\($0) (you)") } ?? String(localized: "You"),
+                         subtitle: String(localized: "Owner")) { EmptyView() }
+    }
+
+    private func initial(_ person: ShareInvites.Person) -> String? {
+        person.displayName?.first.map { String($0).uppercased() }
+    }
+
+    private func accessToggle(_ person: ShareInvites.Person) -> some View {
+        Picker("What they can do", selection: Binding(
+            get: { person.access ?? .viewOnly },
+            set: { wanted in
+                guard wanted != person.access else { return }
+                Task { await run(person.id) { await ShareInvites.setAccess(wanted, for: person.id, in: current()) } }
+            })) {
+            Text("View").tag(CloudSyncController.ShareAccess.viewOnly)
+            Text("Change").tag(CloudSyncController.ShareAccess.canChange)
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 132)
+        .disabled(busy.contains(person.id))
+    }
+
+    private func removeTitle(_ person: ShareInvites.Person) -> String {
+        let who = person.displayName ?? String(localized: "this person")
+        return person.status == .opened ? String(localized: "Remove \(who)?") : String(localized: "Cancel the invite for \(who)?")
+    }
+
+    /// Sends an unused invite again. Gone (someone joined meanwhile): the list re-reads.
+    private func resend(_ person: ShareInvites.Person) async {
+        busy.insert(person.id)
+        let url = await ShareInvites.withTimeout(8) { await ShareInvites.inviteURL(for: current(), participantID: person.id) } ?? nil
+        busy.remove(person.id)
+        guard let url else {
+            problem = String(localized: "That invite can't be sent again. Someone may have opened it.")
+            await reload(quietly: true)
+            return
+        }
+        let copy = current()
+        activity = ActivityItems(items: [copy.shareMessage, copy.url(liveShare: url)])
+    }
+
+    // MARK: Everyone on the link (shared before invites)
+
+    private var switchMessage: String {
+        if case .loaded(.everyone(_, let joined, _)) = state, joined > 0 {
+            return String(localized: "The people on it now (\(joined)) lose it until you invite them again, each with their own rights. The old link stops working.")
+        }
+        return String(localized: "Anyone on it now loses it until you invite them again, each with their own rights. The old link stops working.")
+    }
+
+    private func everyoneCard(access: CloudSyncController.ShareAccess?, joined: Int, url: URL?) -> some View {
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Everyone on this link", systemImage: "link")
+                    .font(.headline)
+                Text(access == .viewOnly ? String(localized: "People who joined: \(joined) · view only")
+                                         : String(localized: "People who joined: \(joined) · all can make changes"))
+                    .font(.subheadline)
+                    .foregroundStyle(Sky.roomInk)
+                Text(access == .viewOnly ? "Shared before invites existed. Anyone who opens this link can watch it."
+                                         : "Shared before invites existed. Anyone who opens this link can make changes.")
+                    .font(.footnote)
+                    .foregroundStyle(Sky.roomInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+            .accessibilityElement(children: .combine)
+
+            if let url {
+                let copy = current()
+                ShareLink(item: copy.url(liveShare: url), subject: Text(copy.label), message: Text(copy.shareMessage),
+                          preview: SharePreview(copy.label, image: previewImage ?? Image(systemName: "timer"))) {
+                    Label("Share Link…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassPill)
+            }
+            Button {
+                confirmingSwitch = true
+            } label: {
+                Group {
+                    if switching { ProgressView() } else { Text("Give People Different Rights…") }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassPill)
+            .disabled(switching)
+        }
+    }
+
+    private func switchToInvites() async {
+        switching = true
+        let ok = await ShareInvites.withTimeout(8) { await ShareInvites.switchToInvites(current()) } ?? false
+        switching = false
+        if !ok { problem = String(localized: "iCloud didn't answer. Nothing changed; try again in a moment.") }
+        await reload()
+    }
+
+    // MARK: iCloud unreachable
+
+    private var failedCard: some View {
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Couldn't reach iCloud", systemImage: "icloud.slash")
+                    .font(.headline)
+                Text("Timer can't check who has this timer or make an invite right now. A copy works without iCloud, but whoever gets one can change their own version.")
+                    .font(.subheadline)
+                    .foregroundStyle(Sky.roomInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+            .accessibilityElement(children: .combine)
+
+            Button {
+                Task { await reload() }
+            } label: {
+                Text("Try Again").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassPill)
+
+            // A share from before invites, last link known: offer it, saying what's known.
+            if CloudLinkStore.get(timerID: payload.id)?.isShared == true, let cached = CloudLinkStore.shareURL(timerID: payload.id) {
+                let copy = current()
+                ShareLink(item: copy.url(liveShare: cached), subject: Text(copy.label), message: Text(copy.shareMessage),
+                          preview: SharePreview(copy.label, image: previewImage ?? Image(systemName: "timer"))) {
+                    Text("Share the Last Link").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassPill)
+                Label(CloudLinkStore.isShareViewOnly(timerID: payload.id) ? "Last link · only you can change it" : "Last link · couldn't check who can change it",
+                      systemImage: "icloud")
+                    .font(.footnote)
+                    .foregroundStyle(Sky.roomInk)
+            }
+        }
+    }
+
+    // MARK: A copy
+
+    @ViewBuilder
+    private var copySection: some View {
+        let copy = current()
+        let snapshot = copy.url()
+        Button {
+            withAnimation { showingCopy.toggle() }
+        } label: {
+            Label("Send a Copy or QR Code", systemImage: "doc.on.doc")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassPill)
+        .accessibilityIdentifier("SendCopy")
+
+        if showingCopy {
+            VStack(spacing: 10) {
+                ShareLink(item: snapshot, subject: Text(copy.label), message: Text(copy.shareMessage),
+                          preview: SharePreview(copy.label, image: previewImage ?? Image(systemName: "timer"))) {
+                    Label("Send a Copy", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassPill)
+                if let image = QRCode.image(for: snapshot) {
+                    Image(uiImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 220, height: 220)
+                        .padding(12)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                        .accessibilityLabel("QR code for \(payload.label)")
+                }
+            }
+            .transition(.opacity)
+        }
+
+        Text("Each person has their own rights; they see a change at once. A copy is their own timer: changes don't reach it.")
+            .font(.footnote)
+            .foregroundStyle(Sky.roomInk)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// One row: initial, name, status, trailing control.
+private struct PersonRow<Trailing: View>: View {
+    let initial: String?
+    let title: String
+    let subtitle: String
+    @ViewBuilder let trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle().fill(Color.white.opacity(0.12))
+                if let initial {
+                    Text(initial).font(.subheadline.weight(.semibold))
+                } else {
+                    Image(systemName: "envelope").font(.footnote)
+                }
+            }
+            .frame(width: 34, height: 34)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body).lineLimit(2)
+                Text(subtitle).font(.footnote).foregroundStyle(Sky.roomInk)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+}
+
+struct InviteDraft: Identifiable {
+    let id = UUID()
+    var label: String
+    var access: CloudSyncController.ShareAccess
+    /// A "Removed it" row this invite replaces (cleared once it's sent).
+    var replacing: String?
+}
+
+/// "Invite someone": who it's for (this phone only), what they can do, then Send.
+struct InviteSheet: View {
+    let payload: TimerPayload
+    let current: () -> TimerPayload
+    let onSent: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var label: String
+    @State private var access: CloudSyncController.ShareAccess
+    @State private var sending = false
+    @State private var failed = false
+    /// An invite that timed out: Try Again looks for it before making another.
+    @State private var pendingID: String?
+    @State private var activity: ActivityItems?
+
+    init(payload: TimerPayload, current: @escaping () -> TimerPayload, draft: InviteDraft, onSent: @escaping () -> Void) {
+        self.payload = payload
+        self.current = current
+        self.onSent = onSent
+        _label = State(initialValue: draft.label)
+        _access = State(initialValue: draft.access)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $label)
+                        .textContentType(.name)
+                        .accessibilityIdentifier("InviteName")
+                } header: {
+                    Text("Who's it for?")
+                } footer: {
+                    Text("Only you see this, until they join and their own name shows.")
+                }
+                Section {
+                    choiceRow(.viewOnly, title: "View only", detail: "Sees it count down. Can't pause, add time or edit.")
+                    choiceRow(.canChange, title: "Can make changes", detail: "Can pause, add time and edit. Everyone sees the change.")
+                } header: {
+                    Text("What can they do?")
+                } footer: {
+                    Text("You can change this later from People.")
+                }
+                Section {
+                    Label("This link is for one person: the first to open it joins. Send it to them directly.", systemImage: "person")
+                        .font(.footnote)
+                    if failed {
+                        Label(pendingID != nil ? "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives."
+                                               : "Couldn't make the invite. iCloud didn't answer.",
+                              systemImage: "icloud.slash")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                    Button {
+                        Task { await send() }
+                    } label: {
+                        HStack {
+                            Spacer()
+                            if sending { ProgressView() } else { Text(failed ? "Try Again" : "Send Invite…").bold() }
+                            Spacer()
+                        }
+                    }
+                    .disabled(sending)
+                    .accessibilityIdentifier("SendInvite")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Sky.room)
+            .navigationTitle("Invite Someone")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            }
+        }
+        .presentationDetents([.large])
+        .sheet(item: $activity, onDismiss: {
+            onSent()
+            dismiss()
+        }) { items in
+            ActivityView(items: items.items).ignoresSafeArea()
+        }
+    }
+
+    private func choiceRow(_ value: CloudSyncController.ShareAccess, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        Button {
+            access = value
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: access == value ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(access == value ? Color.accentColor : Sky.roomInk)
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(.primary)
+                    Text(detail).font(.footnote).foregroundStyle(Sky.roomInk)
+                }
+            }
+        }
+        .accessibilityAddTraits(access == value ? .isSelected : [])
+    }
+
+    private func send() async {
+        sending = true
+        defer { sending = false }
+        let copy = current()
+        if let pendingID, let url = await ShareInvites.withTimeout(8, { await ShareInvites.inviteURL(for: copy, participantID: pendingID) }) ?? nil {
+            return deliver(url, copy)
+        }
+        // Not landed (or never made): a fresh invite.
+        switch await ShareInvites.createInvite(for: copy, access: access, label: label) {
+        case .link(let url, _):
+            deliver(url, copy)
+        case .timedOut(let id):
+            pendingID = id
+            failed = true
+        case .failed, .everyoneShare, .notOwner:
+            pendingID = nil
+            failed = true
+        }
+    }
+
+    private func deliver(_ url: URL, _ copy: TimerPayload) {
+        failed = false
+        pendingID = nil
+        activity = ActivityItems(items: [copy.shareMessage, copy.url(liveShare: url)])
+    }
+}
+
+struct ActivityItems: Identifiable {
+    let id = UUID()
+    let items: [Any]
+}
+
+/// The system share sheet for a link made on demand (`ShareLink` needs it up front).
+struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}

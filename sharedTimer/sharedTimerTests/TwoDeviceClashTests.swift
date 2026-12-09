@@ -582,7 +582,7 @@ struct TwoDeviceClashTests {
         switch await ShareInvites.load(for: payload) {
         case nil: print("CLASH_LAYER load \(id.prefix(6)) nil")
         case .notShared?: print("CLASH_LAYER load \(id.prefix(6)) notShared")
-        case .everyone(let access, let joined)?: print("CLASH_LAYER load \(id.prefix(6)) everyone access=\(String(describing: access)) joined=\(joined)")
+        case .everyone(let access, let joined, _)?: print("CLASH_LAYER load \(id.prefix(6)) everyone access=\(String(describing: access)) joined=\(joined)")
         case .invites(let people)?:
             print("CLASH_LAYER load \(id.prefix(6)) invites count=\(people.count)")
             for person in people {

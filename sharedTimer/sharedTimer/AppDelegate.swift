@@ -39,6 +39,23 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             CloudLinkStore.setShareURL(URL(string: "https://www.icloud.com/share/seeded"), timerID: id)
             CloudLinkStore.setShareViewOnly(ProcessInfo.processInfo.arguments[i + 2] == "viewonly", timerID: id)
         }
+        // People UI test: `-SeedPeople <timer id> people|everyone` answers ShareInvites.load
+        // with a fixed list (the simulator has no iCloud account). Changes still fail.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedPeople"), i + 2 < ProcessInfo.processInfo.arguments.count {
+            let id = ProcessInfo.processInfo.arguments[i + 1]
+            CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: CKCurrentUserDefaultName,
+                                         isOwner: true, shareRecordName: "seeded-share-\(id)"))
+            ShareInvites.seeded[id] = ProcessInfo.processInfo.arguments[i + 2] == "everyone"
+                ? .everyone(access: .canChange, joined: 3, url: URL(string: "https://www.icloud.com/share/seeded"))
+                : .invites([
+                    .init(id: "own", name: "Lokesh", label: nil, status: .owner, access: nil),
+                    .init(id: "s", name: "Sam", label: nil, status: .opened, access: .viewOnly),
+                    .init(id: "a", name: "Alex", label: nil, status: .opened, access: .canChange),
+                    .init(id: "g", name: nil, label: "Grandma", status: .notOpened, access: .viewOnly),
+                    .init(id: "j", name: "Jo", label: nil, status: .removed, access: nil),
+                    .init(id: "request:r", name: "Rita", label: nil, status: .asked, access: nil)
+                ])
+        }
         #endif
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in
         // the store — arm to it before that push (and any intent awaiting it) returns.

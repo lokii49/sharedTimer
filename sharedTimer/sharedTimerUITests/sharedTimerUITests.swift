@@ -328,12 +328,12 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Done"].tap()
     }
 
-    /// View only, with iCloud out of reach (the simulator has no account): a share last
-    /// confirmed view only shows "Couldn't make a view-only link" instead of an editable
-    /// copy; a share with only a cached URL is offered live, saying it couldn't check who
-    /// can change it. Neither offers a QR code (always an editable copy).
+    /// The owner's share sheet (per-person invites). iCloud out of reach (the simulator
+    /// has no account): an older share offers its last link, saying what's known about it.
+    /// `-SeedPeople` fills People and an older "everyone on the link" share with fixed
+    /// answers, for the rows, the Invite sheet and the switch dialog (screenshots).
     @MainActor
-    func testViewOnlyShareSheetWhenICloudIsUnreachable() throws {
+    func testShareSheetPeopleAndFallbacks() throws {
         #if targetEnvironment(simulator)
         let app = XCUIApplication()
         let id = UUID().uuidString
@@ -354,9 +354,9 @@ final class sharedTimerUITests: XCTestCase {
         addButton.tap()
         if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
 
-        func openShareSheet(_ mode: String) {
+        func openShareSheet(seed: String, _ mode: String) {
             app.terminate()
-            app.launchArguments = ["-SeedShare", id, mode]
+            app.launchArguments = [seed, id, mode]
             app.launch()
             app.open(link)
             let shareButton = app.buttons["Share"]
@@ -365,23 +365,55 @@ final class sharedTimerUITests: XCTestCase {
             let skipName = app.alerts.buttons["Skip"]
             if skipName.waitForExistence(timeout: 3) { skipName.tap() }
         }
+        func shot(_ name: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+        }
 
-        openShareSheet("viewonly")
-        let failure = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Couldn't make a view-only link")).firstMatch
-        XCTAssertTrue(failure.waitForExistence(timeout: 15))
+        // An older share last confirmed view only, iCloud unreachable: its last link,
+        // saying so — never a copy anyone can change without saying it's a copy.
+        openShareSheet(seed: "-SeedShare", "viewonly")
+        let failure = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Couldn't reach iCloud")).firstMatch
+        XCTAssertTrue(failure.waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["Try Again"].exists)
-        XCTAssertTrue(app.buttons["Send a Copy Anyway"].exists)
-        XCTAssertFalse(app.buttons["Share Link"].exists)
-        XCTAssertFalse(app.buttons["QR Code"].exists)
-        let failed = XCTAttachment(screenshot: app.screenshot()); failed.name = "View only, iCloud unreachable"; failed.lifetime = .keepAlways; add(failed)
+        XCTAssertTrue(app.buttons["Share the Last Link"].exists)
+        XCTAssertTrue(app.staticTexts["Last link · only you can change it"].exists)
+        XCTAssertFalse(app.buttons["InviteSomeone"].exists)
+        shot("Older view-only share, iCloud unreachable")
         app.buttons["Done"].tap()
 
-        openShareSheet("unknown")
-        XCTAssertTrue(app.buttons["Share Link"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Live link · couldn't check who can change it"].exists)
-        XCTAssertFalse(app.buttons["QR Code"].exists)
-        XCTAssertFalse(app.staticTexts["Who can change it"].exists)
-        let unknown = XCTAttachment(screenshot: app.screenshot()); unknown.name = "Cached live link, permission unknown"; unknown.lifetime = .keepAlways; add(unknown)
+        openShareSheet(seed: "-SeedShare", "unknown")
+        XCTAssertTrue(app.staticTexts["Last link · couldn't check who can change it"].waitForExistence(timeout: 20))
+        shot("Older share, permission unknown")
+        app.buttons["Done"].tap()
+
+        // People: each person with their own rights.
+        openShareSheet(seed: "-SeedPeople", "people")
+        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["For Grandma"].exists)
+        XCTAssertTrue(app.staticTexts["Removed it"].exists)
+        XCTAssertTrue(app.buttons["Let Them View"].exists)
+        XCTAssertTrue(app.buttons["Invite Again"].exists)
+        shot("People")
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["Stop Sharing"].waitForExistence(timeout: 3))
+        shot("People, bottom")
+        app.buttons["InviteSomeone"].tap()
+        XCTAssertTrue(app.textFields["InviteName"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["SendInvite"].exists)
+        shot("Invite Someone")
+        app.buttons["Cancel"].tap()
+        app.buttons["Done"].tap()
+
+        // A share from before invites, and its switch.
+        openShareSheet(seed: "-SeedPeople", "everyone")
+        XCTAssertTrue(app.staticTexts["Everyone on this link"].waitForExistence(timeout: 10))
+        let switchButton = app.buttons["Give People Different Rights…"]
+        XCTAssertTrue(switchButton.exists)
+        shot("Everyone on this link")
+        switchButton.tap()
+        XCTAssertTrue(app.alerts["Switch to invites?"].waitForExistence(timeout: 5))
+        shot("Switch to invites?")
+        app.alerts.buttons["Cancel"].tap()
         app.buttons["Done"].tap()
 
         // The seeded link makes this "Delete for Everyone" (a confirmation first).
