@@ -127,6 +127,13 @@ struct ShareInvitesTests {
         #expect(slow == nil)
     }
 
+    @Test func aRequestThatIsGoneMayBeAnnouncedAgain() {
+        var memory = ShareInvites.Memory()
+        memory.announced = ["r1", "r2"]
+        let result = ShareInvites.reconcile(members: [owner], requesters: [ShareInvites.Requester(id: "r2", name: nil)], memory: memory)
+        #expect(result.memory.announced == ["r2"])
+    }
+
     @Test func memoryDecodesWithFieldsMissing() throws {
         let memory = try JSONDecoder().decode(ShareInvites.Memory.self, from: Data(#"{"labels":{"a":"Sam"}}"#.utf8))
         #expect(memory.labels == ["a": "Sam"])

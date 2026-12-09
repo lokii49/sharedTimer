@@ -25,6 +25,7 @@
 
 import CloudKit
 import Foundation
+import UserNotifications
 
 enum ShareInvites {
 
@@ -132,6 +133,9 @@ enum ShareInvites {
         for requester in requesters {
             people.append(Person(id: "request:" + requester.id, name: requester.name, label: nil, status: .asked, access: nil))
         }
+        // A request that's gone (let in, turned down, withdrawn) may be announced again later.
+        let asking = Set(requesters.map(\.id))
+        memory.announced.removeAll { !asking.contains($0) }
         for id in memory.labels.keys where !present.contains(id) && memory.removed[id] == nil { memory.labels[id] = nil }
         for id in memory.lastAccess.keys where !present.contains(id) && memory.removed[id] == nil { memory.lastAccess[id] = nil }
         return Reconciled(people: people, memory: memory, toRevoke: toRevoke)
@@ -205,8 +209,7 @@ enum ShareInvites {
     }
 
     static func requesterID(_ requester: CKShare.AccessRequester) -> String {
-        let info = requester.participantLookupInfo
-        return info.userRecordID?.recordName ?? info.emailAddress ?? info.phoneNumber ?? requester.userIdentity.userRecordID?.recordName ?? ""
+        CloudSyncController.accessRequesterID(requester)
     }
 
     static func requesters(of share: CKShare) -> [Requester] {
@@ -487,6 +490,34 @@ enum ShareInvites {
         Task {
             _ = await mode(of: share, timerID: link.timerID)
             notifyChanged(link.timerID)
+            announceAccessRequests()
+        }
+    }
+
+    /// A request alert was tapped: ContentView opens this timer's share sheet (People).
+    /// Kept for a cold launch, before ContentView listens.
+    nonisolated(unsafe) static var openPeopleFor: String?
+    static let openPeopleRequested = Notification.Name("SharedTimerOpenPeople")
+
+    /// One alert per person asking to join, with Let Them View / Change / Don't Allow.
+    static func announceAccessRequests() {
+        for item in CloudSyncController.takeAccessRequestAnnouncements() {
+            let content = UNMutableNotificationContent()
+            NotificationScheduler.fillAccessRequest(content, label: item.label, name: item.name, timerID: item.timerID, requesterID: item.requesterID)
+            content.sound = .default
+            let request = UNNotificationRequest(identifier: "access-request-\(item.timerID)-\(item.requesterID)", content: content, trigger: nil)
+            UNUserNotificationCenter.current().add(request)
+        }
+    }
+
+    /// The owner's answer from the alert's buttons (AppDelegate).
+    static func answerFromAlert(timerID: String, requesterID: String, action: String) async {
+        guard let payload = TimerStore.loadAll().first(where: { $0.id == timerID }) else { return }
+        switch action {
+        case "ACCESS_VIEW": _ = await approve(requesterID, access: .viewOnly, in: payload)
+        case "ACCESS_CHANGE": _ = await approve(requesterID, access: .canChange, in: payload)
+        case "ACCESS_DENY": _ = await deny(requesterID, in: payload)
+        default: break
         }
     }
 

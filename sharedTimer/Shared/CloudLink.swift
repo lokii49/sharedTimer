@@ -286,6 +286,8 @@ struct ShareInviteMemory: Codable, Equatable {
     var removed: [String: String] = [:]
     /// participantID → what they could do ("view"/"change"), so "Invite Again" offers the same.
     var lastAccess: [String: String] = [:]
+    /// Ids of people asking to join who were already announced (one alert each).
+    var announced: [String] = []
 
     init() {}
 
@@ -295,6 +297,7 @@ struct ShareInviteMemory: Codable, Equatable {
         joined = (try? c.decodeIfPresent([String: String].self, forKey: .joined)) ?? [:]
         removed = (try? c.decodeIfPresent([String: String].self, forKey: .removed)) ?? [:]
         lastAccess = (try? c.decodeIfPresent([String: String].self, forKey: .lastAccess)) ?? [:]
+        announced = (try? c.decodeIfPresent([String].self, forKey: .announced)) ?? []
     }
 }
 

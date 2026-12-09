@@ -1186,6 +1186,62 @@ enum CloudSyncController {
     /// notification service, which must not act on a peek.
     nonisolated(unsafe) static var ownerShareChanged: ((CKShare) -> Void)?
 
+    // MARK: People asking to join (per-person shares)
+
+    struct AccessRequestAnnouncement: Equatable {
+        let timerID: String
+        let label: String
+        let requesterID: String
+        let name: String?
+    }
+
+    private static let announcementLock = NSLock()
+    nonisolated(unsafe) private static var heardRequests: [AccessRequestAnnouncement] = []
+
+    static func accessRequesterID(_ requester: CKShare.AccessRequester) -> String {
+        let info = requester.participantLookupInfo
+        return info.userRecordID?.recordName ?? info.emailAddress ?? info.phoneNumber ?? requester.userIdentity.userRecordID?.recordName ?? ""
+    }
+
+    /// Notes people asking to join one of this person's shares who weren't announced yet
+    /// (any pull, a peek included: announcing consumes no change token).
+    private static func collectAccessRequests(_ share: CKShare) {
+        guard share.publicPermission == .none, !share.requesters.isEmpty,
+              let link = CloudLinkStore.all().values.first(where: { $0.isOwner && $0.shareRecordName == share.recordID.recordName })
+        else { return }
+        let announced = Set(ShareInviteMemoryStore.get(link.timerID).announced)
+        let label = TimerStore.loadAll().first { $0.id == link.timerID }?.label ?? (share[CKShare.SystemFieldKey.title] as? String) ?? ""
+        let heard = share.requesters.compactMap { requester -> AccessRequestAnnouncement? in
+            let id = accessRequesterID(requester)
+            guard !id.isEmpty, !announced.contains(id) else { return nil }
+            let name = requester.userIdentity.nameComponents
+                .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+                .flatMap { $0.isEmpty ? nil : $0 }
+            return AccessRequestAnnouncement(timerID: link.timerID, label: label, requesterID: id, name: name)
+        }
+        announcementLock.withLock {
+            for item in heard where !heardRequests.contains(where: { $0.timerID == item.timerID && $0.requesterID == item.requesterID }) {
+                heardRequests.append(item)
+            }
+        }
+    }
+
+    /// Requests to join heard by pulls and not announced yet, at most `limit`; each one
+    /// returned is marked announced (one alert per person and share).
+    static func takeAccessRequestAnnouncements(limit: Int = .max) -> [AccessRequestAnnouncement] {
+        let taken: [AccessRequestAnnouncement] = announcementLock.withLock {
+            let first = Array(heardRequests.prefix(limit))
+            heardRequests.removeFirst(first.count)
+            return first
+        }
+        for item in taken {
+            ShareInviteMemoryStore.update(item.timerID) { memory in
+                if !memory.announced.contains(item.requesterID) { memory.announced.append(item.requesterID) }
+            }
+        }
+        return taken
+    }
+
     private static func applyPermission(_ permission: CKShare.ParticipantPermission, shareRecordName: String) {
         let readOnly = permission == .readOnly
         let links = CloudLinkStore.all().values.filter { !$0.isOwner && $0.shareRecordName == shareRecordName }
@@ -1575,7 +1631,10 @@ enum CloudSyncController {
                         applyPermission(permission, shareRecordName: share.recordID.recordName)
                     }
                     // The owner's own share changed (someone joined, left or asked to join).
-                    if !peek, database === container.privateCloudDatabase { ownerShareChanged?(share) }
+                    if database === container.privateCloudDatabase {
+                        collectAccessRequests(share)
+                        if !peek { ownerShareChanged?(share) }
+                    }
                 } else if let payload = makePayload(from: record) {
                     // Deleted here, delete still queued (offline): a participant's change
                     // reaching the owner's zone first must not bring it back.

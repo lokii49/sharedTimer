@@ -14,6 +14,20 @@ enum NotificationScheduler {
     /// it in every target that compiles this is harmless — an unregistered category just renders with
     /// no action buttons, so Messages/Clip notifications degrade silently.
     static let vibrationFinishCategoryID = "SHAREDTIMER_VIBRATION_FINISH"
+    /// Someone asked to join the owner's per-person share (ShareInvites): Let Them View /
+    /// Let Them Change / Don't Allow, handled by the app.
+    static let accessRequestCategoryID = "SHAREDTIMER_ACCESS_REQUEST"
+
+    /// "Rita asked to join." under the timer's name. Filled by the app (after a pull) or
+    /// by the notification service (rewriting CloudKit's change alert).
+    static func fillAccessRequest(_ content: UNMutableNotificationContent, label: String, name: String?, timerID: String, requesterID: String) {
+        content.title = label.isEmpty ? String(localized: "Timer") : label
+        content.body = name.map { String(localized: "\($0) asked to join.") } ?? String(localized: "Someone asked to join.")
+        content.categoryIdentifier = accessRequestCategoryID
+        content.userInfo["timerID"] = timerID
+        content.userInfo["requesterID"] = requesterID
+        content.threadIdentifier = timerID
+    }
     /// N10 Focus filter: `filterCriteria` on the notifications a Focus may mute
     /// (`TimerFocusFilter`). Untagged ones — finish alerts — always come through.
     static let headsUpCriteria = "headsUp"

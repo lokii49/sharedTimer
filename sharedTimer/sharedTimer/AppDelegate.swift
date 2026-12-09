@@ -174,7 +174,19 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             intentIdentifiers: [],
             options: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory])
+        // Someone asked to join a per-person share: answer from the alert. Approving
+        // opens nothing; Don't Allow is destructive.
+        let accessRequestCategory = UNNotificationCategory(
+            identifier: NotificationScheduler.accessRequestCategoryID,
+            actions: [
+                UNNotificationAction(identifier: "ACCESS_VIEW", title: String(localized: "Let Them View"), options: [.authenticationRequired]),
+                UNNotificationAction(identifier: "ACCESS_CHANGE", title: String(localized: "Let Them Make Changes"), options: [.authenticationRequired]),
+                UNNotificationAction(identifier: "ACCESS_DENY", title: String(localized: "Don't Allow"), options: [.destructive, .authenticationRequired])
+            ],
+            intentIdentifiers: [],
+            options: []
+        )
+        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory, accessRequestCategory])
     }
 
     /// Without this, a notification delivered while the app is foregrounded shows
@@ -186,7 +198,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        if notification.request.content.categoryIdentifier == LiveActivityActions.startedCategoryID {
+        if notification.request.content.categoryIdentifier == LiveActivityActions.startedCategoryID
+            || notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID {
             completionHandler([.banner, .list, .sound])
         } else {
             completionHandler([])
@@ -199,6 +212,20 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let id = (response.notification.request.content.userInfo["timerID"] as? String) ?? response.notification.request.identifier
+        if response.notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID {
+            let requesterID = response.notification.request.content.userInfo["requesterID"] as? String ?? ""
+            if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+                // Tapped: open the timer's People list.
+                ShareInvites.openPeopleFor = id
+                DispatchQueue.main.async { NotificationCenter.default.post(name: ShareInvites.openPeopleRequested, object: id) }
+                return completionHandler()
+            }
+            Task {
+                await ShareInvites.answerFromAlert(timerID: id, requesterID: requesterID, action: response.actionIdentifier)
+                completionHandler()
+            }
+            return
+        }
         guard response.notification.request.content.categoryIdentifier == NotificationScheduler.vibrationFinishCategoryID,
               let payload = TimerStore.loadAll().first(where: { $0.id == id }) else { return completionHandler() }
 

@@ -488,6 +488,11 @@ struct ContentView: View {
             .sheet(item: $accessRequest) { request in
                 AskToJoinSheet(request: request, preview: accessRequestPreview)
             }
+            .onReceive(NotificationCenter.default.publisher(for: ShareInvites.openPeopleRequested)) { note in
+                guard let id = note.object as? String else { return }
+                ShareInvites.openPeopleFor = nil
+                sharingPayload = TimerStore.loadAll().first { $0.id == id }
+            }
     }
 
     var body: some View {
@@ -553,6 +558,10 @@ struct ContentView: View {
         }
         .onAppear {
             checkPendingAccessRequests()
+            if let id = ShareInvites.openPeopleFor {
+                ShareInvites.openPeopleFor = nil
+                sharingPayload = TimerStore.loadAll().first { $0.id == id }
+            }
             TimerShortcuts.updateAppShortcutParameters()
             TimerSpotlightIndex.shared.requestRefresh()
             timers = TimerStore.loadAll()

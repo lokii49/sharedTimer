@@ -44,6 +44,7 @@
 //
 
 import CloudKit
+import UserNotifications
 import Foundation
 import os
 import Testing
@@ -83,6 +84,8 @@ struct TwoDeviceClashTests {
         case "layer-access": await layerAccess()
         case "layer-remove": await layerRemove()
         case "layer-decide": await layerDecide()
+        case "layer-pull": await layerPull()
+        case "layer-accept": await layerAccept()
         case "invite-changes": await inviteChanges(mark: false)
         default: Issue.record("unknown CLASH_ROLE")
         }
@@ -641,6 +644,37 @@ struct TwoDeviceClashTests {
         }
         print("CLASH_LAYER C prepareShare-on-invites=\(again == nil ? "refused" : "CHANGED IT")")
         await layerLoad(c.id)
+    }
+
+    /// The app's own pull (its ownerShareChanged hook is installed by AppDelegate in the
+    /// test host), then what it left: a leaver's invite cancelled, requests announced.
+    private func layerPull() async {
+        let id = env["CLASH_TIMER_ID"] ?? ""
+        let hooked = CloudSyncController.ownerShareChanged != nil
+        await withCheckedContinuation { continuation in
+            CloudSyncController.pullChanges(peek: false) { _, _ in continuation.resume() }
+        }
+        try? await Task.sleep(for: .seconds(6))
+        let memory = ShareInvites.MemoryStore.get(id)
+        print("CLASH_LAYER pull hooked=\(hooked) announced=\(memory.announced.count) removed=\(memory.removed.count) joined=\(memory.joined.count)")
+        let pending = await UNUserNotificationCenter.current().deliveredNotifications()
+            .filter { $0.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID }
+        print("CLASH_LAYER pull request-alerts=\(pending.count) body=\(pending.first.map { $0.request.content.body.isEmpty ? "-" : "set" } ?? "-")")
+        await layerLoad(id)
+    }
+
+    /// acceptShare as the app calls it: joins, or says the owner must be asked.
+    private func layerAccept() async {
+        await diagnose()
+        guard let raw = env["CLASH_SHARE_URL"].flatMap(URL.init(string:)) else { return print("CLASH_LAYER accept no url") }
+        var asked: CloudSyncController.AccessRequestNeeded?
+        let payload: TimerPayload? = await withCheckedContinuation { continuation in
+            CloudSyncController.acceptShare(from: shareURL(from: raw), needsRequest: { asked = $0 }) { continuation.resume(returning: $0) }
+        }
+        print("CLASH_LAYER accept joined=\(payload != nil) needsRequest=\(asked != nil) owner=\(asked?.ownerName != nil) label=\(asked?.label ?? "-") idMatches=\(asked.map { $0.timerID == env["CLASH_TIMER_ID"] } ?? false)")
+        if asked != nil, env["CLASH_ASK"] == "1", let asked {
+            print("CLASH_LAYER ask sent=\(await ShareInvites.requestAccess(asked.shareURL))")
+        }
     }
 
     private func layerAccess() async {
