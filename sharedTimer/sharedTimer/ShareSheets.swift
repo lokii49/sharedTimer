@@ -72,7 +72,9 @@ struct ShareTimerSheet: View {
                         ProgressView()
                             .padding(.vertical, 8)
                     } else if let preparedURL {
-                        Label(isLive ? (access == .viewOnly ? "Live link · only you can change it" : "Live link · changes sync for everyone") : "Snapshot · won't update after sending",
+                        Label(isLive ? (access == .viewOnly ? "Live link · only you can change it"
+                                        : !canChooseAccess && TimerStore.isReadOnly(id: payload.id) ? "Live link · view only"
+                                        : "Live link · changes sync for everyone") : "Snapshot · won't update after sending",
                               systemImage: isLive ? "icloud" : "camera.viewfinder")
                             .font(.footnote)
                             .foregroundStyle(Sky.roomInk)
@@ -186,11 +188,33 @@ struct ShareTimerSheet: View {
         let current = (TimerStore.loadAll().first { $0.id == payload.id } ?? payload).advancedSequence()
         let link = CloudLinkStore.get(timerID: payload.id)
         canChooseAccess = link == nil || link?.isOwner == true
+        guard canChooseAccess else {
+            // Someone else's timer: no choice to make, so the old instant path (cached
+            // link first); the label comes from this phone's permission.
+            let shareURL: URL? = live ? await withCheckedContinuation { continuation in
+                CloudSyncController.createShare(for: current) { continuation.resume(returning: $0) }
+            } : nil
+            access = nil
+            isLive = shareURL != nil
+            prepared = current
+            snapshotURL = current.url()
+            preparedURL = current.url(liveShare: shareURL)
+            return
+        }
         let share: CloudSyncController.PreparedShare? = live ? await withCheckedContinuation { continuation in
             CloudSyncController.prepareShare(for: current, access: requested) { continuation.resume(returning: $0) }
         } : nil
         // A failed change keeps the last confirmed link: the failure card shows instead.
         if requested != nil && share == nil { return }
+        // Couldn't reach iCloud for a share last confirmed view only: never fall back to a
+        // copy anyone can change without saying so.
+        if live, requested == nil, share == nil, CloudLinkStore.isShareViewOnly(timerID: payload.id) {
+            prepared = current
+            snapshotURL = current.url()
+            choice = .viewOnly
+            accessChangeFailed = true
+            return
+        }
         let shareURL = share?.url
         access = share?.access
         if let confirmed = share?.access { choice = confirmed }

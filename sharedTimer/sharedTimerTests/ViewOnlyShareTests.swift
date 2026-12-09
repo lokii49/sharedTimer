@@ -48,3 +48,25 @@ struct ViewOnlyShareTests {
         #expect(CloudSyncController.ShareAccess(.none) == nil)
     }
 }
+
+/// The App Group mark the share sheet falls back on when iCloud doesn't answer.
+@Suite(.serialized)
+struct ShareViewOnlyMarkTests {
+    @Test func theViewOnlyMarkClearsWithTheLink() {
+        let id = "view-only-mark-\(UUID().uuidString)"
+        CloudLinkStore.setShareViewOnly(true, timerID: id)
+        #expect(CloudLinkStore.isShareViewOnly(timerID: id))
+        CloudLinkStore.remove(timerID: id)
+        #expect(!CloudLinkStore.isShareViewOnly(timerID: id))
+    }
+
+    @Test func stopSharingClearsTheViewOnlyMark() {
+        let id = "view-only-stop-\(UUID().uuidString)"
+        CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: CKCurrentUserDefaultName,
+                                     isOwner: true, shareRecordName: "share"))
+        CloudLinkStore.setShareViewOnly(true, timerID: id)
+        CloudSyncController.didStopSharing(timerID: id)
+        #expect(!CloudLinkStore.isShareViewOnly(timerID: id))
+        CloudLinkStore.remove(timerID: id)
+    }
+}

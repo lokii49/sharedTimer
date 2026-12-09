@@ -225,8 +225,9 @@ enum CloudSyncController {
     // MARK: - Who can change a shared timer
 
     /// The share sheet's and Messages' choice. It lives in the CKShare's public permission,
-    /// so iCloud enforces it for everyone who opens the link — and it is one setting per
-    /// timer: changing it changes it for everyone already on the share.
+    /// so iCloud enforces it for everyone who opens the link. It is one setting per timer;
+    /// that switching it also switches people already on the share (as Manage Sharing's
+    /// switch does) is expected but not yet seen on two phones.
     enum ShareAccess: Equatable {
         case canChange, viewOnly
 
@@ -289,6 +290,9 @@ enum CloudSyncController {
         let confirmed: (CKShare?) -> Void = { share in
             guard let share, let url = share.url else { return completeOnce(nil) }
             CloudLinkStore.setShareURL(url, timerID: payload.id)
+            if CloudLinkStore.get(timerID: payload.id)?.isOwner == true {
+                CloudLinkStore.setShareViewOnly(share.publicPermission == .readOnly, timerID: payload.id)
+            }
             completeOnce(PreparedShare(url: url, access: ShareAccess(share.publicPermission)))
         }
 
@@ -1816,6 +1820,7 @@ enum CloudSyncController {
                 CloudLinkStore.set(CloudLink(timerID: link.timerID, recordName: link.recordName, zoneName: link.zoneName,
                                              zoneOwnerName: link.zoneOwnerName, isOwner: true, shareRecordName: nil))
                 CloudLinkStore.setShareURL(nil, timerID: timerID)
+                CloudLinkStore.setShareViewOnly(false, timerID: timerID)
             } else {
                 CloudLinkStore.remove(timerID: timerID)
                 CloudLinkStore.markLeft(timerID: timerID)

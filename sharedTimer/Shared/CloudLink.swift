@@ -96,18 +96,36 @@ enum CloudLinkStore {
             persist(links)
         }
         setShareURL(nil, timerID: timerID)
+        setShareViewOnly(false, timerID: timerID)
         TimerStore.setReadOnly(id: timerID, false)
     }
 
     // MARK: - Share URL cache
 
     private static let shareURLKey = "cloudShareURLs"
+    private static let shareViewOnlyKey = "cloudShareViewOnly"
 
     /// The CKShare URL last seen for a timer, so re-sharing doesn't wait on CloudKit.
     /// A share's URL is stable for its lifetime; `createShare` refreshes this whenever it
     /// does fetch, and `remove` clears it with the link.
     static func shareURL(timerID: String) -> URL? {
         (defaults?.dictionary(forKey: shareURLKey)?[timerID] as? String).flatMap(URL.init(string:))
+    }
+
+    /// The owner's share was last confirmed view only (`CloudSyncController.prepareShare`).
+    /// When the share sheet can't reach iCloud, it shows "Couldn't make a view-only link"
+    /// for such a timer instead of offering a copy anyone can change.
+    static func isShareViewOnly(timerID: String) -> Bool {
+        (defaults?.array(forKey: shareViewOnlyKey) as? [String])?.contains(timerID) == true
+    }
+
+    static func setShareViewOnly(_ viewOnly: Bool, timerID: String) {
+        marksLock.withLock {
+            var ids = Set(defaults?.array(forKey: shareViewOnlyKey) as? [String] ?? [])
+            guard ids.contains(timerID) != viewOnly else { return }
+            if viewOnly { ids.insert(timerID) } else { ids.remove(timerID) }
+            defaults?.set(Array(ids), forKey: shareViewOnlyKey)
+        }
     }
 
     static func setShareURL(_ url: URL?, timerID: String) {
