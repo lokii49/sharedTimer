@@ -14,6 +14,10 @@ struct ShareTimerSheet: View {
     let payload: TimerPayload
     @Environment(\.dismiss) private var dismiss
     @State private var preparedURL: URL?
+    /// The copy the link was built from: the newest stored one when the sheet prepared
+    /// it. The text and thumbnail used the copy the sheet opened with, so a rename or
+    /// pause meanwhile sent words that didn't match the link.
+    @State private var prepared: TimerPayload?
     /// The same timer without its iCloud share: view-only, so a QR code shown across a
     /// room (or photographed) can't be used to pause or extend the timer for everyone.
     @State private var snapshotURL: URL?
@@ -57,9 +61,9 @@ struct ShareTimerSheet: View {
                             .accessibilityHint(isLive ? "" : "iCloud sharing isn't available right now")
 
                         ShareLink(item: preparedURL,
-                                  subject: Text(payload.label),
-                                  message: Text(payload.shareMessage),
-                                  preview: SharePreview(payload.label, image: previewImage ?? Image(systemName: "timer"))) {
+                                  subject: Text((prepared ?? payload).label),
+                                  message: Text((prepared ?? payload).shareMessage),
+                                  preview: SharePreview((prepared ?? payload).label, image: previewImage ?? Image(systemName: "timer"))) {
                             Label("Share Link", systemImage: "square.and.arrow.up")
                                 .frame(maxWidth: .infinity)
                         }
@@ -140,6 +144,9 @@ struct ShareTimerSheet: View {
             await Task.yield()
             previewImage = renderPreview()
             await preparing.value
+            if let prepared, prepared.label != payload.label || prepared.isPaused != payload.isPaused || prepared.endDate != payload.endDate {
+                previewImage = renderPreview()
+            }
         }
     }
 
@@ -149,6 +156,7 @@ struct ShareTimerSheet: View {
             CloudSyncController.createShare(for: current) { continuation.resume(returning: $0) }
         } : nil
         isLive = shareURL != nil
+        prepared = current
         snapshotURL = current.url()
         // `url(liveShare:)` keeps `url()`'s encoding (re-setting `queryItems` turned a
         // label's `%2B` back into `+`, a space on the web page).
@@ -165,7 +173,7 @@ struct ShareTimerSheet: View {
 
     /// The sky card as the share sheet's thumbnail, instead of a generic link icon.
     @MainActor private func renderPreview() -> Image? {
-        let renderer = ImageRenderer(content: SkyCard(payload: payload, date: Date()).frame(width: 340))
+        let renderer = ImageRenderer(content: SkyCard(payload: prepared ?? payload, date: Date()).frame(width: 340))
         renderer.scale = 3
         return renderer.uiImage.map(Image.init(uiImage:))
     }

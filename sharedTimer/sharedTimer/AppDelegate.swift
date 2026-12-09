@@ -86,6 +86,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             // Stored in the same main-thread turn the pull wrote the sync bases (a Task
             // hop first left a gap where a tap pushed old values as edits).
             TimerStore.save(contentsOf: updated)
+            // Tell an open list/detail now, not after every alarm is re-armed (seconds):
+            // a tap in that gap acted on the old copy, and with the new base already
+            // written its push sent the old values back as this phone's edits.
+            if !updated.isEmpty { NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil) }
             // iOS may suspend the app as soon as `completionHandler` runs, so every
             // alarm/notification change is awaited before it — a fire-and-forget
             // reschedule left a locked recipient's alarm at the old time.

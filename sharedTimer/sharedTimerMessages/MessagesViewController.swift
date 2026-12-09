@@ -363,13 +363,24 @@ class MessagesViewController: MSMessagesAppViewController {
         presentRoot(root)
     }
 
-    private func persist(_ payload: TimerPayload, action: String) {
+    private func persist(_ viewCopy: TimerPayload, action: String) {
+        var payload = viewCopy
         // View-only share: only the clock-driven phase advance may be stored.
         guard action == "sequenceAdvanced" || !TimerStore.isReadOnly(id: payload.id) else { return }
         // An edit that leaves the finish where it was (a rename, a toggle) on a timer the
         // app arms through AlarmKit: that alarm still rings at the right time, so a
         // notification and card from here would only double it until the app re-arms.
         let prior = TimerStore.loadAll().first { $0.id == payload.id }
+        // The clock's phase advance saves the view's copy, which re-reads the store only
+        // every 2 s: a pause (Live Activity, Siri, a friend's via the notification
+        // service) stored just before the boundary was overwritten, and a notification
+        // armed at the old end. Advance the stored copy instead; the view's own 2 s check
+        // then shows it. (No storeChange post: its reload stops the phase alert that
+        // just started.) Gone from the store = deleted elsewhere: don't revive it.
+        if action == "sequenceAdvanced" {
+            guard let prior else { return }
+            if payload.hasOutsideChange(prior) { payload = prior.advancedSequence() }
+        }
         let appAlarmStillRight = action == "edited" && TimerStore.isAlarmKitArmed(id: payload.id)
             && !TimerStore.finishMoved(from: prior, to: payload)
         TimerStore.save(payload)
