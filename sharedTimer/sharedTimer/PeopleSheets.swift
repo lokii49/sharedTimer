@@ -499,6 +499,8 @@ struct InviteSheet: View {
                 } footer: {
                     Text("You can change this later from People.")
                 }
+                // An invite on its way already carries these rights.
+                .disabled(pendingID != nil)
                 Section {
                     Label("This link is for one person: the first to open it joins. Send it to them directly.", systemImage: "person")
                         .font(.footnote)

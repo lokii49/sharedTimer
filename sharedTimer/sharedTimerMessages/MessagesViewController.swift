@@ -504,7 +504,8 @@ class MessagesViewController: MSMessagesAppViewController {
         }
 
         promptForDisplayNameIfNeeded { [weak self] in
-            // A new timer: one invite for this message, with its rights (ShareInvites).
+            // A new timer, or one this person owns: one invite for this message, with its
+            // rights (ShareInvites). Someone else's timer: its share link (people ask).
             if let access {
                 self?.sendInvite(payload: payload, mode: mode, access: access, conversation: conversation)
                 return
@@ -535,6 +536,13 @@ class MessagesViewController: MSMessagesAppViewController {
                 switch await ShareInvites.createInvite(for: payload, access: access, label: nil, timeout: 6) {
                 case .link(let made, _): url = made
                 case .timedOut(let id): timedOut = id
+                case .everyoneShare:
+                    // Shared before invites: its own link, as before (switching removes
+                    // everyone on it, so that stays an explicit choice in the app).
+                    CloudSyncController.createShare(for: payload) { [weak self] shareURL in
+                        DispatchQueue.main.async { self?.deliver(payload: payload, mode: mode, shareURL: shareURL, conversation: conversation) }
+                    }
+                    return
                 default: break
                 }
             }

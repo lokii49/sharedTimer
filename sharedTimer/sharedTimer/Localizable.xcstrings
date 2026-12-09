@@ -7526,6 +7526,64 @@
         }
       }
     },
+    "Couldn't answer the request: iCloud didn't respond. Open People to try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الرد على الطلب: لم يستجب iCloud. افتح الأشخاص للمحاولة مرة أخرى."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অনুরোধের উত্তর দেওয়া যায়নি: iCloud সাড়া দেয়নি। আবার চেষ্টা করতে লোকজন খুলুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo responder a la solicitud: iCloud no respondió. Abre Personas para intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de répondre à la demande : iCloud n’a pas répondu. Ouvrez Personnes pour réessayer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अनुरोध का जवाब नहीं दिया जा सका: iCloud ने जवाब नहीं दिया। फिर से कोशिश करने के लिए लोग खोलें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat menjawab permintaan: iCloud tidak merespons. Buka Orang untuk mencoba lagi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível responder à solicitação: o iCloud não respondeu. Abra Pessoas para tentar de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось ответить на запрос: iCloud не ответил. Откройте «Люди», чтобы попробовать снова."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法回复请求：iCloud 没有响应。打开“成员”再试一次。"
+          }
+        }
+      }
+    },
     "Couldn't change it" : {
       "localizations" : {
         "ar" : {

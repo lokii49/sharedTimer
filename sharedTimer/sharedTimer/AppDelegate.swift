@@ -212,6 +212,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let id = (response.notification.request.content.userInfo["timerID"] as? String) ?? response.notification.request.identifier
+        if response.notification.request.content.userInfo["openPeople"] as? Bool == true {
+            ShareInvites.openPeopleFor = id
+            DispatchQueue.main.async { NotificationCenter.default.post(name: ShareInvites.openPeopleRequested, object: id) }
+            return completionHandler()
+        }
         if response.notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID {
             let requesterID = response.notification.request.content.userInfo["requesterID"] as? String ?? ""
             if response.actionIdentifier == UNNotificationDefaultActionIdentifier {

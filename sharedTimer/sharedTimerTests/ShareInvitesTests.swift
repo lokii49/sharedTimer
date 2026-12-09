@@ -134,6 +134,16 @@ struct ShareInvitesTests {
         #expect(result.memory.announced == ["r2"])
     }
 
+    @Test func someoneLetInAgainIsNotAlsoListedAsRemoved() {
+        var memory = ShareInvites.Memory()
+        memory.removed["old"] = "Sam"
+        let result = ShareInvites.reconcile(
+            members: [owner, Member(id: "new", isOwner: false, status: .accepted, access: .viewOnly, name: "Sam")],
+            requesters: [], memory: memory)
+        #expect(result.people.map(\.status) == [.owner, .opened])
+        #expect(result.memory.removed.isEmpty)
+    }
+
     @Test func memoryDecodesWithFieldsMissing() throws {
         let memory = try JSONDecoder().decode(ShareInvites.Memory.self, from: Data(#"{"labels":{"a":"Sam"}}"#.utf8))
         #expect(memory.labels == ["a": "Sam"])

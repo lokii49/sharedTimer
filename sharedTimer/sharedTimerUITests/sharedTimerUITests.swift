@@ -73,8 +73,12 @@ final class sharedTimerUITests: XCTestCase {
         // First share asks for a display name unless one is already stored.
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
-        let shareLink = app.buttons["Share Link"]
-        XCTAssertTrue(shareLink.waitForExistence(timeout: 10))
+        // Not shared yet: People, with a copy one tap further.
+        let sendCopy = app.buttons["SendCopy"]
+        XCTAssertTrue(sendCopy.waitForExistence(timeout: 10))
+        sendCopy.tap()
+        let shareLink = app.buttons["Send a Copy"]
+        XCTAssertTrue(shareLink.waitForExistence(timeout: 5))
         shareLink.tap()
         let copy = app.staticTexts["Copy"]
         // Apple's share sheet can take a while to fill in; 10s failed now and then.
@@ -324,7 +328,7 @@ final class sharedTimerUITests: XCTestCase {
         shareButton.tap()
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
-        XCTAssertTrue(app.buttons["Share Link"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["InviteSomeone"].waitForExistence(timeout: 10))
         app.buttons["Done"].tap()
     }
 

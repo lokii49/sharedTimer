@@ -85,6 +85,7 @@ struct TwoDeviceClashTests {
         case "layer-remove": await layerRemove()
         case "layer-decide": await layerDecide()
         case "layer-pull": await layerPull()
+        case "layer-delivered": await layerDelivered()
         case "layer-accept": await layerAccept()
         case "invite-changes": await inviteChanges(mark: false)
         default: Issue.record("unknown CLASH_ROLE")
@@ -533,7 +534,7 @@ struct TwoDeviceClashTests {
 
     private func inviteStatus() async throws {
         let share = try await ownerShare(env["CLASH_TIMER_ID"] ?? "")
-        print("CLASH_STATUS public=\(share.publicPermission.rawValue) count=\(share.participants.count)")
+        print("CLASH_STATUS public=\(share.publicPermission.rawValue) count=\(share.participants.count) url=\(share.url?.absoluteString ?? "nil")")
         for participant in share.participants { print("CLASH_STATUS \(describe(participant))") }
     }
 
@@ -663,6 +664,20 @@ struct TwoDeviceClashTests {
         await layerLoad(id)
     }
 
+    /// Request alerts already in Notification Center, read first thing (before this
+    /// launch's own pull could post one): "app" = posted by the app after a pull
+    /// (identifier access-request-…), "service" = CloudKit's alert rewritten by the
+    /// notification service.
+    private func layerDelivered() async {
+        let delivered = await UNUserNotificationCenter.current().deliveredNotifications()
+        let requests = delivered.filter { $0.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID }
+        print("CLASH_LAYER delivered all=\(delivered.count) requests=\(requests.count)")
+        for item in requests {
+            let by = item.request.identifier.hasPrefix("access-request-") ? "app" : "service"
+            print("CLASH_LAYER   by=\(by) at=\(Int(Date().timeIntervalSince(item.date)))s-ago hasRequester=\((item.request.content.userInfo["requesterID"] as? String)?.isEmpty == false)")
+        }
+    }
+
     /// acceptShare as the app calls it: joins, or says the owner must be asked.
     private func layerAccept() async {
         await diagnose()
@@ -671,6 +686,7 @@ struct TwoDeviceClashTests {
         let payload: TimerPayload? = await withCheckedContinuation { continuation in
             CloudSyncController.acceptShare(from: shareURL(from: raw), needsRequest: { asked = $0 }) { continuation.resume(returning: $0) }
         }
+        print("CLASH_LAYER accept-meta public=\((try? await Self.container.shareMetadata(for: shareURL(from: raw)))?.share.publicPermission.rawValue ?? -1) role=\((try? await Self.container.shareMetadata(for: shareURL(from: raw)))?.participantRole.rawValue ?? -1)")
         print("CLASH_LAYER accept joined=\(payload != nil) needsRequest=\(asked != nil) owner=\(asked?.ownerName != nil) label=\(asked?.label ?? "-") idMatches=\(asked.map { $0.timerID == env["CLASH_TIMER_ID"] } ?? false)")
         if asked != nil, env["CLASH_ASK"] == "1", let asked {
             print("CLASH_LAYER ask sent=\(await ShareInvites.requestAccess(asked.shareURL))")

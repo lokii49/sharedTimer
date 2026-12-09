@@ -19,8 +19,10 @@ struct TimerComposeView: View {
     @State private var shareMode: TimerShareMode = .link
     /// "They can": what the person who opens the invite can do (per-person invites, owner's
     /// picks 2026-12-09; mockup "Messages compose: invite rights"). Each send is one invite.
-    /// Not offered when re-sharing an existing timer.
-    @State private var viewOnly = false
+    /// Offered for a new timer and for re-sharing one this person owns (or never shared);
+    /// someone a timer was shared with sends its share link. View only first, as in the
+    /// app's Invite sheet and the mockup.
+    @State private var viewOnly = true
     @State private var activeTimers: [TimerPayload] = TimerStore.loadAll().map { $0.advancedSequence() }.filter { !$0.isExpired }
     @State private var pickedExisting: TimerPayload?
     /// Templates saved in the app (owner's pick 2A): one tap starts and shares one.
@@ -39,6 +41,12 @@ struct TimerComposeView: View {
     /// (payload, mode, isExisting, access) — `isExisting` when re-sharing a picked timer;
     /// `access` is what the invite allows for a new timer (or saved sequence), nil when re-sharing.
     let onStart: (TimerPayload, TimerShareMode, Bool, CloudSyncController.ShareAccess?) -> Void
+
+    /// Whether this send is an invite with rights: not for someone else's timer.
+    private var choosesRights: Bool {
+        guard let picked = pickedExisting, let link = CloudLinkStore.get(timerID: picked.id) else { return true }
+        return link.isOwner
+    }
 
     private func canStart(at date: Date) -> Bool {
         if pickedExisting != nil { return true }
@@ -132,7 +140,7 @@ struct TimerComposeView: View {
                      : "A plain link that opens for anyone, app or not.")
             }
 
-            if pickedExisting == nil {
+            if choosesRights {
                 Section {
                     Picker("They can", selection: $viewOnly) {
                         Text("View only").tag(true)
@@ -196,7 +204,7 @@ struct TimerComposeView: View {
                         // Set before onStart: its arm plans them. Never for a re-shared timer.
                         TimerReminders.set(reminders.filter { $0.fits(span: toShare.span) && TimerReminder.choices(for: toShare.kind).contains($0) }, for: toShare.id)
                     }
-                    onStart(toShare, shareMode, pickedExisting != nil, pickedExisting == nil ? (viewOnly ? .viewOnly : .canChange) : nil)
+                    onStart(toShare, shareMode, pickedExisting != nil, choosesRights ? (viewOnly ? .viewOnly : .canChange) : nil)
                 } label: {
                     Label(pickedExisting == nil ? "Start & Share" : "Share", systemImage: "paperplane.fill")
                         .frame(maxWidth: .infinity)

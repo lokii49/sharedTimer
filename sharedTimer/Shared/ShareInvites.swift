@@ -124,6 +124,13 @@ enum ShareInvites {
                 }
             }
         }
+        // Someone who left and was let in again (a new slot): drop their "Removed it" row.
+        let joinedNames = Set(members.filter { $0.status == .accepted && !$0.isOwner }.compactMap(\.name))
+        for (id, who) in memory.removed where !who.isEmpty && joinedNames.contains(who) && !members.contains(where: { $0.id == id }) {
+            memory.removed[id] = nil
+            memory.labels[id] = nil
+            memory.lastAccess[id] = nil
+        }
         let present = Set(members.map(\.id))
         // Joined people gone from the share: the owner removed them (here or on another device).
         for id in memory.joined.keys where !present.contains(id) { memory.joined[id] = nil }
@@ -513,12 +520,22 @@ enum ShareInvites {
     /// The owner's answer from the alert's buttons (AppDelegate).
     static func answerFromAlert(timerID: String, requesterID: String, action: String) async {
         guard let payload = TimerStore.loadAll().first(where: { $0.id == timerID }) else { return }
+        let ok: Bool
         switch action {
-        case "ACCESS_VIEW": _ = await approve(requesterID, access: .viewOnly, in: payload)
-        case "ACCESS_CHANGE": _ = await approve(requesterID, access: .canChange, in: payload)
-        case "ACCESS_DENY": _ = await deny(requesterID, in: payload)
-        default: break
+        case "ACCESS_VIEW": ok = await withTimeout(20) { await approve(requesterID, access: .viewOnly, in: payload) } ?? false
+        case "ACCESS_CHANGE": ok = await withTimeout(20) { await approve(requesterID, access: .canChange, in: payload) } ?? false
+        case "ACCESS_DENY": ok = await withTimeout(20) { await deny(requesterID, in: payload) } ?? false
+        default: return
         }
+        guard !ok else { return }
+        // Already announced, so it won't alert again: say so, and where to answer.
+        let content = UNMutableNotificationContent()
+        content.title = payload.label
+        content.body = String(localized: "Couldn't answer the request: iCloud didn't respond. Open People to try again.")
+        content.userInfo["timerID"] = timerID
+        content.userInfo["openPeople"] = true
+        content.threadIdentifier = timerID
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "access-request-failed-\(timerID)-\(requesterID)", content: content, trigger: nil))
     }
 
     /// Stops sharing: deletes the share (the record stays, synced only), so everyone on

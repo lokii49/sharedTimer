@@ -472,7 +472,10 @@ enum CloudSyncController {
             }
             // Not a member and no way in with this link (seen on a used or cancelled
             // invite and on a per-person share's plain link: role and status unknown).
-            if metadata.participantRole == .unknown, metadata.participantStatus != .accepted {
+            // A non-member reads the share's public permission as unknown (seen on device),
+            // so the test is "not an everyone-on-the-link share".
+            let isPublic = metadata.share.publicPermission == .readOnly || metadata.share.publicPermission == .readWrite
+            if !isPublic, metadata.participantRole == .unknown, metadata.participantStatus != .accepted {
                 let name = metadata.ownerIdentity.nameComponents
                     .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
                     .flatMap { $0.isEmpty ? nil : $0 }
