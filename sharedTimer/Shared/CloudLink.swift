@@ -177,15 +177,56 @@ enum CloudLinkStore {
     static let undoPendingLifetime: TimeInterval = 15
 
     static func setUndoPending(timerID: String, _ pending: Bool, now: Date = Date()) {
-        marksLock.lock(); defer { marksLock.unlock() }
-        var marks = (defaults?.dictionary(forKey: undoPendingKey) as? [String: Double]) ?? [:]
-        marks = marks.filter { $0.value > now.timeIntervalSince1970 }
-        marks[timerID] = pending ? now.addingTimeInterval(undoPendingLifetime).timeIntervalSince1970 : nil
-        defaults?.set(marks, forKey: undoPendingKey)
+        setMark(undoPendingKey, timerID: timerID, pending, lifetime: undoPendingLifetime, now: now)
     }
 
     static func isUndoPending(timerID: String, now: Date = Date()) -> Bool {
-        guard let until = (defaults?.dictionary(forKey: undoPendingKey) as? [String: Double])?[timerID] else { return false }
+        hasMark(undoPendingKey, timerID: timerID, now: now)
+    }
+
+    /// A push of this timer is running or queued in some process (app, Messages, an
+    /// intent). `PushQueue.isBusy` sees only its own process: the notification service
+    /// stored a pulled copy over a tap whose push the app still had in flight, and the
+    /// settle then left the stale copy (the phone showed running, everyone else paused).
+    /// Pulls skip such timers and keep their tokens. Expires on its own if the process
+    /// dies mid-push.
+    private static let pushInFlightKey = "cloudPushInFlight"
+    static let pushInFlightLifetime: TimeInterval = 60
+
+    static func setPushInFlight(timerID: String, _ inFlight: Bool, now: Date = Date()) {
+        setMark(pushInFlightKey, timerID: timerID, inFlight, lifetime: pushInFlightLifetime, now: now)
+    }
+
+    static func isPushInFlight(timerID: String, now: Date = Date()) -> Bool {
+        hasMark(pushInFlightKey, timerID: timerID, now: now)
+    }
+
+    /// A share link for this timer is being accepted (app or Messages). With Sync with
+    /// iCloud on, a push in that window found no link and uploaded a private copy, which
+    /// the person's other devices then linked as their own and diverged from the share.
+    /// `adoptOwnTimer` waits for the accept instead.
+    private static let acceptInFlightKey = "cloudAcceptInFlight"
+    static let acceptInFlightLifetime: TimeInterval = 30
+
+    static func setAcceptInFlight(timerID: String, _ inFlight: Bool, now: Date = Date()) {
+        setMark(acceptInFlightKey, timerID: timerID, inFlight, lifetime: acceptInFlightLifetime, now: now)
+    }
+
+    static func isAcceptInFlight(timerID: String, now: Date = Date()) -> Bool {
+        hasMark(acceptInFlightKey, timerID: timerID, now: now)
+    }
+
+    /// Per-timer expiry times in the App Group, shared by every process.
+    private static func setMark(_ key: String, timerID: String, _ on: Bool, lifetime: TimeInterval, now: Date) {
+        marksLock.lock(); defer { marksLock.unlock() }
+        var marks = (defaults?.dictionary(forKey: key) as? [String: Double]) ?? [:]
+        marks = marks.filter { $0.value > now.timeIntervalSince1970 }
+        marks[timerID] = on ? now.addingTimeInterval(lifetime).timeIntervalSince1970 : nil
+        defaults?.set(marks, forKey: key)
+    }
+
+    private static func hasMark(_ key: String, timerID: String, now: Date) -> Bool {
+        guard let until = (defaults?.dictionary(forKey: key) as? [String: Double])?[timerID] else { return false }
         return until > now.timeIntervalSince1970
     }
 

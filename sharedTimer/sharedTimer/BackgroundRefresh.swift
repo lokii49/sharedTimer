@@ -74,7 +74,7 @@ enum BackgroundRefresh {
     private static func needsCardRefresh(_ payload: TimerPayload, at date: Date = Date()) -> Bool {
         // Down to 18h, not 24h: the redraw that swaps "1d" for the live count has to
         // happen after it crosses the day, not just before.
-        !payload.isPaused && timeLeft(payload, at: date) > 18 * 3600 && !AlarmController.ownsAlert(for: payload)
+        !payload.isPaused && timeLeft(payload, at: date) > 18 * 3600 && AlarmController.usesCustomCard(for: payload)
     }
 
     @MainActor
@@ -95,7 +95,7 @@ enum BackgroundRefresh {
             // one isn't): moves a quiet sequence's card to its current phase, so it
             // doesn't sit at 00:00 past the first boundary the card can follow itself,
             // and refreshes a quiet yearly countdown's coarse figure.
-            if !AlarmController.ownsAlert(for: current) {
+            if AlarmController.usesCustomCard(for: current) {
                 await LiveActivityController.updateAwaiting(for: current)
             }
         }

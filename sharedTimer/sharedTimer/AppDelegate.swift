@@ -44,6 +44,15 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         NotificationCenter.default.addObserver(forName: .CKAccountChanged, object: nil, queue: .main) { _ in
             CloudSyncController.registerSubscriptionsIfNeeded()
         }
+        // The notification service stored pulled copies while this app may be in front:
+        // reload the list and any open detail (a tap on the old copy pushed old values
+        // back). A Darwin observer can't capture context, hence the plain callback.
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+                WatchSyncController.pushCurrentState()
+            }
+        }, CloudSyncController.storeChangedDarwinName as CFString, nil, .deliverImmediately)
         WatchSyncController.activate()
         TimerSpotlightIndex.shared.start()
         // After Spotlight: chains onto the same TimerStore.didPersist hook. Not in the

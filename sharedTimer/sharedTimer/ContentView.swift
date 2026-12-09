@@ -579,7 +579,7 @@ struct ContentView: View {
             // After arming: cancels AlarmKit alarms no stored timer explains (e.g. a paused
             // one left by a timer deleted in Messages, which can't reach AlarmKit).
             AlarmController.sweepStrayAlarms()
-            LiveActivityController.endFinished(timers.filter { !AlarmController.ownsAlert(for: $0) })
+            LiveActivityController.endFinished(timers.filter { AlarmController.usesCustomCard(for: $0) })
             SharePlayController.shared.onReceive = { receiveFromSharePlay($0) }
             RecentTimersStore.seedIfNeeded(from: timers)
             RecentTimersSync.refresh()
@@ -684,8 +684,8 @@ struct ContentView: View {
             // it — foregrounding the app is the cheapest reliable trigger available.
             // The custom Live Activity only runs where AlarmKit doesn't own one —
             // both toggles off, for either kind (see armAlerts).
-            LiveActivityController.refreshAll(from: timers.filter { !AlarmController.ownsAlert(for: $0) })
-            LiveActivityController.endFinished(timers.filter { !AlarmController.ownsAlert(for: $0) })
+            LiveActivityController.refreshAll(from: timers.filter { AlarmController.usesCustomCard(for: $0) })
+            LiveActivityController.endFinished(timers.filter { AlarmController.usesCustomCard(for: $0) })
         }
         .onOpenURL { url in
             afterWhatsNewYields {
@@ -865,7 +865,7 @@ struct ContentView: View {
         // no TimelineView of its own.
         let nowPending = Set(timers.filter { $0.isPending(at: date) }.map(\.id))
         if nowPending != pendingIDs { pendingIDs = nowPending }
-        for payload in justStarted where !AlarmController.ownsAlert(for: payload) {
+        for payload in justStarted where AlarmController.usesCustomCard(for: payload) {
             LiveActivityController.start(for: payload)
         }
 
@@ -894,7 +894,7 @@ struct ContentView: View {
         // the next launch/foreground pass.
         // Repeating countdowns too: they move to their next occurrence below, and ending
         // the card here raced that update (the end ran first; no card until foreground).
-        LiveActivityController.endFinished(finished.filter { $0.sequence == nil && $0.recurrence == nil && !AlarmController.ownsAlert(for: $0) })
+        LiveActivityController.endFinished(finished.filter { $0.sequence == nil && $0.recurrence == nil && AlarmController.usesCustomCard(for: $0) })
         if finished.contains(where: { AlarmController.shouldSoundInAppAlarm(for: $0) }) {
             alarm.start()
         }
@@ -1310,7 +1310,7 @@ struct ContentView: View {
         TimerStore.save(updated)
         if rearm {
             armAlerts(for: updated)
-        } else if updated.sequence != nil, !updated.isExpired, !updated.isPaused, !AlarmController.ownsAlert(for: updated) {
+        } else if updated.sequence != nil, !updated.isExpired, !updated.isPaused, AlarmController.usesCustomCard(for: updated) {
             // The ticks advance past an AlarmKit phase without re-arming (that would
             // touch the alert on screen). A quiet phase after it still needs its custom
             // card, which only `armAlerts` started — it went the whole phase without one,
@@ -1479,8 +1479,21 @@ struct ContentView: View {
               let shareString = components.queryItems?.first(where: { $0.name == "ckshare" })?.value,
               let shareURL = URL(string: shareString) else { return }
 
+        // No private-copy upload (Sync with iCloud) while this accept is in flight.
+        CloudLinkStore.setAcceptInFlight(timerID: parsed.id, true)
         CloudSyncController.acceptShare(from: shareURL) { authoritative in
-            guard let authoritative else { return }
+            CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
+            guard let authoritative else {
+                // Failed: a timer added meanwhile skipped its upload — push it now
+                // (through the queue; with Sync with iCloud off it does nothing).
+                DispatchQueue.main.async {
+                    if CloudLinkStore.get(timerID: parsed.id) == nil,
+                       let local = TimerStore.loadAll().first(where: { $0.id == parsed.id }) {
+                        CloudSyncController.pushUp(local, action: "added")
+                    }
+                }
+                return
+            }
             DispatchQueue.main.async {
                 if declinedShareIDs.contains(authoritative.id) {
                     // Not Now was tapped while the accept was still in flight.

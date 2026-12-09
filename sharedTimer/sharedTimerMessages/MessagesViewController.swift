@@ -218,8 +218,21 @@ class MessagesViewController: MSMessagesAppViewController {
               let shareString = components.queryItems?.first(where: { $0.name == "ckshare" })?.value,
               let shareURL = URL(string: shareString) else { return }
 
+        // No private-copy upload (Sync with iCloud) while this accept is in flight.
+        CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, true)
         CloudSyncController.acceptShare(from: shareURL) { [weak self] authoritative in
-            guard let authoritative else { return }
+            CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, false)
+            guard let authoritative else {
+                // Failed: a change made meanwhile skipped its upload — push it now
+                // (through the queue; with Sync with iCloud off it does nothing).
+                DispatchQueue.main.async {
+                    if CloudLinkStore.get(timerID: localPayloadID) == nil,
+                       let local = TimerStore.loadAll().first(where: { $0.id == localPayloadID }) {
+                        CloudSyncController.pushUp(local, action: "added")
+                    }
+                }
+                return
+            }
             DispatchQueue.main.async {
                 // Removed here while the accept was in flight (there was no link yet, so
                 // the removal couldn't leave the share): leave it now instead of
@@ -497,6 +510,8 @@ class MessagesViewController: MSMessagesAppViewController {
     }
 
     private var isSending = false
+    /// Which send `isSending` belongs to, for the safety reset in `deliver`.
+    private var sendGeneration = 0
 
     /// One-time prompt for DisplayNameStore.name — see DisplayNameStore.swift. Skipping
     /// (Skip, or dismissing) just falls back to "Someone" in attribution; nothing here
@@ -537,9 +552,17 @@ class MessagesViewController: MSMessagesAppViewController {
         // second timer. A timer started here is never removed without the person's
         // Delete (decided 2026-12-09: no rollback for an unsent message — a link
         // reports nothing either way, and a timer someone relies on must not vanish).
+        sendGeneration += 1
+        let generation = sendGeneration
+        // Messages normally always calls the insert back; if it never does, Share would
+        // stay dead until the extension restarts. Release it after a while regardless.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.sendGeneration == generation, self.isSending else { return }
+            self.isSending = false
+        }
         let finish: () -> Void = { [weak self] in
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, self.sendGeneration == generation else { return }
                 self.isSending = false
                 self.composeGeneration = UUID()
                 if self.showingCompose { self.presentComposeView() }
