@@ -17,6 +17,9 @@ struct TimerComposeView: View {
     /// Heads-up reminders for this phone (owner's pick 5A), as in the app.
     @State private var reminders: Set<TimerReminder> = []
     @State private var shareMode: TimerShareMode = .link
+    /// "View only" for a newly composed timer (parent → child, owner's pick A): its iCloud
+    /// share is created read-only. Not offered when re-sharing an existing timer.
+    @State private var viewOnly = false
     @State private var activeTimers: [TimerPayload] = TimerStore.loadAll().map { $0.advancedSequence() }.filter { !$0.isExpired }
     @State private var pickedExisting: TimerPayload?
     /// Templates saved in the app (owner's pick 2A): one tap starts and shares one.
@@ -30,8 +33,9 @@ struct TimerComposeView: View {
     var onUndo: () -> Void = {}
     @State private var undoVisible = true
 
-    /// (payload, mode, isExisting) — `isExisting` when re-sharing a picked timer.
-    let onStart: (TimerPayload, TimerShareMode, Bool) -> Void
+    /// (payload, mode, isExisting, access) — `isExisting` when re-sharing a picked timer;
+    /// `access` is `.viewOnly` only for a new timer with View only on, else nil.
+    let onStart: (TimerPayload, TimerShareMode, Bool, CloudSyncController.ShareAccess?) -> Void
 
     private func canStart(at date: Date) -> Bool {
         if pickedExisting != nil { return true }
@@ -124,6 +128,18 @@ struct TimerComposeView: View {
                      ? "A richer bubble, but it only works if your friend has Timer too."
                      : "A plain link that opens for anyone, app or not.")
             }
+
+            if pickedExisting == nil {
+                Section {
+                    Toggle(isOn: $viewOnly) {
+                        Label("View only", systemImage: "eye")
+                    }
+                } footer: {
+                    Text(viewOnly
+                         ? "They can't pause, add time or edit. It rings for them only if they have Timer and allow alerts."
+                         : "Anyone who opens it can pause, add time or edit.")
+                }
+            }
         }
         .scrollContentBackground(.hidden)
         .background(Sky.room)
@@ -163,7 +179,7 @@ struct TimerComposeView: View {
                         // Set before onStart: its arm plans them. Never for a re-shared timer.
                         TimerReminders.set(reminders.filter { $0.fits(span: toShare.span) && TimerReminder.choices(for: toShare.kind).contains($0) }, for: toShare.id)
                     }
-                    onStart(toShare, shareMode, pickedExisting != nil)
+                    onStart(toShare, shareMode, pickedExisting != nil, pickedExisting == nil && viewOnly ? .viewOnly : nil)
                 } label: {
                     Label(pickedExisting == nil ? "Start & Share" : "Share", systemImage: "paperplane.fill")
                         .frame(maxWidth: .infinity)
@@ -210,7 +226,7 @@ struct TimerComposeView: View {
         return Button {
             guard let fresh = saved.shareablePayload() else { return }
             labelFocused = false
-            onStart(fresh, shareMode, false)
+            onStart(fresh, shareMode, false, viewOnly ? .viewOnly : nil)
         } label: {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)

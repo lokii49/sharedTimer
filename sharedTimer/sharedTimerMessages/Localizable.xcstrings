@@ -2734,6 +2734,64 @@
         }
       }
     },
+    "Anyone who opens it can pause, add time or edit.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكن لأي شخص يفتحه الإيقاف المؤقت أو إضافة وقت أو التعديل."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "যে কেউ এটি খুললে থামাতে, সময় বাড়াতে বা সম্পাদনা করতে পারেন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera que lo abra puede pausar, añadir tiempo o editar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toute personne qui l’ouvre peut mettre en pause, ajouter du temps ou modifier."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इसे खोलने वाला कोई भी पॉज़ कर सकता है, समय जोड़ सकता है या बदलाव कर सकता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siapa pun yang membukanya bisa menjeda, menambah waktu, atau mengedit."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quem abrir pode pausar, adicionar tempo ou editar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Любой, кто откроет, может поставить на паузу, добавить время или изменить."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开它的任何人都可以暂停、加时或编辑。"
+          }
+        }
+      }
+    },
     "App Card": {
       "localizations": {
         "ar": {
@@ -3542,6 +3600,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续"
+          }
+        }
+      }
+    },
+    "Couldn't make a view-only link": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر إنشاء رابط للعرض فقط"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "শুধু দেখার লিঙ্ক তৈরি করা যায়নি"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo crear un enlace de solo ver"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de créer un lien en lecture seule"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सिर्फ़ देखने वाला लिंक नहीं बन सका"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak dapat membuat tautan hanya lihat"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível criar um link somente para visualização"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать ссылку только для просмотра"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法创建仅查看链接"
           }
         }
       }
@@ -7700,6 +7816,64 @@
         }
       }
     },
+    "Send a Copy Anyway": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال نسخة على أي حال"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "তবুও কপি পাঠান"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar una copia de todos modos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer une copie quand même"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फिर भी कॉपी भेजें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tetap Kirim Salinan"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar uma cópia mesmo assim"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё равно отправить копию"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然发送副本"
+          }
+        }
+      }
+    },
     "Send update": {
       "localizations": {
         "ar": {
@@ -8744,6 +8918,64 @@
         }
       }
     },
+    "They can't pause, add time or edit. It rings for them only if they have Timer and allow alerts.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكنهم الإيقاف المؤقت أو إضافة وقت أو التعديل. لا يرن لديهم إلا إذا كان لديهم Timer وسمحوا بالتنبيهات."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "তাঁরা থামাতে, সময় বাড়াতে বা সম্পাদনা করতে পারবেন না। তাঁদের কাছে Timer থাকলে এবং সতর্কতা চালু থাকলেই এটি বাজবে।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pueden pausar, añadir tiempo ni editar. Solo sonará para ellos si tienen Timer y permiten las alertas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ils ne peuvent ni mettre en pause, ni ajouter du temps, ni modifier. Il ne sonne chez eux que s’ils ont Timer et autorisent les alertes."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वे पॉज़ नहीं कर सकते, समय नहीं जोड़ सकते और बदलाव नहीं कर सकते। यह उनके लिए तभी बजेगा जब उनके पास Timer हो और अलर्ट की अनुमति हो।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mereka tidak bisa menjeda, menambah waktu, atau mengedit. Akan berbunyi bagi mereka hanya jika mereka punya Timer dan mengizinkan peringatan."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eles não podem pausar, adicionar tempo nem editar. Só toca para eles se tiverem o Timer e permitirem alertas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Они не могут ставить на паузу, добавлять время или изменять. Сигнал прозвучит у них, только если у них есть Timer и разрешены оповещения."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他们无法暂停、加时或编辑。只有在他们安装了 Timer 并允许提醒时才会响铃。"
+          }
+        }
+      }
+    },
     "This matches what your friend sees": {
       "localizations": {
         "ar": {
@@ -9262,6 +9494,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Terlalu panjang untuk dikirim di Pesan"
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة المحاولة"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আবার চেষ্টা করুন"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फिर से कोशिश करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coba Lagi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentar Novamente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить попытку"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
           }
         }
       }
@@ -10248,6 +10538,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "小时"
+          }
+        }
+      }
+    },
+    "iCloud didn't answer. Without it, Timer can only send a copy, and whoever gets a copy can change their own version.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يستجب iCloud. من دونه لا يستطيع Timer إلا إرسال نسخة، ويمكن لمن يستلمها تغيير نسخته الخاصة."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud সাড়া দেয়নি। এটি ছাড়া Timer শুধু একটি কপি পাঠাতে পারে, আর যিনি কপি পান তিনি নিজের সংস্করণ বদলাতে পারেন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud no respondió. Sin iCloud, Timer solo puede enviar una copia, y quien la reciba puede cambiar su propia versión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud n’a pas répondu. Sans lui, Timer ne peut envoyer qu’une copie, et la personne qui la reçoit peut modifier sa propre version."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud ने जवाब नहीं दिया। इसके बिना Timer सिर्फ़ एक कॉपी भेज सकता है, और जिसे कॉपी मिलती है वह अपना संस्करण बदल सकता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud tidak merespons. Tanpanya, Timer hanya bisa mengirim salinan, dan siapa pun yang menerimanya bisa mengubah versinya sendiri."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O iCloud não respondeu. Sem ele, o Timer só pode enviar uma cópia, e quem a receber pode alterar a própria versão."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud не ответил. Без него Timer может отправить только копию, и получатель сможет менять свою версию."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 没有响应。没有它，Timer 只能发送副本，收到副本的人可以更改自己的版本。"
           }
         }
       }

@@ -266,8 +266,8 @@ class MessagesViewController: MSMessagesAppViewController {
         showingCompose = true
         let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, onUndo: { [weak self] in
             self?.undoRemoval()
-        }) { [weak self] payload, mode, isExisting in
-            self?.send(payload: payload, mode: mode, isExisting: isExisting)
+        }) { [weak self] payload, mode, isExisting, access in
+            self?.send(payload: payload, mode: mode, isExisting: isExisting, access: access)
         }.id(composeGeneration))
         presentRoot(root)
     }
@@ -471,7 +471,8 @@ class MessagesViewController: MSMessagesAppViewController {
     /// own internal ~4s timeout and always calls back with either a share URL or nil;
     /// nil means "send exactly today's plain link," which is what makes the added
     /// network dependency safe rather than a regression.
-    private func send(payload picked: TimerPayload, mode: TimerShareMode, isExisting: Bool) {
+    private func send(payload picked: TimerPayload, mode: TimerShareMode, isExisting: Bool,
+                      access: CloudSyncController.ShareAccess? = nil) {
         // A second tap while the share is being prepared (up to ~4s) created a second
         // timer, share and bubble.
         guard let conversation = activeConversation, !isSending else { return }
@@ -498,7 +499,11 @@ class MessagesViewController: MSMessagesAppViewController {
             LiveActivityController.start(for: payload)
         }
 
-        promptForDisplayNameIfNeeded {
+        promptForDisplayNameIfNeeded { [weak self] in
+            if access == .viewOnly {
+                self?.sendViewOnly(payload: payload, mode: mode, conversation: conversation)
+                return
+            }
             CloudSyncController.createShare(for: payload) { [weak self] shareURL in
                 DispatchQueue.main.async {
                     // `isSending` stays set until the staging finishes (`deliver`): a tap
@@ -507,6 +512,46 @@ class MessagesViewController: MSMessagesAppViewController {
                 }
             }
         }
+    }
+
+    /// View only: send only once iCloud confirms a read-only share. A copy would let the
+    /// person who gets it change their own version, so it is sent only if they say so.
+    /// The timer is already running here either way (no rollback, as in `deliver`).
+    private func sendViewOnly(payload: TimerPayload, mode: TimerShareMode, conversation: MSConversation) {
+        CloudSyncController.prepareShare(for: payload, access: .viewOnly, timeout: 6) { [weak self] share in
+            guard let self else { return }
+            if let share, share.access == .viewOnly {
+                self.deliver(payload: payload, mode: mode, shareURL: share.url, conversation: conversation)
+                return
+            }
+            guard self.presentedViewController == nil, self.view.window != nil else {
+                return self.endSendWithoutSending()
+            }
+            let alert = UIAlertController(
+                title: String(localized: "Couldn't make a view-only link"),
+                message: String(localized: "iCloud didn't answer. Without it, Timer can only send a copy, and whoever gets a copy can change their own version."),
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: String(localized: "Try Again"), style: .default) { [weak self] _ in
+                self?.sendViewOnly(payload: payload, mode: mode, conversation: conversation)
+            })
+            alert.addAction(UIAlertAction(title: String(localized: "Send a Copy Anyway"), style: .default) { [weak self] _ in
+                self?.deliver(payload: payload, mode: mode, shareURL: nil, conversation: conversation)
+            })
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
+                self?.endSendWithoutSending()
+            })
+            self.present(alert, animated: true)
+        }
+    }
+
+    /// Nothing was sent, but the timer is running and listed under "Share a running
+    /// timer": reset the form as `deliver` does, or a second Start & Share would compose a
+    /// second timer.
+    private func endSendWithoutSending() {
+        isSending = false
+        composeGeneration = UUID()
+        if showingCompose { presentComposeView() }
     }
 
     private var isSending = false
