@@ -32,6 +32,13 @@ class MessagesViewController: MSMessagesAppViewController {
     /// participant `pushDelete` waits until the window ends (`finishPendingRemoval`).
     private var pendingRemoval: RemovalSnapshot?
     private var removalWork: DispatchWorkItem?
+    /// The compose form's identity. Changed after a share is staged, so the next
+    /// compose screen starts empty and reloads its lists — it used to keep the sent
+    /// timer's name and length, and a second Start & Share made a second timer a few
+    /// seconds later than the first (owner's report, 2026-12-09). Kept otherwise, so
+    /// a half-filled form survives switching apps.
+    private var composeGeneration = UUID()
+    private var showingCompose = false
 
     deinit {
         if let revertObserver { NotificationCenter.default.removeObserver(revertObserver) }
@@ -70,6 +77,9 @@ class MessagesViewController: MSMessagesAppViewController {
         Self.debugLog("willBecomeActive selected=\(conversation.selectedMessage.flatMap { TimerPayload.from(url: $0.url)?.id.prefix(8) } ?? "nil") session=\(conversation.selectedMessage?.session.map { "\($0.hash)|\($0)" } ?? "nil")")
         #endif
         presentView(for: conversation)
+        // The compose screen's lists (running timers, saved sequences) were loaded once;
+        // a timer started in the app since then was missing, inviting a second copy.
+        NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil)
         if presentationStyle == .compact {
             requestPresentationStyle(.expanded)
         }
@@ -240,11 +250,12 @@ class MessagesViewController: MSMessagesAppViewController {
     }
 
     private func presentComposeView() {
+        showingCompose = true
         let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, onUndo: { [weak self] in
             self?.undoRemoval()
         }) { [weak self] payload, mode, isExisting in
             self?.send(payload: payload, mode: mode, isExisting: isExisting)
-        })
+        }.id(composeGeneration))
         presentRoot(root)
     }
 
@@ -268,7 +279,10 @@ class MessagesViewController: MSMessagesAppViewController {
         } else {
             // A share stays joined while Undo is offered, marked left so a pull in the
             // meantime doesn't bring it back (as in the app).
-            if link != nil { CloudLinkStore.markLeft(timerID: deleted.id) }
+            if link != nil {
+                CloudLinkStore.markLeft(timerID: deleted.id)
+                CloudLinkStore.setUndoPending(timerID: deleted.id, true)
+            }
             pendingRemoval = snapshot
             let work = DispatchWorkItem { [weak self] in self?.finishPendingRemoval() }
             removalWork = work
@@ -285,6 +299,7 @@ class MessagesViewController: MSMessagesAppViewController {
         removalWork = nil
         guard let removed = pendingRemoval else { return }
         pendingRemoval = nil
+        CloudLinkStore.setUndoPending(timerID: removed.payload.id, false)
         CloudSyncController.pushDelete(id: removed.payload.id)
     }
 
@@ -293,6 +308,8 @@ class MessagesViewController: MSMessagesAppViewController {
         removalWork = nil
         guard let removed = pendingRemoval else { return }
         pendingRemoval = nil
+        // The app's next pull reports any change skipped meanwhile (tokens held).
+        CloudLinkStore.setUndoPending(timerID: removed.payload.id, false)
         let restored = removed.payload.advancedSequence()
         CloudLinkStore.clearLeft(timerID: restored.id)
         TimerStore.save(restored)
@@ -322,6 +339,7 @@ class MessagesViewController: MSMessagesAppViewController {
     }
 
     private func presentRunningView(payload: TimerPayload) {
+        showingCompose = false
         hasStagedAttribution = false
         let root = AnyView(TimerRunningView(
             payload: payload,
@@ -459,7 +477,8 @@ class MessagesViewController: MSMessagesAppViewController {
         promptForDisplayNameIfNeeded {
             CloudSyncController.createShare(for: payload) { [weak self] shareURL in
                 DispatchQueue.main.async {
-                    self?.isSending = false
+                    // `isSending` stays set until the staging finishes (`deliver`): a tap
+                    // while the message was being inserted started a second timer.
                     self?.deliver(payload: payload, mode: mode, shareURL: shareURL, conversation: conversation)
                 }
             }
@@ -472,7 +491,9 @@ class MessagesViewController: MSMessagesAppViewController {
     /// (Skip, or dismissing) just falls back to "Someone" in attribution; nothing here
     /// blocks on it, including this call site itself, which proceeds either way.
     private func promptForDisplayNameIfNeeded(then completion: @escaping () -> Void) {
-        guard DisplayNameStore.shouldPrompt else {
+        // Only when the alert can really show: a failed `present` never ran `completion`,
+        // leaving `isSending` set (Share dead) after the timer was already started.
+        guard DisplayNameStore.shouldPrompt, presentedViewController == nil, view.window != nil else {
             completion()
             return
         }
@@ -499,15 +520,30 @@ class MessagesViewController: MSMessagesAppViewController {
         // A share sent: the person is done with the compose form, so a later tap on the
         // bubble they left shows its timer again.
         leftMessageURL = nil
+        // On main (Messages calls back on its own queue): ends the send and resets the
+        // form — even when staging failed, since the timer is already running and now
+        // shows under "Share a running timer"; a still-filled form made the retry a
+        // second timer. A timer started here is never removed without the person's
+        // Delete (decided 2026-12-09: no rollback for an unsent message — a link
+        // reports nothing either way, and a timer someone relies on must not vanish).
+        let finish: () -> Void = { [weak self] in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isSending = false
+                self.composeGeneration = UUID()
+                if self.showingCompose { self.presentComposeView() }
+                self.dismiss()
+            }
+        }
 
         switch mode {
         case .link:
             let text = "\(payload.shareMessage)\n\(link.absoluteString)"
-            conversation.insertText(text) { [weak self] error in
+            conversation.insertText(text) { error in
                 if let error {
                     print("SharedTimer insertText error: \(error)")
                 }
-                self?.dismiss()
+                finish()
             }
 
         case .appCard:
@@ -530,11 +566,11 @@ class MessagesViewController: MSMessagesAppViewController {
             message.url = link
             message.summaryText = "Shared \(payload.kind == .countdown ? "countdown" : "timer"): \(payload.label)"
 
-            conversation.insert(message) { [weak self] error in
+            conversation.insert(message) { error in
                 if let error {
                     print("SharedTimer insert error: \(error)")
                 }
-                self?.dismiss()
+                finish()
             }
         }
     }

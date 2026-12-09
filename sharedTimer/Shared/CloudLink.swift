@@ -162,6 +162,27 @@ enum CloudLinkStore {
         defaults?.set(Array(ids), forKey: leftKey)
     }
 
+    /// Removed with its 5 s Undo still offered (app or Messages — App Group, so the
+    /// app's push-handler pull sees a Messages removal too). Marked left so a pull can't
+    /// bring it back, but a pull in that window also saved its change tokens, so a
+    /// remote change it skipped (a Pause) was gone for good once Undo restored the old
+    /// copy. `pullChanges` keeps its tokens while one of these is pending. Each mark
+    /// expires on its own (`undoPendingLifetime`), in case the process dies mid-window.
+    private static let undoPendingKey = "cloudUndoPending"
+    static let undoPendingLifetime: TimeInterval = 15
+
+    static func setUndoPending(timerID: String, _ pending: Bool, now: Date = Date()) {
+        var marks = (defaults?.dictionary(forKey: undoPendingKey) as? [String: Double]) ?? [:]
+        marks = marks.filter { $0.value > now.timeIntervalSince1970 }
+        marks[timerID] = pending ? now.addingTimeInterval(undoPendingLifetime).timeIntervalSince1970 : nil
+        defaults?.set(marks, forKey: undoPendingKey)
+    }
+
+    static func isUndoPending(timerID: String, now: Date = Date()) -> Bool {
+        guard let until = (defaults?.dictionary(forKey: undoPendingKey) as? [String: Double])?[timerID] else { return false }
+        return until > now.timeIntervalSince1970
+    }
+
     static func hasLeft(timerID: String) -> Bool {
         (defaults?.stringArray(forKey: leftKey) ?? []).contains(timerID)
     }

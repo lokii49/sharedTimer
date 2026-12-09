@@ -1137,8 +1137,11 @@ struct ContentView: View {
         }
         // A share stays joined while Undo is offered, marked left so a pull in the
         // meantime doesn't bring the timer back; `finishUndoableDeletion` drops it.
-        if link != nil { CloudLinkStore.markLeft(timerID: payload.id) }
         finishUndoableDeletion()
+        if link != nil {
+            CloudLinkStore.markLeft(timerID: payload.id)
+            CloudLinkStore.setUndoPending(timerID: payload.id, true)
+        }
         undoableDeletion = payload
         undoTask = Task {
             try? await Task.sleep(for: .seconds(5))
@@ -1152,6 +1155,7 @@ struct ContentView: View {
         undoTask = nil
         guard let deleted = undoableDeletion else { return }
         undoableDeletion = nil
+        CloudLinkStore.setUndoPending(timerID: deleted.id, false)
         // Participant: drops the CloudLink (never the shared record). Local: no-op.
         CloudSyncController.pushDelete(id: deleted.id)
     }
@@ -1161,6 +1165,7 @@ struct ContentView: View {
         undoTask = nil
         guard let deleted = undoableDeletion else { return }
         undoableDeletion = nil
+        CloudLinkStore.setUndoPending(timerID: deleted.id, false)
         CloudLinkStore.clearLeft(timerID: deleted.id)
         let restored = deleted.advancedSequence()
         TimerStore.save(restored)
@@ -1171,6 +1176,9 @@ struct ContentView: View {
         // `TimerStore.delete` cleared the view-only flag; read it back from CloudKit.
         if CloudLinkStore.get(timerID: restored.id) != nil {
             CloudSyncController.refreshPermissions(for: [restored.id]) { timers = TimerStore.loadAll() }
+            // A remote change skipped while Undo was offered (tokens held, see
+            // `setUndoPending`) comes in now.
+            pullCloudChanges()
         }
     }
 
