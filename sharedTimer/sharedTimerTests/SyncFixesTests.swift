@@ -69,4 +69,19 @@ struct SyncFixesTests {
         #expect(CloudLinkStore.get(timerID: id) == nil)
         #expect(CloudLinkStore.hasLeft(timerID: id))
     }
+
+    /// A removal with Undo still offered holds the pull's change tokens (2026-12-09
+    /// audit): the mark is shared through the App Group, cleared by Undo / the window's
+    /// end, and expires by itself if the process dies mid-window.
+    @Test func anUndoPendingMarkClearsAndExpires() {
+        let id = UUID().uuidString
+        defer { CloudLinkStore.setUndoPending(timerID: id, false) }
+        let now = Date()
+        #expect(!CloudLinkStore.isUndoPending(timerID: id, now: now))
+        CloudLinkStore.setUndoPending(timerID: id, true, now: now)
+        #expect(CloudLinkStore.isUndoPending(timerID: id, now: now.addingTimeInterval(5)))
+        #expect(!CloudLinkStore.isUndoPending(timerID: id, now: now.addingTimeInterval(CloudLinkStore.undoPendingLifetime + 1)))
+        CloudLinkStore.setUndoPending(timerID: id, false, now: now)
+        #expect(!CloudLinkStore.isUndoPending(timerID: id, now: now))
+    }
 }

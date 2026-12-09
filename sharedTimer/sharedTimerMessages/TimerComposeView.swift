@@ -175,9 +175,21 @@ struct TimerComposeView: View {
             .padding()
             .background(Sky.room.opacity(0.92))
         }
-        .onAppear {
-            activeTimers = TimerStore.loadAll().map { $0.advancedSequence() }.filter { !$0.isExpired }
-            savedSequences = SavedSequenceStore.loadAll()
+        .onAppear(perform: reloadLists)
+        // Messages reactivated, or the store changed: a timer started in the app since
+        // the form opened was missing from "Share a running timer" (and got composed a
+        // second time); a picked one deleted elsewhere made Share silently do nothing.
+        .onReceive(NotificationCenter.default.publisher(for: TimerRunningView.storeChange)) { _ in
+            reloadLists()
+        }
+    }
+
+    private func reloadLists() {
+        let stored = TimerStore.loadAll()
+        activeTimers = stored.map { $0.advancedSequence() }.filter { !$0.isExpired }
+        savedSequences = SavedSequenceStore.loadAll()
+        if let picked = pickedExisting, !stored.contains(where: { $0.id == picked.id }) {
+            pickedExisting = nil
         }
     }
 

@@ -116,6 +116,12 @@ enum LiveActivityController {
         // Labels capped by bytes: ActivityKit rejects content over 4 KB, and a plain
         // timer's label (unlike a link's or a phase's) is otherwise unbounded.
         let attributes = TimerActivityAttributes(timerID: payload.id, label: TimerPayload.clampedLabel(payload.label, maxBytes: 256), kind: payload.kind)
+        // A finished card of this timer lingers ended for 5 min (`endFinished`) and isn't
+        // reusable (`activeActivity`): a Repeat in that window showed both the old
+        // "Finished" card and the new running one. Take the old one down now.
+        for old in Activity<TimerActivityAttributes>.activities where old.attributes.timerID == payload.id && old.activityState == .ended {
+            Task { await old.end(nil, dismissalPolicy: .immediate) }
+        }
         do {
             _ = try Activity.request(attributes: attributes, content: content(for: payload))
         } catch {

@@ -459,6 +459,7 @@ enum CloudSyncController {
     /// interleave, and the sync base covers those.
     private static let pushQueue = PushQueue()
 
+
     final class PushQueue: @unchecked Sendable {
         private let lock = NSLock()
         private var waiting: [String: [(@escaping () -> Void) -> Void]] = [:]
@@ -1198,7 +1199,10 @@ enum CloudSyncController {
             // token saved early skipped records if the process ended before storing them.
             // A copy skipped for a push in flight keeps this pull's tokens unsaved, so the
             // next pull reports that change again if the push fails before it settles.
-            batch.commit(basesFor: Set(kept.map(\.id)), tokens: kept.count == notLeft.count)
+            // Removed with Undo still offered (app or Messages): a pull that skipped
+            // its change keeps its tokens, so Undo doesn't lose that change for good.
+            let heldForUndo = updated.contains { CloudLinkStore.isUndoPending(timerID: $0.id) }
+            batch.commit(basesFor: Set(kept.map(\.id)), tokens: kept.count == notLeft.count && !heldForUndo)
             completion(kept, deletedIDs)
         }
     }
