@@ -34,7 +34,7 @@ import os
 
 enum CloudSyncController {
     private static let appGroupID = "group.com.lokesh.sharedTimer"
-    private static let zoneName = "SharedTimers"
+    static let zoneName = "SharedTimers"
     /// Versioned: a device that registered an earlier subscription (silent only, then a
     /// fixed-language alert) must save it again (v3). A stale "done" flag would skip it.
     private static let subscriptionsRegisteredKey = "cloudSubscriptionsRegistered.v3"
@@ -42,7 +42,7 @@ enum CloudSyncController {
     /// The visible change alert's text. Sent as a key, resolved on the receiving phone.
     static let changeAlertKey = "A shared timer changed."
     static var changeAlertText: String { String(localized: "A shared timer changed.") }
-    private static let recordType = "Timer"
+    static let recordType = "Timer"
 
     /// Explicit, not `CKContainer.default()`. `.default()` resolves the container from
     /// the `com.apple.developer.icloud-container-identifiers` entitlement array at
@@ -54,7 +54,7 @@ enum CloudSyncController {
     /// present in the source file, Xcode's Signing & Capabilities, and the container
     /// correctly enabled on the App ID in the Developer Portal. Naming it explicitly
     /// bypasses whatever that lookup is doing wrong in an extension context.
-    private static let container = CKContainer(identifier: "iCloud.com.lokesh.sharedTimer")
+    static let container = CKContainer(identifier: "iCloud.com.lokesh.sharedTimer")
 
     private static var groupDefaults: UserDefaults? {
         UserDefaults(suiteName: appGroupID)
@@ -1738,7 +1738,7 @@ enum CloudSyncController {
     /// triggered this write onto the record. Deliberately not a TimerPayload field — see
     /// DisplayNameStore.swift and CloudLink.swift for why cloud-only identity stays off
     /// the wire format shared with docs/t.html.
-    private static func applyAttribution(action: String, to record: CKRecord) {
+    static func applyAttribution(action: String, to record: CKRecord) {
         record["lastActorName"] = (DisplayNameStore.name ?? "Someone") as CKRecordValue
         record["lastAction"] = action as CKRecordValue
     }
@@ -1887,7 +1887,7 @@ enum CloudSyncController {
     /// the only diagnostic surface CloudKit failures have — Xcode's own console is the
     /// only place to see it, so when live sync doesn't work, filter the console on
     /// "CloudSync:" first.
-    private static func log(_ message: String) {
+    static func log(_ message: String) {
         print("CloudSync: \(message)")
     }
 }
