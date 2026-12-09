@@ -27,7 +27,7 @@ enum LiveActivityController {
             if existing.activityState == .pending {
                 Task {
                     await existing.end(nil, dismissalPolicy: .immediate)
-                    if shouldRequest(payload) { request(payload) }
+                    requestUnlessReplaced(payload)
                 }
                 return
             }
@@ -56,7 +56,7 @@ enum LiveActivityController {
         if let existing = activeActivity(for: payload.id) {
             if existing.activityState == .pending {
                 await existing.end(nil, dismissalPolicy: .immediate)
-                if shouldRequest(payload) { request(payload) }
+                requestUnlessReplaced(payload)
                 return
             }
             await existing.update(content(for: payload))
@@ -64,6 +64,17 @@ enum LiveActivityController {
         }
         guard shouldRequest(payload) else { return }
         request(payload)
+    }
+
+    /// After ending a waiting (`.pending`) card: two starts in a row (Start Now, then
+    /// the tick's on-time start a second later) both saw it waiting, both ended it and
+    /// both requested — two live cards. The second finds the first's card and updates it.
+    private static func requestUnlessReplaced(_ payload: TimerPayload) {
+        if let live = activeActivity(for: payload.id), live.activityState != .pending {
+            Task { await live.update(content(for: payload)) }
+        } else if shouldRequest(payload) {
+            request(payload)
+        }
     }
 
     private static func activeActivity(for id: String) -> Activity<TimerActivityAttributes>? {

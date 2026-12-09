@@ -524,7 +524,11 @@ enum CloudSyncController {
         // fixtures pushed through the real action paths were uploaded and synced to the
         // owner's other devices.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil, syncOwnTimers, CloudLinkStore.get(timerID: payload.id) == nil,
-              !CloudLinkStore.hasLeft(timerID: payload.id) else { return completion() }
+              !CloudLinkStore.hasLeft(timerID: payload.id),
+              // A push queued before a delete (here, or a remote one a pull applied) found
+              // the link gone and re-created the deleted record for every device.
+              !CloudLinkStore.pendingDeletes().contains(where: { $0.timerID == payload.id }),
+              TimerStore.loadAll().contains(where: { $0.id == payload.id }) else { return completion() }
         ensureZoneExists { ok in
             guard ok else { return completion() }
             let zoneID = CKRecordZone.ID(zoneName: zoneName, ownerName: CKCurrentUserDefaultName)
@@ -1190,7 +1194,11 @@ enum CloudSyncController {
             // everyone else saw it paused) and the push's settle then saw an outside
             // change and left it. Its settle stores the server's copy instead, with the
             // pulled change merged in (`settle`).
-            let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) }
+            // Nor one whose link went away while the pull ran (Delete for Everyone, a
+            // remote delete, an account change): checked when each record arrived, so a
+            // delete between that and now stored it again, unlinked — and with Sync with
+            // iCloud on, its next push uploaded it again.
+            let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !batch.lostLink($0.id) }
             let kept = notLeft.filter { !pushQueue.isBusy($0.id) }
             // Bases and change tokens are written here, together with the stored copies
             // the caller saves synchronously in `completion` — not as records arrived.
@@ -1213,8 +1221,20 @@ enum CloudSyncController {
         private var bases: [String: CKRecord] = [:]
         private var tokens: [String: CKServerChangeToken] = [:]
 
+        private var linked: Set<String> = []
+
         func storeBase(_ record: CKRecord, timerID: String) {
             lock.withLock { bases[timerID] = record }
+        }
+
+        /// The timer had a CloudLink when its record arrived.
+        func noteLinked(_ timerID: String) {
+            lock.withLock { _ = linked.insert(timerID) }
+        }
+
+        /// Linked when its record arrived, unlinked now: removed while the pull ran.
+        func lostLink(_ timerID: String) -> Bool {
+            lock.withLock { linked.contains(timerID) } && CloudLinkStore.get(timerID: timerID) == nil
         }
 
         func saveToken(_ token: CKServerChangeToken, key: String) {
@@ -1399,6 +1419,7 @@ enum CloudSyncController {
                     // Every caller stores what this returns (peeks too), so the base moves
                     // with the stored copy — written with it, when the pull completes.
                     batch.storeBase(record, timerID: payload.id)
+                    if CloudLinkStore.get(timerID: payload.id) != nil { batch.noteLinked(payload.id) }
                     updated.append(payload)
                 } else {
                     log("fetchZoneChanges: record \(recordID.recordName) fetched but unparseable")

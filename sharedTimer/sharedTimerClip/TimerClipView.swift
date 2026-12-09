@@ -116,27 +116,32 @@ struct TimerClipView: View {
             // tick, so the zero-crossing has to be caught in here.
             .onChange(of: payload.sequenceGlobalIndex) { _, _ in
                 let before = current ?? self.payload
-                if !hasAlarmed && !before.isPending() {
+                // The app arms this timer through AlarmKit: its alert already rings (as in
+                // Messages, 1.0.11) — our loop on top was a second alarm.
+                if !hasAlarmed && !before.isPending() && !TimerStore.isAlarmKitArmed(id: payload.id) {
                     if before.alarmEnabled { alarm.start() }
                     if before.vibrationEnabled { vibration.start() }
                 }
                 current = payload
-                TimerStore.save(payload)
-                if !TimerStore.isAlarmKitArmed(id: payload.id) { NotificationScheduler.scheduleAlert(for: payload) }
+                if saveUnlessChangedElsewhere(payload), !TimerStore.isAlarmKitArmed(id: payload.id) { NotificationScheduler.scheduleAlert(for: payload) }
                 hasAlarmed = done
             }
             .onChange(of: payload.endDate) { _, _ in
                 guard payload.recurrence != nil else { return }
                 let before = current ?? self.payload
-                if before.alarmEnabled { alarm.start() }
-                if before.vibrationEnabled { vibration.start() }
+                // Only an occurrence that really finished rings here, never a paused one
+                // or one the app's AlarmKit alarm already rings for.
+                if !before.isPaused, before.endDate <= Date(), !TimerStore.isAlarmKitArmed(id: payload.id) {
+                    if before.alarmEnabled { alarm.start() }
+                    if before.vibrationEnabled { vibration.start() }
+                }
                 current = payload
-                TimerStore.save(payload)
-                if !TimerStore.isAlarmKitArmed(id: payload.id) { NotificationScheduler.scheduleAlert(for: payload) }
+                if saveUnlessChangedElsewhere(payload), !TimerStore.isAlarmKitArmed(id: payload.id) { NotificationScheduler.scheduleAlert(for: payload) }
             }
             .onChange(of: done) { _, isExpired in
                 guard payload.sequence == nil, isExpired, !hasAlarmed else { return }
                 hasAlarmed = true
+                guard !TimerStore.isAlarmKitArmed(id: payload.id) else { return }
                 if payload.alarmEnabled { alarm.start() }
                 if payload.vibrationEnabled {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -161,6 +166,16 @@ struct TimerClipView: View {
                 vibration.stop()
             }
         }
+    }
+
+    /// The clock's advance saves this view's copy: a change stored meanwhile (the app,
+    /// a Live Activity button) must not be overwritten by it.
+    /// Returns whether it saved (and so whether its alert should be armed).
+    @discardableResult
+    private func saveUnlessChangedElsewhere(_ payload: TimerPayload) -> Bool {
+        if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }), payload.hasOutsideChange(stored) { return false }
+        TimerStore.save(payload)
+        return true
     }
 
     private func subtitle(payload: TimerPayload, done: Bool) -> String {

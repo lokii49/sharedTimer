@@ -84,4 +84,20 @@ struct SyncFixesTests {
         CloudLinkStore.setUndoPending(timerID: id, false, now: now)
         #expect(!CloudLinkStore.isUndoPending(timerID: id, now: now))
     }
+
+    /// A timer deleted (link removed) while a pull was running is dropped from that pull
+    /// instead of being stored again unlinked (2026-12-09 audit).
+    @Test func aPullDropsATimerWhoseLinkWentAwayMeanwhile() {
+        let id = UUID().uuidString, unlinked = UUID().uuidString
+        defer { CloudLinkStore.remove(timerID: id) }
+        CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "Timers", zoneOwnerName: CKCurrentUserDefaultName,
+                                     isOwner: true, shareRecordName: nil))
+        let batch = CloudSyncController.PullBatch()
+        batch.noteLinked(id)
+        #expect(!batch.lostLink(id))
+        // Never linked (another device's synced timer arriving with Sync off, say): kept.
+        #expect(!batch.lostLink(unlinked))
+        CloudLinkStore.remove(timerID: id)
+        #expect(batch.lostLink(id))
+    }
 }

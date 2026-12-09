@@ -156,7 +156,12 @@ enum CloudLinkStore {
     /// timer reappeared the next time the owner paused/extended it.
     /// `CloudSyncController.pullChanges` skips records for these ids; re-accepting the
     /// share (opening its link again) clears the mark.
+    /// One writer at a time for the left marks and Undo marks (read-modify-write of
+    /// App Group arrays; `clearLeft` runs on CloudKit callback threads too).
+    private static let marksLock = NSLock()
+
     static func markLeft(timerID: String) {
+        marksLock.lock(); defer { marksLock.unlock() }
         var ids = Set(defaults?.stringArray(forKey: leftKey) ?? [])
         guard ids.insert(timerID).inserted else { return }
         defaults?.set(Array(ids), forKey: leftKey)
@@ -172,6 +177,7 @@ enum CloudLinkStore {
     static let undoPendingLifetime: TimeInterval = 15
 
     static func setUndoPending(timerID: String, _ pending: Bool, now: Date = Date()) {
+        marksLock.lock(); defer { marksLock.unlock() }
         var marks = (defaults?.dictionary(forKey: undoPendingKey) as? [String: Double]) ?? [:]
         marks = marks.filter { $0.value > now.timeIntervalSince1970 }
         marks[timerID] = pending ? now.addingTimeInterval(undoPendingLifetime).timeIntervalSince1970 : nil
@@ -188,6 +194,7 @@ enum CloudLinkStore {
     }
 
     static func clearLeft(timerID: String) {
+        marksLock.lock(); defer { marksLock.unlock() }
         guard let ids = defaults?.stringArray(forKey: leftKey), ids.contains(timerID) else { return }
         defaults?.set(ids.filter { $0 != timerID }, forKey: leftKey)
     }

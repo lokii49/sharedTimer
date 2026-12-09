@@ -123,8 +123,10 @@ enum TimerReminders {
         let id = payload.id, label = payload.label, end = payload.endDate
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-            lock.lock(); let current = generations[id] == generation; lock.unlock()
-            guard granted, current else { return }
+            // The check and the adds under one lock (as NotificationScheduler does): a
+            // `cancel` (delete) between them left the heads-ups pending.
+            lock.lock(); defer { lock.unlock() }
+            guard granted, generations[id] == generation else { return }
             for (reminder, fire) in planned {
                 let wait = fire.timeIntervalSinceNow
                 guard wait > 0 else { continue }
@@ -149,7 +151,11 @@ enum TimerReminders {
         guard status != .notDetermined else { return sync(payload, at: date) }
         cancel(id: payload.id)
         guard status == .authorized || status == .provisional || status == .ephemeral else { return }
+        let generation = UUID()
+        lock.withLock { generations[payload.id] = generation }
         for reminder in get(payload.id) {
+            // A cancel (delete) or newer sync while these adds were awaited wins.
+            guard lock.withLock({ generations[payload.id] == generation }) else { return }
             guard let fire = reminder.fireDate(for: payload, at: date) else { continue }
             let wait = fire.timeIntervalSinceNow
             guard wait > 0 else { continue }

@@ -32,6 +32,9 @@ struct ContentView: View {
     /// decide (so the sheet shows the authoritative state), which joins the share zone —
     /// without leaving again, the declined timer appeared on the next pull anyway.
     @State private var declinedShareIDs: Set<String> = []
+    /// Offered with no CloudLink and no stored copy: an owner link that appears for one
+    /// was set by this offer's accept, and Not Now drops it (see `leaveDeclinedShares`).
+    @State private var freshOfferIDs: Set<String> = []
     @State private var lastOfferedShareID: String?
     /// The offered timer the person tapped Add for — anything else offered was declined,
     /// even when a pull already stored it while the sheet was up.
@@ -889,7 +892,9 @@ struct ContentView: View {
         // Plain timers only: a sequence's custom Live Activity carries on into the next
         // phase (armAlerts below updates it in place). Exhausted sequences are ended on
         // the next launch/foreground pass.
-        LiveActivityController.endFinished(finished.filter { $0.sequence == nil && !AlarmController.ownsAlert(for: $0) })
+        // Repeating countdowns too: they move to their next occurrence below, and ending
+        // the card here raced that update (the end ran first; no card until foreground).
+        LiveActivityController.endFinished(finished.filter { $0.sequence == nil && $0.recurrence == nil && !AlarmController.ownsAlert(for: $0) })
         if finished.contains(where: { AlarmController.shouldSoundInAppAlarm(for: $0) }) {
             alarm.start()
         }
@@ -1305,6 +1310,13 @@ struct ContentView: View {
         TimerStore.save(updated)
         if rearm {
             armAlerts(for: updated)
+        } else if updated.sequence != nil, !updated.isExpired, !updated.isPaused, !AlarmController.ownsAlert(for: updated) {
+            // The ticks advance past an AlarmKit phase without re-arming (that would
+            // touch the alert on screen). A quiet phase after it still needs its custom
+            // card, which only `armAlerts` started — it went the whole phase without one,
+            // and the next foreground saw nothing changed. The card alone never touches
+            // AlarmKit (same as the `pendingIDs` start in `checkForNewlyExpired`).
+            LiveActivityController.start(for: updated)
         }
         // Advancing by the clock is a projection of the same shared schedule, not
         // a user mutation. Pushing it could overwrite a remote pause/step/extend.
@@ -1387,8 +1399,23 @@ struct ContentView: View {
         let stored = TimerStore.loadAll()
         for id in declinedShareIDs where id != incomingPayload?.id {
             // No link yet: the accept is still in flight and calls back in here when it
-            // lands. An owner link: the sender's own timer — nothing to leave.
-            guard let link = CloudLinkStore.get(timerID: id), !link.isOwner else { continue }
+            // lands.
+            guard let link = CloudLinkStore.get(timerID: id) else { continue }
+            if link.isOwner {
+                // This person's own timer, opened on a device that didn't have it. Nothing
+                // to leave — but the link the accept set made later pulls deliver it
+                // anyway. Only a link this offer's accept created (no link and no stored
+                // copy when offered): any other owner link is a timer that really lives
+                // here. With Sync with iCloud on it belongs here regardless.
+                if freshOfferIDs.contains(id), !CloudSyncController.syncOwnTimers {
+                    if let copy = stored.first(where: { $0.id == id }) { removeLocally(copy) }
+                    CloudLinkStore.remove(timerID: id)
+                    CloudSyncController.SyncBase.remove(timerID: id)
+                }
+                declinedShareIDs.remove(id)
+                freshOfferIDs.remove(id)
+                continue
+            }
             // The accept links the share before the person decides, so a pull while the
             // sheet was up (foreground, or the share's own push) may have stored and armed
             // it — "stored" doesn't mean added.
@@ -1442,6 +1469,9 @@ struct ContentView: View {
             if let shown = incomingPayload, shown.id != parsed.id { declinedShareIDs.insert(shown.id) }
             incomingPayload = parsed
             lastOfferedShareID = parsed.id
+            if CloudLinkStore.get(timerID: parsed.id) == nil, !TimerStore.loadAll().contains(where: { $0.id == parsed.id }) {
+                freshOfferIDs.insert(parsed.id)
+            }
         }
 
         guard let url,
@@ -1461,6 +1491,24 @@ struct ContentView: View {
                     // Still showing the add-confirmation sheet for this timer — upgrade
                     // it to the authoritative cloud state before the user taps Add.
                     incomingPayload = authoritative
+                } else if !TimerStore.loadAll().contains(where: { $0.id == authoritative.id }),
+                          !timers.contains(where: { $0.id == authoritative.id }) {
+                    // Added, then removed before the accept landed: the removal found no
+                    // link to leave, and this accept just set one — the next pull would
+                    // bring the timer back. Leave now (or, with Undo still offered, mark
+                    // it left as `delete` would have).
+                    guard let link = CloudLinkStore.get(timerID: authoritative.id) else { return }
+                    if link.isOwner {
+                        // This person's own record: forget the link only, never delete it
+                        // (a pending Undo's `pushDelete` would delete it for everyone).
+                        CloudLinkStore.remove(timerID: authoritative.id)
+                        CloudSyncController.SyncBase.remove(timerID: authoritative.id)
+                    } else if undoableDeletion?.id == authoritative.id {
+                        CloudLinkStore.markLeft(timerID: authoritative.id)
+                        CloudLinkStore.setUndoPending(timerID: authoritative.id, true)
+                    } else {
+                        CloudSyncController.pushDelete(id: authoritative.id)
+                    }
                 } else if let local = timers.first(where: { $0.id == authoritative.id }) {
                     // Already added (e.g. re-tapping the link after accepting once, or
                     // the sender re-opening their own link) — refresh in place instead of
