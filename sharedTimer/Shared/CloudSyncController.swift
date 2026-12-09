@@ -315,6 +315,12 @@ enum CloudSyncController {
                     log("prepareShare(\(payload.id)) share fetch failed: \(String(describing: error))")
                     return completeOnce(nil)
                 }
+                // An invites share (ShareInvites): one permission for everyone would turn
+                // it public and remove every person on it. Its people are managed per person.
+                guard share.publicPermission != .none else {
+                    log("prepareShare(\(payload.id)) skipped: per-person share")
+                    return completeOnce(nil)
+                }
                 switch shareAction(link: link, hasShare: true, current: ShareAccess(share.publicPermission), requested: requested) {
                 case .keep:
                     confirmed(share)
@@ -1149,6 +1155,11 @@ enum CloudSyncController {
     /// the app re-arms it (a timer that left a view-only share gets its buttons back).
     static let sharingChanged = Notification.Name("SharedTimerSharingChanged")
 
+    /// Called (on CloudKit's queue) when a pull sees a change to one of this person's own
+    /// shares. The app and Messages install `ShareInvites.ownerShareChanged`; nil in the
+    /// notification service, which must not act on a peek.
+    nonisolated(unsafe) static var ownerShareChanged: ((CKShare) -> Void)?
+
     private static func applyPermission(_ permission: CKShare.ParticipantPermission, shareRecordName: String) {
         let readOnly = permission == .readOnly
         let links = CloudLinkStore.all().values.filter { !$0.isOwner && $0.shareRecordName == shareRecordName }
@@ -1537,6 +1548,8 @@ enum CloudSyncController {
                     if !peek, let permission = share.currentUserParticipant?.permission {
                         applyPermission(permission, shareRecordName: share.recordID.recordName)
                     }
+                    // The owner's own share changed (someone joined, left or asked to join).
+                    if !peek, database === container.privateCloudDatabase { ownerShareChanged?(share) }
                 } else if let payload = makePayload(from: record) {
                     // Deleted here, delete still queued (offline): a participant's change
                     // reaching the owner's zone first must not bring it back.
@@ -1786,7 +1799,9 @@ enum CloudSyncController {
                     DispatchQueue.main.async { completion(nil) }
                     return
                 }
-                DispatchQueue.main.async { completion(share.participants.count) }
+                // Owner + people who joined; unused invites aren't people yet.
+                let joined = share.participants.filter { $0.role == .owner || $0.acceptanceStatus == .accepted }.count
+                DispatchQueue.main.async { completion(joined) }
             }
         }
     }
@@ -1821,6 +1836,7 @@ enum CloudSyncController {
                                              zoneOwnerName: link.zoneOwnerName, isOwner: true, shareRecordName: nil))
                 CloudLinkStore.setShareURL(nil, timerID: timerID)
                 CloudLinkStore.setShareViewOnly(false, timerID: timerID)
+                ShareInviteMemoryStore.remove(timerID)
             } else {
                 CloudLinkStore.remove(timerID: timerID)
                 CloudLinkStore.markLeft(timerID: timerID)

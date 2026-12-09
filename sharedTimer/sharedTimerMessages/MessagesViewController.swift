@@ -46,6 +46,8 @@ class MessagesViewController: MSMessagesAppViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Someone joined, left or asked to join one of this person's own shares.
+        CloudSyncController.ownerShareChanged = { ShareInvites.ownerShareChanged($0) }
         // CloudKit refused a change made here (the share became view only) and put the
         // server's copy back in the store: move this extension's alert and Live
         // Activity to it too, as `persist` would.

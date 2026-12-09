@@ -98,6 +98,7 @@ enum CloudLinkStore {
         setShareURL(nil, timerID: timerID)
         setShareViewOnly(false, timerID: timerID)
         TimerStore.setReadOnly(id: timerID, false)
+        ShareInviteMemoryStore.remove(timerID)
     }
 
     // MARK: - Share URL cache
@@ -269,5 +270,59 @@ enum CloudLinkStore {
     private static func persist(_ links: [String: CloudLink]) {
         guard let data = try? JSONEncoder().encode(links) else { return }
         defaults?.set(data, forKey: key)
+    }
+}
+
+/// This phone's memory of one timer's invites (ShareInvites.swift): the names typed when
+/// inviting and who has joined. iCloud turns a member who left back into an unused
+/// invite, so "Removed it" is only known here. Never synced: the owner's other devices
+/// don't show these. Here rather than in ShareInvites.swift so `CloudLinkStore.remove`
+/// (account change, delete) clears it in every target.
+struct ShareInviteMemory: Codable, Equatable {
+    var labels: [String: String] = [:]
+    /// participantID → their name (or label) when last seen joined.
+    var joined: [String: String] = [:]
+    /// participantID → who to show as "Removed it", until the owner clears it.
+    var removed: [String: String] = [:]
+    /// participantID → what they could do ("view"/"change"), so "Invite Again" offers the same.
+    var lastAccess: [String: String] = [:]
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        labels = (try? c.decodeIfPresent([String: String].self, forKey: .labels)) ?? [:]
+        joined = (try? c.decodeIfPresent([String: String].self, forKey: .joined)) ?? [:]
+        removed = (try? c.decodeIfPresent([String: String].self, forKey: .removed)) ?? [:]
+        lastAccess = (try? c.decodeIfPresent([String: String].self, forKey: .lastAccess)) ?? [:]
+    }
+}
+
+enum ShareInviteMemoryStore {
+    static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+    private static let key = "shareInviteMemory.v1"
+    private static let lock = NSLock()
+
+    private static func all() -> [String: ShareInviteMemory] {
+        guard let data = defaults?.data(forKey: key) else { return [:] }
+        return (try? JSONDecoder().decode([String: ShareInviteMemory].self, from: data)) ?? [:]
+    }
+
+    static func get(_ timerID: String) -> ShareInviteMemory {
+        lock.withLock { all()[timerID] ?? ShareInviteMemory() }
+    }
+
+    static func update(_ timerID: String, _ change: (inout ShareInviteMemory) -> Void) {
+        lock.withLock {
+            var everything = all()
+            var memory = everything[timerID] ?? ShareInviteMemory()
+            change(&memory)
+            everything[timerID] = memory == ShareInviteMemory() ? nil : memory
+            if let data = try? JSONEncoder().encode(everything) { defaults?.set(data, forKey: key) }
+        }
+    }
+
+    static func remove(_ timerID: String) {
+        update(timerID) { $0 = ShareInviteMemory() }
     }
 }

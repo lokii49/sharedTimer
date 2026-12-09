@@ -53,10 +53,13 @@ enum ShareInvites {
     }
 
     /// A participant reduced to what the list needs, so `reconcile` runs without CloudKit.
+    /// CloudKit's acceptance status, so a guess (unknown) never cancels anyone's invite.
+    enum MemberStatus: Equatable { case unknown, pending, accepted, removed }
+
     struct Member: Equatable {
         let id: String
         let isOwner: Bool
-        let accepted: Bool
+        let status: MemberStatus
         let access: CloudSyncController.ShareAccess?
         let name: String?
     }
@@ -66,28 +69,10 @@ enum ShareInvites {
         let name: String?
     }
 
-    /// This phone's memory of one timer's invites: the names typed when inviting and who
-    /// has joined. iCloud turns a member who left back into an unused invite, so "Removed
-    /// it" is only known here. Never synced: the owner's other devices don't show these.
-    struct Memory: Codable, Equatable {
-        var labels: [String: String] = [:]
-        /// participantID → their name (or label) when last seen joined.
-        var joined: [String: String] = [:]
-        /// participantID → who to show as "Removed it", until the owner invites again or clears it.
-        var removed: [String: String] = [:]
-        /// participantID → what they could do, so "Invite Again" offers the same.
-        var lastAccess: [String: String] = [:]
-
-        init() {}
-
-        init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            labels = (try? c.decodeIfPresent([String: String].self, forKey: .labels)) ?? [:]
-            joined = (try? c.decodeIfPresent([String: String].self, forKey: .joined)) ?? [:]
-            removed = (try? c.decodeIfPresent([String: String].self, forKey: .removed)) ?? [:]
-            lastAccess = (try? c.decodeIfPresent([String: String].self, forKey: .lastAccess)) ?? [:]
-        }
-    }
+    /// This phone's memory of one timer's invites (CloudLink.swift, so
+    /// `CloudLinkStore.remove` can clear it in every target).
+    typealias Memory = ShareInviteMemory
+    typealias MemoryStore = ShareInviteMemoryStore
 
     struct Reconciled: Equatable {
         let people: [Person]
@@ -108,21 +93,34 @@ enum ShareInvites {
         }
         for member in members where !member.isOwner {
             let label = memory.labels[member.id]
-            if let access = member.access { memory.lastAccess[member.id] = access == .viewOnly ? "view" : "change" }
-            if member.accepted {
+            if member.status != .removed, let access = member.access {
+                memory.lastAccess[member.id] = access == .viewOnly ? "view" : "change"
+            }
+            switch member.status {
+            case .accepted:
                 memory.joined[member.id] = member.name ?? label ?? memory.joined[member.id] ?? ""
                 memory.removed[member.id] = nil
                 people.append(Person(id: member.id, name: member.name, label: label, status: .opened, access: member.access))
-            } else if let who = memory.joined[member.id] {
-                // Joined before and unused again: they removed it.
-                memory.removed[member.id] = who.isEmpty ? (label ?? "") : who
-                memory.joined[member.id] = nil
-                toRevoke.append(member.id)
-            } else if memory.removed[member.id] != nil {
-                // Left earlier and the cancel didn't land yet: try again.
-                toRevoke.append(member.id)
-            } else {
-                people.append(Person(id: member.id, name: nil, label: label, status: .notOpened, access: member.access))
+            case .pending, .removed:
+                if let who = memory.joined[member.id] {
+                    // Joined before, and now unused again (Remove Me) or removed: they left.
+                    memory.removed[member.id] = who.isEmpty ? (label ?? "") : who
+                    memory.joined[member.id] = nil
+                    toRevoke.append(member.id)
+                } else if memory.removed[member.id] != nil || member.status == .removed {
+                    // Left earlier and the cancel didn't land yet, or a removed slot: cancel it.
+                    toRevoke.append(member.id)
+                } else {
+                    people.append(Person(id: member.id, name: nil, label: label, status: .notOpened, access: member.access))
+                }
+            case .unknown:
+                // Don't act on a guess: show what was last known.
+                if memory.joined[member.id] != nil {
+                    people.append(Person(id: member.id, name: member.name ?? memory.joined[member.id].flatMap { $0.isEmpty ? nil : $0 },
+                                         label: label, status: .opened, access: member.access))
+                } else if memory.removed[member.id] == nil {
+                    people.append(Person(id: member.id, name: nil, label: label, status: .notOpened, access: member.access))
+                }
             }
         }
         let present = Set(members.map(\.id))
@@ -148,50 +146,61 @@ enum ShareInvites {
         case invites([Person])
     }
 
-    // MARK: - This phone's memory
+    /// What creating an invite came to. The UI words each case differently.
+    enum InviteOutcome: Equatable {
+        case link(URL, participantID: String)
+        /// The timer has an "everyone on the link" share: switch it to invites first.
+        case everyoneShare
+        /// Someone else's timer.
+        case notOwner
+        case failed
+        /// No answer in time. The invite may still land: retry with `inviteURL(for:participantID:)`
+        /// before creating another, so one person doesn't get two.
+        case timedOut(participantID: String)
+    }
 
-    enum MemoryStore {
-        static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
-        private static let key = "shareInviteMemory.v1"
-        private static let lock = NSLock()
+    private final class OnceFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        func claim() -> Bool { lock.withLock { defer { done = true }; return !done } }
+    }
 
-        private static func all() -> [String: Memory] {
-            guard let data = defaults?.data(forKey: key) else { return [:] }
-            return (try? JSONDecoder().decode([String: Memory].self, from: data)) ?? [:]
-        }
-
-        static func get(_ timerID: String) -> Memory {
-            lock.withLock { all()[timerID] ?? Memory() }
-        }
-
-        static func update(_ timerID: String, _ change: (inout Memory) -> Void) {
-            lock.withLock {
-                var everything = all()
-                var memory = everything[timerID] ?? Memory()
-                change(&memory)
-                everything[timerID] = memory == Memory() ? nil : memory
-                if let data = try? JSONEncoder().encode(everything) { defaults?.set(data, forKey: key) }
+    /// `work`'s result, or nil after `seconds` (the work keeps running).
+    static func withTimeout<T>(_ seconds: Double, _ work: @escaping () async -> T) async -> T? {
+        let once = OnceFlag()
+        return await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
+            Task {
+                let value = await work()
+                if once.claim() { continuation.resume(returning: value) }
             }
-        }
-
-        static func remove(_ timerID: String) {
-            update(timerID) { $0 = Memory() }
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                if once.claim() { continuation.resume(returning: nil) }
+            }
         }
     }
 
     // MARK: - From CloudKit
 
     static func members(of share: CKShare) -> [Member] {
-        share.participants.compactMap { participant in
-            guard participant.acceptanceStatus != .removed else { return nil }
+        share.participants.map { participant in
             let name = participant.userIdentity.nameComponents
                 .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .default) }
                 .flatMap { $0.isEmpty ? nil : $0 }
             return Member(id: participant.participantID,
                           isOwner: participant.role == .owner,
-                          accepted: participant.acceptanceStatus == .accepted,
+                          status: memberStatus(participant.acceptanceStatus),
                           access: CloudSyncController.ShareAccess(participant.permission),
                           name: name)
+        }
+    }
+
+    static func memberStatus(_ status: CKShare.ParticipantAcceptanceStatus) -> MemberStatus {
+        switch status {
+        case .pending: .pending
+        case .accepted: .accepted
+        case .removed: .removed
+        default: .unknown
         }
     }
 
@@ -298,56 +307,72 @@ enum ShareInvites {
     }
 
     /// Creates one invite link for one person, with `access`. Creates the record and a
-    /// private share in the same save when the timer isn't shared yet. nil: iCloud didn't
-    /// answer, or the timer has an "everyone on the link" share (switch it first).
-    /// Only an explicit Send calls this: opening a sheet never creates an invite.
-    static func createInvite(for payload: TimerPayload, access: CloudSyncController.ShareAccess, label: String?) async -> URL? {
+    /// private share in the same save when the timer isn't shared yet (or its record is
+    /// gone from iCloud). Only an explicit Send calls this: opening a sheet never creates
+    /// an invite.
+    static func createInvite(for payload: TimerPayload, access: CloudSyncController.ShareAccess, label: String?,
+                             timeout: Double = 8) async -> InviteOutcome {
         let invite = CKShare.Participant.oneTimeURLParticipant()
         invite.permission = access.permission
-        let saved: CKShare?
-        if let link = CloudLinkStore.get(timerID: payload.id) {
-            guard link.isOwner else { return nil }
-            guard let (record, found) = try? await ownerRecordAndShare(link) else { return nil }
-            if let found {
-                guard found.publicPermission == .none else { return nil }
-                saved = await modifyShare(payload) { share in
-                    share.addParticipant(invite)
-                    return true
-                }
-            } else {
-                let share = newPrivateShare(for: record, label: payload.label)
-                share.addParticipant(invite)
-                saved = await save(share, extra: [record])
-                if let saved { CloudLinkStore.update(timerID: payload.id) { linkWithShare($0, saved) } }
-            }
-        } else {
-            guard await withCheckedContinuation({ continuation in CloudSyncController.ensureZoneExists { continuation.resume(returning: $0) } }) else { return nil }
-            let zoneID = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName)
-            let record = CKRecord(recordType: CloudSyncController.recordType, recordID: CKRecord.ID(recordName: payload.id, zoneID: zoneID))
-            CloudSyncController.applyFields(from: payload, to: record)
-            CloudSyncController.applyAttribution(action: "created", to: record)
-            let share = newPrivateShare(for: record, label: payload.label)
-            share.addParticipant(invite)
-            saved = await save(share, extra: [record])
-            if let saved {
-                CloudLinkStore.clearLeft(timerID: payload.id)
-                CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: payload.id, zoneName: CloudSyncController.zoneName,
-                                             zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: saved.recordID.recordName))
-            }
-        }
-        guard let saved, let url = saved.oneTimeURL(for: invite.participantID) else { return nil }
+        let participantID = invite.participantID
+        // Remembered before the save, so an invite that lands after a timeout still shows
+        // with its name; `reconcile` drops the label if it never lands.
         let typed = label?.trimmingCharacters(in: .whitespacesAndNewlines)
         MemoryStore.update(payload.id) { memory in
-            if let typed, !typed.isEmpty { memory.labels[invite.participantID] = typed }
-            memory.lastAccess[invite.participantID] = access == .viewOnly ? "view" : "change"
+            if let typed, !typed.isEmpty { memory.labels[participantID] = typed }
+            memory.lastAccess[participantID] = access == .viewOnly ? "view" : "change"
         }
-        notifyChanged(payload.id)
-        return url
+        let outcome = await withTimeout(timeout) { await addInvite(invite, to: payload) }
+        guard let outcome else { return .timedOut(participantID: participantID) }
+        if case .link = outcome { notifyChanged(payload.id) }
+        return outcome
     }
 
-    private static func linkWithShare(_ link: CloudLink, _ share: CKShare) -> CloudLink {
-        CloudLink(timerID: link.timerID, recordName: link.recordName, zoneName: link.zoneName,
-                  zoneOwnerName: link.zoneOwnerName, isOwner: link.isOwner, shareRecordName: share.recordID.recordName)
+    private static func addInvite(_ invite: CKShare.Participant, to payload: TimerPayload) async -> InviteOutcome {
+        var saved: CKShare?
+        var existing: CKRecord?
+        if let link = CloudLinkStore.get(timerID: payload.id) {
+            guard link.isOwner else { return .notOwner }
+            do {
+                let (record, found) = try await ownerRecordAndShare(link)
+                if let found {
+                    guard found.publicPermission == .none else { return .everyoneShare }
+                    saved = await modifyShare(payload) { share in
+                        share.addParticipant(invite)
+                        return true
+                    }
+                    guard let saved, let url = saved.oneTimeURL(for: invite.participantID) else { return .failed }
+                    return .link(url, participantID: invite.participantID)
+                }
+                existing = record
+            } catch let error as CKError where error.code == .unknownItem {
+                // The record is gone from iCloud: make it again below.
+            } catch {
+                CloudSyncController.log("ShareInvites.addInvite(\(payload.id)) read failed: \(error)")
+                return .failed
+            }
+        }
+        let record: CKRecord
+        if let existing {
+            record = existing
+        } else {
+            guard await withCheckedContinuation({ continuation in CloudSyncController.ensureZoneExists { continuation.resume(returning: $0) } }) else { return .failed }
+            let zoneID = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName)
+            record = CKRecord(recordType: CloudSyncController.recordType, recordID: CKRecord.ID(recordName: payload.id, zoneID: zoneID))
+            CloudSyncController.applyFields(from: payload, to: record)
+            CloudSyncController.applyAttribution(action: "created", to: record)
+        }
+        let share = newPrivateShare(for: record, label: payload.label)
+        share.addParticipant(invite)
+        saved = await save(share, extra: [record])
+        guard let saved, let url = saved.oneTimeURL(for: invite.participantID) else { return .failed }
+        CloudLinkStore.clearLeft(timerID: payload.id)
+        CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: record.recordID.recordName,
+                                     zoneName: record.recordID.zoneID.zoneName, zoneOwnerName: CKCurrentUserDefaultName,
+                                     isOwner: true, shareRecordName: saved.recordID.recordName))
+        CloudLinkStore.setShareURL(nil, timerID: payload.id)
+        CloudLinkStore.setShareViewOnly(false, timerID: payload.id)
+        return .link(url, participantID: invite.participantID)
     }
 
     /// The link of an invite nobody has used yet, to send it again. nil once it's claimed.
@@ -440,6 +465,20 @@ enum ShareInvites {
             CloudLinkStore.setShareViewOnly(false, timerID: payload.id)
         }
         return saved != nil
+    }
+
+    /// The owner's pull saw this share change (someone joined, left or asked): cancel
+    /// the invites of people who left, so their links stop working even if the owner
+    /// never opens the sheet. Installed as `CloudSyncController.ownerShareChanged` by the
+    /// app and Messages (this file isn't in the notification service).
+    static func ownerShareChanged(_ share: CKShare) {
+        guard share.publicPermission == .none,
+              let link = CloudLinkStore.all().values.first(where: { $0.isOwner && $0.shareRecordName == share.recordID.recordName })
+        else { return }
+        Task {
+            _ = await mode(of: share, timerID: link.timerID)
+            notifyChanged(link.timerID)
+        }
     }
 
     // MARK: - Someone opening a link

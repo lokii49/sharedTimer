@@ -14,15 +14,15 @@ import Testing
 struct ShareInvitesTests {
     typealias Member = ShareInvites.Member
 
-    private let owner = Member(id: "own", isOwner: true, accepted: true, access: .canChange, name: "Lokesh")
+    private let owner = Member(id: "own", isOwner: true, status: .accepted, access: .canChange, name: "Lokesh")
 
     @Test func ownerFirstThenMembersInOrderWithTypedNames() {
         var memory = ShareInvites.Memory()
         memory.labels["g"] = "Grandma"
         let result = ShareInvites.reconcile(
-            members: [Member(id: "s", isOwner: false, accepted: true, access: .viewOnly, name: "Sam"),
+            members: [Member(id: "s", isOwner: false, status: .accepted, access: .viewOnly, name: "Sam"),
                       owner,
-                      Member(id: "g", isOwner: false, accepted: false, access: .viewOnly, name: nil)],
+                      Member(id: "g", isOwner: false, status: .pending, access: .viewOnly, name: nil)],
             requesters: [], memory: memory)
         #expect(result.people.map(\.id) == ["own", "s", "g"])
         #expect(result.people.map(\.status) == [.owner, .opened, .notOpened])
@@ -35,12 +35,12 @@ struct ShareInvitesTests {
     @Test func aMemberWhoLeftShowsAsRemovedAndTheirInviteIsCancelled() {
         // Seen joined once…
         let first = ShareInvites.reconcile(
-            members: [owner, Member(id: "s", isOwner: false, accepted: true, access: .viewOnly, name: nil)],
+            members: [owner, Member(id: "s", isOwner: false, status: .accepted, access: .viewOnly, name: nil)],
             requesters: [], memory: { var m = ShareInvites.Memory(); m.labels["s"] = "Sam"; return m }())
         #expect(first.memory.joined["s"] == "Sam")
         // …then iCloud shows the same slot unused again: they removed it.
         let second = ShareInvites.reconcile(
-            members: [owner, Member(id: "s", isOwner: false, accepted: false, access: .viewOnly, name: nil)],
+            members: [owner, Member(id: "s", isOwner: false, status: .pending, access: .viewOnly, name: nil)],
             requesters: [], memory: first.memory)
         #expect(second.toRevoke == ["s"])
         #expect(second.people.map(\.status) == [.owner, .removed])
@@ -56,7 +56,7 @@ struct ShareInvitesTests {
         var memory = ShareInvites.Memory()
         memory.removed["s"] = "Sam"
         let result = ShareInvites.reconcile(
-            members: [owner, Member(id: "s", isOwner: false, accepted: false, access: .viewOnly, name: nil)],
+            members: [owner, Member(id: "s", isOwner: false, status: .pending, access: .viewOnly, name: nil)],
             requesters: [], memory: memory)
         #expect(result.toRevoke == ["s"])
         #expect(result.people.filter { $0.id == "s" }.map(\.status) == [.removed])
@@ -86,10 +86,45 @@ struct ShareInvitesTests {
         var memory = ShareInvites.Memory()
         memory.labels["g"] = "Grandma"
         let result = ShareInvites.reconcile(
-            members: [owner, Member(id: "g", isOwner: false, accepted: true, access: .canChange, name: "Rita Rao")],
+            members: [owner, Member(id: "g", isOwner: false, status: .accepted, access: .canChange, name: "Rita Rao")],
             requesters: [], memory: memory)
         #expect(result.people[1].displayName == "Rita Rao")
         #expect(result.memory.lastAccess["g"] == "change")
+    }
+
+    @Test func anUnknownStatusNeverCancelsAnInvite() {
+        var memory = ShareInvites.Memory()
+        memory.joined["s"] = "Sam"
+        let result = ShareInvites.reconcile(
+            members: [owner, Member(id: "s", isOwner: false, status: .unknown, access: .viewOnly, name: nil),
+                      Member(id: "n", isOwner: false, status: .unknown, access: .canChange, name: nil)],
+            requesters: [], memory: memory)
+        #expect(result.toRevoke.isEmpty)
+        #expect(result.people.map(\.status) == [.owner, .opened, .notOpened])
+        #expect(result.people[1].displayName == "Sam")
+        #expect(result.memory.joined["s"] == "Sam")
+    }
+
+    @Test func aRemovedSlotIsCancelledAndShownOnlyIfTheyHadJoined() {
+        var memory = ShareInvites.Memory()
+        memory.joined["s"] = "Sam"
+        let result = ShareInvites.reconcile(
+            members: [owner, Member(id: "s", isOwner: false, status: .removed, access: .viewOnly, name: nil),
+                      Member(id: "x", isOwner: false, status: .removed, access: .viewOnly, name: nil)],
+            requesters: [], memory: memory)
+        #expect(Set(result.toRevoke) == ["s", "x"])
+        #expect(result.people.map(\.id) == ["own", "s"])
+        #expect(result.people[1].status == .removed)
+    }
+
+    @Test func withTimeoutReturnsTheValueOrNil() async {
+        let quick = await ShareInvites.withTimeout(2) { 7 }
+        #expect(quick == 7)
+        let slow = await ShareInvites.withTimeout(0.05) { () async -> Int in
+            try? await Task.sleep(for: .seconds(1))
+            return 7
+        }
+        #expect(slow == nil)
     }
 
     @Test func memoryDecodesWithFieldsMissing() throws {

@@ -28,6 +28,13 @@
 //    invite-request (participant) asks to join CLASH_SHARE_URL (iOS 26 access requests)
 //    invite-requests (owner)      CLASH_TIMER_ID, CLASH_DECIDE=list|approve-ro|deny: the requesters
 //    invite-mark / invite-changes (owner) saves the zone's change token / lists what changed since
+//  The app's own layer (ShareInvites), owner side:
+//    layer-setup   invites on three timers: a new one (ro "Grandma", rw "Sam", a timed-out
+//                  one retried), one whose record is missing, and an "everyone" share switched
+//    layer-load    CLASH_TIMER_ID: the People list
+//    layer-access  CLASH_TIMER_ID CLASH_PERSON CLASH_PERMISSION=ro|rw
+//    layer-remove  CLASH_TIMER_ID CLASH_PERSON
+//    layer-decide  CLASH_TIMER_ID CLASH_DECIDE=approve-ro|deny (the first person asking)
 //    purge on the owner afterwards removes the record.
 //
 //  Each round: the owner resets the record to "running, 30 min left"; both read it;
@@ -71,6 +78,11 @@ struct TwoDeviceClashTests {
         case "invite-request": await inviteRequest()
         case "invite-requests": try await inviteRequests()
         case "invite-mark": await inviteChanges(mark: true)
+        case "layer-setup": try await layerSetup()
+        case "layer-load": await layerLoad(env["CLASH_TIMER_ID"] ?? "")
+        case "layer-access": await layerAccess()
+        case "layer-remove": await layerRemove()
+        case "layer-decide": await layerDecide()
         case "invite-changes": await inviteChanges(mark: false)
         default: Issue.record("unknown CLASH_ROLE")
         }
@@ -547,6 +559,110 @@ struct TwoDeviceClashTests {
         let link = try #require(CloudLinkStore.get(timerID: env["CLASH_TIMER_ID"] ?? ""))
         print("CLASH_CHECK \(await currentPermission(link))")
         print("CLASH_CHECK write=\(await writeAttempt(link))")
+    }
+
+    private func clashPayload() -> TimerPayload {
+        let payload = TimerPayload(label: "Clash test", duration: 3600, alarmEnabled: false, vibrationEnabled: false)
+        TimerStore.save(payload)
+        return payload
+    }
+
+    private func outcome(_ outcome: ShareInvites.InviteOutcome) -> String {
+        switch outcome {
+        case .link(let url, let id): "link pid=\(id.prefix(6)) url=\(url.absoluteString)"
+        case .everyoneShare: "everyoneShare"
+        case .notOwner: "notOwner"
+        case .failed: "failed"
+        case .timedOut(let id): "timedOut pid=\(id.prefix(6))"
+        }
+    }
+
+    private func layerLoad(_ id: String) async {
+        guard let payload = TimerStore.loadAll().first(where: { $0.id == id }) else { return print("CLASH_LAYER load: no timer \(id)") }
+        switch await ShareInvites.load(for: payload) {
+        case nil: print("CLASH_LAYER load \(id.prefix(6)) nil")
+        case .notShared?: print("CLASH_LAYER load \(id.prefix(6)) notShared")
+        case .everyone(let access, let joined)?: print("CLASH_LAYER load \(id.prefix(6)) everyone access=\(String(describing: access)) joined=\(joined)")
+        case .invites(let people)?:
+            print("CLASH_LAYER load \(id.prefix(6)) invites count=\(people.count)")
+            for person in people {
+                print("CLASH_LAYER   \(person.status) label=\(person.label ?? "-") hasName=\(person.name != nil) access=\(String(describing: person.access)) req=\(person.isRequest)")
+            }
+        }
+    }
+
+    private func person(_ id: String) async -> (TimerPayload, ShareInvites.Person)? {
+        guard let payload = TimerStore.loadAll().first(where: { $0.id == id }),
+              case .invites(let people)? = await ShareInvites.load(for: payload),
+              let found = people.first(where: { $0.label == env["CLASH_PERSON"] || $0.name == env["CLASH_PERSON"] }) else { return nil }
+        return (payload, found)
+    }
+
+    private func layerSetup() async throws {
+        await diagnose()
+        // A: a timer not shared yet.
+        let a = clashPayload()
+        print("CLASH_LAYER A id=\(a.id)")
+        let ro = await ShareInvites.createInvite(for: a, access: .viewOnly, label: "Grandma")
+        print("CLASH_LAYER A ro \(outcome(ro))")
+        let rw = await ShareInvites.createInvite(for: a, access: .canChange, label: "Sam")
+        print("CLASH_LAYER A rw \(outcome(rw))")
+        if case .link(let url, _) = ro { print("CLASH_LAYER A wrapped-ro=\(a.url(liveShare: url).absoluteString)") }
+        if case .link(let url, _) = rw { print("CLASH_LAYER A wrapped-rw=\(a.url(liveShare: url).absoluteString)") }
+        let slow = await ShareInvites.createInvite(for: a, access: .viewOnly, label: "Slow", timeout: 0.01)
+        print("CLASH_LAYER A slow \(outcome(slow))")
+        if case .timedOut(let pid) = slow {
+            var landed: URL?
+            for _ in 0..<15 where landed == nil {
+                try? await Task.sleep(for: .seconds(1))
+                landed = await ShareInvites.inviteURL(for: a, participantID: pid)
+            }
+            print("CLASH_LAYER A slow retry landed=\(landed != nil)")
+        }
+        await layerLoad(a.id)
+        // B: an owner link whose record is gone from iCloud.
+        let b = clashPayload()
+        CloudLinkStore.set(CloudLink(timerID: b.id, recordName: b.id, zoneName: "SharedTimers", zoneOwnerName: CKCurrentUserDefaultName,
+                                     isOwner: true, shareRecordName: nil))
+        print("CLASH_LAYER B missing-record \(outcome(await ShareInvites.createInvite(for: b, access: .viewOnly, label: "B")))")
+        // C: an "everyone on the link" share from before invites, switched.
+        let c = clashPayload()
+        let prepared: CloudSyncController.PreparedShare? = await withCheckedContinuation { continuation in
+            CloudSyncController.prepareShare(for: c, access: .canChange) { continuation.resume(returning: $0) }
+        }
+        print("CLASH_LAYER C everyone prepared=\(prepared != nil)")
+        print("CLASH_LAYER C invite-before-switch \(outcome(await ShareInvites.createInvite(for: c, access: .viewOnly, label: "C")))")
+        await layerLoad(c.id)
+        print("CLASH_LAYER C switch=\(await ShareInvites.switchToInvites(c))")
+        await layerLoad(c.id)
+        print("CLASH_LAYER C invite-after-switch \(outcome(await ShareInvites.createInvite(for: c, access: .viewOnly, label: "C")))")
+        let again: CloudSyncController.PreparedShare? = await withCheckedContinuation { continuation in
+            CloudSyncController.prepareShare(for: c, access: .canChange) { continuation.resume(returning: $0) }
+        }
+        print("CLASH_LAYER C prepareShare-on-invites=\(again == nil ? "refused" : "CHANGED IT")")
+        await layerLoad(c.id)
+    }
+
+    private func layerAccess() async {
+        guard let (payload, found) = await person(env["CLASH_TIMER_ID"] ?? "") else { return print("CLASH_LAYER access: no person") }
+        let ok = await ShareInvites.setAccess(env["CLASH_PERMISSION"] == "rw" ? .canChange : .viewOnly, for: found.id, in: payload)
+        print("CLASH_LAYER access ok=\(ok)")
+        await layerLoad(payload.id)
+    }
+
+    private func layerRemove() async {
+        guard let (payload, found) = await person(env["CLASH_TIMER_ID"] ?? "") else { return print("CLASH_LAYER remove: no person") }
+        print("CLASH_LAYER remove ok=\(await ShareInvites.remove(found.id, from: payload))")
+        await layerLoad(payload.id)
+    }
+
+    private func layerDecide() async {
+        guard let payload = TimerStore.loadAll().first(where: { $0.id == env["CLASH_TIMER_ID"] }),
+              case .invites(let people)? = await ShareInvites.load(for: payload),
+              let asking = people.first(where: \.isRequest), let rid = asking.requesterID else { return print("CLASH_LAYER decide: nobody asking") }
+        let ok = env["CLASH_DECIDE"] == "deny" ? await ShareInvites.deny(rid, in: payload) : await ShareInvites.approve(rid, access: .viewOnly, in: payload)
+        print("CLASH_LAYER decide \(env["CLASH_DECIDE"] ?? "-") ok=\(ok)")
+        await layerLoad(payload.id)
     }
 
     private func saveShare(_ share: CKShare, tag: String) async {
