@@ -34,7 +34,7 @@ import os
 
 enum CloudSyncController {
     private static let appGroupID = "group.com.lokesh.sharedTimer"
-    private static let zoneName = "SharedTimers"
+    static let zoneName = "SharedTimers"
     /// Versioned: a device that registered an earlier subscription (silent only, then a
     /// fixed-language alert) must save it again (v3). A stale "done" flag would skip it.
     private static let subscriptionsRegisteredKey = "cloudSubscriptionsRegistered.v3"
@@ -42,7 +42,7 @@ enum CloudSyncController {
     /// The visible change alert's text. Sent as a key, resolved on the receiving phone.
     static let changeAlertKey = "A shared timer changed."
     static var changeAlertText: String { String(localized: "A shared timer changed.") }
-    private static let recordType = "Timer"
+    static let recordType = "Timer"
 
     /// Explicit, not `CKContainer.default()`. `.default()` resolves the container from
     /// the `com.apple.developer.icloud-container-identifiers` entitlement array at
@@ -54,7 +54,7 @@ enum CloudSyncController {
     /// present in the source file, Xcode's Signing & Capabilities, and the container
     /// correctly enabled on the App ID in the Developer Portal. Naming it explicitly
     /// bypasses whatever that lookup is doing wrong in an extension context.
-    private static let container = CKContainer(identifier: "iCloud.com.lokesh.sharedTimer")
+    static let container = CKContainer(identifier: "iCloud.com.lokesh.sharedTimer")
 
     private static var groupDefaults: UserDefaults? {
         UserDefaults(suiteName: appGroupID)
@@ -207,7 +207,7 @@ enum CloudSyncController {
                 guard let shareID else {
                     // A timer that only syncs between this person's devices (owner
                     // record, no share yet): attach a share to that record now.
-                    if link.isOwner, let record { return shareExistingRecord(record, payload: payload, completion: completeOnce) }
+                    if link.isOwner, let record { return shareExistingRecord(record, payload: payload) { completeOnce($0?.url) } }
                     return completeOnce(nil)
                 }
                 database.fetch(withRecordID: shareID) { share, _ in
@@ -219,8 +219,143 @@ enum CloudSyncController {
             return
         }
 
+        createNewShare(for: payload, access: .canChange) { completeOnce($0?.url) }
+    }
+
+    // MARK: - Who can change a shared timer
+
+    /// The share sheet's and Messages' choice. It lives in the CKShare's public permission,
+    /// so iCloud enforces it for everyone who opens the link. It is one setting per timer;
+    /// that switching it also switches people already on the share (as Manage Sharing's
+    /// switch does) is expected but not yet seen on two phones.
+    enum ShareAccess: Equatable {
+        case canChange, viewOnly
+
+        var permission: CKShare.ParticipantPermission { self == .viewOnly ? .readOnly : .readWrite }
+
+        init?(_ permission: CKShare.ParticipantPermission) {
+            switch permission {
+            case .readWrite: self = .canChange
+            case .readOnly: self = .viewOnly
+            default: return nil
+            }
+        }
+    }
+
+    /// A live link and the permission its share has on the server afterwards (nil when the
+    /// share has no public permission, e.g. one set up by invitation only).
+    struct PreparedShare: Equatable {
+        let url: URL
+        let access: ShareAccess?
+    }
+
+    enum ShareAction: Equatable {
+        /// No record in iCloud yet: create it and its share in one save.
+        case create(ShareAccess)
+        /// This person's own synced record, not shared yet: attach a share.
+        case attach(ShareAccess)
+        /// The share exists and nothing needs changing (or nothing was asked).
+        case keep
+        /// The owner asked for the other permission.
+        case change(to: ShareAccess)
+        /// Someone else's timer: only its owner decides who can change it.
+        case refuse
+    }
+
+    /// What `prepareShare` does. `current` is the share's permission as just fetched.
+    static func shareAction(link: CloudLink?, hasShare: Bool, current: ShareAccess?, requested: ShareAccess?) -> ShareAction {
+        guard let link else { return .create(requested ?? .canChange) }
+        guard hasShare else { return link.isOwner ? .attach(requested ?? .canChange) : .refuse }
+        guard let requested, requested != current else { return .keep }
+        return link.isOwner ? .change(to: requested) : .refuse
+    }
+
+    /// The share sheet's live link, with the permission iCloud confirmed. Unlike
+    /// `createShare` it never answers from the cached URL: the URL is the same whichever
+    /// permission the share has, so a cached answer could label a link wrongly. nil means
+    /// no confirmed live link: a failure, a refused change on someone else's share, or the
+    /// timeout — after which a save may still land, so callers prepare again instead of
+    /// assuming either outcome.
+    static func prepareShare(for payload: TimerPayload, access requested: ShareAccess?, timeout: TimeInterval = 8,
+                             completion: @escaping (PreparedShare?) -> Void) {
+        var didComplete = false
+        let completeOnce: (PreparedShare?) -> Void = { result in
+            DispatchQueue.main.async {
+                guard !didComplete else { return }
+                didComplete = true
+                completion(result)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { completeOnce(nil) }
+        let confirmed: (CKShare?) -> Void = { share in
+            guard let share, let url = share.url else { return completeOnce(nil) }
+            CloudLinkStore.setShareURL(url, timerID: payload.id)
+            if CloudLinkStore.get(timerID: payload.id)?.isOwner == true {
+                CloudLinkStore.setShareViewOnly(share.publicPermission == .readOnly, timerID: payload.id)
+            }
+            completeOnce(PreparedShare(url: url, access: ShareAccess(share.publicPermission)))
+        }
+
+        guard let link = CloudLinkStore.get(timerID: payload.id) else {
+            if case .create(let access) = shareAction(link: nil, hasShare: false, current: nil, requested: requested) {
+                createNewShare(for: payload, access: access, completion: confirmed)
+            }
+            return
+        }
+        fetchRecord(for: payload) { record, database in
+            let zone = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
+            guard let shareID = record?.share?.recordID ?? link.shareRecordName.map({ CKRecord.ID(recordName: $0, zoneID: zone) }) else {
+                if case .attach(let access) = shareAction(link: link, hasShare: false, current: nil, requested: requested), let record {
+                    return shareExistingRecord(record, payload: payload, access: access, completion: confirmed)
+                }
+                return completeOnce(nil)
+            }
+            database.fetch(withRecordID: shareID) { fetched, error in
+                guard let share = fetched as? CKShare else {
+                    log("prepareShare(\(payload.id)) share fetch failed: \(String(describing: error))")
+                    return completeOnce(nil)
+                }
+                // An invites share (ShareInvites): one permission for everyone would turn
+                // it public and remove every person on it. Its people are managed per person.
+                guard share.publicPermission != .none else {
+                    log("prepareShare(\(payload.id)) skipped: per-person share")
+                    return completeOnce(nil)
+                }
+                switch shareAction(link: link, hasShare: true, current: ShareAccess(share.publicPermission), requested: requested) {
+                case .keep:
+                    confirmed(share)
+                case .change(let access):
+                    share.publicPermission = access.permission
+                    let operation = CKModifyRecordsOperation(recordsToSave: [share], recordIDsToDelete: nil)
+                    // Just fetched, so this only refuses if the share changed meanwhile
+                    // (Manage Sharing on another device): prepare again rather than overwrite.
+                    operation.savePolicy = .ifServerRecordUnchanged
+                    var saved: CKShare?
+                    operation.perRecordSaveBlock = { _, result in
+                        switch result {
+                        case .success(let record): saved = record as? CKShare
+                        case .failure(let error): log("prepareShare(\(payload.id)) permission change failed: \(error)")
+                        }
+                    }
+                    operation.modifyRecordsResultBlock = { _ in
+                        confirmed(saved)
+                        if saved != nil {
+                            DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: payload.id) }
+                        }
+                    }
+                    database.add(operation)
+                case .create, .attach, .refuse:
+                    completeOnce(nil)
+                }
+            }
+        }
+    }
+
+    /// Creates the Timer record and its CKShare with `access` in one save, and reports the
+    /// share as the server saved it (nil on any failure). No timeout of its own.
+    private static func createNewShare(for payload: TimerPayload, access: ShareAccess, completion: @escaping (CKShare?) -> Void) {
         ensureZoneExists { ok in
-            guard ok else { completeOnce(nil); return }
+            guard ok else { completion(nil); return }
 
             let zoneID = CKRecordZone.ID(zoneName: zoneName, ownerName: CKCurrentUserDefaultName)
             let recordID = CKRecord.ID(recordName: payload.id, zoneID: zoneID)
@@ -230,7 +365,7 @@ enum CloudSyncController {
             applyAttribution(action: "created", to: record)
 
             let share = CKShare(rootRecord: record)
-            share.publicPermission = .readWrite
+            share.publicPermission = access.permission
             share[CKShare.SystemFieldKey.title] = payload.label as CKRecordValue
 
             let operation = CKModifyRecordsOperation(recordsToSave: [record, share], recordIDsToDelete: nil)
@@ -270,7 +405,7 @@ enum CloudSyncController {
                         } else {
                             log("createShare(\(payload.id)) succeeded but share.url was nil")
                         }
-                        completeOnce(nil)
+                        completion(nil)
                         return
                     }
                     // A participant who left and now shares the timer themselves owns this
@@ -287,10 +422,10 @@ enum CloudSyncController {
                     CloudLinkStore.setShareURL(url, timerID: payload.id)
                     // Newly shared: an open detail screen shows its Manage Sharing button.
                     DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: payload.id) }
-                    completeOnce(url)
+                    completion(savedShare)
                 case .failure(let error):
                     log("createShare(\(payload.id)) modifyRecords failed: \(error)")
-                    completeOnce(nil)
+                    completion(nil)
                 }
             }
             container.privateCloudDatabase.add(operation)
@@ -305,7 +440,20 @@ enum CloudSyncController {
     /// CKAcceptSharesOperation — never relies on the scene-delegate
     /// `userDidAcceptCloudKitShareWith` callback, since the raw icloud.com share URL is
     /// never the tappable link a recipient sees.
-    static func acceptShare(from url: URL, completion: @escaping (TimerPayload?) -> Void) {
+    /// A per-person share this account isn't on (a used or cancelled invite, or the plain
+    /// link someone forwarded): the person can only ask the owner to let them in.
+    struct AccessRequestNeeded: Equatable, Identifiable {
+        let shareURL: URL
+        let timerID: String
+        let label: String
+        let ownerName: String?
+        var id: String { timerID }
+    }
+
+    /// `needsRequest` is called (before `completion(nil)`) when the share can't be joined
+    /// with this link but the owner can be asked (ShareInvites.requestAccess).
+    static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
+                            completion: @escaping (TimerPayload?) -> Void) {
         let metadataOp = CKFetchShareMetadataOperation(shareURLs: [url])
         metadataOp.shouldFetchRootRecord = true
         // Set once a per-share result arrives; an operation that fails outright (no
@@ -319,6 +467,22 @@ enum CloudSyncController {
                 if case .failure(let error) = result {
                     log("acceptShare fetchMetadata failed: \(error)")
                 }
+                completion(nil)
+                return
+            }
+            // Not a member and no way in with this link (seen on a used or cancelled
+            // invite and on a per-person share's plain link: role and status unknown).
+            // A non-member reads the share's public permission as unknown (seen on device),
+            // so the test is "not an everyone-on-the-link share".
+            let isPublic = metadata.share.publicPermission == .readOnly || metadata.share.publicPermission == .readWrite
+            if !isPublic, metadata.participantRole == .unknown, metadata.participantStatus != .accepted {
+                let name = metadata.ownerIdentity.nameComponents
+                    .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+                    .flatMap { $0.isEmpty ? nil : $0 }
+                let title = metadata.share[CKShare.SystemFieldKey.title] as? String
+                needsRequest?(AccessRequestNeeded(shareURL: url, timerID: metadata.hierarchicalRootRecordID?.recordName ?? "",
+                                                  label: title ?? "", ownerName: name))
+                log("acceptShare: not a member of this share; asking is possible")
                 completion(nil)
                 return
             }
@@ -642,13 +806,14 @@ enum CloudSyncController {
     // removed, so the other devices kept showing timers deleted here.
 
     /// Adds a CKShare to an owner record that has none yet (a synced timer being shared).
-    private static func shareExistingRecord(_ record: CKRecord, payload: TimerPayload, completion: @escaping (URL?) -> Void) {
+    private static func shareExistingRecord(_ record: CKRecord, payload: TimerPayload, access: ShareAccess = .canChange, completion: @escaping (CKShare?) -> Void) {
         let share = CKShare(rootRecord: record)
-        share.publicPermission = .readWrite
+        share.publicPermission = access.permission
         share[CKShare.SystemFieldKey.title] = payload.label as CKRecordValue
         let operation = CKModifyRecordsOperation(recordsToSave: [record, share], recordIDsToDelete: nil)
         operation.savePolicy = .changedKeys
         var url: URL?
+        var savedShare: CKShare?
         operation.perRecordSaveBlock = { _, result in
             // Read the URL from the saved instance (see createShare).
             if case .success(let saved) = result, !(saved is CKShare) {
@@ -656,6 +821,7 @@ enum CloudSyncController {
             }
             if case .success(let saved) = result, let saved = saved as? CKShare {
                 url = saved.url
+                savedShare = saved
                 CloudLinkStore.update(timerID: payload.id) { link in
                     CloudLink(timerID: link.timerID, recordName: link.recordName, zoneName: link.zoneName,
                               zoneOwnerName: link.zoneOwnerName, isOwner: true, shareRecordName: saved.recordID.recordName)
@@ -664,7 +830,7 @@ enum CloudSyncController {
             }
         }
         operation.modifyRecordsResultBlock = { _ in
-            completion(url)
+            completion(url == nil ? nil : savedShare)
             if url != nil { DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: payload.id) } }
         }
         container.privateCloudDatabase.add(operation)
@@ -1017,6 +1183,67 @@ enum CloudSyncController {
     /// (`object`: its id) — the Manage Sharing button and remove wording follow it, and
     /// the app re-arms it (a timer that left a view-only share gets its buttons back).
     static let sharingChanged = Notification.Name("SharedTimerSharingChanged")
+
+    /// Called (on CloudKit's queue) when a pull sees a change to one of this person's own
+    /// shares. The app and Messages install `ShareInvites.ownerShareChanged`; nil in the
+    /// notification service, which must not act on a peek.
+    nonisolated(unsafe) static var ownerShareChanged: ((CKShare) -> Void)?
+
+    // MARK: People asking to join (per-person shares)
+
+    struct AccessRequestAnnouncement: Equatable {
+        let timerID: String
+        let label: String
+        let requesterID: String
+        let name: String?
+    }
+
+    private static let announcementLock = NSLock()
+    nonisolated(unsafe) private static var heardRequests: [AccessRequestAnnouncement] = []
+
+    static func accessRequesterID(_ requester: CKShare.AccessRequester) -> String {
+        let info = requester.participantLookupInfo
+        return info.userRecordID?.recordName ?? info.emailAddress ?? info.phoneNumber ?? requester.userIdentity.userRecordID?.recordName ?? ""
+    }
+
+    /// Notes people asking to join one of this person's shares who weren't announced yet
+    /// (any pull, a peek included: announcing consumes no change token).
+    private static func collectAccessRequests(_ share: CKShare) {
+        guard share.publicPermission == .none, !share.requesters.isEmpty,
+              let link = CloudLinkStore.all().values.first(where: { $0.isOwner && $0.shareRecordName == share.recordID.recordName })
+        else { return }
+        let announced = Set(ShareInviteMemoryStore.get(link.timerID).announced)
+        let label = TimerStore.loadAll().first { $0.id == link.timerID }?.label ?? (share[CKShare.SystemFieldKey.title] as? String) ?? ""
+        let heard = share.requesters.compactMap { requester -> AccessRequestAnnouncement? in
+            let id = accessRequesterID(requester)
+            guard !id.isEmpty, !announced.contains(id) else { return nil }
+            let name = requester.userIdentity.nameComponents
+                .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+                .flatMap { $0.isEmpty ? nil : $0 }
+            return AccessRequestAnnouncement(timerID: link.timerID, label: label, requesterID: id, name: name)
+        }
+        announcementLock.withLock {
+            for item in heard where !heardRequests.contains(where: { $0.timerID == item.timerID && $0.requesterID == item.requesterID }) {
+                heardRequests.append(item)
+            }
+        }
+    }
+
+    /// Requests to join heard by pulls and not announced yet, at most `limit`; each one
+    /// returned is marked announced (one alert per person and share).
+    static func takeAccessRequestAnnouncements(limit: Int = .max) -> [AccessRequestAnnouncement] {
+        let taken: [AccessRequestAnnouncement] = announcementLock.withLock {
+            let first = Array(heardRequests.prefix(limit))
+            heardRequests.removeFirst(first.count)
+            return first
+        }
+        for item in taken {
+            ShareInviteMemoryStore.update(item.timerID) { memory in
+                if !memory.announced.contains(item.requesterID) { memory.announced.append(item.requesterID) }
+            }
+        }
+        return taken
+    }
 
     private static func applyPermission(_ permission: CKShare.ParticipantPermission, shareRecordName: String) {
         let readOnly = permission == .readOnly
@@ -1406,6 +1633,11 @@ enum CloudSyncController {
                     if !peek, let permission = share.currentUserParticipant?.permission {
                         applyPermission(permission, shareRecordName: share.recordID.recordName)
                     }
+                    // The owner's own share changed (someone joined, left or asked to join).
+                    if database === container.privateCloudDatabase {
+                        collectAccessRequests(share)
+                        if !peek { ownerShareChanged?(share) }
+                    }
                 } else if let payload = makePayload(from: record) {
                     // Deleted here, delete still queued (offline): a participant's change
                     // reaching the owner's zone first must not bring it back.
@@ -1607,7 +1839,7 @@ enum CloudSyncController {
     /// triggered this write onto the record. Deliberately not a TimerPayload field — see
     /// DisplayNameStore.swift and CloudLink.swift for why cloud-only identity stays off
     /// the wire format shared with docs/t.html.
-    private static func applyAttribution(action: String, to record: CKRecord) {
+    static func applyAttribution(action: String, to record: CKRecord) {
         record["lastActorName"] = (DisplayNameStore.name ?? "Someone") as CKRecordValue
         record["lastAction"] = action as CKRecordValue
     }
@@ -1655,7 +1887,9 @@ enum CloudSyncController {
                     DispatchQueue.main.async { completion(nil) }
                     return
                 }
-                DispatchQueue.main.async { completion(share.participants.count) }
+                // Owner + people who joined; unused invites aren't people yet.
+                let joined = share.participants.filter { $0.role == .owner || $0.acceptanceStatus == .accepted }.count
+                DispatchQueue.main.async { completion(joined) }
             }
         }
     }
@@ -1689,6 +1923,8 @@ enum CloudSyncController {
                 CloudLinkStore.set(CloudLink(timerID: link.timerID, recordName: link.recordName, zoneName: link.zoneName,
                                              zoneOwnerName: link.zoneOwnerName, isOwner: true, shareRecordName: nil))
                 CloudLinkStore.setShareURL(nil, timerID: timerID)
+                CloudLinkStore.setShareViewOnly(false, timerID: timerID)
+                ShareInviteMemoryStore.remove(timerID)
             } else {
                 CloudLinkStore.remove(timerID: timerID)
                 CloudLinkStore.markLeft(timerID: timerID)
@@ -1755,7 +1991,7 @@ enum CloudSyncController {
     /// the only diagnostic surface CloudKit failures have — Xcode's own console is the
     /// only place to see it, so when live sync doesn't work, filter the console on
     /// "CloudSync:" first.
-    private static func log(_ message: String) {
+    static func log(_ message: String) {
         print("CloudSync: \(message)")
     }
 }

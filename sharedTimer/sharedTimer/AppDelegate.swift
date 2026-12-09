@@ -20,12 +20,41 @@ import UserNotifications
 
 class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Someone joined, left or asked to join one of this person's own shares.
+        CloudSyncController.ownerShareChanged = { ShareInvites.ownerShareChanged($0) }
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-SeedHistory") { TimerHistory.seedForScreenshots() }
         // N13 UI test: a bright "beach" photo for one timer (the system picker can't be
         // driven by tests). `-SeedPhoto <timer id>`.
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedPhoto"), i + 1 < ProcessInfo.processInfo.arguments.count {
             TimerPhotos.seedForScreenshots(timerID: ProcessInfo.processInfo.arguments[i + 1])
+        }
+        // View-only share sheet UI test: an owner share iCloud can't reach (the simulator
+        // has no account). `-SeedShare <timer id> viewonly` marks it confirmed view only;
+        // `-SeedShare <timer id> unknown` leaves only a cached live URL.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedShare"), i + 2 < ProcessInfo.processInfo.arguments.count {
+            let id = ProcessInfo.processInfo.arguments[i + 1]
+            CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: CKCurrentUserDefaultName,
+                                         isOwner: true, shareRecordName: "seeded-share-\(id)"))
+            CloudLinkStore.setShareURL(URL(string: "https://www.icloud.com/share/seeded"), timerID: id)
+            CloudLinkStore.setShareViewOnly(ProcessInfo.processInfo.arguments[i + 2] == "viewonly", timerID: id)
+        }
+        // People UI test: `-SeedPeople <timer id> people|everyone` answers ShareInvites.load
+        // with a fixed list (the simulator has no iCloud account). Changes still fail.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedPeople"), i + 2 < ProcessInfo.processInfo.arguments.count {
+            let id = ProcessInfo.processInfo.arguments[i + 1]
+            CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: CKCurrentUserDefaultName,
+                                         isOwner: true, shareRecordName: "seeded-share-\(id)"))
+            ShareInvites.seeded[id] = ProcessInfo.processInfo.arguments[i + 2] == "everyone"
+                ? .everyone(access: .canChange, joined: 3, url: URL(string: "https://www.icloud.com/share/seeded"))
+                : .invites([
+                    .init(id: "own", name: "Lokesh", label: nil, status: .owner, access: nil),
+                    .init(id: "s", name: "Sam", label: nil, status: .opened, access: .viewOnly),
+                    .init(id: "a", name: "Alex", label: nil, status: .opened, access: .canChange),
+                    .init(id: "g", name: nil, label: "Grandma", status: .notOpened, access: .viewOnly),
+                    .init(id: "j", name: "Jo", label: nil, status: .removed, access: nil),
+                    .init(id: "request:r", name: "Rita", label: nil, status: .asked, access: nil)
+                ])
         }
         #endif
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in
@@ -145,7 +174,19 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             intentIdentifiers: [],
             options: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory])
+        // Someone asked to join a per-person share: answer from the alert. Approving
+        // opens nothing; Don't Allow is destructive.
+        let accessRequestCategory = UNNotificationCategory(
+            identifier: NotificationScheduler.accessRequestCategoryID,
+            actions: [
+                UNNotificationAction(identifier: "ACCESS_VIEW", title: String(localized: "Let Them View"), options: [.authenticationRequired]),
+                UNNotificationAction(identifier: "ACCESS_CHANGE", title: String(localized: "Let Them Make Changes"), options: [.authenticationRequired]),
+                UNNotificationAction(identifier: "ACCESS_DENY", title: String(localized: "Don't Allow"), options: [.destructive, .authenticationRequired])
+            ],
+            intentIdentifiers: [],
+            options: []
+        )
+        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory, accessRequestCategory])
     }
 
     /// Without this, a notification delivered while the app is foregrounded shows
@@ -157,7 +198,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        if notification.request.content.categoryIdentifier == LiveActivityActions.startedCategoryID {
+        if notification.request.content.categoryIdentifier == LiveActivityActions.startedCategoryID
+            || notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID {
             completionHandler([.banner, .list, .sound])
         } else {
             completionHandler([])
@@ -170,6 +212,25 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let id = (response.notification.request.content.userInfo["timerID"] as? String) ?? response.notification.request.identifier
+        if response.notification.request.content.userInfo["openPeople"] as? Bool == true {
+            ShareInvites.openPeopleFor = id
+            DispatchQueue.main.async { NotificationCenter.default.post(name: ShareInvites.openPeopleRequested, object: id) }
+            return completionHandler()
+        }
+        if response.notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID {
+            let requesterID = response.notification.request.content.userInfo["requesterID"] as? String ?? ""
+            if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+                // Tapped: open the timer's People list.
+                ShareInvites.openPeopleFor = id
+                DispatchQueue.main.async { NotificationCenter.default.post(name: ShareInvites.openPeopleRequested, object: id) }
+                return completionHandler()
+            }
+            Task {
+                await ShareInvites.answerFromAlert(timerID: id, requesterID: requesterID, action: response.actionIdentifier)
+                completionHandler()
+            }
+            return
+        }
         guard response.notification.request.content.categoryIdentifier == NotificationScheduler.vibrationFinishCategoryID,
               let payload = TimerStore.loadAll().first(where: { $0.id == id }) else { return completionHandler() }
 

@@ -69,6 +69,64 @@
         }
       }
     },
+    "%@ asked to join.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلب %@ الانضمام."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ যোগ দেওয়ার অনুরোধ করেছেন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pidió unirse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a demandé à rejoindre."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ने शामिल होने का अनुरोध किया।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ meminta bergabung."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ pediu para participar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ просит доступ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 请求加入。"
+          }
+        }
+      }
+    },
     "%@ created": {
       "localizations": {
         "ar": {
@@ -2792,6 +2850,122 @@
         }
       }
     },
+    "Ask to Join": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلب الانضمام"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "যোগ দিতে অনুরোধ করুন"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir unirse"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demander à rejoindre"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "शामिल होने का अनुरोध करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minta Bergabung"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedir para Participar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попросить доступ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求加入"
+          }
+        }
+      }
+    },
+    "Asked to join": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلب انضمام"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "যোগ দেওয়ার অনুরোধ"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitud para unirse"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demande pour rejoindre"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "शामिल होने का अनुरोध"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meminta bergabung"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedido para participar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрос на доступ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已请求加入"
+          }
+        }
+      }
+    },
     "Background": {
       "localizations": {
         "zh-Hans": {
@@ -3546,6 +3720,122 @@
         }
       }
     },
+    "Couldn't make the invite": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر إنشاء الدعوة"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আমন্ত্রণ তৈরি করা যায়নি"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo crear la invitación"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de créer l’invitation"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आमंत्रण नहीं बन सका"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak dapat membuat undangan"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível criar o convite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось создать приглашение"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法创建邀请"
+          }
+        }
+      }
+    },
+    "Couldn't send the request": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر إرسال الطلب"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "অনুরোধ পাঠানো যায়নি"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo enviar la solicitud"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’envoyer la demande"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अनुरोध नहीं भेजा जा सका"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak dapat mengirim permintaan"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível enviar o pedido"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось отправить запрос"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法发送请求"
+          }
+        }
+      }
+    },
     "Countdown": {
       "localizations": {
         "ar": {
@@ -4122,6 +4412,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "完成"
+          }
+        }
+      }
+    },
+    "Each invite is for one person. Ask %@ to let you in; they choose what you can do.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل دعوة مخصصة لشخص واحد. اطلب من %@ السماح لك بالانضمام، فهو من يحدد ما يمكنك فعله."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "প্রতিটি আমন্ত্রণ একজনের জন্য। যোগ দিতে অনুরোধ করুন; আপনি কী করতে পারবেন তা ঠিক করবেন %@।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada invitación es para una sola persona. Pide que %@ te deje entrar; elegirá qué puedes hacer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaque invitation est pour une seule personne. Demandez l’accès : %@ choisit ce que vous pouvez faire."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "हर आमंत्रण एक व्यक्ति के लिए है। %@ से आपको शामिल करने के लिए कहें; आप क्या कर सकते हैं, यह वे तय करेंगे।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setiap undangan hanya untuk satu orang. Minta %@ untuk mengizinkan Anda masuk; mereka yang memilih apa yang bisa Anda lakukan."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada convite é para uma pessoa só. Peça para %@ deixar você entrar e escolher o que você pode fazer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Каждое приглашение — для одного человека. Попросите доступ: %@ решит, что вам можно делать."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个邀请只供一人使用。请 %@ 让你加入；你能做什么由对方决定。"
           }
         }
       }
@@ -4904,6 +5252,64 @@
         }
       }
     },
+    "Group chat · %lld people": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دردشة جماعية · عدد الأشخاص: %lld"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "গ্রুপ চ্যাট · %lld জন"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat de grupo · %lld personas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discussion de groupe · %lld personnes"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ग्रुप चैट · %lld लोग"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obrolan grup · %lld orang"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversa em grupo · %lld pessoas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Групповой чат · участников: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群聊 · %lld 人"
+          }
+        }
+      }
+    },
     "Halfway": {
       "localizations": {
         "ar": {
@@ -5364,6 +5770,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "链接"
+          }
+        }
+      }
+    },
+    "Make changes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إجراء تغييرات"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "পরিবর্তন করা"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer cambios"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बदलाव करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mengubah"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fazer alterações"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменять"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以更改"
           }
         }
       }
@@ -6006,6 +6470,64 @@
         }
       }
     },
+    "Not Now": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ليس الآن"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "এখন নয়"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus tard"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अभी नहीं"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jangan Sekarang"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora Não"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сейчас"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以后"
+          }
+        }
+      }
+    },
     "Note": {
       "localizations": {
         "zh-Hans": {
@@ -6060,6 +6582,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "Catatan"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حسنًا"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ঠিক আছে"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ठीक है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好"
           }
         }
       }
@@ -7700,6 +8280,64 @@
         }
       }
     },
+    "Send a Copy Anyway": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال نسخة على أي حال"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "তবুও কপি পাঠান"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar una copia de todos modos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer une copie quand même"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फिर भी कॉपी भेजें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tetap Kirim Salinan"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar uma cópia mesmo assim"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё равно отправить копию"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然发送副本"
+          }
+        }
+      }
+    },
     "Send update": {
       "localizations": {
         "ar": {
@@ -8338,6 +8976,122 @@
         }
       }
     },
+    "Someone asked to join.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلب شخص ما الانضمام."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "কেউ যোগ দেওয়ার অনুরোধ করেছেন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien pidió unirse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelqu’un a demandé à rejoindre."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "किसी ने शामिल होने का अनुरोध किया।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seseorang meminta bergabung."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguém pediu para participar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кто-то просит доступ."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有人请求加入。"
+          }
+        }
+      }
+    },
+    "Someone else joined with this link": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انضم شخص آخر بهذا الرابط"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "এই লিঙ্ক দিয়ে অন্য কেউ যোগ দিয়েছেন"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra persona ya se unió con este enlace"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelqu’un d’autre a rejoint avec ce lien"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस लिंक से कोई और शामिल हो चुका है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orang lain sudah bergabung dengan tautan ini"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outra pessoa já entrou com este link"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По этой ссылке уже присоединился другой человек"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已有其他人通过此链接加入"
+          }
+        }
+      }
+    },
     "Start": {
       "localizations": {
         "ar": {
@@ -8740,6 +9494,296 @@
           "stringUnit": {
             "state": "translated",
             "value": "目标日期"
+          }
+        }
+      }
+    },
+    "The first person to open it joins, able to make changes. Everyone else can tap it to ask to join, and you choose what each person can do.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أول من يفتحه ينضم ويمكنه إجراء تغييرات. يمكن للآخرين النقر عليه لطلب الانضمام، وأنت تختار ما يمكن لكل شخص فعله."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "যিনি প্রথমে খুলবেন তিনি পরিবর্তন করার অনুমতি নিয়ে যোগ দেবেন। বাকিরা এতে ট্যাপ করে যোগ দেওয়ার অনুরোধ করতে পারেন, আর কে কী করতে পারবেন তা আপনি ঠিক করবেন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La primera persona que lo abra se une y puede hacer cambios. Los demás pueden tocarlo para pedir unirse, y tú eliges qué puede hacer cada uno."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La première personne qui l’ouvre rejoint et peut modifier. Les autres peuvent le toucher pour demander à rejoindre, et vous choisissez ce que chacun peut faire."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जो पहले इसे खोलेगा, वह बदलाव करने की अनुमति के साथ शामिल होगा। बाकी सभी इस पर टैप करके शामिल होने का अनुरोध कर सकते हैं, और हर व्यक्ति क्या कर सकता है, यह आप तय करते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orang pertama yang membukanya akan bergabung dan bisa mengubah. Yang lain bisa mengetuknya untuk meminta bergabung, dan Anda yang memilih apa yang bisa dilakukan setiap orang."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A primeira pessoa que abrir entra e pode fazer alterações. Os demais podem tocar para pedir para participar, e você escolhe o que cada pessoa pode fazer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Первый, кто откроет, присоединится с правом изменять. Остальные могут нажать, чтобы попросить доступ, а вы решаете, что можно каждому."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一个打开的人会加入，并可以更改。其他人可以点按它请求加入，由你决定每个人能做什么。"
+          }
+        }
+      }
+    },
+    "The first person to open it joins, view only. Everyone else can tap it to ask to join, and you choose what each person can do.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أول من يفتحه ينضم للعرض فقط. يمكن للآخرين النقر عليه لطلب الانضمام، وأنت تختار ما يمكن لكل شخص فعله."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "যিনি প্রথমে খুলবেন তিনি শুধু দেখার জন্য যোগ দেবেন। বাকিরা এতে ট্যাপ করে যোগ দেওয়ার অনুরোধ করতে পারেন, আর কে কী করতে পারবেন তা আপনি ঠিক করবেন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La primera persona que lo abra se une en modo solo ver. Los demás pueden tocarlo para pedir unirse, y tú eliges qué puede hacer cada uno."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La première personne qui l’ouvre rejoint en lecture seule. Les autres peuvent le toucher pour demander à rejoindre, et vous choisissez ce que chacun peut faire."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जो पहले इसे खोलेगा, वह सिर्फ़ देखने के लिए शामिल होगा। बाकी सभी इस पर टैप करके शामिल होने का अनुरोध कर सकते हैं, और हर व्यक्ति क्या कर सकता है, यह आप तय करते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orang pertama yang membukanya akan bergabung dengan hanya lihat. Yang lain bisa mengetuknya untuk meminta bergabung, dan Anda yang memilih apa yang bisa dilakukan setiap orang."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A primeira pessoa que abrir entra em somente visualização. Os demais podem tocar para pedir para participar, e você escolhe o que cada pessoa pode fazer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Первый, кто откроет, присоединится только для просмотра. Остальные могут нажать, чтобы попросить доступ, а вы решаете, что можно каждому."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一个打开的人会以仅查看方式加入。其他人可以点按它请求加入，由你决定每个人能做什么。"
+          }
+        }
+      }
+    },
+    "They can": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنهم"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "তাঁরা পারবেন"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pueden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ils peuvent"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वे कर सकते हैं"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mereka bisa"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eles podem"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Они могут"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他们可以"
+          }
+        }
+      }
+    },
+    "They can pause, add time and edit, and everyone sees the change.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكنهم الإيقاف المؤقت وإضافة وقت والتعديل، ويرى الجميع التغيير."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "তাঁরা থামাতে, সময় বাড়াতে ও সম্পাদনা করতে পারেন, এবং সবাই পরিবর্তন দেখতে পান।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pueden pausar, añadir tiempo y editar, y todos ven el cambio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ils peuvent mettre en pause, ajouter du temps et modifier, et tout le monde voit le changement."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वे पॉज़ कर सकते हैं, समय जोड़ सकते हैं और बदलाव कर सकते हैं, और सभी को बदलाव दिखता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mereka bisa menjeda, menambah waktu, dan mengedit, dan semua orang melihat perubahannya."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eles podem pausar, adicionar tempo e editar, e todos veem a alteração."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Они могут ставить на паузу, добавлять время и изменять, и все видят изменения."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他们可以暂停、加时和编辑，所有人都会看到更改。"
+          }
+        }
+      }
+    },
+    "They can't pause, add time or edit. You'll see when they open it. It rings for them only if they have Timer and allow alerts.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكنهم الإيقاف المؤقت أو إضافة وقت أو التعديل. سترى متى يفتحونه. لا يرن لديهم إلا إذا كان لديهم Timer وسمحوا بالتنبيهات."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "তাঁরা থামাতে, সময় বাড়াতে বা সম্পাদনা করতে পারবেন না। তাঁরা খুললে আপনি দেখতে পাবেন। তাঁদের কাছে Timer থাকলে এবং সতর্কতা চালু থাকলেই এটি বাজবে।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pueden pausar, añadir tiempo ni editar. Verás cuándo lo abren. Solo sonará para ellos si tienen Timer y permiten las alertas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ils ne peuvent ni mettre en pause, ni ajouter du temps, ni modifier. Vous verrez quand ils l’ouvrent. Il ne sonne chez eux que s’ils ont Timer et autorisent les alertes."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वे पॉज़ नहीं कर सकते, समय नहीं जोड़ सकते और बदलाव नहीं कर सकते। जब वे इसे खोलेंगे, आपको दिखेगा। यह उनके लिए तभी बजेगा जब उनके पास Timer हो और अलर्ट की अनुमति हो।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mereka tidak bisa menjeda, menambah waktu, atau mengedit. Anda akan melihat saat mereka membukanya. Akan berbunyi bagi mereka hanya jika mereka punya Timer dan mengizinkan peringatan."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eles não podem pausar, adicionar tempo nem editar. Você verá quando abrirem. Só toca para eles se tiverem o Timer e permitirem alertas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Они не могут ставить на паузу, добавлять время или изменять. Вы увидите, когда они откроют. Сигнал прозвучит у них, только если у них есть Timer и разрешены оповещения."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他们无法暂停、加时或编辑。他们打开时你会看到。只有在他们安装了 Timer 并允许提醒时才会响铃。"
           }
         }
       }
@@ -9266,6 +10310,64 @@
         }
       }
     },
+    "Try Again": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة المحاولة"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "আবার চেষ্টা করুন"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फिर से कोशिश करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coba Lagi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentar Novamente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить попытку"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
+        }
+      }
+    },
     "Turn on in Settings": {
       "localizations": {
         "ar": {
@@ -9552,6 +10654,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅查看"
+          }
+        }
+      }
+    },
+    "Waiting for %@. It shows up in Timer when they let you in.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في انتظار أن يسمح لك %@ بالانضمام. سيظهر في Timer عندما يسمح لك."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ এখনো অনুমতি দেননি। অনুমতি দিলে এটি Timer অ্যাপে দেখাবে।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando que %@ te deje entrar. Aparecerá en Timer cuando lo haga."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En attente : %@ doit vous laisser entrer. Le minuteur apparaîtra alors dans Timer."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ की मंज़ूरी का इंतज़ार है। आपको शामिल करते ही यह Timer में दिखेगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menunggu %@. Timer ini akan muncul di aplikasi Timer setelah mereka mengizinkan Anda masuk."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando %@ deixar você entrar. Ele aparece no Timer quando isso acontecer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ждём, пока %@ впустит вас. Таймер появится в Timer, когда это произойдёт."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等待 %@。对方让你加入后，它会出现在 Timer 中。"
           }
         }
       }
@@ -10252,6 +11412,122 @@
         }
       }
     },
+    "iCloud didn't answer. Open the link again to try once more.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يستجب iCloud. افتح الرابط مجددًا لإعادة المحاولة."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud সাড়া দেয়নি। আবার চেষ্টা করতে লিঙ্কটি আবার খুলুন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud no respondió. Abre el enlace otra vez para volver a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud n’a pas répondu. Rouvrez le lien pour réessayer."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud ने जवाब नहीं दिया। फिर से कोशिश करने के लिए लिंक दोबारा खोलें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud tidak merespons. Buka tautan lagi untuk mencoba sekali lagi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O iCloud não respondeu. Abra o link de novo para tentar outra vez."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud не ответил. Откройте ссылку ещё раз, чтобы повторить попытку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 没有响应。再次打开链接即可重试。"
+          }
+        }
+      }
+    },
+    "iCloud didn't answer. Without it, Timer can only send a copy, and whoever gets a copy can change their own version.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يستجب iCloud. من دونه لا يستطيع Timer إلا إرسال نسخة، ويمكن لمن يستلمها تغيير نسخته الخاصة."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud সাড়া দেয়নি। এটি ছাড়া Timer শুধু একটি কপি পাঠাতে পারে, আর যিনি কপি পান তিনি নিজের সংস্করণ বদলাতে পারেন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud no respondió. Sin iCloud, Timer solo puede enviar una copia, y quien la reciba puede cambiar su propia versión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud n’a pas répondu. Sans lui, Timer ne peut envoyer qu’une copie, et la personne qui la reçoit peut modifier sa propre version."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud ने जवाब नहीं दिया। इसके बिना Timer सिर्फ़ एक कॉपी भेज सकता है, और जिसे कॉपी मिलती है वह अपना संस्करण बदल सकता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud tidak merespons. Tanpanya, Timer hanya bisa mengirim salinan, dan siapa pun yang menerimanya bisa mengubah versinya sendiri."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O iCloud não respondeu. Sem ele, o Timer só pode enviar uma cópia, e quem a receber pode alterar a própria versão."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud не ответил. Без него Timer может отправить только копию, и получатель сможет менять свою версию."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 没有响应。没有它，Timer 只能发送副本，收到副本的人可以更改自己的版本。"
+          }
+        }
+      }
+    },
     "min": {
       "localizations": {
         "ar": {
@@ -10422,6 +11698,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "序列"
+          }
+        }
+      }
+    },
+    "the owner": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المالك"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "মালিক"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "el propietario"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "le propriétaire"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मालिक"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pemilik"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "o dono"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "владелец"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有者"
           }
         }
       }

@@ -343,11 +343,11 @@ struct TimerDetailView: View {
                     .disabled(templateSaved || SavedSequenceStore.contains(sequence))
                 }
             }
-            // Only once it's actually shared: who has it, view only / can make
-            // changes, Stop Sharing (owner) or Remove Me (someone it was shared with).
+            // Only once it's actually shared: the owner gets People (each person's
+            // rights, Stop Sharing), someone it was shared with Apple's screen (Remove Me).
             if isShared {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { manageSharing() } label: {
+                    Button { isParticipant ? manageSharing() : onShare(payload) } label: {
                         Image(systemName: "person.2")
                     }
                     .disabled(loadingShare)

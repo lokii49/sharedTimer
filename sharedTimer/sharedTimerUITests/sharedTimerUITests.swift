@@ -73,8 +73,12 @@ final class sharedTimerUITests: XCTestCase {
         // First share asks for a display name unless one is already stored.
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
-        let shareLink = app.buttons["Share Link"]
-        XCTAssertTrue(shareLink.waitForExistence(timeout: 10))
+        // Not shared yet: People, with a copy one tap further.
+        let sendCopy = app.buttons["SendCopy"]
+        XCTAssertTrue(sendCopy.waitForExistence(timeout: 10))
+        sendCopy.tap()
+        let shareLink = app.buttons["Send a Copy"]
+        XCTAssertTrue(shareLink.waitForExistence(timeout: 5))
         shareLink.tap()
         let copy = app.staticTexts["Copy"]
         // Apple's share sheet can take a while to fill in; 10s failed now and then.
@@ -324,8 +328,108 @@ final class sharedTimerUITests: XCTestCase {
         shareButton.tap()
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
-        XCTAssertTrue(app.buttons["Share Link"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["InviteSomeone"].waitForExistence(timeout: 10))
         app.buttons["Done"].tap()
+    }
+
+    /// The owner's share sheet (per-person invites). iCloud out of reach (the simulator
+    /// has no account): an older share offers its last link, saying what's known about it.
+    /// `-SeedPeople` fills People and an older "everyone on the link" share with fixed
+    /// answers, for the rows, the Invite sheet and the switch dialog (screenshots).
+    @MainActor
+    func testShareSheetPeopleAndFallbacks() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "label", value: "View Only Test"),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(900).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "900"),
+            URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"),
+            URLQueryItem(name: "vib", value: "0")
+        ]
+        let link = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+
+        func openShareSheet(seed: String, _ mode: String) {
+            app.terminate()
+            app.launchArguments = [seed, id, mode]
+            app.launch()
+            app.open(link)
+            let shareButton = app.buttons["Share"]
+            XCTAssertTrue(shareButton.waitForExistence(timeout: 10))
+            shareButton.tap()
+            let skipName = app.alerts.buttons["Skip"]
+            if skipName.waitForExistence(timeout: 3) { skipName.tap() }
+        }
+        func shot(_ name: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+        }
+
+        // An older share last confirmed view only, iCloud unreachable: its last link,
+        // saying so — never a copy anyone can change without saying it's a copy.
+        openShareSheet(seed: "-SeedShare", "viewonly")
+        let failure = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Couldn't reach iCloud")).firstMatch
+        XCTAssertTrue(failure.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Try Again"].exists)
+        XCTAssertTrue(app.buttons["Share the Last Link"].exists)
+        XCTAssertTrue(app.staticTexts["Last link · only you can change it"].exists)
+        XCTAssertFalse(app.buttons["InviteSomeone"].exists)
+        shot("Older view-only share, iCloud unreachable")
+        app.buttons["Done"].tap()
+
+        openShareSheet(seed: "-SeedShare", "unknown")
+        XCTAssertTrue(app.staticTexts["Last link · couldn't check who can change it"].waitForExistence(timeout: 20))
+        shot("Older share, permission unknown")
+        app.buttons["Done"].tap()
+
+        // People: each person with their own rights.
+        openShareSheet(seed: "-SeedPeople", "people")
+        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["For Grandma"].exists)
+        XCTAssertTrue(app.staticTexts["Removed it"].exists)
+        XCTAssertTrue(app.buttons["Let Them View"].exists)
+        XCTAssertTrue(app.buttons["Invite Again"].exists)
+        shot("People")
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["Stop Sharing"].waitForExistence(timeout: 3))
+        shot("People, bottom")
+        app.buttons["InviteSomeone"].tap()
+        XCTAssertTrue(app.textFields["InviteName"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["SendInvite"].exists)
+        shot("Invite Someone")
+        app.buttons["Cancel"].tap()
+        app.buttons["Done"].tap()
+
+        // A share from before invites, and its switch.
+        openShareSheet(seed: "-SeedPeople", "everyone")
+        XCTAssertTrue(app.staticTexts["Everyone on this link"].waitForExistence(timeout: 10))
+        let switchButton = app.buttons["Give People Different Rights…"]
+        XCTAssertTrue(switchButton.exists)
+        shot("Everyone on this link")
+        switchButton.tap()
+        XCTAssertTrue(app.alerts["Switch to invites?"].waitForExistence(timeout: 5))
+        shot("Switch to invites?")
+        app.alerts.buttons["Cancel"].tap()
+        app.buttons["Done"].tap()
+
+        // The seeded link makes this "Delete for Everyone" (a confirmation first).
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        delete.tap()
+        // The detail button carries the same label: tap the dialog's (the last match).
+        let confirms = app.buttons.matching(NSPredicate(format: "label == %@", "Delete for Everyone"))
+        if confirms.element(boundBy: 1).waitForExistence(timeout: 3) { confirms.element(boundBy: confirms.count - 1).tap() }
+        XCTAssertFalse(app.buttons["Share"].waitForExistence(timeout: 3))
+        app.terminate()
+        #endif
     }
 
     /// A friend's link opened while a detail screen is pushed must still offer the timer:

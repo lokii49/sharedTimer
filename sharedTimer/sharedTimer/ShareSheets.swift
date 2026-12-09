@@ -8,8 +8,10 @@ import UIKit
 import CloudKit
 import CoreImage.CIFilterBuiltins
 
-/// Sheet shown from a row's context-menu Share action. `ShareLink` inside `.contextMenu`
-/// is unreliable, so this presents the timer's sky with the real `ShareLink` on it.
+/// Sheet shown from a row's (or the detail screen's) Share action. The owner, or a timer
+/// not shared yet, gets the People list (`PeopleShareSection`): each person is invited
+/// with their own rights. Someone a timer was shared with gets its live link: anyone
+/// they send it to asks the owner to join (an invites share) or joins (an older share).
 struct ShareTimerSheet: View {
     let payload: TimerPayload
     @Environment(\.dismiss) private var dismiss
@@ -18,7 +20,7 @@ struct ShareTimerSheet: View {
     /// it. The text and thumbnail used the copy the sheet opened with, so a rename or
     /// pause meanwhile sent words that didn't match the link.
     @State private var prepared: TimerPayload?
-    /// The same timer without its iCloud share: view-only, so a QR code shown across a
+    /// The same timer without its iCloud share, for the QR code: a code shown across a
     /// room (or photographed) can't be used to pause or extend the timer for everyone.
     @State private var snapshotURL: URL?
     /// Whether the link carries a CloudKit share (stays in sync) or is a snapshot.
@@ -27,7 +29,23 @@ struct ShareTimerSheet: View {
     @State private var showingQR = false
     @State private var cloudShare: CloudShareItem?
     @State private var loadingShare = false
+    /// A per-person share: whoever gets this link asks the owner to join.
+    @State private var asksOwner = false
     @ObservedObject private var sharePlay = SharePlayController.shared
+
+    /// Owner or not shared yet: People. Read once, so the sheet doesn't switch under the
+    /// person when the first invite creates the link.
+    @State private var isOwnerView: Bool
+
+    init(payload: TimerPayload) {
+        self.payload = payload
+        let link = CloudLinkStore.get(timerID: payload.id)
+        _isOwnerView = State(initialValue: link == nil || link?.isOwner == true)
+    }
+
+    private func newest() -> TimerPayload {
+        (TimerStore.loadAll().first { $0.id == payload.id } ?? payload).advancedSequence()
+    }
 
     var body: some View {
         NavigationStack {
@@ -53,66 +71,10 @@ struct ShareTimerSheet: View {
                         .padding(.horizontal, 20)
                     }
 
-                    if let preparedURL {
-                        Label(isLive ? "Live link · changes sync for everyone" : "Snapshot · won't update after sending",
-                              systemImage: isLive ? "icloud" : "camera.viewfinder")
-                            .font(.footnote)
-                            .foregroundStyle(Sky.roomInk)
-                            .accessibilityHint(isLive ? "" : "iCloud sharing isn't available right now")
-
-                        ShareLink(item: preparedURL,
-                                  subject: Text((prepared ?? payload).label),
-                                  message: Text((prepared ?? payload).shareMessage),
-                                  preview: SharePreview((prepared ?? payload).label, image: previewImage ?? Image(systemName: "timer"))) {
-                            Label("Share Link", systemImage: "square.and.arrow.up")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassPill)
-                        .padding(.horizontal, 20)
-
-                        HStack(spacing: 12) {
-                            if let snapshotURL, QRCode.fits(snapshotURL) {
-                                Button {
-                                    withAnimation { showingQR.toggle() }
-                                } label: {
-                                    Label(showingQR ? "Hide QR Code" : "QR Code", systemImage: "qrcode")
-                                        .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.glassPill)
-                            }
-                            if isLive {
-                                Button {
-                                    manageSharing()
-                                } label: {
-                                    Label("Manage Sharing", systemImage: "person.2")
-                                        .frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.glassPill)
-                                .disabled(loadingShare)
-                            }
-                        }
-                        .padding(.horizontal, 20)
-
-                        if showingQR, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
-                            VStack(spacing: 8) {
-                                Image(uiImage: image)
-                                    .interpolation(.none)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 220, height: 220)
-                                    .padding(12)
-                                    .background(.white, in: RoundedRectangle(cornerRadius: 16))
-                                    .accessibilityLabel("QR code for \(payload.label)")
-                                Text("View-only: people who scan this see the countdown but can't change it, and it won't follow later pauses or extensions.")
-                                    .font(.footnote)
-                                    .foregroundStyle(Sky.roomInk)
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal, 28)
-                            }
-                            .transition(.opacity)
-                        }
+                    if isOwnerView {
+                        PeopleShareSection(payload: payload, current: newest, previewImage: previewImage)
                     } else {
-                        ProgressView("Preparing link…")
+                        participantSection
                     }
                 }
                 .padding(.top, 26)
@@ -132,7 +94,7 @@ struct ShareTimerSheet: View {
                 CloudSyncController.didStopSharing(timerID: payload.id)
                 isLive = false
                 // Snapshot only: re-preparing a live link here silently created a fresh
-                // read-write share right after the person stopped sharing.
+                // share right after the person left.
                 Task { await prepare(live: false) }
             }
             .ignoresSafeArea()
@@ -140,7 +102,7 @@ struct ShareTimerSheet: View {
         .task {
             // Start the CloudKit share first: the 3× render below blocks the main actor
             // for a moment, and used to delay the share request by that much.
-            let preparing = Task { await prepare() }
+            let preparing = Task { if !isOwnerView { await prepare() } }
             await Task.yield()
             previewImage = renderPreview()
             await preparing.value
@@ -150,12 +112,86 @@ struct ShareTimerSheet: View {
         }
     }
 
+    @ViewBuilder
+    private var participantSection: some View {
+        if let preparedURL {
+            Label(isLive ? (asksOwner ? "Live link · new people ask the owner to join"
+                            : TimerStore.isReadOnly(id: payload.id) ? "Live link · view only" : "Live link · changes sync for everyone")
+                         : "Snapshot · won't update after sending",
+                  systemImage: isLive ? "icloud" : "camera.viewfinder")
+                .font(.footnote)
+                .foregroundStyle(Sky.roomInk)
+                .accessibilityHint(isLive ? "" : "iCloud sharing isn't available right now")
+
+            ShareLink(item: preparedURL,
+                      subject: Text((prepared ?? payload).label),
+                      message: Text((prepared ?? payload).shareMessage),
+                      preview: SharePreview((prepared ?? payload).label, image: previewImage ?? Image(systemName: "timer"))) {
+                Label("Share Link", systemImage: "square.and.arrow.up")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassPill)
+            .padding(.horizontal, 20)
+
+            HStack(spacing: 12) {
+                if let snapshotURL, QRCode.fits(snapshotURL) {
+                    Button {
+                        withAnimation { showingQR.toggle() }
+                    } label: {
+                        Label(showingQR ? "Hide QR Code" : "QR Code", systemImage: "qrcode")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassPill)
+                }
+                if isLive {
+                    Button {
+                        manageSharing()
+                    } label: {
+                        Label("Manage Sharing", systemImage: "person.2")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassPill)
+                    .disabled(loadingShare)
+                }
+            }
+            .padding(.horizontal, 20)
+
+            if showingQR, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
+                VStack(spacing: 8) {
+                    Image(uiImage: image)
+                        .interpolation(.none)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 220, height: 220)
+                        .padding(12)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                        .accessibilityLabel("QR code for \(payload.label)")
+                    Text("A copy: people who scan this get their own timer. Their changes don't reach anyone, and it won't follow later pauses or extensions.")
+                        .font(.footnote)
+                        .foregroundStyle(Sky.roomInk)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 28)
+                }
+                .transition(.opacity)
+            }
+        } else {
+            ProgressView("Preparing link…")
+        }
+    }
+
+    /// Someone else's timer: the old instant path (cached link first).
     private func prepare(live: Bool = true) async {
-        let current = (TimerStore.loadAll().first { $0.id == payload.id } ?? payload).advancedSequence()
+        let current = newest()
         let shareURL: URL? = live ? await withCheckedContinuation { continuation in
             CloudSyncController.createShare(for: current) { continuation.resume(returning: $0) }
         } : nil
         isLive = shareURL != nil
+        if isLive {
+            let share: CKShare? = await withCheckedContinuation { continuation in
+                CloudSyncController.fetchShare(for: current) { continuation.resume(returning: $0?.0) }
+            }
+            asksOwner = share?.publicPermission == CKShare.ParticipantPermission.none
+        }
         prepared = current
         snapshotURL = current.url()
         // `url(liveShare:)` keeps `url()`'s encoding (re-setting `queryItems` turned a
@@ -214,7 +250,9 @@ struct CloudShareItem: Identifiable {
     var id: CKRecord.ID { share.recordID }
 }
 
-/// Apple's participants screen: see who has the timer, remove someone, or stop sharing.
+/// Apple's participants screen, for someone a timer was shared with (Remove Me). The
+/// owner uses People (`PeopleShareSection`) instead: this screen could turn a per-person
+/// share into "anyone with the link".
 struct CloudSharingView: UIViewControllerRepresentable {
     let item: CloudShareItem
     let title: String
@@ -225,7 +263,7 @@ struct CloudSharingView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UICloudSharingController {
         let controller = UICloudSharingController(share: item.share, container: item.container)
         controller.delegate = context.coordinator
-        controller.availablePermissions = [.allowReadWrite, .allowReadOnly, .allowPublic]
+        controller.availablePermissions = [.allowReadWrite, .allowReadOnly, .allowPrivate]
         return controller
     }
 

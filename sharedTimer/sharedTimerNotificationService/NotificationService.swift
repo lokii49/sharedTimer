@@ -70,6 +70,17 @@ final class NotificationService: UNNotificationServiceExtension {
                 }
             }
             if !changed.isEmpty { CloudSyncController.postStoreChangedAcrossProcesses() }
+            // Nothing changed on a timer, but someone asked to join one of this person's
+            // shares: say so, with the answer buttons (the app announces any others).
+            if changed.isEmpty, let request = CloudSyncController.takeAccessRequestAnnouncements(limit: 1).first {
+                self.lock.withLock {
+                    if let content = self.content {
+                        NotificationScheduler.fillAccessRequest(content, label: request.label, name: request.name,
+                                                                timerID: request.timerID, requesterID: request.requesterID)
+                    }
+                }
+                return self.deliver()
+            }
             scheduled.notify(queue: .global(qos: .userInitiated)) {
                 self.describe(changed.first, more: changed.count - 1)
             }

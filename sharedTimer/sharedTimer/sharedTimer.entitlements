@@ -15,6 +15,12 @@
 	<array>
 		<string>iCloud.com.lokesh.sharedTimer</string>
 	</array>
+	<key>com.apple.developer.icloud-extended-share-access</key>
+	<array>
+		<string>InProcessOneTimeLinks</string>
+		<string>InProcessShareOwnerParticipantInfo</string>
+		<string>InProcessShareAccessRequests</string>
+	</array>
 	<key>com.apple.developer.icloud-services</key>
 	<array>
 		<string>CloudKit</string>
