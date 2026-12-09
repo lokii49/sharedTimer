@@ -43,6 +43,36 @@ struct LiveActivityDeviceTests {
         await LiveActivityController.endAwaiting(id: quiet.id)
     }
 
+    /// Repeat within 5 min of a finish (2026-12-09 audit): the finished card lingers
+    /// ended (`endFinished` dismisses it after 5 min) and isn't reusable, so the new
+    /// request takes the old one down — one card on screen, not "Finished" beside the
+    /// new running one. Also settles that ending an already-ended card with
+    /// `.immediate` really removes it.
+    @Test func repeatingRightAfterAFinishLeavesOneCard() async {
+        let quiet = TimerPayload(label: "Repeat card test", duration: 2, alarmEnabled: false, vibrationEnabled: false)
+        await LiveActivityController.startAwaiting(for: quiet)
+        try? await Task.sleep(for: .seconds(3))
+        LiveActivityController.endFinished([quiet])
+        var ended = false
+        for _ in 0..<30 where !ended {
+            try? await Task.sleep(for: .milliseconds(100))
+            ended = cards(quiet.id).contains { $0.activityState == .ended }
+        }
+        #expect(ended)
+
+        await LiveActivityController.startAwaiting(for: quiet.repeated())
+        var onScreen = cards(quiet.id).filter { $0.activityState != .dismissed }
+        for _ in 0..<30 where onScreen.count != 1 {
+            try? await Task.sleep(for: .milliseconds(100))
+            onScreen = cards(quiet.id).filter { $0.activityState != .dismissed }
+        }
+        print("LA_REPEAT states=\(cards(quiet.id).map { "\($0.activityState)" })")
+        #expect(onScreen.count == 1)
+        #expect(onScreen.first?.activityState == .active)
+
+        await LiveActivityController.endAwaiting(id: quiet.id)
+    }
+
     /// With several quiet cards up, the soonest finish carries the highest score and a
     /// paused card the lowest — read back from ActivityKit itself.
     @Test func soonestRunningCardCarriesTheHighestRelevance() async {
