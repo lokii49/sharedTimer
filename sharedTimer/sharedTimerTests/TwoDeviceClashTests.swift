@@ -23,6 +23,11 @@
 //    invite-flip   (owner)        CLASH_TIMER_ID, CLASH_PERMISSION=ro|rw for accepted people
 //    invite-check  (participant)  CLASH_TIMER_ID: permission now + a write attempt
 //    invite-leave  (participant)  CLASH_TIMER_ID: deletes the share from its shared db (Remove Me)
+//    invite-revoke (owner)        CLASH_TIMER_ID: removes every non-owner participant not accepted
+//    invite-remove (owner)        CLASH_TIMER_ID: removes every accepted non-owner participant
+//    invite-request (participant) asks to join CLASH_SHARE_URL (iOS 26 access requests)
+//    invite-requests (owner)      CLASH_TIMER_ID, CLASH_DECIDE=list|approve-ro|deny: the requesters
+//    invite-mark / invite-changes (owner) saves the zone's change token / lists what changed since
 //    purge on the owner afterwards removes the record.
 //
 //  Each round: the owner resets the record to "running, 30 min left"; both read it;
@@ -61,6 +66,12 @@ struct TwoDeviceClashTests {
         case "invite-flip": try await inviteFlip()
         case "invite-check": try await inviteCheck()
         case "invite-leave": try await inviteLeave()
+        case "invite-revoke": try await inviteRevoke(accepted: false)
+        case "invite-remove": try await inviteRevoke(accepted: true)
+        case "invite-request": await inviteRequest()
+        case "invite-requests": try await inviteRequests()
+        case "invite-mark": await inviteChanges(mark: true)
+        case "invite-changes": await inviteChanges(mark: false)
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -419,6 +430,7 @@ struct TwoDeviceClashTests {
         CloudSyncController.applyFields(from: payload, to: record)
         let share = CKShare(rootRecord: record)
         share.publicPermission = .none
+        share.allowsAccessRequests = true
         share[CKShare.SystemFieldKey.title] = payload.label as CKRecordValue
         let viewOnly = CKShare.Participant.oneTimeURLParticipant()
         viewOnly.permission = .readOnly
@@ -535,6 +547,117 @@ struct TwoDeviceClashTests {
         let link = try #require(CloudLinkStore.get(timerID: env["CLASH_TIMER_ID"] ?? ""))
         print("CLASH_CHECK \(await currentPermission(link))")
         print("CLASH_CHECK write=\(await writeAttempt(link))")
+    }
+
+    private func saveShare(_ share: CKShare, tag: String) async {
+        do {
+            let (saved, _) = try await Self.container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [], savePolicy: .ifServerRecordUnchanged)
+            switch saved[share.recordID] {
+            case .success(let record)?:
+                let savedShare = record as? CKShare
+                print("\(tag) saved requests=\(savedShare?.allowsAccessRequests ?? false) requesters=\(savedShare?.requesters.count ?? -1)")
+                for participant in savedShare?.participants ?? [] { print("\(tag) \(describe(participant))") }
+            case .failure(let error)?: print("\(tag) save failed code=\((error as? CKError)?.code.rawValue ?? -1) \(error)")
+            case nil: print("\(tag) no result")
+            }
+        } catch {
+            print("\(tag) threw \(error)")
+        }
+    }
+
+    private func inviteRevoke(accepted: Bool) async throws {
+        let share = try await ownerShare(env["CLASH_TIMER_ID"] ?? "")
+        var removed = 0
+        for participant in share.participants where participant.role != .owner && (participant.acceptanceStatus == .accepted) == accepted {
+            share.removeParticipant(participant)
+            removed += 1
+        }
+        print("CLASH_REVOKE accepted=\(accepted) removed=\(removed)")
+        await saveShare(share, tag: "CLASH_REVOKE")
+    }
+
+    private func inviteRequest() async {
+        await diagnose()
+        guard let raw = env["CLASH_SHARE_URL"].flatMap(URL.init(string:)) else { return print("CLASH_REQUEST no url") }
+        let url = shareURL(from: raw)
+        do {
+            let metadata = try await Self.container.shareMetadata(for: url)
+            print("CLASH_REQUEST metadata participantPermission=\(metadata.participantPermission.rawValue) role=\(metadata.participantRole.rawValue) status=\(metadata.participantStatus.rawValue)")
+        } catch {
+            print("CLASH_REQUEST metadata failed code=\((error as? CKError)?.code.rawValue ?? -1) \(error.localizedDescription)")
+        }
+        let result: String = await withCheckedContinuation { continuation in
+            let operation = CKShareRequestAccessOperation(shareURLs: [url])
+            var perURL = "none"
+            operation.perShareAccessRequestResultBlock = { _, result in
+                if case .failure(let error) = result { perURL = "failed code=\((error as? CKError)?.code.rawValue ?? -1) \(error.localizedDescription)" } else { perURL = "ok" }
+            }
+            operation.shareAccessRequestResultBlock = { result in
+                if case .failure(let error) = result { continuation.resume(returning: "\(perURL) overall-failed code=\((error as? CKError)?.code.rawValue ?? -1)") } else { continuation.resume(returning: perURL) }
+            }
+            Self.container.add(operation)
+        }
+        print("CLASH_REQUEST result=\(result)")
+    }
+
+    private func inviteRequests() async throws {
+        let share = try await ownerShare(env["CLASH_TIMER_ID"] ?? "")
+        print("CLASH_REQUESTS allows=\(share.allowsAccessRequests) count=\(share.requesters.count) blocked=\(share.blockedIdentities.count)")
+        for requester in share.requesters {
+            let name = requester.userIdentity.nameComponents.map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) } ?? ""
+            let lookup = requester.participantLookupInfo.emailAddress != nil ? "email" : requester.participantLookupInfo.phoneNumber != nil ? "phone" : "id"
+            print("CLASH_REQUESTS requester name=\(name.isEmpty ? "-" : name) lookup=\(lookup)")
+        }
+        guard let first = share.requesters.first else { return }
+        switch env["CLASH_DECIDE"] {
+        case "approve-ro":
+            let participant: CKShare.Participant? = await withCheckedContinuation { continuation in
+                let operation = CKFetchShareParticipantsOperation(userIdentityLookupInfos: [first.participantLookupInfo])
+                var found: CKShare.Participant?
+                operation.perShareParticipantResultBlock = { _, result in if case .success(let p) = result { found = p } }
+                operation.fetchShareParticipantsResultBlock = { _ in continuation.resume(returning: found) }
+                Self.container.add(operation)
+            }
+            guard let participant else { return print("CLASH_REQUESTS participant lookup failed") }
+            participant.permission = .readOnly
+            share.addParticipant(participant)
+            await saveShare(share, tag: "CLASH_APPROVE")
+        case "deny":
+            share.denyRequesters([first])
+            await saveShare(share, tag: "CLASH_DENY")
+        default: break
+        }
+    }
+
+    /// Whether a change to the share (a request, a join, a leave) shows up in the owner's
+    /// zone changes — what the app's subscription + pull would see.
+    private func inviteChanges(mark: Bool) async {
+        let zoneID = CKRecordZone.ID(zoneName: "SharedTimers", ownerName: CKCurrentUserDefaultName)
+        let key = "clashInviteZoneToken"
+        let previous = UserDefaults.standard.data(forKey: key).flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0) }
+        let (changed, token): ([String], CKServerChangeToken?) = await withCheckedContinuation { continuation in
+            let configuration = CKFetchRecordZoneChangesOperation.ZoneConfiguration(previousServerChangeToken: mark ? nil : previous)
+            let operation = CKFetchRecordZoneChangesOperation(recordZoneIDs: [zoneID], configurationsByRecordZoneID: [zoneID: configuration])
+            var names: [String] = []
+            var latest: CKServerChangeToken?
+            operation.recordWasChangedBlock = { _, result in
+                if case .success(let record) = result {
+                    if let share = record as? CKShare {
+                        names.append("share(requesters=\(share.requesters.count) participants=\(share.participants.count))")
+                    } else {
+                        names.append(record.recordType)
+                    }
+                }
+            }
+            operation.recordZoneFetchResultBlock = { _, result in if case .success(let value) = result { latest = value.serverChangeToken } }
+            operation.fetchRecordZoneChangesResultBlock = { _ in continuation.resume(returning: (names, latest)) }
+            operation.qualityOfService = .userInitiated
+            Self.container.privateCloudDatabase.add(operation)
+        }
+        if let token, let data = try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+        print(mark ? "CLASH_MARK saved=\(token != nil) all=\(changed.count)" : "CLASH_CHANGES since-mark=\(changed.joined(separator: ", "))")
     }
 
     private func inviteLeave() async throws {
