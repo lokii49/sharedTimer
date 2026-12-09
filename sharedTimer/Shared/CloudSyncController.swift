@@ -207,7 +207,7 @@ enum CloudSyncController {
                 guard let shareID else {
                     // A timer that only syncs between this person's devices (owner
                     // record, no share yet): attach a share to that record now.
-                    if link.isOwner, let record { return shareExistingRecord(record, payload: payload, completion: completeOnce) }
+                    if link.isOwner, let record { return shareExistingRecord(record, payload: payload) { completeOnce($0?.url) } }
                     return completeOnce(nil)
                 }
                 database.fetch(withRecordID: shareID) { share, _ in
@@ -219,8 +219,133 @@ enum CloudSyncController {
             return
         }
 
+        createNewShare(for: payload, access: .canChange) { completeOnce($0?.url) }
+    }
+
+    // MARK: - Who can change a shared timer
+
+    /// The share sheet's and Messages' choice. It lives in the CKShare's public permission,
+    /// so iCloud enforces it for everyone who opens the link — and it is one setting per
+    /// timer: changing it changes it for everyone already on the share.
+    enum ShareAccess: Equatable {
+        case canChange, viewOnly
+
+        var permission: CKShare.ParticipantPermission { self == .viewOnly ? .readOnly : .readWrite }
+
+        init?(_ permission: CKShare.ParticipantPermission) {
+            switch permission {
+            case .readWrite: self = .canChange
+            case .readOnly: self = .viewOnly
+            default: return nil
+            }
+        }
+    }
+
+    /// A live link and the permission its share has on the server afterwards (nil when the
+    /// share has no public permission, e.g. one set up by invitation only).
+    struct PreparedShare: Equatable {
+        let url: URL
+        let access: ShareAccess?
+    }
+
+    enum ShareAction: Equatable {
+        /// No record in iCloud yet: create it and its share in one save.
+        case create(ShareAccess)
+        /// This person's own synced record, not shared yet: attach a share.
+        case attach(ShareAccess)
+        /// The share exists and nothing needs changing (or nothing was asked).
+        case keep
+        /// The owner asked for the other permission.
+        case change(to: ShareAccess)
+        /// Someone else's timer: only its owner decides who can change it.
+        case refuse
+    }
+
+    /// What `prepareShare` does. `current` is the share's permission as just fetched.
+    static func shareAction(link: CloudLink?, hasShare: Bool, current: ShareAccess?, requested: ShareAccess?) -> ShareAction {
+        guard let link else { return .create(requested ?? .canChange) }
+        guard hasShare else { return link.isOwner ? .attach(requested ?? .canChange) : .refuse }
+        guard let requested, requested != current else { return .keep }
+        return link.isOwner ? .change(to: requested) : .refuse
+    }
+
+    /// The share sheet's live link, with the permission iCloud confirmed. Unlike
+    /// `createShare` it never answers from the cached URL: the URL is the same whichever
+    /// permission the share has, so a cached answer could label a link wrongly. nil means
+    /// no confirmed live link: a failure, a refused change on someone else's share, or the
+    /// timeout — after which a save may still land, so callers prepare again instead of
+    /// assuming either outcome.
+    static func prepareShare(for payload: TimerPayload, access requested: ShareAccess?, timeout: TimeInterval = 8,
+                             completion: @escaping (PreparedShare?) -> Void) {
+        var didComplete = false
+        let completeOnce: (PreparedShare?) -> Void = { result in
+            DispatchQueue.main.async {
+                guard !didComplete else { return }
+                didComplete = true
+                completion(result)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { completeOnce(nil) }
+        let confirmed: (CKShare?) -> Void = { share in
+            guard let share, let url = share.url else { return completeOnce(nil) }
+            CloudLinkStore.setShareURL(url, timerID: payload.id)
+            completeOnce(PreparedShare(url: url, access: ShareAccess(share.publicPermission)))
+        }
+
+        guard let link = CloudLinkStore.get(timerID: payload.id) else {
+            if case .create(let access) = shareAction(link: nil, hasShare: false, current: nil, requested: requested) {
+                createNewShare(for: payload, access: access, completion: confirmed)
+            }
+            return
+        }
+        fetchRecord(for: payload) { record, database in
+            let zone = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
+            guard let shareID = record?.share?.recordID ?? link.shareRecordName.map({ CKRecord.ID(recordName: $0, zoneID: zone) }) else {
+                if case .attach(let access) = shareAction(link: link, hasShare: false, current: nil, requested: requested), let record {
+                    return shareExistingRecord(record, payload: payload, access: access, completion: confirmed)
+                }
+                return completeOnce(nil)
+            }
+            database.fetch(withRecordID: shareID) { fetched, error in
+                guard let share = fetched as? CKShare else {
+                    log("prepareShare(\(payload.id)) share fetch failed: \(String(describing: error))")
+                    return completeOnce(nil)
+                }
+                switch shareAction(link: link, hasShare: true, current: ShareAccess(share.publicPermission), requested: requested) {
+                case .keep:
+                    confirmed(share)
+                case .change(let access):
+                    share.publicPermission = access.permission
+                    let operation = CKModifyRecordsOperation(recordsToSave: [share], recordIDsToDelete: nil)
+                    // Just fetched, so this only refuses if the share changed meanwhile
+                    // (Manage Sharing on another device): prepare again rather than overwrite.
+                    operation.savePolicy = .ifServerRecordUnchanged
+                    var saved: CKShare?
+                    operation.perRecordSaveBlock = { _, result in
+                        switch result {
+                        case .success(let record): saved = record as? CKShare
+                        case .failure(let error): log("prepareShare(\(payload.id)) permission change failed: \(error)")
+                        }
+                    }
+                    operation.modifyRecordsResultBlock = { _ in
+                        confirmed(saved)
+                        if saved != nil {
+                            DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: payload.id) }
+                        }
+                    }
+                    database.add(operation)
+                case .create, .attach, .refuse:
+                    completeOnce(nil)
+                }
+            }
+        }
+    }
+
+    /// Creates the Timer record and its CKShare with `access` in one save, and reports the
+    /// share as the server saved it (nil on any failure). No timeout of its own.
+    private static func createNewShare(for payload: TimerPayload, access: ShareAccess, completion: @escaping (CKShare?) -> Void) {
         ensureZoneExists { ok in
-            guard ok else { completeOnce(nil); return }
+            guard ok else { completion(nil); return }
 
             let zoneID = CKRecordZone.ID(zoneName: zoneName, ownerName: CKCurrentUserDefaultName)
             let recordID = CKRecord.ID(recordName: payload.id, zoneID: zoneID)
@@ -230,7 +355,7 @@ enum CloudSyncController {
             applyAttribution(action: "created", to: record)
 
             let share = CKShare(rootRecord: record)
-            share.publicPermission = .readWrite
+            share.publicPermission = access.permission
             share[CKShare.SystemFieldKey.title] = payload.label as CKRecordValue
 
             let operation = CKModifyRecordsOperation(recordsToSave: [record, share], recordIDsToDelete: nil)
@@ -270,7 +395,7 @@ enum CloudSyncController {
                         } else {
                             log("createShare(\(payload.id)) succeeded but share.url was nil")
                         }
-                        completeOnce(nil)
+                        completion(nil)
                         return
                     }
                     // A participant who left and now shares the timer themselves owns this
@@ -287,10 +412,10 @@ enum CloudSyncController {
                     CloudLinkStore.setShareURL(url, timerID: payload.id)
                     // Newly shared: an open detail screen shows its Manage Sharing button.
                     DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: payload.id) }
-                    completeOnce(url)
+                    completion(savedShare)
                 case .failure(let error):
                     log("createShare(\(payload.id)) modifyRecords failed: \(error)")
-                    completeOnce(nil)
+                    completion(nil)
                 }
             }
             container.privateCloudDatabase.add(operation)
@@ -642,13 +767,14 @@ enum CloudSyncController {
     // removed, so the other devices kept showing timers deleted here.
 
     /// Adds a CKShare to an owner record that has none yet (a synced timer being shared).
-    private static func shareExistingRecord(_ record: CKRecord, payload: TimerPayload, completion: @escaping (URL?) -> Void) {
+    private static func shareExistingRecord(_ record: CKRecord, payload: TimerPayload, access: ShareAccess = .canChange, completion: @escaping (CKShare?) -> Void) {
         let share = CKShare(rootRecord: record)
-        share.publicPermission = .readWrite
+        share.publicPermission = access.permission
         share[CKShare.SystemFieldKey.title] = payload.label as CKRecordValue
         let operation = CKModifyRecordsOperation(recordsToSave: [record, share], recordIDsToDelete: nil)
         operation.savePolicy = .changedKeys
         var url: URL?
+        var savedShare: CKShare?
         operation.perRecordSaveBlock = { _, result in
             // Read the URL from the saved instance (see createShare).
             if case .success(let saved) = result, !(saved is CKShare) {
@@ -656,6 +782,7 @@ enum CloudSyncController {
             }
             if case .success(let saved) = result, let saved = saved as? CKShare {
                 url = saved.url
+                savedShare = saved
                 CloudLinkStore.update(timerID: payload.id) { link in
                     CloudLink(timerID: link.timerID, recordName: link.recordName, zoneName: link.zoneName,
                               zoneOwnerName: link.zoneOwnerName, isOwner: true, shareRecordName: saved.recordID.recordName)
@@ -664,7 +791,7 @@ enum CloudSyncController {
             }
         }
         operation.modifyRecordsResultBlock = { _ in
-            completion(url)
+            completion(url == nil ? nil : savedShare)
             if url != nil { DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: payload.id) } }
         }
         container.privateCloudDatabase.add(operation)

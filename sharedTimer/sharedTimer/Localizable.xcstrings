@@ -3800,6 +3800,122 @@
         }
       }
     },
+    "A QR code is always a copy anyone can change, so it's off for view only." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رمز QR نسخة دائمًا يمكن لأي شخص تغييرها، لذا فهو غير متاح في وضع العرض فقط."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR কোড সবসময় একটি কপি যা যে কেউ বদলাতে পারেন, তাই শুধু দেখার জন্য এটি বন্ধ।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un código QR siempre es una copia que cualquiera puede cambiar, así que no está disponible en Solo ver."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un code QR est toujours une copie que n’importe qui peut modifier : il est désactivé en lecture seule."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR कोड हमेशा एक कॉपी होता है जिसे कोई भी बदल सकता है, इसलिए सिर्फ़ देखने के लिए यह बंद है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kode QR selalu berupa salinan yang bisa diubah siapa pun, jadi tidak tersedia untuk Hanya lihat."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um código QR é sempre uma cópia que qualquer pessoa pode alterar, por isso fica desativado em Somente visualização."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR-код — это всегда копия, которую может изменить любой, поэтому для режима «Только просмотр» он отключён."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "二维码始终是任何人都能更改的副本，因此“仅查看”时不可用。"
+          }
+        }
+      }
+    },
+    "A copy: people who scan this get their own timer. Their changes don't reach anyone, and it won't follow later pauses or extensions." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخة: من يمسح هذا الرمز يحصل على مؤقته الخاص. تغييراته لا تصل إلى أحد، ولن يتبع الإيقاف المؤقت أو التمديد لاحقًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি কপি: যাঁরা এটি স্ক্যান করেন তাঁরা নিজের টাইমার পান। তাঁদের পরিবর্তন কারও কাছে পৌঁছায় না, এবং পরে থামানো বা সময় বাড়ানো এতে দেখাবে না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una copia: quien lo escanee tendrá su propio temporizador. Sus cambios no llegan a nadie y no seguirá las pausas ni ampliaciones posteriores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une copie : les personnes qui le scannent obtiennent leur propre minuteur. Leurs modifications n’atteignent personne, et il ne suivra pas les pauses ou prolongations ultérieures."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कॉपी: इसे स्कैन करने वालों को अपना टाइमर मिलता है। उनके बदलाव किसी तक नहीं पहुँचते, और यह बाद के पॉज़ या बढ़ाए गए समय के साथ नहीं बदलेगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salinan: orang yang memindai ini mendapat timer sendiri. Perubahan mereka tidak sampai ke siapa pun, dan tidak akan mengikuti jeda atau tambahan waktu berikutnya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma cópia: quem escanear recebe o próprio timer. As alterações não chegam a ninguém, e ele não acompanhará pausas ou extensões posteriores."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Копия: кто отсканирует код, получит свой таймер. Их изменения никуда не попадут, а последующие паузы и продления в нём не отразятся."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "副本：扫描的人会得到自己的计时器。他们的更改不会传给任何人，也不会跟随之后的暂停或延长。"
+          }
+        }
+      }
+    },
     "A quiet notification instead — no ringing." : {
       "localizations" : {
         "ar" : {
@@ -5258,6 +5374,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "周年日到了！"
+          }
+        }
+      }
+    },
+    "Anyone who opens the link can pause, add time or edit, and everyone sees the change." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لأي شخص يفتح الرابط الإيقاف المؤقت أو إضافة وقت أو التعديل، ويرى الجميع التغيير."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লিঙ্ক খোলেন এমন যে কেউ থামাতে, সময় বাড়াতে বা সম্পাদনা করতে পারেন, এবং সবাই পরিবর্তন দেখতে পান।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquiera que abra el enlace puede pausar, añadir tiempo o editar, y todos ven el cambio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute personne qui ouvre le lien peut mettre en pause, ajouter du temps ou modifier, et tout le monde voit le changement."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लिंक खोलने वाला कोई भी पॉज़ कर सकता है, समय जोड़ सकता है या बदलाव कर सकता है, और सभी को बदलाव दिखता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siapa pun yang membuka tautan bisa menjeda, menambah waktu, atau mengedit, dan semua orang melihat perubahannya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem abrir o link pode pausar, adicionar tempo ou editar, e todos veem a alteração."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Любой, кто откроет ссылку, может поставить на паузу, добавить время или изменить таймер, и все увидят изменение."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开链接的任何人都可以暂停、加时或编辑，所有人都会看到更改。"
           }
         }
       }
@@ -6768,6 +6942,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "继续"
+          }
+        }
+      }
+    },
+    "Couldn't change who can make changes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تغيير من يمكنه إجراء تغييرات"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কে পরিবর্তন করতে পারবেন তা বদলানো যায়নি"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo cambiar quién puede hacer cambios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de changer qui peut modifier"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कौन बदलाव कर सकता है, यह नहीं बदला जा सका"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat mengubah siapa yang bisa mengubah"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível alterar quem pode fazer alterações"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось изменить, кто может вносить изменения"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法更改谁可以更改"
+          }
+        }
+      }
+    },
+    "Couldn't make a view-only link" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر إنشاء رابط للعرض فقط"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শুধু দেখার লিঙ্ক তৈরি করা যায়নি"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo crear un enlace de solo ver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de créer un lien en lecture seule"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिर्फ़ देखने वाला लिंक नहीं बन सका"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat membuat tautan hanya lihat"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível criar um link somente para visualização"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось создать ссылку только для просмотра"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法创建仅查看链接"
           }
         }
       }
@@ -12724,6 +13014,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "实时链接 · 更改会同步给所有人"
+          }
+        }
+      }
+    },
+    "Live link · only you can change it" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رابط مباشر · أنت فقط يمكنك التغيير"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লাইভ লিঙ্ক · শুধু আপনি বদলাতে পারবেন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace en directo · solo tú puedes cambiarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien en direct · vous seul pouvez le modifier"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइव लिंक · सिर्फ़ आप बदल सकते हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tautan langsung · hanya Anda yang bisa mengubah"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link ao vivo · só você pode alterar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Живая ссылка · изменять можете только вы"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时链接 · 只有你可以更改"
           }
         }
       }
@@ -21055,6 +21403,64 @@
         }
       }
     },
+    "Send a Copy Anyway" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إرسال نسخة على أي حال"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তবুও কপি পাঠান"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar una copia de todos modos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer une copie quand même"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फिर भी कॉपी भेजें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tetap Kirim Salinan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar uma cópia mesmo assim"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё равно отправить копию"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍然发送副本"
+          }
+        }
+      }
+    },
     "Sends a notification from here. Opening Timer makes it ring full-screen." : {
       "localizations" : {
         "ar" : {
@@ -25412,6 +25818,64 @@
         }
       }
     },
+    "They see it count down. Only you can pause, add time or edit. It rings for them only if they have Timer and allow alerts." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرون العد التنازلي. أنت فقط يمكنك الإيقاف المؤقت أو إضافة وقت أو التعديل. لا يرن لديهم إلا إذا كان لديهم Timer وسمحوا بالتنبيهات."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তাঁরা কাউন্টডাউন দেখতে পান। শুধু আপনি থামাতে, সময় বাড়াতে বা সম্পাদনা করতে পারবেন। তাঁদের কাছে Timer থাকলে এবং সতর্কতা চালু থাকলেই এটি বাজবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo ven en cuenta atrás. Solo tú puedes pausar, añadir tiempo o editar. Solo sonará para ellos si tienen Timer y permiten las alertas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ils voient le décompte. Vous seul pouvez mettre en pause, ajouter du temps ou modifier. Il ne sonne chez eux que s’ils ont Timer et autorisent les alertes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वे इसे उल्टी गिनती करते देखते हैं। सिर्फ़ आप पॉज़ कर सकते हैं, समय जोड़ सकते हैं या बदलाव कर सकते हैं। यह उनके लिए तभी बजेगा जब उनके पास Timer हो और अलर्ट की अनुमति हो।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mereka melihat hitung mundurnya. Hanya Anda yang bisa menjeda, menambah waktu, atau mengedit. Akan berbunyi bagi mereka hanya jika mereka punya Timer dan mengizinkan peringatan."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eles veem a contagem regressiva. Só você pode pausar, adicionar tempo ou editar. Só toca para eles se tiverem o Timer e permitirem alertas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Они видят обратный отсчёт. Ставить на паузу, добавлять время и изменять можете только вы. Сигнал прозвучит у них, только если у них есть Timer и разрешены оповещения."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他们能看到倒计时。只有你可以暂停、加时或编辑。只有在他们安装了 Timer 并允许提醒时才会响铃。"
+          }
+        }
+      }
+    },
     "This timer has been deleted or has expired." : {
       "localizations" : {
         "ar" : {
@@ -27384,64 +27848,6 @@
         }
       }
     },
-    "View-only: people who scan this see the countdown but can't change it, and it won't follow later pauses or extensions." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "للعرض فقط: يرى من يمسح هذا الرمز العد التنازلي لكن لا يمكنه تغييره، ولن يتبع الإيقافات المؤقتة أو التمديدات اللاحقة."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "শুধু দেখার জন্য: যারা এটি স্ক্যান করবেন তারা কাউন্টডাউন দেখতে পাবেন কিন্তু পরিবর্তন করতে পারবেন না, এবং পরের বিরতি বা সময় বাড়ানো এতে দেখাবে না।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo lectura: quien escanee esto verá la cuenta atrás, pero no podrá cambiarla, y no reflejará pausas ni ampliaciones posteriores."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lecture seule : les personnes qui scannent ce code voient le compte à rebours sans pouvoir le modifier, et il ne suivra pas les pauses ou prolongations ultérieures."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "केवल देखने के लिए: इसे स्कैन करने वाले काउंटडाउन देख सकते हैं, लेकिन बदल नहीं सकते, और यह बाद के पॉज़ या बढ़ाए गए समय को फ़ॉलो नहीं करेगा।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hanya lihat: orang yang memindai ini dapat melihat hitung mundur tetapi tidak bisa mengubahnya, dan tidak akan mengikuti jeda atau perpanjangan berikutnya."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Somente visualização: quem escanear verá a contagem regressiva, mas não poderá alterá-la, e ela não acompanhará pausas ou extensões posteriores."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Только просмотр: кто отсканирует код, увидит отсчет, но не сможет его изменить, и последующие паузы и продления в нем не отразятся."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅供查看：扫描此码的人可以看到倒计时，但无法更改，之后的暂停或延长也不会同步。"
-          }
-        }
-      }
-    },
     "Week" : {
       "localizations" : {
         "ar" : {
@@ -27844,6 +28250,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此阶段结束时"
+          }
+        }
+      }
+    },
+    "Who can change it" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من يمكنه التغيير"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কে বদলাতে পারবেন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quién puede cambiarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui peut le modifier"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कौन बदल सकता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siapa yang bisa mengubah"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quem pode alterar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кто может изменять"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谁可以更改"
           }
         }
       }
@@ -28831,6 +29295,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud"
+          }
+        }
+      }
+    },
+    "iCloud didn't answer. Without it, Timer can only send a copy, and whoever gets a copy can change their own version." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يستجب iCloud. من دونه لا يستطيع Timer إلا إرسال نسخة، ويمكن لمن يستلمها تغيير نسخته الخاصة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud সাড়া দেয়নি। এটি ছাড়া Timer শুধু একটি কপি পাঠাতে পারে, আর যিনি কপি পান তিনি নিজের সংস্করণ বদলাতে পারেন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud no respondió. Sin iCloud, Timer solo puede enviar una copia, y quien la reciba puede cambiar su propia versión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud n’a pas répondu. Sans lui, Timer ne peut envoyer qu’une copie, et la personne qui la reçoit peut modifier sa propre version."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud ने जवाब नहीं दिया। इसके बिना Timer सिर्फ़ एक कॉपी भेज सकता है, और जिसे कॉपी मिलती है वह अपना संस्करण बदल सकता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud tidak merespons. Tanpanya, Timer hanya bisa mengirim salinan, dan siapa pun yang menerimanya bisa mengubah versinya sendiri."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O iCloud não respondeu. Sem ele, o Timer só pode enviar uma cópia, e quem a receber pode alterar a própria versão."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud не ответил. Без него Timer может отправить только копию, и получатель сможет менять свою версию."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 没有响应。没有它，Timer 只能发送副本，收到副本的人可以更改自己的版本。"
           }
         }
       }

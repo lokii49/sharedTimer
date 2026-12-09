@@ -27,6 +27,15 @@ struct ShareTimerSheet: View {
     @State private var showingQR = false
     @State private var cloudShare: CloudShareItem?
     @State private var loadingShare = false
+    /// Who can change it, as iCloud last confirmed it (nil: not known — no live link, or a
+    /// share set up by invitation only). The picker only shows once it's known.
+    @State private var access: CloudSyncController.ShareAccess?
+    /// The picker's selection. Differs from `access` while a change runs or after it failed.
+    @State private var choice: CloudSyncController.ShareAccess = .canChange
+    @State private var changingAccess = false
+    @State private var accessChangeFailed = false
+    /// Only the owner (or a timer not shared yet) decides who can change it.
+    @State private var canChooseAccess = false
     @ObservedObject private var sharePlay = SharePlayController.shared
 
     var body: some View {
@@ -53,8 +62,17 @@ struct ShareTimerSheet: View {
                         .padding(.horizontal, 20)
                     }
 
-                    if let preparedURL {
-                        Label(isLive ? "Live link · changes sync for everyone" : "Snapshot · won't update after sending",
+                    if isLive && canChooseAccess && access != nil {
+                        accessPicker
+                    }
+
+                    if accessChangeFailed {
+                        accessFailure
+                    } else if changingAccess {
+                        ProgressView()
+                            .padding(.vertical, 8)
+                    } else if let preparedURL {
+                        Label(isLive ? (access == .viewOnly ? "Live link · only you can change it" : "Live link · changes sync for everyone") : "Snapshot · won't update after sending",
                               systemImage: isLive ? "icloud" : "camera.viewfinder")
                             .font(.footnote)
                             .foregroundStyle(Sky.roomInk)
@@ -71,7 +89,7 @@ struct ShareTimerSheet: View {
                         .padding(.horizontal, 20)
 
                         HStack(spacing: 12) {
-                            if let snapshotURL, QRCode.fits(snapshotURL) {
+                            if access != .viewOnly, let snapshotURL, QRCode.fits(snapshotURL) {
                                 Button {
                                     withAnimation { showingQR.toggle() }
                                 } label: {
@@ -93,7 +111,15 @@ struct ShareTimerSheet: View {
                         }
                         .padding(.horizontal, 20)
 
-                        if showingQR, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
+                        if access == .viewOnly {
+                            Text("A QR code is always a copy anyone can change, so it's off for view only.")
+                                .font(.footnote)
+                                .foregroundStyle(Sky.roomInk)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 28)
+                        }
+
+                        if showingQR, access != .viewOnly, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
                             VStack(spacing: 8) {
                                 Image(uiImage: image)
                                     .interpolation(.none)
@@ -103,7 +129,7 @@ struct ShareTimerSheet: View {
                                     .padding(12)
                                     .background(.white, in: RoundedRectangle(cornerRadius: 16))
                                     .accessibilityLabel("QR code for \(payload.label)")
-                                Text("View-only: people who scan this see the countdown but can't change it, and it won't follow later pauses or extensions.")
+                                Text("A copy: people who scan this get their own timer. Their changes don't reach anyone, and it won't follow later pauses or extensions.")
                                     .font(.footnote)
                                     .foregroundStyle(Sky.roomInk)
                                     .multilineTextAlignment(.center)
@@ -127,10 +153,14 @@ struct ShareTimerSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .sheet(item: $cloudShare) { item in
+        .sheet(item: $cloudShare, onDismiss: {
+            // Manage Sharing can switch "view only" itself: show what the share has now.
+            if isLive { Task { await prepare() } }
+        }) { item in
             CloudSharingView(item: item, title: payload.label) {
                 CloudSyncController.didStopSharing(timerID: payload.id)
                 isLive = false
+                access = nil
                 // Snapshot only: re-preparing a live link here silently created a fresh
                 // read-write share right after the person stopped sharing.
                 Task { await prepare(live: false) }
@@ -150,17 +180,109 @@ struct ShareTimerSheet: View {
         }
     }
 
-    private func prepare(live: Bool = true) async {
+    /// `requested` nil only reads the share (creating a "can make changes" one for a timer
+    /// not shared yet); never changes an existing share's permission.
+    private func prepare(live: Bool = true, access requested: CloudSyncController.ShareAccess? = nil) async {
         let current = (TimerStore.loadAll().first { $0.id == payload.id } ?? payload).advancedSequence()
-        let shareURL: URL? = live ? await withCheckedContinuation { continuation in
-            CloudSyncController.createShare(for: current) { continuation.resume(returning: $0) }
+        let link = CloudLinkStore.get(timerID: payload.id)
+        canChooseAccess = link == nil || link?.isOwner == true
+        let share: CloudSyncController.PreparedShare? = live ? await withCheckedContinuation { continuation in
+            CloudSyncController.prepareShare(for: current, access: requested) { continuation.resume(returning: $0) }
         } : nil
+        // A failed change keeps the last confirmed link: the failure card shows instead.
+        if requested != nil && share == nil { return }
+        let shareURL = share?.url
+        access = share?.access
+        if let confirmed = share?.access { choice = confirmed }
         isLive = shareURL != nil
         prepared = current
         snapshotURL = current.url()
         // `url(liveShare:)` keeps `url()`'s encoding (re-setting `queryItems` turned a
         // label's `%2B` back into `+`, a space on the web page).
         preparedURL = current.url(liveShare: shareURL)
+    }
+
+    private var accessPicker: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Who can change it")
+                .font(.footnote.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(Sky.roomInk)
+            Picker("Who can change it", selection: $choice) {
+                Text("Can make changes").tag(CloudSyncController.ShareAccess.canChange)
+                Text("View only").tag(CloudSyncController.ShareAccess.viewOnly)
+            }
+            .pickerStyle(.segmented)
+            .disabled(changingAccess)
+            Text(choice == .viewOnly
+                 ? "They see it count down. Only you can pause, add time or edit. It rings for them only if they have Timer and allow alerts."
+                 : "Anyone who opens the link can pause, add time or edit, and everyone sees the change.")
+                .font(.footnote)
+                .foregroundStyle(Sky.roomInk)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 20)
+        .onChange(of: choice) { _, newValue in
+            guard !changingAccess else { return }
+            if newValue != access {
+                Task { await changeAccess(to: newValue) }
+            } else if accessChangeFailed {
+                // Back to what iCloud last confirmed — but a timed-out change may still
+                // have landed, so read the share again before offering its link.
+                Task {
+                    changingAccess = true
+                    accessChangeFailed = false
+                    await prepare()
+                    changingAccess = false
+                }
+            }
+        }
+    }
+
+    /// The share link only comes back once iCloud confirms the new permission, so a link
+    /// is never sent with a label it doesn't match.
+    private func changeAccess(to wanted: CloudSyncController.ShareAccess) async {
+        changingAccess = true
+        accessChangeFailed = false
+        await prepare(access: wanted)
+        changingAccess = false
+        accessChangeFailed = access != wanted
+    }
+
+    private var accessFailure: some View {
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(choice == .viewOnly ? "Couldn't make a view-only link" : "Couldn't change who can make changes",
+                      systemImage: "icloud.slash")
+                    .font(.headline)
+                Text("iCloud didn't answer. Without it, Timer can only send a copy, and whoever gets a copy can change their own version.")
+                    .font(.subheadline)
+                    .foregroundStyle(Sky.roomInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+            .accessibilityElement(children: .combine)
+
+            Button {
+                Task { await changeAccess(to: choice) }
+            } label: {
+                Text("Try Again").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassPill)
+
+            if let snapshotURL {
+                ShareLink(item: snapshotURL,
+                          subject: Text((prepared ?? payload).label),
+                          message: Text((prepared ?? payload).shareMessage),
+                          preview: SharePreview((prepared ?? payload).label, image: previewImage ?? Image(systemName: "timer"))) {
+                    Text("Send a Copy Anyway").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassPill)
+            }
+        }
+        .padding(.horizontal, 20)
     }
 
     private func manageSharing() {
