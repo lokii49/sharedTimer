@@ -11,7 +11,9 @@
 //    race    (both, together)     CLASH_TIMER_ID, CLASH_T0 (epoch s), CLASH_ACTION
 //                                 (pause | extend), CLASH_ROUNDS, CLASH_RESET=1 on the owner
 //    cleanup (both)               owner deletes the record; participant leaves
-//    solo / forced / stale / pullpath (one phone)  see each function; each ends with `purge`
+//    solo / forced / stale / pullpath / viewonly (one phone)  see each function; each ends with `purge`
+//    CLASH_ACCESS=viewonly on `setup` creates a view-only share instead: `join` should
+//    then print readOnly=true.
 //
 //  Each round: the owner resets the record to "running, 30 min left"; both read it;
 //  at T the owner pauses and, 0.3 s later, the participant adds 5 min — each pushing from
@@ -42,6 +44,7 @@ struct TwoDeviceClashTests {
         case "purge": await purge()
         case "stale": try await stale()
         case "pullpath": try await pullpath()
+        case "viewonly": try await viewonly()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -49,8 +52,17 @@ struct TwoDeviceClashTests {
     private func setup() async throws {
         await diagnose()
         let payload = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
-        let url: URL? = await withCheckedContinuation { continuation in
-            CloudSyncController.createShare(for: payload, timeout: 60) { continuation.resume(returning: $0) }
+        let url: URL?
+        if env["CLASH_ACCESS"] == "viewonly" {
+            let share: CloudSyncController.PreparedShare? = await withCheckedContinuation { continuation in
+                CloudSyncController.prepareShare(for: payload, access: .viewOnly, timeout: 60) { continuation.resume(returning: $0) }
+            }
+            #expect(share?.access == .viewOnly)
+            url = share?.url
+        } else {
+            url = await withCheckedContinuation { continuation in
+                CloudSyncController.createShare(for: payload, timeout: 60) { continuation.resume(returning: $0) }
+            }
         }
         print("CLASH_SETUP url=\(url?.absoluteString ?? "nil") id=\(payload.id)")
         #expect(url != nil)
@@ -335,6 +347,39 @@ struct TwoDeviceClashTests {
         let after = try #require(await serverPayload(link), "record still there")
         print("CLASH_PULLPATH 3 paused=\(after.isPaused)")
         #expect(after.isPaused, "the unshared record takes this phone's change")
+        await purge()
+    }
+
+    /// One phone: the share sheet's "Who can change it" against real iCloud. A new timer
+    /// is shared view only in one save; reading it back (no choice) keeps it view only;
+    /// switching to "Can make changes" and back changes the permission, never the URL.
+    private func viewonly() async throws {
+        await diagnose()
+        let payload = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
+        TimerStore.save(payload)
+        func prepare(_ access: CloudSyncController.ShareAccess?) async -> CloudSyncController.PreparedShare? {
+            await withCheckedContinuation { continuation in
+                CloudSyncController.prepareShare(for: payload, access: access, timeout: 60) { continuation.resume(returning: $0) }
+            }
+        }
+        let created = await prepare(.viewOnly)
+        let reread = await prepare(nil)
+        let opened = await prepare(.canChange)
+        let closed = await prepare(.viewOnly)
+        print("CLASH_VIEWONLY created=\(String(describing: created?.access)) reread=\(String(describing: reread?.access)) opened=\(String(describing: opened?.access)) closed=\(String(describing: closed?.access)) sameURL=\(Set([created?.url, reread?.url, opened?.url, closed?.url]).count == 1)")
+        #expect(created?.access == .viewOnly)
+        #expect(reread?.access == .viewOnly)
+        #expect(opened?.access == .canChange)
+        #expect(closed?.access == .viewOnly)
+        #expect(created?.url != nil && Set([created?.url, reread?.url, opened?.url, closed?.url]).count == 1)
+        // The server copy, not just what prepareShare reported.
+        if let link = CloudLinkStore.get(timerID: payload.id), let record = await record(link), let shareID = record.share?.recordID,
+           let share = try? await Self.container.privateCloudDatabase.record(for: shareID) as? CKShare {
+            print("CLASH_VIEWONLY server publicPermission=\(share.publicPermission.rawValue)")
+            #expect(share.publicPermission == .readOnly)
+        } else {
+            Issue.record("couldn't read the share back from the server")
+        }
         await purge()
     }
 
