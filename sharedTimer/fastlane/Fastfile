@@ -324,6 +324,30 @@ platform :ios do
   desc "Submit the already-uploaded build for review. Binary + metadata must already be up " \
        "(via `release`); use this after setting the App Clip Default Experience in App Store " \
        "Connect (required by hand every version). Idempotent — no-ops if already in review."
+  desc "Submit the build `beta` put in TestFlight: create this version on App Store Connect if needed, upload its metadata, attach the build and submit (manual release)"
+  lane :submit_beta do
+    auth
+    # `update_metadata` skips creating the version, and `resubmit` needs one: after
+    # `beta` there is none yet (1.0.12 found this). No binary upload — it's already there.
+    upload_to_app_store(
+      force: true,
+      app_version: get_version_number(xcodeproj: "sharedTimer.xcodeproj", target: "sharedTimer"),
+      skip_binary_upload: true,
+      skip_metadata: false,
+      skip_screenshots: true,
+      skip_app_version_update: false,
+      submit_for_review: false,
+      automatic_release: false,
+      run_precheck_before_submit: false
+    )
+    ensure_testflight_group
+    ensure_app_clip_default_experience
+    ensure_age_rating_answers
+    attach_processed_build
+    set_testflight_notes
+    submit_editable_version
+  end
+
   lane :resubmit do
     auth
     ensure_testflight_group
@@ -380,7 +404,7 @@ platform :ios do
   end
 
   desc "Archive, upload, and submit the current version for App Store review. After `beta` " \
-       "uploaded this build number, use `update_metadata` then `resubmit` instead (a second " \
+       "uploaded this build number, use `submit_beta` instead (a second " \
        "upload of the same build is refused)."
   lane :release do
     auth
