@@ -375,11 +375,10 @@ class MessagesViewController: MSMessagesAppViewController {
                 self?.remove(deleted)
             },
             onSendUpdate: { [weak self] current in
-                // A timer this person owns that has no share yet goes out as an invite
-                // (View only, the compose default): `createShare` reuses shares only.
-                let link = CloudLinkStore.get(timerID: current.id)
-                let unshared = link == nil || (link?.isOwner == true && link?.shareRecordName == nil)
-                self?.send(payload: current, mode: .appCard, isExisting: true, access: unshared ? .viewOnly : nil)
+                // A shared timer's link, or (never shared) an updated copy: `createShare`
+                // only reuses shares, so no invite or share is made here. Making a timer
+                // live, with rights, is "Share a running timer" (owner's call, 2026-12-10).
+                self?.send(payload: current, mode: .appCard, isExisting: true)
             }
         ).id(payload.url().absoluteString))
         presentRoot(root)

@@ -295,7 +295,7 @@ Evidence grade in brackets: [SDK] read in the iOS/watchOS 27.2 `.swiftinterface`
 - Features: per-person invites, Ask to Join, People (see "Per-person invites" under Sharing details). Fastlane: `beta_build` archives and signs (ipa in `sharedTimer/build/`); `beta` uploads that ipa to TestFlight for "Timer testers" and sets What to Test, never submitting. It refuses an ipa whose build number isn't the project's, and survives altool's false failure after "UPLOAD SUCCEEDED" once App Store Connect lists the build. After `beta`, don't run `release` for the same build number: use `update_metadata`, then `resubmit`.
 - Final audit fixes (build 17):
   - Someone let in after asking (`CKShare.Participant.isApprovedRequester`) is never "claimed". While pending they show as `Status.letIn` ("Let in · not joined yet"). Before this, `reconcile` cancelled them within a second of approval, because their lookup-added slot carries an identity like a one-time slot after Remove Me.
-  - Messages Send update on a timer with no share sends a View-only invite (`createShare` no longer creates shares).
+  - Messages Send update on a timer with no share sends an updated copy (owner's pick 2026-12-10, over a View-only invite or asking for rights); `createShare` no longer creates shares. Making it live, with rights, is "Share a running timer". Unlike 1.0.11, Send update no longer turns a copy into a live timer.
   - Messages asks before sending an older "everyone" share whose rights differ from the picker ("Shared the older way").
   - The app no longer marks an offer declined when Ask to Join replaces the Add sheet. That later removed the timer once the owner let them in.
   - The notification service takes a join request only while it can still change the alert.
