@@ -335,9 +335,35 @@ platform :ios do
   end
 
   desc "Archive, upload, and submit the current version for App Store review"
+  desc "Archive and sign the current version for the App Store into ./build (no upload)"
+  lane :beta_build do
+    auth
+    build_signed
+  end
+
+  desc "Upload the build in ./build to TestFlight for the internal group, with release notes " \
+       "as What to Test. Never submits for App Review."
+  lane :beta do
+    auth
+    ipa = Dir["./build/*.ipa"].max_by { |f| File.mtime(f) }
+    UI.user_error!("No .ipa in fastlane/build: run `fastlane beta_build` first.") unless ipa
+    upload_to_testflight(
+      ipa: ipa,
+      skip_submission: true,
+      distribute_external: false,
+      skip_waiting_for_build_processing: false
+    )
+    ensure_testflight_group
+    set_testflight_notes
+  end
+
   lane :release do
     auth
+    build_signed
+    release_after_build
+  end
 
+  private_lane :build_signed do
     # Sign with the App Store Connect API key (cloud-managed distribution signing), so a
     # release doesn't depend on an Apple ID being signed into Xcode on this Mac — without
     # one, export failed with "No Accounts" / no "iOS Distribution" certificate. xcodebuild
@@ -364,7 +390,9 @@ platform :ios do
     ensure
       FileUtils.rm_rf(key_dir)
     end
+  end
 
+  private_lane :release_after_build do
     # Upload + metadata, but DON'T submit here: the build still has to finish
     # processing, and the steps after it get their own readable error instead of being
     # buried under the upload's output.
