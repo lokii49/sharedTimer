@@ -1630,6 +1630,10 @@ struct ContentView: View {
     /// Applies remote changes pulled from CloudKit through the same local mutation
     /// sequence every other surface uses, then folds the results into the visible list.
     private func pullCloudChanges() {
+        // Not in the unit/device test host: on the owner's phone it shares the App Group
+        // with the real app, and a test build may use the other iCloud environment — its
+        // pull wrote that environment's change tokens over the real app's.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         CloudSyncController.retryPendingDeletes()
         CloudSyncController.pullChanges { updated, deletedIDs in
             // Called on main. Saved right here, in the same turn the pull wrote the sync

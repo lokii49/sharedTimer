@@ -90,6 +90,7 @@ struct TwoDeviceClashTests {
         case "layer-fresh": try await layerFresh()
         case "layer-accept": await layerAccept()
         case "invite-changes": await inviteChanges(mark: false)
+        case "links-check": await linksCheck()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -865,6 +866,29 @@ struct TwoDeviceClashTests {
         }
         CloudLinkStore.remove(timerID: id)
         TimerStore.delete(id: id)
+    }
+
+    /// Read-only: does every stored CloudLink still find its record in this environment?
+    private func linksCheck() async {
+        let links = CloudLinkStore.all().values
+        var found = 0, missing = 0, failed = 0, shared = 0
+        for link in links {
+            let zone = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
+            let database = link.isOwner ? Self.container.privateCloudDatabase : Self.container.sharedCloudDatabase
+            do {
+                let record = try await database.record(for: CKRecord.ID(recordName: link.recordName, zoneID: zone))
+                found += 1
+                if record.share != nil { shared += 1 }
+                print("CLASH_LINK found owner=\(link.isOwner) stored=\(TimerStore.loadAll().contains { $0.id == link.timerID }) test=\(record["label"] as? String == "Clash test") share=\(record.share != nil)")
+            } catch let error as CKError where error.code == .unknownItem || error.code == .zoneNotFound {
+                missing += 1
+                print("CLASH_LINK missing owner=\(link.isOwner) stored=\(TimerStore.loadAll().contains { $0.id == link.timerID }) code=\(error.code.rawValue) hasShare=\(link.shareRecordName != nil)")
+            } catch {
+                failed += 1
+            }
+        }
+        let stored = TimerStore.loadAll()
+        print("CLASH_LINKS total=\(links.count) owner=\(links.filter(\.isOwner).count) found=\(found) withShare=\(shared) missing=\(missing) failed=\(failed) stored=\(stored.count) storedWithLink=\(stored.filter { CloudLinkStore.get(timerID: $0.id) != nil }.count)")
     }
 
     private func purge() async {
