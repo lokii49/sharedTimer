@@ -90,6 +90,7 @@ struct TwoDeviceClashTests {
         case "layer-fresh": try await layerFresh()
         case "layer-accept": await layerAccept()
         case "invite-changes": await inviteChanges(mark: false)
+        case "links-check": await linksCheck()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -106,7 +107,7 @@ struct TwoDeviceClashTests {
             url = share?.url
         } else {
             url = await withCheckedContinuation { continuation in
-                CloudSyncController.createShare(for: payload, timeout: 60) { continuation.resume(returning: $0) }
+                CloudSyncController.prepareShare(for: payload, access: .canChange, timeout: 60) { continuation.resume(returning: $0?.url) }
             }
         }
         print("CLASH_SETUP url=\(url?.absoluteString ?? "nil") id=\(payload.id)")
@@ -168,7 +169,7 @@ struct TwoDeviceClashTests {
         let rounds = Int(env["CLASH_ROUNDS"] ?? "") ?? 6
         let seed = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
         let url: URL? = await withCheckedContinuation { continuation in
-            CloudSyncController.createShare(for: seed, timeout: 60) { continuation.resume(returning: $0) }
+            CloudSyncController.prepareShare(for: seed, access: .canChange, timeout: 60) { continuation.resume(returning: $0?.url) }
         }
         let link = try #require(CloudLinkStore.get(timerID: seed.id), "record created (share url \(url?.absoluteString ?? "nil"))")
         var mergedRounds = 0
@@ -213,7 +214,7 @@ struct TwoDeviceClashTests {
         await diagnose()
         let seed = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
         _ = await withCheckedContinuation { continuation in
-            CloudSyncController.createShare(for: seed, timeout: 60) { continuation.resume(returning: $0) }
+            CloudSyncController.prepareShare(for: seed, access: .canChange, timeout: 60) { continuation.resume(returning: $0?.url) }
         }
         let link = try #require(CloudLinkStore.get(timerID: seed.id), "record created")
         let database = Self.container.privateCloudDatabase
@@ -267,7 +268,7 @@ struct TwoDeviceClashTests {
         await diagnose()
         let seed = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
         _ = await withCheckedContinuation { continuation in
-            CloudSyncController.createShare(for: seed, timeout: 60) { continuation.resume(returning: $0) }
+            CloudSyncController.prepareShare(for: seed, access: .canChange, timeout: 60) { continuation.resume(returning: $0?.url) }
         }
         let link = try #require(CloudLinkStore.get(timerID: seed.id), "record created")
         defer { print("CLASH_STALE id=\(seed.id)") }
@@ -341,7 +342,7 @@ struct TwoDeviceClashTests {
         await diagnose()
         let seed = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
         _ = await withCheckedContinuation { continuation in
-            CloudSyncController.createShare(for: seed, timeout: 60) { continuation.resume(returning: $0) }
+            CloudSyncController.prepareShare(for: seed, access: .canChange, timeout: 60) { continuation.resume(returning: $0?.url) }
         }
         let link = try #require(CloudLinkStore.get(timerID: seed.id), "record created")
         defer { print("CLASH_PULLPATH id=\(seed.id)") }
@@ -433,10 +434,10 @@ struct TwoDeviceClashTests {
 
     // MARK: per-person invites spike
 
-    private func describe(_ participant: CKShare.Participant) -> String {
+    private func describe(_ participant: CKShare.Participant, in share: CKShare? = nil) -> String {
         let name = participant.userIdentity.nameComponents.map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) } ?? "-"
         let lookup = participant.userIdentity.lookupInfo.map { $0.emailAddress != nil ? "email" : $0.phoneNumber != nil ? "phone" : "id" } ?? "-"
-        return "lookup=\(lookup) hasiCloud=\(participant.userIdentity.hasiCloudAccount) role=\(participant.role.rawValue) permission=\(participant.permission.rawValue) status=\(participant.acceptanceStatus.rawValue) name=\(name.isEmpty ? "-" : name) id=\(participant.participantID.suffix(6))"
+        return "lookup=\(lookup) hasiCloud=\(participant.userIdentity.hasiCloudAccount) role=\(participant.role.rawValue) permission=\(participant.permission.rawValue) status=\(participant.acceptanceStatus.rawValue) approved=\(participant.isApprovedRequester) claimed=\(ShareInvites.isClaimed(participant)) oneTime=\(participant.role != .owner && (share?.oneTimeURL(for: participant.participantID) != nil)) name=\(name.isEmpty ? "-" : name) id=\(participant.participantID.suffix(6))"
     }
 
     private func inviteSetup() async throws {
@@ -498,7 +499,7 @@ struct TwoDeviceClashTests {
         do {
             let share = try await Self.container.sharedCloudDatabase.record(for: id) as? CKShare
             let me = share?.currentUserParticipant
-            let others = share?.participants.map(describe).joined(separator: " | ") ?? "-"
+            let others = share?.participants.map { describe($0) }.joined(separator: " | ") ?? "-"
             return "me.permission=\(me?.permission.rawValue ?? -1) me.role=\(me?.role.rawValue ?? -1) public=\(share?.publicPermission.rawValue ?? -1) participants=[\(others)]"
         } catch {
             return "share fetch failed code=\((error as? CKError)?.code.rawValue ?? -1) \(error.localizedDescription)"
@@ -537,7 +538,7 @@ struct TwoDeviceClashTests {
     private func inviteStatus() async throws {
         let share = try await ownerShare(env["CLASH_TIMER_ID"] ?? "")
         print("CLASH_STATUS public=\(share.publicPermission.rawValue) count=\(share.participants.count) url=\(share.url?.absoluteString ?? "nil")")
-        for participant in share.participants { print("CLASH_STATUS \(describe(participant))") }
+        for participant in share.participants { print("CLASH_STATUS \(describe(participant, in: share))") }
     }
 
     private func inviteFlip() async throws {
@@ -748,7 +749,7 @@ struct TwoDeviceClashTests {
             case .success(let record)?:
                 let savedShare = record as? CKShare
                 print("\(tag) saved requests=\(savedShare?.allowsAccessRequests ?? false) requesters=\(savedShare?.requesters.count ?? -1)")
-                for participant in savedShare?.participants ?? [] { print("\(tag) \(describe(participant))") }
+                for participant in savedShare?.participants ?? [] { print("\(tag) \(describe(participant, in: savedShare))") }
             case .failure(let error)?: print("\(tag) save failed code=\((error as? CKError)?.code.rawValue ?? -1) \(error)")
             case nil: print("\(tag) no result")
             }
@@ -865,6 +866,29 @@ struct TwoDeviceClashTests {
         }
         CloudLinkStore.remove(timerID: id)
         TimerStore.delete(id: id)
+    }
+
+    /// Read-only: does every stored CloudLink still find its record in this environment?
+    private func linksCheck() async {
+        let links = CloudLinkStore.all().values
+        var found = 0, missing = 0, failed = 0, shared = 0
+        for link in links {
+            let zone = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
+            let database = link.isOwner ? Self.container.privateCloudDatabase : Self.container.sharedCloudDatabase
+            do {
+                let record = try await database.record(for: CKRecord.ID(recordName: link.recordName, zoneID: zone))
+                found += 1
+                if record.share != nil { shared += 1 }
+                print("CLASH_LINK found owner=\(link.isOwner) stored=\(TimerStore.loadAll().contains { $0.id == link.timerID }) test=\(record["label"] as? String == "Clash test") share=\(record.share != nil)")
+            } catch let error as CKError where error.code == .unknownItem || error.code == .zoneNotFound {
+                missing += 1
+                print("CLASH_LINK missing owner=\(link.isOwner) stored=\(TimerStore.loadAll().contains { $0.id == link.timerID }) code=\(error.code.rawValue) hasShare=\(link.shareRecordName != nil)")
+            } catch {
+                failed += 1
+            }
+        }
+        let stored = TimerStore.loadAll()
+        print("CLASH_LINKS total=\(links.count) owner=\(links.filter(\.isOwner).count) found=\(found) withShare=\(shared) missing=\(missing) failed=\(failed) stored=\(stored.count) storedWithLink=\(stored.filter { CloudLinkStore.get(timerID: $0.id) != nil }.count)")
     }
 
     private func purge() async {

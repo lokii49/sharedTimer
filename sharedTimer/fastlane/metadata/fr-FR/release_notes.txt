@@ -1,9 +1,5 @@
-• OK : un minuteur terminé sans alarme peut maintenant être effacé. Touchez OK pour arrêter son temps de dépassement.
-• La photo du minuteur apparaît désormais derrière sa carte sur l’écran verrouillé, floutée pour rester privée.
-• Sur iOS 27, chaque phase d’une séquence sonne désormais à son heure. Certaines phases sonnaient avec une phase de retard.
-• Les longues séquences continuent de sonner après leur huitième phase quand Timer reste ouvert.
-• Arrêter une alarme plein écran met désormais fin au temps de dépassement à coup sûr.
-• Activer Synchroniser avec iCloud récupère maintenant les minuteurs déjà présents sur vos autres appareils.
-• Messages ne fait plus revenir un minuteur supprimé dans l’app ni une activité en direct que vous avez fermée, et ne joue plus une seconde alarme.
-• L’App Clip vous alerte maintenant quand un autre minuteur qu’il garde se termine.
-• Et d’autres petites corrections.
+• Partagez un minuteur avec chaque personne selon ses droits. Invitez quelqu’un et choisissez s’il peut seulement le voir ou aussi le mettre en pause, ajouter du temps et le modifier. Vous pouvez changer ce choix pour chaque personne à tout moment.
+• Une personne qui ouvre un lien déjà utilisé peut demander à rejoindre, et vous choisissez ce qu’elle peut faire.
+• Dans Personnes, voyez qui a ouvert votre invitation, qui a retiré le minuteur et qui demande à rejoindre.
+• Les minuteurs déjà partagés continuent de fonctionner ; vous pouvez passer aux invitations quand vous voulez.
+• Et d’autres améliorations.

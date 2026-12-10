@@ -5,6 +5,7 @@
 
 import UIKit
 import Messages
+import CloudKit
 import SwiftUI
 
 class MessagesViewController: MSMessagesAppViewController {
@@ -374,6 +375,9 @@ class MessagesViewController: MSMessagesAppViewController {
                 self?.remove(deleted)
             },
             onSendUpdate: { [weak self] current in
+                // A shared timer's link, or (never shared) an updated copy: `createShare`
+                // only reuses shares, so no invite or share is made here. Making a timer
+                // live, with rights, is "Share a running timer" (owner's call, 2026-12-10).
                 self?.send(payload: current, mode: .appCard, isExisting: true)
             }
         ).id(payload.url().absoluteString))
@@ -538,10 +542,30 @@ class MessagesViewController: MSMessagesAppViewController {
                 case .timedOut(let id): timedOut = id
                 case .everyoneShare:
                     // Shared before invites: its own link, as before (switching removes
-                    // everyone on it, so that stays an explicit choice in the app).
-                    CloudSyncController.createShare(for: payload) { [weak self] shareURL in
-                        DispatchQueue.main.async { self?.deliver(payload: payload, mode: mode, shareURL: shareURL, conversation: conversation) }
-                    }
+                    // everyone on it, so that stays an explicit choice in the app). Its
+                    // rights are the share's, not the ones picked here: send it as is
+                    // only when they match, otherwise say so first.
+                    let share: CKShare? = await ShareInvites.withTimeout(6) {
+                        await withCheckedContinuation { continuation in
+                            CloudSyncController.fetchShare(for: payload) { continuation.resume(returning: $0?.0) }
+                        }
+                    } ?? nil
+                    let shareAccess = share.flatMap { CloudSyncController.ShareAccess($0.publicPermission) }
+                    guard let self else { return }
+                    if shareAccess == access { return self.sendEveryoneLink(payload: payload, mode: mode, conversation: conversation) }
+                    guard self.presentedViewController == nil, self.view.window != nil else { return self.endSendWithoutSending() }
+                    let alert = UIAlertController(
+                        title: String(localized: "Shared the older way"),
+                        message: String(localized: "Everyone with this timer's link has the same rights, set when it was first shared. To choose what each person can do, open it in Timer and tap People."),
+                        preferredStyle: .alert
+                    )
+                    alert.addAction(UIAlertAction(title: String(localized: "Send Its Link"), style: .default) { [weak self] _ in
+                        self?.sendEveryoneLink(payload: payload, mode: mode, conversation: conversation)
+                    })
+                    alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
+                        self?.endSendWithoutSending()
+                    })
+                    self.present(alert, animated: true)
                     return
                 default: break
                 }
@@ -569,6 +593,13 @@ class MessagesViewController: MSMessagesAppViewController {
                 self?.endSendWithoutSending()
             })
             self.present(alert, animated: true)
+        }
+    }
+
+    /// A share from before invites: its own link, with the share's own rights.
+    private func sendEveryoneLink(payload: TimerPayload, mode: TimerShareMode, conversation: MSConversation) {
+        CloudSyncController.createShare(for: payload) { [weak self] shareURL in
+            DispatchQueue.main.async { self?.deliver(payload: payload, mode: mode, shareURL: shareURL, conversation: conversation) }
         }
     }
 

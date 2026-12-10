@@ -52,6 +52,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                     .init(id: "s", name: "Sam", label: nil, status: .opened, access: .viewOnly),
                     .init(id: "a", name: "Alex", label: nil, status: .opened, access: .canChange),
                     .init(id: "g", name: nil, label: "Grandma", status: .notOpened, access: .viewOnly),
+                    .init(id: "l", name: "Lee", label: nil, status: .letIn, access: .viewOnly),
                     .init(id: "j", name: "Jo", label: nil, status: .removed, access: nil),
                     .init(id: "request:r", name: "Rita", label: nil, status: .asked, access: nil)
                 ])

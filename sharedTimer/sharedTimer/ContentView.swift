@@ -1455,9 +1455,16 @@ struct ContentView: View {
         let request = request.timerID.isEmpty
             ? CloudSyncController.AccessRequestNeeded(shareURL: request.shareURL, timerID: preview.id, label: request.label, ownerName: request.ownerName)
             : request
+        // Not Now was already tapped on this offer: don't bring it back as Ask to Join.
+        if incomingPayload?.id != preview.id, declinedShareIDs.contains(preview.id) { return }
         accessRequestPreview = preview
         if incomingPayload?.id == preview.id {
             freshOfferIDs.remove(preview.id)
+            // Replacing the Add sheet isn't a decline: without this its onDismiss marked the
+            // offer declined, and once the owner let them in, the next Add or Not Now on
+            // another link left the share and removed the timer.
+            lastOfferedShareID = nil
+            declinedShareIDs.remove(preview.id)
             incomingPayload = nil
             // A sheet presented while another is dismissing is dropped.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { accessRequest = request }
@@ -1482,6 +1489,7 @@ struct ContentView: View {
                 guard let payload else { return }
                 DispatchQueue.main.async {
                     ShareInvites.PendingRequests.set(nil, timerID: id)
+                    declinedShareIDs.remove(id)
                     addOffered(payload)
                 }
             }
@@ -1622,6 +1630,10 @@ struct ContentView: View {
     /// Applies remote changes pulled from CloudKit through the same local mutation
     /// sequence every other surface uses, then folds the results into the visible list.
     private func pullCloudChanges() {
+        // Not in the unit/device test host: on the owner's phone it shares the App Group
+        // with the real app, and a test build may use the other iCloud environment — its
+        // pull wrote that environment's change tokens over the real app's.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         CloudSyncController.retryPendingDeletes()
         CloudSyncController.pullChanges { updated, deletedIDs in
             // Called on main. Saved right here, in the same turn the pull wrote the sync

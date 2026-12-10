@@ -61,8 +61,6 @@ Submit the already-uploaded build for review. Binary + metadata must already be 
 [bundle exec] fastlane ios beta_build
 ```
 
-Archive, upload, and submit the current version for App Store review
-
 Archive and sign the current version for the App Store into ./build (no upload)
 
 ### ios beta
@@ -79,7 +77,7 @@ Upload the build in ./build to TestFlight for the internal group, with release n
 [bundle exec] fastlane ios release
 ```
 
-
+Archive, upload, and submit the current version for App Store review. After `beta` uploaded this build number, use `update_metadata` then `resubmit` instead (a second upload of the same build is refused).
 
 ----
 

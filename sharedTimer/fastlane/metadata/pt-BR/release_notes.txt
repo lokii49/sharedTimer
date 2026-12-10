@@ -1,9 +1,5 @@
-• OK: agora dá para limpar um timer terminado sem alarme. Toque em OK para parar a contagem de tempo extra.
-• A foto do timer agora aparece atrás do cartão na Tela Bloqueada, desfocada para continuar privada.
-• No iOS 27, cada fase de uma sequência agora toca na hora certa. Algumas fases tocavam uma fase atrasadas.
-• Sequências longas continuam tocando depois da oitava fase enquanto o Timer fica aberto.
-• Parar um alarme em tela cheia agora encerra a contagem de tempo extra com segurança.
-• Ativar Sincronizar com o iCloud agora traz os timers que já estão nos seus outros dispositivos.
-• O Mensagens não traz mais de volta um timer apagado no app nem uma Atividade ao Vivo que você fechou, e não toca mais um segundo alarme.
-• O App Clip agora avisa quando outro timer guardado nele termina.
-• E outras pequenas correções.
+• Compartilhe um timer com cada pessoa do jeito certo. Convide alguém e escolha se a pessoa só pode ver ou também pausar, adicionar tempo e editar. Você pode mudar isso para cada pessoa quando quiser.
+• Quem abrir um link que já foi usado pode pedir para participar, e você escolhe o que a pessoa pode fazer.
+• Em Pessoas, veja quem abriu seu convite, quem removeu o timer e quem está pedindo para participar.
+• Os timers que você já compartilhou continuam funcionando; você pode mudá-los para convites quando quiser.
+• E outras pequenas melhorias.

@@ -334,7 +334,6 @@ platform :ios do
     submit_editable_version
   end
 
-  desc "Archive, upload, and submit the current version for App Store review"
   desc "Archive and sign the current version for the App Store into ./build (no upload)"
   lane :beta_build do
     auth
@@ -347,18 +346,42 @@ platform :ios do
     auth
     # gym writes to the project folder's build/ (lanes run inside fastlane/).
     ipa = (Dir["../build/*.ipa"] + Dir["./build/*.ipa"]).max_by { |f| File.mtime(f) }
-    UI.user_error!("No .ipa in fastlane/build: run `fastlane beta_build` first.") unless ipa
-    upload_to_testflight(
-      # Absolute: actions resolve relative paths from the project folder, not fastlane/.
-      ipa: File.expand_path(ipa),
-      skip_submission: true,
-      distribute_external: false,
-      skip_waiting_for_build_processing: false
-    )
+    UI.user_error!("No .ipa in build/: run `fastlane beta_build` first.") unless ipa
+    # Never upload an older build, or put this build's notes on the wrong one.
+    ipa_build = sh("unzip -p #{ipa.shellescape} 'Payload/sharedTimer.app/Info.plist' | plutil -extract CFBundleVersion raw -", log: false).strip
+    project_build = get_build_number(xcodeproj: "sharedTimer.xcodeproj")
+    UI.user_error!("#{ipa} is build #{ipa_build}, the project is #{project_build}: run `fastlane beta_build`.") unless ipa_build == project_build
+    begin
+      upload_to_testflight(
+        # Absolute: actions resolve relative paths from the project folder, not fastlane/.
+        ipa: File.expand_path(ipa),
+        skip_submission: true,
+        distribute_external: false,
+        skip_waiting_for_build_processing: false
+      )
+    rescue => e
+      # altool sometimes reports a failure after "UPLOAD SUCCEEDED" (its resume file).
+      # Carry on only if App Store Connect really has this build.
+      # The build appears a few minutes after the upload (3 for build 16): wait up to 20.
+      app = Spaceship::ConnectAPI::App.find(APP_BUNDLE_ID)
+      found = nil
+      40.times do
+        found = Spaceship::ConnectAPI::Build.all(app_id: app.id, build_number: project_build,
+                                                  platform: Spaceship::ConnectAPI::Platform::IOS).first
+        break if found && %w[VALID INVALID FAILED].include?(found.processing_state)
+        sleep(30)
+      end
+      raise e unless found
+      UI.user_error!("Build #{project_build} is #{found.processing_state} on App Store Connect.") unless found.processing_state == "VALID"
+      UI.important("Upload reported an error, but build #{project_build} is processed on App Store Connect: continuing.")
+    end
     ensure_testflight_group
     set_testflight_notes
   end
 
+  desc "Archive, upload, and submit the current version for App Store review. After `beta` " \
+       "uploaded this build number, use `update_metadata` then `resubmit` instead (a second " \
+       "upload of the same build is refused)."
   lane :release do
     auth
     build_signed
