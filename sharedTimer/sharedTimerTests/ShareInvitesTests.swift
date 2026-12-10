@@ -165,4 +165,20 @@ struct ShareInvitesTests {
         ShareInvites.forgetRemoved("s", in: "t1")
         #expect(ShareInvites.MemoryStore.get("t1") == ShareInvites.Memory())
     }
+
+    /// The owner's phone missed both the join and the Remove Me: the slot is pending
+    /// again but carries the person's identity, so it's cancelled all the same.
+    @Test func aClaimedPendingSlotIsTreatedAsLeftWithoutMemory() {
+        var memory = ShareInviteMemory()
+        memory.labels["s"] = "For Sam"
+        let result = ShareInvites.reconcile(
+            members: [owner, Member(id: "s", isOwner: false, status: .pending, access: .viewOnly, name: nil, claimed: true),
+                      Member(id: "u", isOwner: false, status: .pending, access: .viewOnly, name: nil)],
+            requesters: [], memory: memory)
+        #expect(result.toRevoke == ["s"])
+        #expect(result.memory.removed["s"] == "For Sam")
+        #expect(result.people.contains { $0.id == "s" && $0.status == .removed })
+        #expect(result.people.contains { $0.id == "u" && $0.status == .notOpened })
+    }
+
 }

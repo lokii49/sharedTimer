@@ -63,6 +63,11 @@ enum ShareInvites {
         let status: MemberStatus
         let access: CloudSyncController.ShareAccess?
         let name: String?
+        /// The slot carries someone's iCloud identity. An invite nobody opened has none;
+        /// iCloud keeps the identity when someone who joined uses Remove Me and the slot
+        /// goes back to pending (seen on two phones, 2026-12-10). So pending + claimed =
+        /// they joined and left, even if this phone never saw them join.
+        var claimed = false
     }
 
     struct Requester: Equatable {
@@ -103,7 +108,7 @@ enum ShareInvites {
                 memory.removed[member.id] = nil
                 people.append(Person(id: member.id, name: member.name, label: label, status: .opened, access: member.access))
             case .pending, .removed:
-                if let who = memory.joined[member.id] {
+                if let who = memory.joined[member.id] ?? (member.claimed ? (member.name ?? label ?? "") : nil) {
                     // Joined before, and now unused again (Remove Me) or removed: they left.
                     memory.removed[member.id] = who.isEmpty ? (label ?? "") : who
                     memory.joined[member.id] = nil
@@ -202,8 +207,13 @@ enum ShareInvites {
                           isOwner: participant.role == .owner,
                           status: memberStatus(participant.acceptanceStatus),
                           access: CloudSyncController.ShareAccess(participant.permission),
-                          name: name)
+                          name: name,
+                          claimed: participant.role != .owner && isClaimed(participant))
         }
+    }
+
+    static func isClaimed(_ participant: CKShare.Participant) -> Bool {
+        participant.userIdentity.hasiCloudAccount || participant.userIdentity.lookupInfo != nil
     }
 
     static func memberStatus(_ status: CKShare.ParticipantAcceptanceStatus) -> MemberStatus {
@@ -399,7 +409,7 @@ enum ShareInvites {
         guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner,
               let (_, found) = try? await ownerRecordAndShare(link), let share = found,
               let participant = share.participants.first(where: { $0.participantID == participantID }),
-              participant.acceptanceStatus == .pending else { return nil }
+              participant.acceptanceStatus == .pending, !isClaimed(participant) else { return nil }
         return share.oneTimeURL(for: participantID)
     }
 
