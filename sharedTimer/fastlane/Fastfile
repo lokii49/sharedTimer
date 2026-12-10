@@ -349,7 +349,8 @@ platform :ios do
     ipa = (Dir["../build/*.ipa"] + Dir["./build/*.ipa"]).max_by { |f| File.mtime(f) }
     UI.user_error!("No .ipa in fastlane/build: run `fastlane beta_build` first.") unless ipa
     upload_to_testflight(
-      ipa: ipa,
+      # Absolute: actions resolve relative paths from the project folder, not fastlane/.
+      ipa: File.expand_path(ipa),
       skip_submission: true,
       distribute_external: false,
       skip_waiting_for_build_processing: false
