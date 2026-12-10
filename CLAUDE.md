@@ -301,7 +301,7 @@ Evidence grade in brackets: [SDK] read in the iOS/watchOS 27.2 `.swiftinterface`
   - The notification service takes a join request only while it can still change the alert.
   - Join-request alerts carry no Focus `filterCriteria`.
   - The participant share sheet shows its link before the second share fetch, which now has an 8 s timeout.
-- Known, not fixed: `CloudLinkStore.isShareViewOnly` is only written by `prepareShare` (tests), so the offline fallback for an older view-only share always says it couldn't check. The audit's lower findings are listed in memory (`release-1012.md`).
+- Also: People's load records an older share's view-only state (`CloudLinkStore.setShareViewOnly`), which only `prepareShare` (tests) wrote before. `mode(of:)` reconciles inside `MemoryStore.update`, so a concurrent change to the invite memory isn't overwritten. The test host skips the iCloud account check and subscriptions (on the owner's phone a test build may use the other iCloud environment, and a different user id there would drop every CloudLink). The audit's lower findings are listed in memory (`release-1012.md`).
 
 ### Custom extend (`ExtendTimeMenu`, `CustomExtendSheet` in `Shared/TimerFieldsView.swift`)
 

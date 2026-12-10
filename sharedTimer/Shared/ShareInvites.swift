@@ -292,10 +292,20 @@ enum ShareInvites {
         if share.publicPermission != .none {
             let joined = share.participants.filter { $0.role != .owner && $0.acceptanceStatus == .accepted }.count
             if let url = share.url { CloudLinkStore.setShareURL(url, timerID: timerID) }
+            // What the offline fallback says about this share's link (nothing else wrote it).
+            CloudLinkStore.setShareViewOnly(share.publicPermission == .readOnly, timerID: timerID)
             return .everyone(access: CloudSyncController.ShareAccess(share.publicPermission), joined: joined, url: share.url)
         }
-        let result = reconcile(members: members(of: share), requesters: requesters(of: share), memory: MemoryStore.get(timerID))
-        MemoryStore.update(timerID) { $0 = result.memory }
+        // Read and written under one lock: a separate read let a concurrent change (a
+        // request marked announced, an invite's name) be overwritten by this snapshot.
+        let shareMembers = members(of: share), shareRequesters = requesters(of: share)
+        var reconciled: Reconciled?
+        MemoryStore.update(timerID) { memory in
+            let result = reconcile(members: shareMembers, requesters: shareRequesters, memory: memory)
+            memory = result.memory
+            reconciled = result
+        }
+        guard let result = reconciled else { return .invites([]) }
         if !result.toRevoke.isEmpty {
             for participant in share.participants where result.toRevoke.contains(participant.participantID) {
                 share.removeParticipant(participant)
