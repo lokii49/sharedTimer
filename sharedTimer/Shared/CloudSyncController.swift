@@ -1191,7 +1191,7 @@ enum CloudSyncController {
 
     // MARK: People asking to join (per-person shares)
 
-    struct AccessRequestAnnouncement: Equatable {
+    struct AccessRequestAnnouncement: Equatable, Codable {
         let timerID: String
         let label: String
         let requesterID: String
@@ -1199,7 +1199,21 @@ enum CloudSyncController {
     }
 
     private static let announcementLock = NSLock()
-    nonisolated(unsafe) private static var heardRequests: [AccessRequestAnnouncement] = []
+    /// Heard but not announced yet. In the App Group, not in memory: a pull saves its
+    /// change token, so a request heard by a process that ended before announcing it (a
+    /// background wake, the notification service, a quick launch) was never seen again —
+    /// two of three requests were lost that way on device (2026-12-10).
+    private static let heardRequestsKey = "heardAccessRequests.v1"
+    private static var heardRequests: [AccessRequestAnnouncement] {
+        get {
+            guard let data = ShareInviteMemoryStore.defaults?.data(forKey: heardRequestsKey) else { return [] }
+            return (try? JSONDecoder().decode([AccessRequestAnnouncement].self, from: data)) ?? []
+        }
+        set {
+            if newValue.isEmpty { ShareInviteMemoryStore.defaults?.removeObject(forKey: heardRequestsKey) }
+            else if let data = try? JSONEncoder().encode(newValue) { ShareInviteMemoryStore.defaults?.set(data, forKey: heardRequestsKey) }
+        }
+    }
 
     static func accessRequesterID(_ requester: CKShare.AccessRequester) -> String {
         let info = requester.participantLookupInfo
@@ -1208,7 +1222,7 @@ enum CloudSyncController {
 
     /// Notes people asking to join one of this person's shares who weren't announced yet
     /// (any pull, a peek included: announcing consumes no change token).
-    private static func collectAccessRequests(_ share: CKShare) {
+    static func collectAccessRequests(_ share: CKShare) {
         guard share.publicPermission == .none, !share.requesters.isEmpty,
               let link = CloudLinkStore.all().values.first(where: { $0.isOwner && $0.shareRecordName == share.recordID.recordName })
         else { return }
@@ -1222,10 +1236,18 @@ enum CloudSyncController {
                 .flatMap { $0.isEmpty ? nil : $0 }
             return AccessRequestAnnouncement(timerID: link.timerID, label: label, requesterID: id, name: name)
         }
+        rememberHeard(heard)
+    }
+
+    /// Adds requests to the persisted not-yet-announced list, once per person and share.
+    static func rememberHeard(_ heard: [AccessRequestAnnouncement]) {
+        guard !heard.isEmpty else { return }
         announcementLock.withLock {
-            for item in heard where !heardRequests.contains(where: { $0.timerID == item.timerID && $0.requesterID == item.requesterID }) {
-                heardRequests.append(item)
+            var all = heardRequests
+            for item in heard where !all.contains(where: { $0.timerID == item.timerID && $0.requesterID == item.requesterID }) {
+                all.append(item)
             }
+            heardRequests = all
         }
     }
 
@@ -1233,8 +1255,10 @@ enum CloudSyncController {
     /// returned is marked announced (one alert per person and share).
     static func takeAccessRequestAnnouncements(limit: Int = .max) -> [AccessRequestAnnouncement] {
         let taken: [AccessRequestAnnouncement] = announcementLock.withLock {
-            let first = Array(heardRequests.prefix(limit))
-            heardRequests.removeFirst(first.count)
+            var all = heardRequests
+            let first = Array(all.prefix(limit))
+            all.removeFirst(first.count)
+            heardRequests = all
             return first
         }
         for item in taken {

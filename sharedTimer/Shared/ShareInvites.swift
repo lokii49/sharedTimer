@@ -504,11 +504,32 @@ enum ShareInvites {
         guard share.publicPermission == .none,
               let link = CloudLinkStore.all().values.first(where: { $0.isOwner && $0.shareRecordName == share.recordID.recordName })
         else { return }
+        // Announce first: `mode(of:)` waits on iCloud, and a process woken in the
+        // background may not live that long.
+        announceAccessRequests()
         Task {
             _ = await mode(of: share, timerID: link.timerID)
             notifyChanged(link.timerID)
             announceAccessRequests()
         }
+    }
+
+    /// Reads this person's per-person shares directly and announces anyone asking to
+    /// join who wasn't announced yet. Pulls only see a share when its change reaches this
+    /// phone's change feed, and iCloud's push for a request often doesn't arrive (0 of 3
+    /// within 90 s, 2026-12-10); this runs when the app opens or comes to the front, so a
+    /// request shows up then at the latest.
+    static func checkForRequests() async {
+        let links = CloudLinkStore.all().values.filter { $0.isOwner && $0.shareRecordName != nil }
+        guard !links.isEmpty else { return }
+        let ids = links.compactMap { link in
+            link.shareRecordName.map { CKRecord.ID(recordName: $0, zoneID: CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)) }
+        }
+        guard let results = try? await database.records(for: ids) else { return }
+        for case .success(let record) in results.values {
+            if let share = record as? CKShare { CloudSyncController.collectAccessRequests(share) }
+        }
+        announceAccessRequests()
     }
 
     /// A request alert was tapped: ContentView opens this timer's share sheet (People).

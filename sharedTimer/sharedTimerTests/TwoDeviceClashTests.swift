@@ -86,6 +86,7 @@ struct TwoDeviceClashTests {
         case "layer-decide": await layerDecide()
         case "layer-pull": await layerPull()
         case "layer-delivered": await layerDelivered()
+        case "layer-check": await layerCheck()
         case "layer-fresh": try await layerFresh()
         case "layer-accept": await layerAccept()
         case "invite-changes": await inviteChanges(mark: false)
@@ -690,6 +691,17 @@ struct TwoDeviceClashTests {
         print("CLASH_FRESH id=\(payload.id) plain=\(share.url?.absoluteString ?? "nil")")
         if case .link(let url, _) = used { print("CLASH_FRESH used=\(payload.url(liveShare: url).absoluteString)") }
         print("CLASH_FRESH unused=\(outcome(unused).prefix(20))")
+    }
+
+    /// What the app does on open: read this person's shares directly and announce
+    /// requests not announced yet; then list the request alerts now delivered.
+    private func layerCheck() async {
+        await diagnose()
+        await layerDelivered()
+        await ShareInvites.checkForRequests()
+        try? await Task.sleep(for: .seconds(2))
+        print("CLASH_LAYER after check:")
+        await layerDelivered()
     }
 
     /// acceptShare as the app calls it: joins, or says the owner must be asked.

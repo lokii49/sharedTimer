@@ -1469,6 +1469,10 @@ struct ContentView: View {
     /// Requests to join sent from this phone: once the owner lets them in, joining works,
     /// so the timer is added (the request is forgotten after two weeks).
     private func checkPendingAccessRequests() {
+        // Anyone asking to join one of this person's shares (owner side).
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            Task { await ShareInvites.checkForRequests() }
+        }
         for (id, entry) in ShareInvites.PendingRequests.all() {
             if CloudLinkStore.get(timerID: id) != nil, TimerStore.loadAll().contains(where: { $0.id == id }) {
                 ShareInvites.PendingRequests.set(nil, timerID: id)

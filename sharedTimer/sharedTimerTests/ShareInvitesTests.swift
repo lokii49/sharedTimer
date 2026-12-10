@@ -181,4 +181,25 @@ struct ShareInvitesTests {
         #expect(result.people.contains { $0.id == "u" && $0.status == .notOpened })
     }
 
+
+    /// A request heard by a process that ends before announcing it must still be there
+    /// for the next one (the pull already saved its change token).
+    @Test func heardRequestsPersistUntilAnnouncedOnce() throws {
+        let saved = ShareInviteMemoryStore.defaults
+        let suite = "ShareInvitesTests.heard.\(UUID().uuidString)"
+        ShareInviteMemoryStore.defaults = UserDefaults(suiteName: suite)
+        defer { UserDefaults().removePersistentDomain(forName: suite); ShareInviteMemoryStore.defaults = saved }
+        let a = CloudSyncController.AccessRequestAnnouncement(timerID: "t1", label: "Homework", requesterID: "r1", name: "Alex")
+        let b = CloudSyncController.AccessRequestAnnouncement(timerID: "t2", label: "Piano", requesterID: "r1", name: "Alex")
+        CloudSyncController.rememberHeard([a])
+        CloudSyncController.rememberHeard([a, b])
+        // Stored, not in memory: read straight from the defaults.
+        #expect(ShareInviteMemoryStore.defaults?.data(forKey: "heardAccessRequests.v1") != nil)
+        #expect(CloudSyncController.takeAccessRequestAnnouncements(limit: 1) == [a])
+        #expect(CloudSyncController.takeAccessRequestAnnouncements() == [b])
+        #expect(CloudSyncController.takeAccessRequestAnnouncements().isEmpty)
+        #expect(ShareInviteMemoryStore.get("t1").announced == ["r1"])
+        #expect(ShareInviteMemoryStore.get("t2").announced == ["r1"])
+    }
+
 }
