@@ -3667,13 +3667,13 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تعذّر الرد على الطلب: لم يستجب iCloud. افتح الأشخاص للمحاولة مرة أخرى."
+            "value": "تعذّر الرد على الطلب: لم يستجب iCloud. افتح “الأشخاص” للمحاولة مرة أخرى."
           }
         },
         "bn": {
           "stringUnit": {
             "state": "translated",
-            "value": "অনুরোধের উত্তর দেওয়া যায়নি: iCloud সাড়া দেয়নি। আবার চেষ্টা করতে লোকজন খুলুন।"
+            "value": "অনুরোধের উত্তর দেওয়া যায়নি: iCloud সাড়া দেয়নি। আবার চেষ্টা করতে “লোকজন” খুলুন।"
           }
         },
         "es": {
@@ -3691,7 +3691,7 @@
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "अनुरोध का जवाब नहीं दिया जा सका: iCloud ने जवाब नहीं दिया। फिर से कोशिश करने के लिए लोग खोलें।"
+            "value": "अनुरोध का जवाब नहीं दिया जा सका: iCloud ने जवाब नहीं दिया। फिर से कोशिश करने के लिए “लोग” खोलें।"
           }
         },
         "id": {
@@ -3819,7 +3819,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi possível enviar o pedido"
+            "value": "Não foi possível enviar a solicitação"
           }
         },
         "ru": {
@@ -4439,7 +4439,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque invitation à « %1$@ » est pour une seule personne. Demandez à %2$@ de vous laisser entrer : c’est lui ou elle qui choisit ce que vous pouvez faire."
+            "value": "Chaque invitation à « %1$@ » est pour une seule personne. Demandez à %2$@ de vous laisser rejoindre : c’est cette personne qui choisit ce que vous pouvez faire."
           }
         },
         "hi": {
@@ -4451,7 +4451,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setiap undangan ke “%1$@” hanya untuk satu orang. Minta %2$@ untuk mengizinkan Anda masuk; mereka yang memilih apa yang bisa Anda lakukan."
+            "value": "Setiap undangan ke “%1$@” hanya untuk satu orang. Minta %2$@ untuk mengizinkan Anda masuk; dialah yang memilih apa yang bisa Anda lakukan."
           }
         },
         "pt-BR": {
@@ -4463,7 +4463,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каждое приглашение в «%1$@» — для одного человека. Попросите %2$@ впустить вас: он или она решит, что вам можно делать."
+            "value": "Каждое приглашение в «%1$@» — для одного человека. Попросите %2$@ впустить вас: этот человек решит, что вам можно делать."
           }
         },
         "zh-Hans": {
@@ -5885,7 +5885,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以更改"
+            "value": "更改"
           }
         }
       }
@@ -8321,7 +8321,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviar uma cópia mesmo assim"
+            "value": "Enviar uma Cópia Mesmo Assim"
           }
         },
         "ru": {
@@ -9133,7 +9133,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outra pessoa já entrou com este link"
+            "value": "Outra pessoa já usou este link para participar"
           }
         },
         "ru": {
@@ -9597,7 +9597,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A primeira pessoa que abrir entra e pode fazer alterações. Os demais podem tocar para pedir para participar, e você escolhe o que cada pessoa pode fazer."
+            "value": "A primeira pessoa que abrir participa e pode fazer alterações. Os demais podem tocar para pedir para participar, e você escolhe o que cada pessoa pode fazer."
           }
         },
         "ru": {
@@ -9649,13 +9649,13 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Orang pertama yang membukanya akan bergabung dengan hanya lihat. Yang lain bisa mengetuknya untuk meminta bergabung, dan Anda yang memilih apa yang bisa dilakukan setiap orang."
+            "value": "Orang pertama yang membukanya akan bergabung dengan akses hanya lihat. Yang lain bisa mengetuknya untuk meminta bergabung, dan Anda yang memilih apa yang bisa dilakukan setiap orang."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "A primeira pessoa que abrir entra em somente visualização. Os demais podem tocar para pedir para participar, e você escolhe o que cada pessoa pode fazer."
+            "value": "A primeira pessoa que abrir participa com acesso só de visualização. Os demais podem tocar para pedir para participar, e você escolhe o que cada pessoa pode fazer."
           }
         },
         "ru": {
@@ -9695,7 +9695,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ils peuvent"
+            "value": "Les destinataires peuvent"
           }
         },
         "hi": {
@@ -9713,7 +9713,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eles podem"
+            "value": "Quem receber pode"
           }
         },
         "ru": {
@@ -9753,7 +9753,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ils peuvent mettre en pause, ajouter du temps et modifier, et tout le monde voit le changement."
+            "value": "Les destinataires peuvent mettre en pause, ajouter du temps et modifier, et tout le monde voit le changement."
           }
         },
         "hi": {
@@ -9771,7 +9771,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eles podem pausar, adicionar tempo e editar, e todos veem a alteração."
+            "value": "Podem pausar, adicionar tempo e editar, e todos veem a alteração."
           }
         },
         "ru": {
@@ -9811,7 +9811,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ils ne peuvent ni mettre en pause, ni ajouter du temps, ni modifier. Vous verrez quand ils l’ouvrent. Il ne sonne chez eux que s’ils ont Timer et autorisent les alertes."
+            "value": "Les destinataires ne peuvent ni mettre en pause, ni ajouter du temps, ni modifier. Vous verrez quand ils l’ouvrent. Il ne sonne chez eux que s’ils ont Timer et autorisent les alertes."
           }
         },
         "hi": {
@@ -9829,7 +9829,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eles não podem pausar, adicionar tempo nem editar. Você verá quando abrirem. Só toca para eles se tiverem o Timer e permitirem alertas."
+            "value": "Não podem pausar, adicionar tempo nem editar. Você verá quando abrirem. Só toca para eles se tiverem o Timer e permitirem alertas."
           }
         },
         "ru": {
@@ -9869,7 +9869,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Votre demande lui parvient maintenant. « %@ » apparaîtra dans Timer dès que vous serez accepté."
+            "value": "Votre demande lui parvient maintenant. « %@ » apparaîtra dans Timer dès qu’on vous laissera entrer."
           }
         },
         "hi": {
@@ -9881,7 +9881,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mereka menerima permintaan Anda sekarang. “%@” akan muncul di Timer setelah mereka mengizinkan Anda masuk."
+            "value": "Permintaan Anda sudah terkirim. “%@” akan muncul di Timer setelah dia mengizinkan Anda masuk."
           }
         },
         "pt-BR": {
@@ -11551,7 +11551,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud n’a pas répondu. Vérifiez que vous êtes connecté à iCloud, puis réessayez."
+            "value": "iCloud n’a pas répondu. Vérifiez que votre session iCloud est ouverte, puis réessayez."
           }
         },
         "hi": {
@@ -11569,7 +11569,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O iCloud não respondeu. Confira se você está conectado ao iCloud e tente de novo."
+            "value": "O iCloud não respondeu. Confira se você iniciou sessão no iCloud e tente de novo."
           }
         },
         "ru": {
@@ -11835,13 +11835,13 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "el propietario"
+            "value": "la persona propietaria"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "le propriétaire"
+            "value": "la personne propriétaire"
           }
         },
         "hi": {

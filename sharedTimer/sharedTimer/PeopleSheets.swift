@@ -215,10 +215,12 @@ struct PeopleShareSection: View {
                 PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
                           subtitle: String(localized: "Asked to join")) { EmptyView() }
                 if let rid = person.requesterID {
-                    HStack(spacing: 8) {
-                        Button("Let Them View") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .viewOnly, in: current()) } } }
-                        Button("Let Them Change") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .canChange, in: current()) } } }
-                        Button("Don't Allow", role: .destructive) { Task { await run(person.id) { await ShareInvites.deny(rid, in: current()) } } }
+                    // In a row only when all three fit on one line each; stacked otherwise
+                    // (they broke mid-word at large text sizes).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { requestButtons(person: person, requesterID: rid) }
+                            .fixedSize()
+                        VStack(alignment: .leading, spacing: 8) { requestButtons(person: person, requesterID: rid) }
                     }
                     .buttonStyle(.glassPill)
                     .controlSize(.small)
@@ -228,6 +230,12 @@ struct PeopleShareSection: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder private func requestButtons(person: ShareInvites.Person, requesterID rid: String) -> some View {
+        Button("Let Them View") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .viewOnly, in: current()) } } }
+        Button("Let Them Change") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .canChange, in: current()) } } }
+        Button("Don't Allow", role: .destructive) { Task { await run(person.id) { await ShareInvites.deny(rid, in: current()) } } }
     }
 
     private func ownerRow(name: String?) -> some View {
@@ -423,9 +431,31 @@ private struct PersonRow<Trailing: View>: View {
     let title: String
     let subtitle: String
     @ViewBuilder let trailing: () -> Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
+        // At accessibility sizes the controls go under the name: beside it, both broke
+        // mid-word ("Opene / d", a vertical "Invite…").
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) { avatar; text }
+                trailing()
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+        } else {
+            HStack(spacing: 12) {
+                avatar
+                text
+                Spacer(minLength: 8)
+                trailing().fixedSize()
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+        }
+    }
+
+    private var avatar: some View {
             ZStack {
                 Circle().fill(Color.white.opacity(0.12))
                 if let initial {
@@ -436,16 +466,14 @@ private struct PersonRow<Trailing: View>: View {
             }
             .frame(width: 34, height: 34)
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body).lineLimit(2)
-                Text(subtitle).font(.footnote).foregroundStyle(Sky.roomInk)
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 8)
-            trailing()
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.body).lineLimit(2)
+            Text(subtitle).font(.footnote).foregroundStyle(Sky.roomInk)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
     }
 }
 
