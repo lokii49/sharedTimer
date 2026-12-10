@@ -1455,9 +1455,16 @@ struct ContentView: View {
         let request = request.timerID.isEmpty
             ? CloudSyncController.AccessRequestNeeded(shareURL: request.shareURL, timerID: preview.id, label: request.label, ownerName: request.ownerName)
             : request
+        // Not Now was already tapped on this offer: don't bring it back as Ask to Join.
+        if incomingPayload?.id != preview.id, declinedShareIDs.contains(preview.id) { return }
         accessRequestPreview = preview
         if incomingPayload?.id == preview.id {
             freshOfferIDs.remove(preview.id)
+            // Replacing the Add sheet isn't a decline: without this its onDismiss marked the
+            // offer declined, and once the owner let them in, the next Add or Not Now on
+            // another link left the share and removed the timer.
+            lastOfferedShareID = nil
+            declinedShareIDs.remove(preview.id)
             incomingPayload = nil
             // A sheet presented while another is dismissing is dropped.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { accessRequest = request }
@@ -1482,6 +1489,7 @@ struct ContentView: View {
                 guard let payload else { return }
                 DispatchQueue.main.async {
                     ShareInvites.PendingRequests.set(nil, timerID: id)
+                    declinedShareIDs.remove(id)
                     addOffered(payload)
                 }
             }

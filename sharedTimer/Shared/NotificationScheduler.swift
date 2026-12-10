@@ -27,6 +27,9 @@ enum NotificationScheduler {
         content.userInfo["timerID"] = timerID
         content.userInfo["requesterID"] = requesterID
         content.threadIdentifier = timerID
+        // Not a shared-timer update: a Focus muting those mustn't swallow a request that
+        // is announced only once (the app's own request alerts are untagged too).
+        content.filterCriteria = nil
     }
     /// N10 Focus filter: `filterCriteria` on the notifications a Focus may mute
     /// (`TimerFocusFilter`). Untagged ones — finish alerts — always come through.

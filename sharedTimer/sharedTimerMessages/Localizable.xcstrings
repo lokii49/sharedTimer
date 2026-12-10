@@ -5078,6 +5078,64 @@
         }
       }
     },
+    "Everyone with this timer's link has the same rights, set when it was first shared. To choose what each person can do, open it in Timer and tap People.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كل من لديه رابط هذا المؤقت يملك الصلاحيات نفسها، وقد حُددت عند مشاركته أول مرة. لاختيار ما يمكن لكل شخص فعله، افتحه في Timer واضغط على “الأشخاص”."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "এই টাইমারের লিঙ্ক যাঁদের কাছে আছে, সবার অধিকার একই, যা প্রথমবার শেয়ার করার সময় ঠিক হয়েছিল। প্রত্যেকে কী করতে পারবেন তা বেছে নিতে, Timer-এ এটি খুলে “লোকজন”-এ ট্যাপ করুন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las personas con el enlace de este temporizador tienen los mismos permisos, fijados al compartirlo por primera vez. Para elegir qué puede hacer cada persona, ábrelo en Timer y toca Personas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toutes les personnes qui ont le lien de ce minuteur ont les mêmes droits, fixés lors du premier partage. Pour choisir ce que chaque personne peut faire, ouvrez-le dans Timer et touchez Personnes."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस टाइमर के लिंक वाले हर व्यक्ति के अधिकार एक जैसे हैं, जो पहली बार शेयर करते समय तय हुए थे। हर व्यक्ति क्या कर सकता है यह चुनने के लिए, इसे Timer में खोलें और “लोग” पर टैप करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semua orang yang punya tautan timer ini memiliki hak yang sama, yang ditetapkan saat pertama kali dibagikan. Untuk memilih apa yang bisa dilakukan setiap orang, buka di Timer lalu ketuk Orang."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos com o link deste timer têm as mesmas permissões, definidas quando ele foi compartilhado pela primeira vez. Para escolher o que cada pessoa pode fazer, abra-o no Timer e toque em Pessoas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У всех, у кого есть ссылка на этот таймер, одинаковые права — их задали при первом общем доступе. Чтобы выбрать, что может каждый, откройте его в Timer и нажмите «Люди»."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拥有此计时器链接的每个人权限相同，在首次共享时设定。要为每个人选择可以做什么，请在 Timer 中打开它并轻点“成员”。"
+          }
+        }
+      }
+    },
     "Finished %@": {
       "localizations": {
         "ar": {
@@ -8280,6 +8338,64 @@
         }
       }
     },
+    "Send Its Link": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال رابطه"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "এর লিঙ্ক পাঠান"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar su enlace"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer son lien"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इसका लिंक भेजें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kirim Tautannya"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar o Link"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить ссылку"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送其链接"
+          }
+        }
+      }
+    },
     "Send a Copy Anyway": {
       "localizations": {
         "ar": {
@@ -8740,6 +8856,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "共享方式"
+          }
+        }
+      }
+    },
+    "Shared the older way": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت المشاركة بالطريقة القديمة"
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "পুরোনো উপায়ে শেয়ার করা"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartido a la antigua"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partagé à l’ancienne"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पुराने तरीके से शेयर किया गया"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibagikan dengan cara lama"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhado do jeito antigo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Общий доступ по-старому"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以旧方式共享"
           }
         }
       }

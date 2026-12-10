@@ -181,6 +181,26 @@ struct ShareInvitesTests {
         #expect(result.people.contains { $0.id == "u" && $0.status == .notOpened })
     }
 
+    /// Someone let in after asking carries their identity before they join (they were
+    /// added by lookup): it's "let in, not joined yet", never "joined and left".
+    @Test func anApprovedRequesterWaitingToJoinIsNeverCancelled() {
+        let waiting = Member(id: "r", isOwner: false, status: .pending, access: .viewOnly, name: "Rita", claimed: true, approved: true)
+        let result = ShareInvites.reconcile(members: [owner, waiting], requesters: [], memory: ShareInviteMemory())
+        #expect(result.toRevoke.isEmpty)
+        #expect(result.memory.removed.isEmpty)
+        #expect(result.people.contains { $0.id == "r" && $0.status == .letIn && $0.name == "Rita" && $0.access == .viewOnly })
+
+        // Joined: an ordinary member.
+        let joined = Member(id: "r", isOwner: false, status: .accepted, access: .viewOnly, name: "Rita", claimed: true, approved: true)
+        let afterJoin = ShareInvites.reconcile(members: [owner, joined], requesters: [], memory: result.memory)
+        #expect(afterJoin.people.contains { $0.id == "r" && $0.status == .opened })
+
+        // Joined, then Remove Me (pending again), seen by this phone: they left.
+        let left = ShareInvites.reconcile(members: [owner, waiting], requesters: [], memory: afterJoin.memory)
+        #expect(left.toRevoke == ["r"])
+        #expect(left.people.contains { $0.id == "r" && $0.status == .removed })
+    }
+
 
     /// A request heard by a process that ends before announcing it must still be there
     /// for the next one (the pull already saved its change token).

@@ -186,17 +186,24 @@ struct ShareTimerSheet: View {
             CloudSyncController.createShare(for: current) { continuation.resume(returning: $0) }
         } : nil
         isLive = shareURL != nil
-        if isLive {
-            let share: CKShare? = await withCheckedContinuation { continuation in
-                CloudSyncController.fetchShare(for: current) { continuation.resume(returning: $0?.0) }
-            }
-            asksOwner = share?.publicPermission == CKShare.ParticipantPermission.none
-        }
         prepared = current
         snapshotURL = current.url()
         // `url(liveShare:)` keeps `url()`'s encoding (re-setting `queryItems` turned a
         // label's `%2B` back into `+`, a space on the web page).
         preparedURL = current.url(liveShare: shareURL)
+        // Only the caption waits on this second fetch (it used to hold back the link,
+        // with no timeout). "Not public", as in `acceptShare`: a member may read the
+        // permission as unknown.
+        if isLive {
+            let share: CKShare? = await ShareInvites.withTimeout(8) {
+                await withCheckedContinuation { continuation in
+                    CloudSyncController.fetchShare(for: current) { continuation.resume(returning: $0?.0) }
+                }
+            } ?? nil
+            if let share {
+                asksOwner = share.publicPermission != .readOnly && share.publicPermission != .readWrite
+            }
+        }
     }
 
     private func manageSharing() {

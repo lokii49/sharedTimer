@@ -395,6 +395,7 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["For Grandma"].exists)
         XCTAssertTrue(app.staticTexts["Removed it"].exists)
+        XCTAssertTrue(app.staticTexts["Let in · not joined yet"].exists)
         XCTAssertTrue(app.buttons["Let Them View"].exists)
         XCTAssertTrue(app.buttons["Invite Again"].exists)
         shot("People")

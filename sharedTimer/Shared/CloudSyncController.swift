@@ -206,8 +206,8 @@ enum CloudSyncController {
                 let shareID = record?.share?.recordID ?? link.shareRecordName.map { CKRecord.ID(recordName: $0, zoneID: zone) }
                 guard let shareID else {
                     // A timer that only syncs between this person's devices (owner
-                    // record, no share yet): attach a share to that record now.
-                    if link.isOwner, let record { return shareExistingRecord(record, payload: payload) { completeOnce($0?.url) } }
+                    // record, no share yet): no share to reuse. New shares are per-person
+                    // invites (`ShareInvites.createInvite`), never one anyone can change.
                     return completeOnce(nil)
                 }
                 database.fetch(withRecordID: shareID) { share, _ in
@@ -219,7 +219,9 @@ enum CloudSyncController {
             return
         }
 
-        createNewShare(for: payload, access: .canChange) { completeOnce($0?.url) }
+        // Not shared: the snapshot link. A new share is made only as an invite.
+        log("createShare(\(payload.id)): not shared, sending the snapshot")
+        completeOnce(nil)
     }
 
     // MARK: - Who can change a shared timer
@@ -1942,8 +1944,8 @@ enum CloudSyncController {
                 // `dropShareIfGone` does): dropping it orphaned the record — with Sync with
                 // iCloud on the next push re-uploaded against the existing record and was
                 // refused every time, and a Delete here never removed it, so the person's
-                // other devices kept the timer. The next Share attaches a new share to the
-                // same record (`createShare` → `shareExistingRecord`).
+                // other devices kept the timer. The next invite attaches a new share to the
+                // same record (`ShareInvites.createInvite`).
                 CloudLinkStore.set(CloudLink(timerID: link.timerID, recordName: link.recordName, zoneName: link.zoneName,
                                              zoneOwnerName: link.zoneOwnerName, isOwner: true, shareRecordName: nil))
                 CloudLinkStore.setShareURL(nil, timerID: timerID)

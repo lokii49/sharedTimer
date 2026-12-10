@@ -80,12 +80,12 @@ struct PeopleShareSection: View {
         }
         .alert(removing.map { removeTitle($0) } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                presenting: removing) { person in
-            Button(person.status == .opened ? "Remove" : "Cancel Invite", role: .destructive) {
+            Button(person.status == .notOpened ? "Cancel Invite" : "Remove", role: .destructive) {
                 Task { await run(person.id) { await ShareInvites.remove(person.id, from: current()) } }
             }
             Button("Keep", role: .cancel) {}
         } message: { person in
-            Text(person.status == .opened ? "They lose the timer, and their link stops working." : "The link stops working.")
+            Text(person.status == .notOpened ? "The link stops working." : "They lose the timer, and their link stops working.")
         }
         .alert("Stop sharing?", isPresented: $confirmingStop) {
             Button("Stop Sharing", role: .destructive) {
@@ -199,6 +199,12 @@ struct PeopleShareSection: View {
                     .accessibilityLabel("More")
                 }
             }
+        case .letIn:
+            PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
+                      subtitle: String(localized: "Let in · not joined yet")) {
+                accessToggle(person)
+            }
+            .contextMenu { Button("Remove…", systemImage: "person.badge.minus", role: .destructive) { removing = person } }
         case .removed:
             PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
                       subtitle: String(localized: "Removed it")) {
@@ -266,7 +272,7 @@ struct PeopleShareSection: View {
 
     private func removeTitle(_ person: ShareInvites.Person) -> String {
         let who = person.displayName ?? String(localized: "this person")
-        return person.status == .opened ? String(localized: "Remove \(who)?") : String(localized: "Cancel the invite for \(who)?")
+        return person.status == .notOpened ? String(localized: "Cancel the invite for \(who)?") : String(localized: "Remove \(who)?")
     }
 
     /// Sends an unused invite again. Gone (someone joined meanwhile): the list re-reads.

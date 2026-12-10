@@ -1,9 +1,5 @@
-• Selesai: timer yang selesai tanpa alarm kini bisa dihapus. Ketuk Selesai untuk menghentikan hitungan waktu lebih.
-• Foto timer kini muncul di belakang kartunya di Layar Terkunci, diburamkan agar tetap pribadi.
-• Di iOS 27, setiap fase urutan kini berbunyi tepat waktunya. Sebelumnya beberapa fase berbunyi terlambat satu fase.
-• Urutan panjang tetap berbunyi setelah fase kedelapan selama Timer tetap terbuka.
-• Menghentikan alarm layar penuh kini selalu mengakhiri hitungan waktu lebihnya.
-• Menyalakan Sinkronkan dengan iCloud kini membawa timer yang sudah ada di perangkat lain Anda.
-• Pesan tidak lagi memunculkan kembali timer yang dihapus di app atau Aktivitas Langsung yang Anda tutup, dan tidak lagi membunyikan alarm kedua.
-• App Clip kini memberi tahu saat timer lain yang disimpannya selesai.
+• Bagikan timer ke setiap orang dengan hak masing-masing. Undang seseorang dan pilih apakah dia hanya bisa melihat, atau juga menjeda, menambah waktu, dan mengedit. Anda bisa mengubahnya untuk setiap orang kapan saja.
+• Orang yang membuka tautan yang sudah dipakai bisa meminta bergabung, dan Anda yang memilih apa yang bisa dia lakukan.
+• Di Orang, lihat siapa yang membuka undangan Anda, siapa yang menghapus timer, dan siapa yang meminta bergabung.
+• Timer yang sudah Anda bagikan tetap berfungsi; Anda bisa beralih ke undangan kapan saja.
 • Serta perbaikan kecil lainnya.

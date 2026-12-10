@@ -1,9 +1,5 @@
-• OK: ahora puedes borrar un temporizador terminado sin alarma. Toca OK para detener su tiempo extra.
-• La foto del temporizador ahora aparece detrás de su tarjeta en la pantalla bloqueada, desenfocada para que siga siendo privada.
-• En iOS 27, cada fase de una secuencia ahora suena a su hora. Algunas fases sonaban una fase tarde.
-• Las secuencias largas siguen sonando después de su octava fase mientras Timer está abierto.
-• Detener una alarma de pantalla completa ahora termina siempre su tiempo extra.
-• Al activar Sincronizar con iCloud ahora llegan los temporizadores que ya tienes en tus otros dispositivos.
-• Mensajes ya no trae de vuelta un temporizador eliminado en la app ni una actividad en vivo que cerraste, y ya no suena una segunda alarma.
-• El App Clip ahora avisa cuando termina otro temporizador que guarda.
-• Y otras correcciones menores.
+• Comparte un temporizador con cada persona a su manera. Invita a alguien y elige si solo puede verlo o también pausarlo, agregar tiempo y editarlo. Puedes cambiarlo para cada persona cuando quieras.
+• Quien abra un enlace que ya se usó puede pedir unirse, y tú eliges qué puede hacer.
+• En Personas verás quién abrió tu invitación, quién quitó el temporizador y quién pide unirse.
+• Los temporizadores que ya compartiste siguen funcionando; puedes cambiarlos a invitaciones cuando quieras.
+• Y otras mejoras menores.

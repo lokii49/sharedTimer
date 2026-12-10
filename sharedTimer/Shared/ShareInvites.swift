@@ -32,7 +32,8 @@ enum ShareInvites {
     // MARK: - What the owner sees (pure)
 
     enum Status: Equatable {
-        case owner, notOpened, opened, removed, asked
+        /// `letIn`: someone who asked to join and was let in, who hasn't joined yet.
+        case owner, notOpened, opened, removed, asked, letIn
     }
 
     /// One row of the People list.
@@ -68,6 +69,10 @@ enum ShareInvites {
         /// goes back to pending (seen on two phones, 2026-12-10). So pending + claimed =
         /// they joined and left, even if this phone never saw them join.
         var claimed = false
+        /// Someone who asked to join and was let in (`isApprovedRequester`). Added by
+        /// lookup, so their slot carries their identity from the start: pending + approved
+        /// means let in and not joined yet — never "joined and left".
+        var approved = false
     }
 
     struct Requester: Equatable {
@@ -107,8 +112,10 @@ enum ShareInvites {
                 memory.joined[member.id] = member.name ?? label ?? memory.joined[member.id] ?? ""
                 memory.removed[member.id] = nil
                 people.append(Person(id: member.id, name: member.name, label: label, status: .opened, access: member.access))
+            case .pending where member.approved && memory.joined[member.id] == nil && memory.removed[member.id] == nil:
+                people.append(Person(id: member.id, name: member.name, label: label, status: .letIn, access: member.access))
             case .pending, .removed:
-                if let who = memory.joined[member.id] ?? (member.claimed ? (member.name ?? label ?? "") : nil) {
+                if let who = memory.joined[member.id] ?? (member.claimed && !member.approved ? (member.name ?? label ?? "") : nil) {
                     // Joined before, and now unused again (Remove Me) or removed: they left.
                     memory.removed[member.id] = who.isEmpty ? (label ?? "") : who
                     memory.joined[member.id] = nil
@@ -208,7 +215,8 @@ enum ShareInvites {
                           status: memberStatus(participant.acceptanceStatus),
                           access: CloudSyncController.ShareAccess(participant.permission),
                           name: name,
-                          claimed: participant.role != .owner && isClaimed(participant))
+                          claimed: participant.role != .owner && isClaimed(participant),
+                          approved: participant.role != .owner && participant.isApprovedRequester)
         }
     }
 
