@@ -109,6 +109,11 @@ enum CloudSyncController {
     /// `CKQuerySubscription` doesn't work on the shared database, which is why this is a
     /// database subscription rather than one scoped to the Timer record type.
     static func registerSubscriptionsIfNeeded() {
+        // Never in the test host: on the owner's phone it shares the App Group with the
+        // real app, and a test build may talk to the other iCloud environment. If that
+        // environment's user id differs, `checkAccount` would see an "account change" and
+        // drop every CloudLink of the person's real timers.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         checkAccount { registerSubscriptionsNow() }
     }
 
