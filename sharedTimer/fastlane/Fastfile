@@ -345,7 +345,8 @@ platform :ios do
        "as What to Test. Never submits for App Review."
   lane :beta do
     auth
-    ipa = Dir["./build/*.ipa"].max_by { |f| File.mtime(f) }
+    # gym writes to the project folder's build/ (lanes run inside fastlane/).
+    ipa = (Dir["../build/*.ipa"] + Dir["./build/*.ipa"]).max_by { |f| File.mtime(f) }
     UI.user_error!("No .ipa in fastlane/build: run `fastlane beta_build` first.") unless ipa
     upload_to_testflight(
       ipa: ipa,

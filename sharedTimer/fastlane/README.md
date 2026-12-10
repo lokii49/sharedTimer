@@ -55,13 +55,31 @@ Set up the TestFlight group and What to Test for the current build. `release` al
 
 Submit the already-uploaded build for review. Binary + metadata must already be up (via `release`); use this after setting the App Clip Default Experience in App Store Connect (required by hand every version). Idempotent — no-ops if already in review.
 
+### ios beta_build
+
+```sh
+[bundle exec] fastlane ios beta_build
+```
+
+Archive, upload, and submit the current version for App Store review
+
+Archive and sign the current version for the App Store into ./build (no upload)
+
+### ios beta
+
+```sh
+[bundle exec] fastlane ios beta
+```
+
+Upload the build in ./build to TestFlight for the internal group, with release notes as What to Test. Never submits for App Review.
+
 ### ios release
 
 ```sh
 [bundle exec] fastlane ios release
 ```
 
-Archive, upload, and submit the current version for App Store review
+
 
 ----
 
