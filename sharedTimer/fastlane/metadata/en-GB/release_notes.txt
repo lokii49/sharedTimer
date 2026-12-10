@@ -1,9 +1,5 @@
-• Done: a finished timer with no alarm can now be cleared. Tap Done to stop its overtime count.
-• Your timer's photo now appears behind its Lock Screen card, blurred so it stays private.
-• On iOS 27, each phase of a sequence now rings at its own time. Some phases rang one phase late.
-• Long sequences keep ringing past their eighth phase while Timer stays open.
-• Stopping a full-screen alarm now reliably ends its overtime count.
-• Turning on Sync with iCloud now brings in timers already on your other devices.
-• Messages no longer brings back a timer deleted in the app or a Live Activity you dismissed, and no longer plays a second alarm.
-• The App Clip now alerts when another timer it holds finishes.
+• Share a timer with each person on their own terms. Invite someone and choose whether they can only watch it or also pause, add time and edit. You can change it for each person at any time.
+• Someone who opens a link that was already used can ask to join, and you choose what they can do.
+• See who has opened your invite, who removed the timer, and who is asking to join, all in People.
+• Timers you shared before keep working; you can switch them to invites whenever you like.
 • Plus smaller fixes.

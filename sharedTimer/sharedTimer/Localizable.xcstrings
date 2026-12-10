@@ -5768,7 +5768,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pedido para participar"
+            "value" : "Solicitação para participar"
           }
         },
         "ru" : {
@@ -7531,13 +7531,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تعذّر الرد على الطلب: لم يستجب iCloud. افتح الأشخاص للمحاولة مرة أخرى."
+            "value" : "تعذّر الرد على الطلب: لم يستجب iCloud. افتح “الأشخاص” للمحاولة مرة أخرى."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "অনুরোধের উত্তর দেওয়া যায়নি: iCloud সাড়া দেয়নি। আবার চেষ্টা করতে লোকজন খুলুন।"
+            "value" : "অনুরোধের উত্তর দেওয়া যায়নি: iCloud সাড়া দেয়নি। আবার চেষ্টা করতে “লোকজন” খুলুন।"
           }
         },
         "es" : {
@@ -7555,7 +7555,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "अनुरोध का जवाब नहीं दिया जा सका: iCloud ने जवाब नहीं दिया। फिर से कोशिश करने के लिए लोग खोलें।"
+            "value" : "अनुरोध का जवाब नहीं दिया जा सका: iCloud ने जवाब नहीं दिया। फिर से कोशिश करने के लिए “लोग” खोलें।"
           }
         },
         "id" : {
@@ -7799,7 +7799,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível enviar o pedido. O iCloud não respondeu."
+            "value" : "Não foi possível enviar a solicitação. O iCloud não respondeu."
           }
         },
         "ru" : {
@@ -9696,7 +9696,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque invitation à “%@” est pour une seule personne. Demandez l’accès : %@ choisit ce que vous pouvez faire."
+            "value" : "Chaque invitation à « %1$@ » est pour une seule personne. Demandez à %2$@ de vous laisser rejoindre : c’est cette personne qui choisit ce que vous pouvez faire."
           }
         },
         "hi" : {
@@ -9708,7 +9708,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Setiap undangan ke “%@” hanya untuk satu orang. Minta %@ untuk mengizinkan Anda masuk; mereka yang memilih apa yang bisa Anda lakukan."
+            "value" : "Setiap undangan ke “%1$@” hanya untuk satu orang. Minta %2$@ untuk mengizinkan Anda masuk; dialah yang memilih apa yang bisa Anda lakukan."
           }
         },
         "pt-BR" : {
@@ -9720,7 +9720,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Каждое приглашение в “%@” — для одного человека. Попросите доступ: %@ решит, что вам можно делать."
+            "value" : "Каждое приглашение в «%1$@» — для одного человека. Попросите %2$@ впустить вас: этот человек решит, что вам можно делать."
           }
         },
         "zh-Hans" : {
@@ -13717,7 +13717,7 @@
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আমন্ত্রণ জানান…"
+            "value" : "আমন্ত্রণ…"
           }
         },
         "es" : {
@@ -13735,7 +13735,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आमंत्रित करें…"
+            "value" : "आमंत्रण…"
           }
         },
         "id" : {
@@ -14491,7 +14491,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dernier lien · vous seul pouvez le modifier"
+            "value" : "Dernier lien · modifiable par vous uniquement"
           }
         },
         "hi" : {
@@ -14543,7 +14543,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dejar que cambie"
+            "value" : "Dejar que lo cambie"
           }
         },
         "fr" : {
@@ -14775,13 +14775,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enlace en directo · las personas nuevas piden unirse al propietario"
+            "value" : "Enlace en directo · las personas nuevas piden permiso al propietario para unirse"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lien en direct · les nouveaux venus demandent l’accès au propriétaire"
+            "value" : "Lien en direct · pour rejoindre, il faut le demander au propriétaire"
           }
         },
         "hi" : {
@@ -17851,7 +17851,7 @@
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "তাঁরা যোগ দিয়ে নিজের নাম না দেখানো পর্যন্ত শুধু আপনি এটি দেখবেন।"
+            "value" : "তিনি যোগ দিয়ে নিজের নাম না দেখানো পর্যন্ত শুধু আপনি এটি দেখবেন।"
           }
         },
         "es" : {
@@ -17863,7 +17863,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous seul le voyez, jusqu’à ce que la personne rejoigne et que son propre nom s’affiche."
+            "value" : "Visible par vous uniquement, jusqu’à ce que la personne rejoigne et que son propre nom s’affiche."
           }
         },
         "hi" : {
@@ -17875,13 +17875,13 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hanya Anda yang melihat ini, sampai mereka bergabung dan nama mereka sendiri muncul."
+            "value" : "Hanya Anda yang melihat ini, sampai orang itu bergabung dan namanya muncul."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Só você vê isso, até a pessoa entrar e o nome dela aparecer."
+            "value" : "Só você vê isso, até a pessoa participar e o nome dela aparecer."
           }
         },
         "ru" : {
@@ -18205,13 +18205,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abierta"
+            "value" : "Abrió la invitación"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouverte"
+            "value" : "A ouvert l’invitation"
           }
         },
         "hi" : {
@@ -18229,7 +18229,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aberto"
+            "value" : "Abriu o convite"
           }
         },
         "ru" : {
@@ -18989,7 +18989,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pessoas que entraram: %lld · todas podem fazer alterações"
+            "value" : "Pessoas participando: %lld · todas podem fazer alterações"
           }
         },
         "ru" : {
@@ -26142,7 +26142,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outra pessoa já entrou com este link"
+            "value" : "Outra pessoa já usou este link para participar"
           }
         },
         "ru" : {
@@ -27870,13 +27870,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changer"
+            "value" : "Passer"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "बदलें"
+            "value" : "स्विच करें"
           }
         },
         "id" : {
@@ -29193,7 +29193,7 @@
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "তাঁরা টাইমারটি হারাবেন, এবং তাঁদের লিঙ্ক আর কাজ করবে না।"
+            "value" : "তিনি টাইমারটি হারাবেন, এবং তাঁর লিঙ্ক আর কাজ করবে না।"
           }
         },
         "es" : {
@@ -29217,7 +29217,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mereka kehilangan timer ini, dan tautan mereka tidak berfungsi lagi."
+            "value" : "Orang itu kehilangan timer ini, dan tautannya tidak berfungsi lagi."
           }
         },
         "pt-BR" : {
@@ -29281,7 +29281,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este link é para uma pessoa só: quem abrir primeiro entra. Envie direto para ela."
+            "value" : "Este link é para uma pessoa só: quem abrir primeiro participa. Envie direto para ela."
           }
         },
         "ru" : {
@@ -31479,7 +31479,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menunggu %@. Timer akan muncul di daftar timer Anda setelah mereka mengizinkan Anda masuk."
+            "value" : "Menunggu %@. Timer akan muncul di daftar timer Anda setelah dia mengizinkan Anda masuk."
           }
         },
         "pt-BR" : {
@@ -31681,13 +31681,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ماذا يمكنهم أن يفعلوا؟"
+            "value" : "ماذا يمكنه أن يفعل؟"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "তাঁরা কী করতে পারবেন?"
+            "value" : "তিনি কী করতে পারবেন?"
           }
         },
         "es" : {
@@ -31711,7 +31711,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apa yang bisa mereka lakukan?"
+            "value" : "Apa yang bisa dia lakukan?"
           }
         },
         "pt-BR" : {
@@ -31729,7 +31729,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "他们可以做什么？"
+            "value" : "对方可以做什么？"
           }
         }
       }
@@ -31797,13 +31797,13 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ما يمكنهم فعله"
+            "value" : "ما يمكنه فعله"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "তাঁরা কী করতে পারবেন"
+            "value" : "তিনি কী করতে পারবেন"
           }
         },
         "es" : {
@@ -31827,7 +31827,7 @@
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apa yang bisa mereka lakukan"
+            "value" : "Apa yang bisa dia lakukan"
           }
         },
         "pt-BR" : {
@@ -31845,7 +31845,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "他们可以做什么"
+            "value" : "对方可以做什么"
           }
         }
       }
@@ -33608,13 +33608,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "el propietario"
+            "value" : "la persona propietaria"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "le propriétaire"
+            "value" : "la personne propriétaire"
           }
         },
         "hi" : {
