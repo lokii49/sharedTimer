@@ -165,4 +165,41 @@ struct ShareInvitesTests {
         ShareInvites.forgetRemoved("s", in: "t1")
         #expect(ShareInvites.MemoryStore.get("t1") == ShareInvites.Memory())
     }
+
+    /// The owner's phone missed both the join and the Remove Me: the slot is pending
+    /// again but carries the person's identity, so it's cancelled all the same.
+    @Test func aClaimedPendingSlotIsTreatedAsLeftWithoutMemory() {
+        var memory = ShareInviteMemory()
+        memory.labels["s"] = "For Sam"
+        let result = ShareInvites.reconcile(
+            members: [owner, Member(id: "s", isOwner: false, status: .pending, access: .viewOnly, name: nil, claimed: true),
+                      Member(id: "u", isOwner: false, status: .pending, access: .viewOnly, name: nil)],
+            requesters: [], memory: memory)
+        #expect(result.toRevoke == ["s"])
+        #expect(result.memory.removed["s"] == "For Sam")
+        #expect(result.people.contains { $0.id == "s" && $0.status == .removed })
+        #expect(result.people.contains { $0.id == "u" && $0.status == .notOpened })
+    }
+
+
+    /// A request heard by a process that ends before announcing it must still be there
+    /// for the next one (the pull already saved its change token).
+    @Test func heardRequestsPersistUntilAnnouncedOnce() throws {
+        let saved = ShareInviteMemoryStore.defaults
+        let suite = "ShareInvitesTests.heard.\(UUID().uuidString)"
+        ShareInviteMemoryStore.defaults = UserDefaults(suiteName: suite)
+        defer { UserDefaults().removePersistentDomain(forName: suite); ShareInviteMemoryStore.defaults = saved }
+        let a = CloudSyncController.AccessRequestAnnouncement(timerID: "t1", label: "Homework", requesterID: "r1", name: "Alex")
+        let b = CloudSyncController.AccessRequestAnnouncement(timerID: "t2", label: "Piano", requesterID: "r1", name: "Alex")
+        CloudSyncController.rememberHeard([a])
+        CloudSyncController.rememberHeard([a, b])
+        // Stored, not in memory: read straight from the defaults.
+        #expect(ShareInviteMemoryStore.defaults?.data(forKey: "heardAccessRequests.v1") != nil)
+        #expect(CloudSyncController.takeAccessRequestAnnouncements(limit: 1) == [a])
+        #expect(CloudSyncController.takeAccessRequestAnnouncements() == [b])
+        #expect(CloudSyncController.takeAccessRequestAnnouncements().isEmpty)
+        #expect(ShareInviteMemoryStore.get("t1").announced == ["r1"])
+        #expect(ShareInviteMemoryStore.get("t2").announced == ["r1"])
+    }
+
 }
