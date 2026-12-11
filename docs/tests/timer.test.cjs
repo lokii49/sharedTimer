@@ -14,7 +14,7 @@ function page(extra = {}, env = {}) {
   let callback;
   let intervalCount = 0;
   const classList = set => ({ toggle(name, value) { value ? set.add(name) : set.delete(name); }, has: name => set.has(name) });
-  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open', 'qrcard', 'qr', 'dhint', 'awake', 'full']
+  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open', 'qrcard', 'qr', 'dhint', 'awake', 'full', 'dcaption', 'dbar', 'dbarfill']
     .map(id => [id, { textContent: '', hidden: true, style: {}, classList: classList(new Set()), addEventListener() {} }]));
   const classes = new Set();
   const appended = [];
@@ -470,6 +470,27 @@ test('display=1 shows the timer for a room and loads the QR library; the normal 
   assert.match(days.elements.status.textContent, /\d:\d\d/);
   assert.match(shown.elements.status.textContent, /^Ends \d/);
   assert.equal(page({ kind: 'countdown', end: String(epoch + 99 * 86400) }).elements.status.textContent.length, 10);
+
+  // The caption word and Corner's progress line, like the app's; none on the normal page.
+  assert.equal(shown.elements.dcaption.textContent, 'Timer');
+  assert.equal(shown.elements.dcaption.hidden, false);
+  assert.equal(shown.elements.dbar.hidden, false);
+  assert.equal(shown.elements.dbarfill.style.width, '0.00%');
+  shown.advance(30);
+  assert.equal(shown.elements.dbarfill.style.width, '50.00%');
+  assert.equal(days.elements.dcaption.textContent, 'Countdown');
+  assert.equal(page({ display: '1', paused: '15' }).elements.dbarfill.style.width, '75.00%');
+  const over = page({ display: '1', end: String(epoch - 30) });
+  assert.equal(over.elements.dcaption.textContent, "Time's up");
+  assert.equal(over.elements.dbar.hidden, true);
+  assert.equal(plain.elements.dcaption.hidden, true);
+  assert.equal(plain.elements.dbar.hidden, true);
+
+  // qr=0 (the app's TV link for a view-only share or with the switch off): no code.
+  const noCode = page({ display: '1', qr: '0' });
+  assert.equal(noCode.elements.qrcard.hidden, true);
+  assert(noCode.classes.has('noqr'));
+  assert.equal(noCode.appended.length, 0);
 
   // Anything but display=1 is the normal page; an invalid link gets no QR code.
   assert(!page({ display: '0' }).classes.has('display'));

@@ -121,6 +121,10 @@ struct TimerDetailView: View {
                             .accessibilityAddTraits(.updatesFrequently)
                         Text(subtitle(done: done, pending: pending))
                             .font(.subheadline)
+                            // Wraps centred at the largest sizes ("termina a las / 10:48 p.m."),
+                            // never truncated.
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
                         if let recurrence = payload.recurrence {
                             Text("\(String(localized: recurrence.frequency.repeatsCaption)) · \(recurrence.timeZoneID)")

@@ -337,6 +337,60 @@ final class sharedTimerUITests: XCTestCase {
     /// `-SeedPeople` fills People and an older "everyone on the link" share with fixed
     /// answers, for the rows, the Invite sheet and the switch dialog (screenshots).
     @MainActor
+    /// AirPlay: with a TV connected (a device mirroring to one; the simulator's
+    /// `simctl io` TV-out screen is not seen as a connected display), Start
+    /// puts the timer on the TV and Stop Showing hands the TV back. Skipped with no TV.
+    /// The TV's own frames are checked from outside with `simctl io … screenshot
+    /// --display=2` during the pauses below.
+    func testShowOnTVUnderAirPlay() throws {
+        // Opt-in (SHOW_ON_TV_TEST=1 in the test environment): without a TV it can
+        // only skip, and finding that out takes a minute of setup.
+        guard ProcessInfo.processInfo.environment["SHOW_ON_TV_TEST"] == "1" else {
+            throw XCTSkip("Set SHOW_ON_TV_TEST=1 with a TV connected")
+        }
+        let app = XCUIApplication()
+        app.launch()
+        let id = UUID().uuidString
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: "TV check"),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(3 * 3600 + 125).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "14400"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+        ]
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
+        let shareButton = app.buttons["Share"]
+        XCTAssertTrue(shareButton.waitForExistence(timeout: 10))
+        shareButton.tap()
+        if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+        let show = app.buttons["ShowOnScreen"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        show.tap()
+        let start = app.buttons["StartDisplay"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        guard start.label == "Start on the TV" else { throw XCTSkip("No TV connected") }
+        sleep(8)  // the TV mirrors the phone here
+        if !start.isHittable { app.swipeUp() }
+        start.tap()
+        let stop = app.buttons["StopShowingOnTV"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        let showing = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        showing.name = "Phone while the TV shows the timer"
+        showing.lifetime = .keepAlways
+        add(showing)
+        sleep(12)  // the TV shows the timer here
+        stop.tap()
+        XCTAssertTrue(app.buttons["StartDisplay"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["StartDisplay"].label, "Start on the TV")
+        sleep(10)  // and mirrors the phone again here
+    }
+
+    @MainActor
     /// Show on Screen: each layout, landscape and portrait, for a multi-day countdown,
     /// a timer under a day, a paused one and one in overtime (screenshots attached).
     func testDisplayModeLayouts() throws {
@@ -526,6 +580,81 @@ final class sharedTimerUITests: XCTestCase {
         let confirms = app.buttons.matching(NSPredicate(format: "label == %@", "Delete for Everyone"))
         if confirms.element(boundBy: 1).waitForExistence(timeout: 3) { confirms.element(boundBy: confirms.count - 1).tap() }
         XCTAssertFalse(app.buttons["Share"].waitForExistence(timeout: 3))
+        app.terminate()
+        #endif
+    }
+
+    /// B23: People's View/Change switch and the detail screen's end line at the largest
+    /// text size, in English and in Spanish (24-hour and 12-hour clocks; the 12-hour
+    /// "termina a las 10:48 p.m." wraps). Screenshots only show it; the assertions
+    /// check the screens came up.
+    @MainActor
+    func testLargeTextPeopleAndDetailScreenshots() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        // Ends at the next 22:48: wide digits, the longest the end line gets.
+        let end = try XCTUnwrap(Calendar.current.nextDate(after: Date().addingTimeInterval(120),
+                                                          matching: DateComponents(hour: 22, minute: 48), matchingPolicy: .nextTime))
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "label", value: "Large Text People"),
+            URLQueryItem(name: "end", value: String(end.timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: String(end.timeIntervalSinceNow.rounded())),
+            URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"),
+            URLQueryItem(name: "vib", value: "0")
+        ]
+        let link = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.launch()
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+
+        func shot(_ name: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+        }
+        // es_US: Spanish with a 12-hour clock ("termina a las 10:48 p.m."), the longest line.
+        let passes: [(language: String, locale: String, shareLabel: String?)] = [("en", "en_US", "Share"), ("es", "es_ES", "Compartir"), ("es", "es_US", nil)]
+        for (language, locale, shareLabel) in passes {
+            app.terminate()
+            app.launchArguments = ["-SeedPeople", id, "people", "-AppleLanguages", "(\(language))", "-AppleLocale", locale,
+                                   "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            app.launch()
+            app.open(link)
+            XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 10))
+            shot("Detail, largest text, \(locale)")
+            guard let shareLabel else { continue }
+            let shareButton = app.buttons[shareLabel]
+            XCTAssertTrue(shareButton.waitForExistence(timeout: 5))
+            shareButton.tap()
+            let nameAlert = app.alerts.firstMatch
+            if nameAlert.waitForExistence(timeout: 3) {
+                nameAlert.buttons.matching(NSPredicate(format: "label IN %@", ["Skip", "Omitir"])).firstMatch.tap()
+            }
+            let sam = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Sam")).firstMatch
+            XCTAssertTrue(sam.waitForExistence(timeout: 10))
+            shot("People, largest text, \(locale)")
+            app.swipeUp()
+            shot("People, largest text, \(locale), scrolled")
+            app.swipeUp()
+            shot("People, largest text, \(locale), scrolled more")
+        }
+
+        // The seeded link makes this "Delete for Everyone" (a confirmation first).
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        app.open(link)
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        if !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let confirms = app.buttons.matching(NSPredicate(format: "label == %@", "Delete for Everyone"))
+        if confirms.element(boundBy: 1).waitForExistence(timeout: 3) { confirms.element(boundBy: confirms.count - 1).tap() }
         app.terminate()
         #endif
     }
@@ -957,29 +1086,17 @@ final class sharedTimerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShowWhatsNew"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Tags and notes"].waitForExistence(timeout: 10))
-        sleep(4)  // the tags scene filters and shows the note
-        let firstPage = XCTAttachment(screenshot: app.screenshot())
-        firstPage.name = "What's New page 1"
-        firstPage.lifetime = .keepAlways
-        add(firstPage)
-        let continueButton = app.buttons["Continue"]
-        for (index, title) in ["Stats", "Test my alarm", "More in Messages", "Days since and a stopwatch"].enumerated() {
-            continueButton.tap()
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), title)
-            sleep(2)  // let the page's scene play to a telling frame
-            let page = XCTAttachment(screenshot: app.screenshot())
-            page.name = "What's New page \(index + 2)"
-            page.lifetime = .keepAlways
-            add(page)
-        }
-        let lastPage = XCTAttachment(screenshot: app.screenshot())
-        lastPage.name = "What's New last page"
-        lastPage.lifetime = .keepAlways
-        add(lastPage)
+        XCTAssertTrue(app.staticTexts["Show on Screen"].waitForExistence(timeout: 10))
+        // The label is drawn in capitals; match it case-insensitively.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current)")).firstMatch.exists)
+        sleep(5)  // the phone rises and "scans" the TV's code
+        let page = XCTAttachment(screenshot: app.screenshot())
+        page.name = "What's New page 1"
+        page.lifetime = .keepAlways
+        add(page)
         app.buttons["Start"].tap()
         XCTAssertTrue(app.navigationBars["Timers"].waitForExistence(timeout: 5) || app.buttons["New"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Alarms that listen"].exists)
+        XCTAssertFalse(app.staticTexts["Show on Screen"].exists)
     }
 
     @MainActor
@@ -1207,4 +1324,9 @@ private extension XCUIElement {
         while Date() < end { if exists && isHittable { return true }; usleep(100_000) }
         return exists && isHittable
     }
+}
+
+/// The tour's version, kept beside the UI test so a new tour updates both.
+enum WhatsNewVersion {
+    static let current = "1.0.13"
 }
