@@ -131,6 +131,12 @@ struct DisplayModeSetup: View {
     @State private var expanded = false
     @State private var presenting = false
 
+    /// The newest stored copy, so a TV link copied after a pause or extend in this
+    /// session carries it.
+    private var latest: TimerPayload {
+        TimerStore.loadAll().first { $0.id == payload.id } ?? payload
+    }
+
     var body: some View {
         VStack(spacing: 12) {
             Button {
@@ -167,6 +173,9 @@ struct DisplayModeSetup: View {
                     .buttonStyle(.glassPill)
                     .accessibilityIdentifier("StartDisplay")
                     .id(Self.startID)
+                    if let tvURL = DisplayQR.tvURL(for: latest, showsQR: showsQR) {
+                        DisplayTVLink(url: tvURL)
+                    }
                 }
                 .padding(16)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
@@ -188,6 +197,71 @@ enum DisplayQR {
               payload.sequence.map(TimerSequenceWire.isValid) ?? true else { return nil }
         let url = payload.url()
         return QRCode.fits(url) ? url : nil
+    }
+
+    /// The link for a TV's or computer's browser (owner's pick A, 2026-12-11): the
+    /// snapshot link plus `display=1`, never `ckshare`, so it can't change the timer.
+    /// None for a timer shared with this phone view-only: the link is the same
+    /// changeable copy the QR rule holds back. `qr=0` when this phone wouldn't show a
+    /// code (too long, or the switch off), so the page draws none either. Appended to
+    /// the encoded link rather than rebuilt from query items, which would re-encode
+    /// the label.
+    static func tvURL(for payload: TimerPayload, showsQR: Bool) -> URL? {
+        guard !TimerStore.isReadOnly(id: payload.id),
+              payload.sequence.map(TimerSequenceWire.isValid) ?? true else { return nil }
+        let qr = showsQR && url(for: payload) != nil
+        return URL(string: payload.url().absoluteString + "&display=1" + (qr ? "" : "&qr=0"))
+    }
+}
+
+/// "Open in a browser" under Start: copy or share the web display link. The
+/// page shows the timer as it was when the link was made (a snapshot), so the text
+/// says to open it again after a change and points at AirPlay for a screen that
+/// keeps up.
+struct DisplayTVLink: View {
+    let url: URL
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Open in a browser")
+                .font(.subheadline.weight(.semibold))
+            Text("Opens this timer full screen in a browser on a computer or TV. It shows the timer as it is now: after a pause or extend, open the link again. For a TV without a browser, or a screen that keeps up, use AirPlay.")
+                .font(.footnote)
+                .foregroundStyle(Sky.roomInk)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { copyButton; shareButton }
+                VStack(spacing: 10) { copyButton; shareButton }
+            }
+        }
+        .padding(.top, 6)
+        .accessibilityIdentifier("DisplayTVLink")
+    }
+
+    private var copyButton: some View {
+        Button {
+            UIPasteboard.general.url = url
+            copied = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                copied = false
+            }
+        } label: {
+            Label(copied ? "Copied" : "Copy Link", systemImage: copied ? "checkmark" : "doc.on.doc")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassPill)
+        .accessibilityIdentifier("CopyTVLink")
+    }
+
+    private var shareButton: some View {
+        ShareLink(item: url) {
+            Label("Share…", systemImage: "square.and.arrow.up")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassPill)
+        .accessibilityIdentifier("ShareTVLink")
     }
 }
 

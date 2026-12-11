@@ -649,7 +649,7 @@
       const eq = piece.indexOf("=");
       let name;
       try { name = decodeURIComponent(eq < 0 ? piece : piece.slice(0, eq)); } catch (_) { return true; }
-      return name !== "display" && name !== "ckshare";
+      return name !== "display" && name !== "ckshare" && name !== "qr";
     });
     const url = (location.origin || "") + (location.pathname || "") + (kept.length ? "?" + kept.join("&") : "");
     return new TextEncoder().encode(url).length <= 1200 ? url : null;
@@ -698,7 +698,9 @@
   function showOnScreen() {
     document.body.classList.toggle("display", true);
     const card = document.getElementById("qrcard");
-    const qrURL = invalidSequence || missingData ? null : displayQRURL(window.location);
+    // qr=0: the app's TV link with the QR switch off (or a link too long for a code
+    // on the phone), so the page draws none either.
+    const qrURL = invalidSequence || missingData || rawParam("qr") === "0" ? null : displayQRURL(window.location);
     document.body.classList.toggle("noqr", !qrURL);
     if (card && qrURL) {
       const loader = document.createElement("script");

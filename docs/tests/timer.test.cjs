@@ -486,6 +486,12 @@ test('display=1 shows the timer for a room and loads the QR library; the normal 
   assert.equal(plain.elements.dcaption.hidden, true);
   assert.equal(plain.elements.dbar.hidden, true);
 
+  // qr=0 (the app's TV link for a view-only share or with the switch off): no code.
+  const noCode = page({ display: '1', qr: '0' });
+  assert.equal(noCode.elements.qrcard.hidden, true);
+  assert(noCode.classes.has('noqr'));
+  assert.equal(noCode.appended.length, 0);
+
   // Anything but display=1 is the normal page; an invalid link gets no QR code.
   assert(!page({ display: '0' }).classes.has('display'));
   assert.equal(page({ display: '1', end: 'soon' }).appended.length, 0);
