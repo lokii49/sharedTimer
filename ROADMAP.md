@@ -1,9 +1,61 @@
 # Timer Roadmap
 
-Status as of 2026-11-27 (1.0.8 live; 1.0.9 audit fixes on branch `1.0.9`, see below). Goal: beat the real App Store competitors (ShareTimer, ShareMyTimer,
+Status as of 2026-12-11 (1.0.12 build 18 in review; 1.0.13 plan below). Goal: beat the real App Store competitors (ShareTimer, ShareMyTimer,
 Synced Timer Plus, TimeTo) by closing the live-sync gap and leaning into the one thing none of
 them have — a real native iMessage extension — instead of routing sharing through a plain link
 or QR code.
+
+## 1.0.13 (plan written 2026-12-11)
+
+No 1.0.13 plan existed before this; this list gathers every open item from ROADMAP, CLAUDE.md, the release notes kept in memory and the open PRs. 1.0.12 (18) is still in review and `main` has moved past it: a fix for a rejection must be cut from the build-18 commit (`d084cb3`), not from `main`.
+
+**Build now** (no decision needed; a failing test first; findings marked unverified are reproduced first or listed as unreproduced; iCloud paths on the simulator and in unit tests only; no wire or CloudKit field change):
+
+| # | Item | Source |
+|---|---|---|
+| B1 | Yearly "Next Year" from the detail screen leaves the screen stale until Spotlight answers: `LiveActivityActions` awaits `TimerSpotlightIndex.refreshAwaiting()` before posting `.externalTimerStoreChange` (fails `testYearlyCountdownImportCanSkipPauseResumeAndDelete` on the simulator). Post the UI refresh first. | 1.0.12 pre-submit run |
+| B2 | Add tapped before iCloud answers keeps a dead copy; with Sync on, the request is dropped | 1.0.12 audit (lower) |
+| B3 | Duplicate request alerts: `collect` reads `announced` outside the lock; app and notification service race on an in-process lock | 1.0.12 audit |
+| B4 | A leaver's cancel isn't retried on a save conflict | 1.0.12 audit |
+| B5 | A "Removed it" name is lost on a second reconcile | 1.0.12 audit |
+| B6 | An in-flight invite's label is dropped by reconcile | 1.0.12 audit |
+| B7 | Heard requests stay after Stop Sharing or an account change; "iCloud didn't respond" shown when it did | 1.0.12 audit |
+| B8 | A request with an empty timer id (unverified) | 1.0.12 audit |
+| B9 | Try Again after a timeout can make a second invite | 1.0.12 audit |
+| B10 | "Nothing changed" may be false after a timeout | 1.0.12 audit |
+| B11 | A request-alert tap can drop or close the People sheet | 1.0.12 audit |
+| B12 | Duplicate accepts from `onAppear` plus foreground | 1.0.12 audit |
+| B13 | A late Ask to Join callback can replace a half-filled Messages compose form | 1.0.12 audit |
+| B14 | The notification service reads requesters without the extended-share entitlement (unverified) | 1.0.12 audit |
+| B15 | 19 stale keys in the app's string catalog | 1.0.12 audit |
+| B16 | `ViewOnlyShareTests` mostly test the test-only `prepareShare` | 1.0.12 audit |
+| B17 | Reminder offsets across a daylight-saving change | 1.0.11 left open |
+| B18 | Reminder chips on yearly countdowns | 1.0.11 left open |
+| B19 | A History duplicate at a millisecond edge | 1.0.11 left open |
+| B20 | The `syncAwaiting` generation token | 1.0.11 left open |
+| B21 | The link `paused` cap | 1.0.11 left open |
+| B22 | The Messages tap window right after a delete | 1.0.11 left open |
+| B23 | Large text: People's View/Change switch doesn't scale; the Spanish detail line ("termina a las 14:…") truncates at AX5 | 1.0.12 pre-submit run |
+| B24 | A unit test that `TimerPayload.from(url:)` ignores `display`; run the Worker tests against the display page | Show on Screen |
+| B25 | CLAUDE.md test counts are out of date | CLAUDE.md |
+| B26 | Code health: `ContentView.swift` expiry tick and cloud merge, duplicated sequence re-derive, `subtitle()` copied in 3 views, three record-and-prune helpers in AlarmController | 1.0.7 plan (opportunistic) |
+
+The lower Messages audit items of 2026-12-09 were never written down item by item; they need a fresh read before anything is built.
+
+**Owner picks** (mockups before UI work):
+- How people reach the web display (`display=1`): a button on the normal page on wide windows, a "link for a TV" in the app (must leave the QR out for view-only shares, as the app does), or automatic on big screens.
+- The web display's differences from mockups A and C: a caption word, a progress bar, the "No app needed" line.
+- What's New pages and release notes ×11 for 1.0.13; version bump.
+- Clearing the stale default build folder that makes the full unit run hang on the iPhone 17 simulator.
+- Candidates: an administrator role for Ask to Join; the parked problems (A running late, C household "I've got it", D study/fast together); AlarmKit `appEntityIdentifier`; `systemExtraLargePortrait`.
+
+**Owner's hands:**
+- 1.0.12 on-screen checks before Release: the "older way" alert, Send update sending a copy, the Ask to Join sheet on a device.
+- A third Apple ID opening a claimed invite; native-speaker review of the translations.
+- Show on Screen on a device, over AirPlay to a TV, and the web display's wake lock on a TV browser.
+- Earlier hardware looks: StandBy day/night, tinted Home Screen, Mac menu-bar Live Activity, Watch Control Center, the Watch corner arc, the AlarmKit card with a photo, Face ID gating of the card photo, the new tones on a full-screen alarm, two-phone N15 and iCloud sharing checks.
+
+**Not doing:** anything that needs a server of ours (privacy label), and no version bump or fastlane lane without the owner.
 
 ## 1.0.9 (audit 2026-11-27, branch `1.0.9`)
 
