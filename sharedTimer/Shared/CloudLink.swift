@@ -288,6 +288,10 @@ struct ShareInviteMemory: Codable, Equatable {
     var lastAccess: [String: String] = [:]
     /// Ids of people asking to join who were already announced (one alert each).
     var announced: [String] = []
+    /// participantID → when its invite was made (seconds since 1970), until it shows up in
+    /// the share: its typed name and rights are kept meanwhile, so an invite that lands
+    /// after a timeout (or after a pull read the share first) keeps its name.
+    var pendingInvites: [String: Double] = [:]
 
     init() {}
 
@@ -298,6 +302,7 @@ struct ShareInviteMemory: Codable, Equatable {
         removed = (try? c.decodeIfPresent([String: String].self, forKey: .removed)) ?? [:]
         lastAccess = (try? c.decodeIfPresent([String: String].self, forKey: .lastAccess)) ?? [:]
         announced = (try? c.decodeIfPresent([String].self, forKey: .announced)) ?? []
+        pendingInvites = (try? c.decodeIfPresent([String: Double].self, forKey: .pendingInvites)) ?? [:]
     }
 }
 
@@ -325,7 +330,11 @@ enum ShareInviteMemoryStore {
         }
     }
 
+    /// Forgets the timer's invites and its requests to join not announced yet (Stop
+    /// Sharing, `CloudLinkStore.remove` — delete, account change). Not under `lock`: the
+    /// heard list's lock is taken before this one elsewhere.
     static func remove(_ timerID: String) {
         update(timerID) { $0 = ShareInviteMemory() }
+        CloudSyncController.forgetHeardRequests(timerID: timerID)
     }
 }

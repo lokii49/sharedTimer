@@ -47,13 +47,23 @@ Upload screenshots only, no binary/metadata/submission changes
 
 Set up the TestFlight group and What to Test for the current build. `release` already does this; run it alone to fix up a build uploaded before. Idempotent.
 
+### ios submit_beta
+
+```sh
+[bundle exec] fastlane ios submit_beta
+```
+
+Submit the already-uploaded build for review. Binary + metadata must already be up (via `release`); use this after setting the App Clip Default Experience in App Store Connect (required by hand every version). Idempotent — no-ops if already in review.
+
+Submit the build `beta` put in TestFlight: create this version on App Store Connect if needed, upload its metadata, attach the build and submit (manual release)
+
 ### ios resubmit
 
 ```sh
 [bundle exec] fastlane ios resubmit
 ```
 
-Submit the already-uploaded build for review. Binary + metadata must already be up (via `release`); use this after setting the App Clip Default Experience in App Store Connect (required by hand every version). Idempotent — no-ops if already in review.
+
 
 ### ios beta_build
 
@@ -77,7 +87,7 @@ Upload the build in ./build to TestFlight for the internal group, with release n
 [bundle exec] fastlane ios release
 ```
 
-Archive, upload, and submit the current version for App Store review. After `beta` uploaded this build number, use `update_metadata` then `resubmit` instead (a second upload of the same build is refused).
+Archive, upload, and submit the current version for App Store review. After `beta` uploaded this build number, use `submit_beta` instead (a second upload of the same build is refused).
 
 ----
 

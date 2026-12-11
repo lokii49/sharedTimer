@@ -130,6 +130,13 @@ struct DisplayModeSetup: View {
     @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
     @State private var expanded = false
     @State private var presenting = false
+    @ObservedObject private var tv = ExternalDisplay.shared
+
+    /// The newest stored copy, so a TV link copied after a pause or extend in this
+    /// session carries it.
+    private var latest: TimerPayload {
+        TimerStore.loadAll().first { $0.id == payload.id } ?? payload
+    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -159,14 +166,24 @@ struct DisplayModeSetup: View {
                             .font(.subheadline)
                             .tint(.green)
                     }
-                    Button {
-                        presenting = true
-                    } label: {
-                        Text("Start").frame(maxWidth: .infinity)
+                    if tv.shownTimerID == payload.id {
+                        DisplayOnTVCard(receiverName: tv.receiverName) { tv.stop() }
+                            .id(Self.startID)
+                    } else {
+                        Button {
+                            // Mirroring to a TV (AirPlay): the TV gets its own wide
+                            // screen and this phone stays free. Otherwise this screen.
+                            if tv.isConnected { tv.show(timerID: payload.id) } else { presenting = true }
+                        } label: {
+                            Text(tv.isConnected ? "Start on the TV" : "Start").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassPill)
+                        .accessibilityIdentifier("StartDisplay")
+                        .id(Self.startID)
                     }
-                    .buttonStyle(.glassPill)
-                    .accessibilityIdentifier("StartDisplay")
-                    .id(Self.startID)
+                    if let tvURL = DisplayQR.tvURL(for: latest, showsQR: showsQR) {
+                        DisplayTVLink(url: tvURL)
+                    }
                 }
                 .padding(16)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
@@ -189,25 +206,82 @@ enum DisplayQR {
         let url = payload.url()
         return QRCode.fits(url) ? url : nil
     }
+
+    /// The link for a TV's or computer's browser (owner's pick A, 2026-12-11): the
+    /// snapshot link plus `display=1`, never `ckshare`, so it can't change the timer.
+    /// None for a timer shared with this phone view-only: the link is the same
+    /// changeable copy the QR rule holds back. `qr=0` when this phone wouldn't show a
+    /// code (too long, or the switch off), so the page draws none either. Appended to
+    /// the encoded link rather than rebuilt from query items, which would re-encode
+    /// the label.
+    static func tvURL(for payload: TimerPayload, showsQR: Bool) -> URL? {
+        guard !TimerStore.isReadOnly(id: payload.id),
+              payload.sequence.map(TimerSequenceWire.isValid) ?? true else { return nil }
+        let qr = showsQR && url(for: payload) != nil
+        return URL(string: payload.url().absoluteString + "&display=1" + (qr ? "" : "&qr=0"))
+    }
+}
+
+/// "Open in a browser" under Start: copy or share the web display link. The
+/// page shows the timer as it was when the link was made (a snapshot), so the text
+/// says to open it again after a change and points at AirPlay for a screen that
+/// keeps up.
+struct DisplayTVLink: View {
+    let url: URL
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Open in a browser")
+                .font(.subheadline.weight(.semibold))
+            Text("Opens this timer full screen in a browser on a computer or TV. It shows the timer as it is now: after a pause or extend, open the link again. For a TV without a browser, or a screen that keeps up, use AirPlay.")
+                .font(.footnote)
+                .foregroundStyle(Sky.roomInk)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { copyButton; shareButton }
+                VStack(spacing: 10) { copyButton; shareButton }
+            }
+        }
+        .padding(.top, 6)
+        .accessibilityIdentifier("DisplayTVLink")
+    }
+
+    private var copyButton: some View {
+        Button {
+            UIPasteboard.general.url = url
+            copied = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                copied = false
+            }
+        } label: {
+            Label(copied ? "Copied" : "Copy Link", systemImage: copied ? "checkmark" : "doc.on.doc")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassPill)
+        .accessibilityIdentifier("CopyTVLink")
+    }
+
+    private var shareButton: some View {
+        ShareLink(item: url) {
+            Label("Share…", systemImage: "square.and.arrow.up")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassPill)
+        .accessibilityIdentifier("ShareTVLink")
+    }
 }
 
 // MARK: - The screen
 
-struct DisplayModeView: View {
-    @State private var payload: TimerPayload
-    @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var scenePhase
-    @ObservedObject private var alarm = AlarmPlayer.shared
-    @ObservedObject private var vibration = VibrationPlayer.shared
-    @State private var showingControls = true
-    @State private var hideTask: Task<Void, Never>?
-    @State private var idleTimerWasDisabled = false
-    @State private var acknowledgedEnd: Date?
-
-    init(payload: TimerPayload) {
-        _payload = State(initialValue: payload)
-    }
+/// The timer drawn full screen: its sky, then Corner or Portrait by the screen's
+/// shape. The phone's Show on Screen and the TV's own screen under AirPlay
+/// (ExternalDisplay.swift) both draw this; neither ever changes the timer.
+struct DisplayStage: View {
+    let payload: TimerPayload
+    let showsQR: Bool
+    let acknowledgedEnd: Date?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -230,6 +304,27 @@ struct DisplayModeView: View {
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
         }
+    }
+}
+
+struct DisplayModeView: View {
+    @State private var payload: TimerPayload
+    @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var alarm = AlarmPlayer.shared
+    @ObservedObject private var vibration = VibrationPlayer.shared
+    @State private var showingControls = true
+    @State private var hideTask: Task<Void, Never>?
+    @State private var idleTimerWasDisabled = false
+    @State private var acknowledgedEnd: Date?
+
+    init(payload: TimerPayload) {
+        _payload = State(initialValue: payload)
+    }
+
+    var body: some View {
+        DisplayStage(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd)
         .foregroundStyle(.white)
         .contentShape(Rectangle())
         .onTapGesture { revealControls() }

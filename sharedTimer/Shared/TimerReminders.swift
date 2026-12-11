@@ -68,12 +68,31 @@ enum TimerReminder: String, CaseIterable, Codable, Identifiable {
         return span > offset
     }
 
+    /// `fits(span:)` for a countdown that may repeat: its later occurrences are a whole
+    /// period apart, so a reminder too long for a first occurrence that's coming up soon
+    /// still applies to every one after it ("1 day before" a birthday 20 hours away —
+    /// it used to be dimmed and dropped, so no later year reminded). Still never
+    /// "1 day before" a daily countdown.
+    func fits(span: TimeInterval, repeating frequency: AnnualRecurrence.Frequency?) -> Bool {
+        fits(span: max(span, frequency?.shortestPeriod ?? 0))
+    }
+
     /// When it fires for this run, or nil if it doesn't apply (a sequence, paused,
     /// scheduled, or a reminder that doesn't fit).
-    func fireDate(for payload: TimerPayload, at date: Date = Date()) -> Date? {
+    func fireDate(for payload: TimerPayload, at date: Date = Date(), calendar: Calendar = .current) -> Date? {
         guard payload.sequence == nil, !payload.isPaused, !payload.isPending(at: date),
               TimerReminder.choices(for: payload.kind).contains(self), fits(span: payload.span) else { return nil }
-        let fire = offset.map { payload.endDate.addingTimeInterval(-$0) } ?? payload.endDate.addingTimeInterval(-payload.span / 2)
+        let fire: Date
+        if self == .oneDay {
+            // The same time on the day before, not 24 hours: across a clock change that
+            // is 23 or 25 hours (it fired an hour off). A repeating countdown keeps the
+            // wall clock of its own time zone.
+            var calendar = calendar
+            if let zone = payload.recurrence.flatMap({ TimeZone(identifier: $0.timeZoneID) }) { calendar.timeZone = zone }
+            fire = calendar.date(byAdding: .day, value: -1, to: payload.endDate) ?? payload.endDate.addingTimeInterval(-86_400)
+        } else {
+            fire = offset.map { payload.endDate.addingTimeInterval(-$0) } ?? payload.endDate.addingTimeInterval(-payload.span / 2)
+        }
         return fire > date ? fire : nil
     }
 }
@@ -103,6 +122,14 @@ enum TimerReminders {
         if kept.count != map.count { defaults?.set(kept, forKey: key) }
     }
 
+    /// The chosen reminders a new timer keeps — the compose sheets (app and Messages)
+    /// drop the ones that don't apply to it.
+    static func kept(_ selection: Set<TimerReminder>, for payload: TimerPayload) -> Set<TimerReminder> {
+        selection.filter {
+            $0.fits(span: payload.span, repeating: payload.recurrence?.frequency) && TimerReminder.choices(for: payload.kind).contains($0)
+        }
+    }
+
     static func identifier(_ timerID: String, _ reminder: TimerReminder) -> String {
         "\(timerID).reminder.\(reminder.rawValue)"
     }
@@ -130,14 +157,7 @@ enum TimerReminders {
             for (reminder, fire) in planned {
                 let wait = fire.timeIntervalSinceNow
                 guard wait > 0 else { continue }
-                let content = UNMutableNotificationContent()
-                content.title = label
-                content.body = String(localized: "\(reminder.body) · ends \(end.formatted(date: .omitted, time: .shortened))")
-                content.sound = .default
-                content.userInfo["timerID"] = id
-                content.filterCriteria = NotificationScheduler.headsUpCriteria
-                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, wait), repeats: false)
-                center.add(UNNotificationRequest(identifier: identifier(id, reminder), content: content, trigger: trigger))
+                center.add(request(id, reminder, label: label, end: end, wait: wait))
             }
         }
     }
@@ -147,27 +167,53 @@ enum TimerReminders {
     /// it doesn't wait for the person's answer — it falls back to `sync`.
     static func syncAwaiting(_ payload: TimerPayload, at date: Date = Date()) async {
         let center = UNUserNotificationCenter.current()
-        let status = await center.notificationSettings().authorizationStatus
-        guard status != .notDetermined else { return sync(payload, at: date) }
+        await syncAwaiting(payload, at: date,
+                           status: { await center.notificationSettings().authorizationStatus },
+                           add: { request, done in center.add(request) { _ in done() } })
+    }
+
+    /// `syncAwaiting` with the permission read and the add passed in (unit tests).
+    /// The generation is claimed before the permission read, and checked again with
+    /// the adds under the lock (as `sync` does): a delete or a newer sync during either
+    /// wait used to be overridden — the older payload's reminders came back.
+    static func syncAwaiting(_ payload: TimerPayload, at date: Date,
+                             status: () async -> UNAuthorizationStatus,
+                             add: @escaping (UNNotificationRequest, @escaping () -> Void) -> Void) async {
         cancel(id: payload.id)
-        guard status == .authorized || status == .provisional || status == .ephemeral else { return }
         let generation = UUID()
         lock.withLock { generations[payload.id] = generation }
-        for reminder in get(payload.id) {
-            // A cancel (delete) or newer sync while these adds were awaited wins.
-            guard lock.withLock({ generations[payload.id] == generation }) else { return }
-            guard let fire = reminder.fireDate(for: payload, at: date) else { continue }
+        let status = await status()
+        guard lock.withLock({ generations[payload.id] == generation }) else { return }
+        guard status != .notDetermined else { return sync(payload, at: date) }
+        guard status == .authorized || status == .provisional || status == .ephemeral else { return }
+        let requests = get(payload.id).compactMap { reminder -> UNNotificationRequest? in
+            guard let fire = reminder.fireDate(for: payload, at: date) else { return nil }
             let wait = fire.timeIntervalSinceNow
-            guard wait > 0 else { continue }
-            let content = UNMutableNotificationContent()
-            content.title = payload.label
-            content.body = String(localized: "\(reminder.body) · ends \(payload.endDate.formatted(date: .omitted, time: .shortened))")
-            content.sound = .default
-            content.userInfo["timerID"] = payload.id
-            content.filterCriteria = NotificationScheduler.headsUpCriteria
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, wait), repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: identifier(payload.id, reminder), content: content, trigger: trigger))
+            guard wait > 0 else { return nil }
+            return request(payload.id, reminder, label: payload.label, end: payload.endDate, wait: wait)
         }
+        guard !requests.isEmpty else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            lock.lock(); defer { lock.unlock() }
+            guard generations[payload.id] == generation else { return continuation.resume() }
+            let group = DispatchGroup()
+            for request in requests {
+                group.enter()
+                add(request) { group.leave() }
+            }
+            group.notify(queue: .global()) { continuation.resume() }
+        }
+    }
+
+    private static func request(_ id: String, _ reminder: TimerReminder, label: String, end: Date, wait: TimeInterval) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = label
+        content.body = String(localized: "\(reminder.body) · ends \(end.formatted(date: .omitted, time: .shortened))")
+        content.sound = .default
+        content.userInfo["timerID"] = id
+        content.filterCriteria = NotificationScheduler.headsUpCriteria
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, wait), repeats: false)
+        return UNNotificationRequest(identifier: identifier(id, reminder), content: content, trigger: trigger)
     }
 
     static func cancel(id: String) {
@@ -200,6 +246,8 @@ struct ReminderChips: View {
     let kind: TimerKind
     /// The run these reminders are for — dims ones that don't fit.
     let span: TimeInterval
+    /// A repeating countdown's rule: its later occurrences decide what fits too.
+    var repeating: AnnualRecurrence.Frequency? = nil
     @Binding var selection: Set<TimerReminder>
 
     var body: some View {
@@ -208,7 +256,7 @@ struct ReminderChips: View {
             ChipFlowLayout(spacing: 8) {
                 ForEach(TimerReminder.choices(for: kind)) { reminder in
                     let on = selection.contains(reminder)
-                    let fits = reminder.fits(span: span)
+                    let fits = reminder.fits(span: span, repeating: kind == .countdown ? repeating : nil)
                     Button {
                         if on { selection.remove(reminder) } else { selection.insert(reminder) }
                     } label: {
@@ -224,6 +272,17 @@ struct ReminderChips: View {
                     .opacity(fits ? 1 : 0.4)
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
+            }
+            // A repeating countdown's chip stays pickable when this occurrence is too
+            // close for it (Claude's pick, delegated by the owner 2026-12-11): say so,
+            // since a pickable chip otherwise means it will remind.
+            if kind == .countdown, repeating != nil,
+               selection.contains(where: { !$0.fits(span: span) && $0.fits(span: span, repeating: repeating) }) {
+                Text("Too close to remind this time. It will from the next one on.")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ReminderNextTime")
             }
         }
         .padding(.vertical, 4)
@@ -263,6 +322,18 @@ struct ChipFlowLayout: Layout {
             subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
+extension AnnualRecurrence.Frequency {
+    /// The shortest gap between two occurrences (a day can be 23 hours, a month 28 days).
+    var shortestPeriod: TimeInterval {
+        switch self {
+        case .daily: 23 * 3_600
+        case .weekly: 7 * 86_400 - 3_600
+        case .monthly: 28 * 86_400 - 3_600
+        case .yearly: 365 * 86_400 - 3_600
         }
     }
 }

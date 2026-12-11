@@ -109,7 +109,7 @@ struct TimerComposeView: View {
                     yearlyCountdown: repeatFrequency != nil && kind == .countdown,
                     repeatFrequency: kind == .countdown ? repeatFrequency : nil,
                     notificationOnlyHere: true,
-                    whenItEndsExtra: AnyView(ReminderChips(kind: kind, span: kind == .timer ? minutes * 60 : max(0, targetDate.timeIntervalSinceNow), selection: $reminders))
+                    whenItEndsExtra: AnyView(ReminderChips(kind: kind, span: kind == .timer ? minutes * 60 : max(0, targetDate.timeIntervalSinceNow), repeating: repeatFrequency, selection: $reminders))
                 )
 
                 if kind == .countdown {
@@ -202,7 +202,7 @@ struct TimerComposeView: View {
                     let toShare = pickedExisting ?? composedPayload
                     if pickedExisting == nil {
                         // Set before onStart: its arm plans them. Never for a re-shared timer.
-                        TimerReminders.set(reminders.filter { $0.fits(span: toShare.span) && TimerReminder.choices(for: toShare.kind).contains($0) }, for: toShare.id)
+                        TimerReminders.set(TimerReminders.kept(reminders, for: toShare), for: toShare.id)
                     }
                     onStart(toShare, shareMode, pickedExisting != nil, choosesRights ? (viewOnly ? .viewOnly : .canChange) : nil)
                 } label: {

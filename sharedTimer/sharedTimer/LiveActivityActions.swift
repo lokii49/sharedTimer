@@ -18,6 +18,10 @@
 //    main thread, and NotificationCenter delivers on the posting thread, so posting
 //    there made ContentView's `@State` write happen off-main (undefined behavior that
 //    looked like "the button did nothing").
+//  - Post it right after the save, before the slow awaits (AlarmKit, CloudKit,
+//    Spotlight): the detail screen showed the old occurrence until all of them
+//    answered — never, in the simulator, where Spotlight doesn't — and a tap in that
+//    gap acted on the stale copy.
 //
 
 import AppIntents
@@ -77,6 +81,7 @@ enum LiveActivityActions {
         if payload.recurrence != nil { await AlarmController.cancelSequenceAlarms(for: payload) }
         TimerStore.save(updated)
         TimerStore.acknowledgeFinish(id: updated.id)
+        await showChange()
         await AlarmController.rescheduleAwaiting(for: updated)
         // Not `armAwaiting` (that would start a card): just drop the heads-up reminders,
         // which otherwise still fired after a ✕ Stop.
@@ -84,7 +89,7 @@ enum LiveActivityActions {
         await LiveActivityController.endAwaiting(id: updated.id)
         await CloudSyncController.pushUpAwaiting(updated, action: "stopped")
         WatchSyncController.pushCurrentState()
-        await refreshUI()
+        await reindex()
     }
 
     /// "Next" on a sequence phase's alert or Live Activity. `phaseIndex` is the global
@@ -111,10 +116,11 @@ enum LiveActivityActions {
         advanced.scheduledStartDate = nil
         if advanced.sequence!.loopIndex >= advanced.sequence!.loopCount { advanced.endDate = Date() }
         TimerStore.save(advanced)
+        await showChange()
         await TimerArming.armAwaiting(advanced)
         await CloudSyncController.pushUpAwaiting(advanced, action: "advanced")
         WatchSyncController.pushCurrentState()
-        await refreshUI()
+        await reindex()
     }
 
     /// "Cancel" on the final phase — marks the sequence exhausted (`loopIndex =
@@ -137,13 +143,14 @@ enum LiveActivityActions {
         payload.vibrationEnabled = false
         TimerStore.save(payload)
         TimerStore.acknowledgeFinish(id: timerID)
+        await showChange()
         NotificationScheduler.cancel(id: timerID)
         TimerReminders.cancel(id: timerID)
         await AlarmController.cancelSequenceAlarms(for: payload)
         await LiveActivityController.endAwaiting(id: timerID)
         await CloudSyncController.pushUpAwaiting(payload, action: "cancelled")
         WatchSyncController.pushCurrentState()
-        await refreshUI()
+        await reindex()
     }
 
     static func advanceAnnual(timerID: String, occurrenceEnd: Double) async {
@@ -184,14 +191,15 @@ enum LiveActivityActions {
             TimerPhotos.adopt(timerID: payload.id, recentKey: key)
         }
         TimerStore.save(payload)
+        await showChange()
         await TimerArming.armAwaiting(payload)
         if let recent { RecentTimersStore.record(recent) } else { RecentTimersStore.record(payload) }
         await RecentTimersSync.refresh()
         WatchSyncController.pushCurrentState()
         announceStarted(payload)
-        await refreshUI()
         // Uploaded only with "Sync with iCloud" on, like a timer started in the app.
         await CloudSyncController.pushUpAwaiting(payload, action: "started")
+        await reindex()
     }
 
     /// A Control Center / Action button tap has no visible result of its own — the
@@ -241,20 +249,33 @@ enum LiveActivityActions {
 
     private static func commit(_ updated: TimerPayload, action: String) async {
         TimerStore.save(updated)
+        await showChange()
         // A button tap is a person's change: end an earlier occurrence still ringing.
         await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
         await TimerArming.armAwaiting(updated)
         await CloudSyncController.pushUpAwaiting(updated, action: action)
         WatchSyncController.pushCurrentState()
-        await refreshUI()
+        await reindex()
     }
 
+    /// Nothing changed here (or it's already shown): show the stored state, then index.
     private static func refreshUI() async {
-        // An open Siri/Spotlight timer card (TimerSnippet.swift) shows the new state.
+        await showChange()
+        await reindex()
+    }
+
+    /// The open app (list, detail screen) and an open Siri/Spotlight timer card
+    /// (TimerSnippet.swift) show the stored state — right after the save, never behind
+    /// an await on AlarmKit, CloudKit or Spotlight (see the header).
+    private static func showChange() async {
         TimerStatusSnippetIntent.reload()
-        await TimerSpotlightIndex.shared.refreshAwaiting()
         await MainActor.run {
             NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
         }
+    }
+
+    /// Last: awaited so the intent isn't torn down before Spotlight has the change.
+    private static func reindex() async {
+        await TimerSpotlightIndex.shared.refreshAwaiting()
     }
 }

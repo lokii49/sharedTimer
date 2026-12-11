@@ -17,23 +17,25 @@ struct WhatsNewTests {
 
     @Test func updatingIntoTheTourShowsItOnce() {
         // A pre-1.0.4 install never stored a seen version; existing timer data marks it an update.
-        #expect(WhatsNew.shouldShow(seenVersion: nil, currentVersion: "1.0.10", isExistingInstall: true))
-        #expect(!WhatsNew.shouldShow(seenVersion: "1.0.10", currentVersion: "1.0.10", isExistingInstall: true))
-        // Saw the 1.0.9 tour: the 1.0.10 one is new (numeric compare, not "1.0.10" < "1.0.9").
-        #expect(WhatsNew.shouldShow(seenVersion: "1.0.9", currentVersion: "1.0.10", isExistingInstall: true))
-        #expect(WhatsNew.shouldShow(seenVersion: "1.0.7", currentVersion: "1.0.10", isExistingInstall: true))
+        #expect(WhatsNew.shouldShow(seenVersion: nil, currentVersion: "1.0.13", isExistingInstall: true))
+        #expect(!WhatsNew.shouldShow(seenVersion: "1.0.13", currentVersion: "1.0.13", isExistingInstall: true))
+        // Saw the 1.0.10 tour: the 1.0.13 one is new (numeric compare, not "1.0.13" < "1.0.9").
+        #expect(WhatsNew.shouldShow(seenVersion: "1.0.10", currentVersion: "1.0.13", isExistingInstall: true))
+        #expect(WhatsNew.shouldShow(seenVersion: "1.0.9", currentVersion: "1.0.13", isExistingInstall: true))
+        // 1.0.11 and 1.0.12 had no tour but still stored the version they ran.
+        #expect(WhatsNew.shouldShow(seenVersion: "1.0.12", currentVersion: "1.0.13", isExistingInstall: true))
     }
 
     @Test func freshInstallNeverShows() {
-        #expect(!WhatsNew.shouldShow(seenVersion: nil, currentVersion: "1.0.10", isExistingInstall: false))
+        #expect(!WhatsNew.shouldShow(seenVersion: nil, currentVersion: "1.0.13", isExistingInstall: false))
     }
 
     @Test func laterVersionWithoutItsOwnTourStaysQuiet() {
-        #expect(!WhatsNew.shouldShow(seenVersion: "1.0.10", currentVersion: "1.0.11", isExistingInstall: true))
-        // Skipped 1.0.10 entirely (updated 1.0.9 → 1.0.11): still sees the 1.0.10 tour.
-        #expect(WhatsNew.shouldShow(seenVersion: "1.0.9", currentVersion: "1.0.11", isExistingInstall: true))
-        // An older build than the tour's version never shows it (1.0.9 with this tour's code).
-        #expect(!WhatsNew.shouldShow(seenVersion: nil, currentVersion: "1.0.9", isExistingInstall: true))
+        #expect(!WhatsNew.shouldShow(seenVersion: "1.0.13", currentVersion: "1.0.14", isExistingInstall: true))
+        // Skipped 1.0.13 entirely (updated 1.0.12 → 1.0.14): still sees the 1.0.13 tour.
+        #expect(WhatsNew.shouldShow(seenVersion: "1.0.12", currentVersion: "1.0.14", isExistingInstall: true))
+        // An older build than the tour's version never shows it (1.0.12 with this tour's code).
+        #expect(!WhatsNew.shouldShow(seenVersion: nil, currentVersion: "1.0.12", isExistingInstall: true))
     }
 
     @Test func consumingMarksTheVersionSeen() throws {
@@ -46,8 +48,8 @@ struct WhatsNewTests {
     }
 
     @Test func everyPageHasCopy() {
-        #expect(WhatsNew.features.count == 5)
+        #expect(WhatsNew.features.count == 1)
         #expect(WhatsNew.features.allSatisfy { !$0.title.isEmpty && !$0.body.isEmpty })
-        #expect(WhatsNew.features.map(\.id) == Array(0..<5))
+        #expect(WhatsNew.features.map(\.id) == Array(0..<1))
     }
 }

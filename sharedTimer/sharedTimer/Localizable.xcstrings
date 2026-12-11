@@ -6595,6 +6595,64 @@
         }
       }
     },
+    "Changes in Timer show there at once. Switching to another app or locking this phone may end it." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تظهر التغييرات في Timer هناك فورًا. قد ينتهي العرض إذا انتقلت إلى تطبيق آخر أو قفلت هذا الهاتف."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer-এ করা পরিবর্তন সাথে সাথে সেখানে দেখা যায়। অন্য অ্যাপে গেলে বা এই ফোন লক করলে এটি বন্ধ হয়ে যেতে পারে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios en Timer se ven allí al momento. Cambiar a otra app o bloquear este iPhone puede terminarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les changements faits dans Timer s’y affichent aussitôt. Passer à une autre app ou verrouiller ce téléphone peut y mettre fin."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer में किए बदलाव वहाँ तुरंत दिखते हैं। किसी दूसरे ऐप पर जाने या इस फ़ोन को लॉक करने से यह बंद हो सकता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perubahan di Timer langsung tampil di sana. Berpindah ke app lain atau mengunci ponsel ini bisa mengakhirinya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As mudanças no Timer aparecem lá na hora. Mudar para outro app ou bloquear este celular pode encerrar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения в Timer сразу видны там. Переход в другое приложение или блокировка телефона может это прервать."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Timer 中的更改会立即显示在那里。切换到其他 App 或锁定这台手机可能会结束显示。"
+          }
+        }
+      }
+    },
     "Change…" : {
       "localizations" : {
         "ar" : {
@@ -7349,6 +7407,122 @@
         }
       }
     },
+    "Copied" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم النسخ"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কপি হয়েছে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कॉपी हो गया"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disalin"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировано"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拷贝"
+          }
+        }
+      }
+    },
+    "Copy Link" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخ الرابط"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লিংক কপি করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar enlace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le lien"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लिंक कॉपी करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salin Tautan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скопировать ссылку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝链接"
+          }
+        }
+      }
+    },
     "Couldn't answer the request: iCloud didn't respond. Open People to try again." : {
       "localizations" : {
         "ar" : {
@@ -7693,64 +7867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没能从中找到阶段。试试“16:8 断食”或“工作 50，休息 10，3 次”。"
-          }
-        }
-      }
-    },
-    "Count the days since something, or time anything with a stopwatch that keeps laps. Both are under the + button." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "احسب الأيام منذ أمر ما، أو قِس أي شيء بساعة إيقاف تحفظ اللفّات. كلاهما تحت زر +."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "কোনো কিছুর পর কত দিন হলো গুনুন, বা ল্যাপ রাখা স্টপওয়াচে যেকোনো কিছুর সময় মাপুন। দুটোই + বোতামে।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuenta los días desde algo, o cronometra lo que quieras con un cronómetro que guarda vueltas. Ambos están en el botón +."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comptez les jours depuis un événement, ou chronométrez n’importe quoi avec un chronomètre qui garde les tours. Les deux sont sous le bouton +."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "किसी बात को कितने दिन हुए गिनें, या लैप रखने वाली स्टॉपवॉच से कुछ भी मापें। दोनों + बटन में हैं।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hitung hari sejak sesuatu, atau ukur waktu apa saja dengan stopwatch yang menyimpan putaran. Keduanya ada di tombol +."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conte os dias desde algo, ou cronometre qualquer coisa com um cronômetro que guarda voltas. Os dois ficam no botão +."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Считайте дни с какого-то события или засекайте время секундомером с кругами. Оба — под кнопкой +."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数一数距离某件事已过去多少天，或用可记录分段的秒表为任何事计时。两者都在 + 按钮里。"
           }
         }
       }
@@ -8683,64 +8799,6 @@
         }
       }
     },
-    "Days since and a stopwatch" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أيام منذ وساعة إيقاف"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "কত দিন হলো আর স্টপওয়াচ"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Días desde y un cronómetro"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jours depuis et un chronomètre"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कितने दिन हुए और स्टॉपवॉच"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hari sejak dan stopwatch"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dias desde e um cronômetro"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дни с события и секундомер"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已过天数与秒表"
-          }
-        }
-      }
-    },
     "Delete" : {
       "localizations" : {
         "ar" : {
@@ -9263,64 +9321,6 @@
         }
       }
     },
-    "Did it ring?" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هل رنّ؟"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "এটি কি বেজেছে?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Ha sonado?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A-t-elle sonné ?"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "क्या यह बजा?"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apakah berbunyi?"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tocou?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Прозвенело?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "响了吗？"
-          }
-        }
-      }
-    },
     "Don't Allow" : {
       "localizations" : {
         "ar" : {
@@ -9781,64 +9781,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑计时器"
-          }
-        }
-      }
-    },
-    "Edit a timer, start one of your saved sequences, make a countdown repeat, and undo a removal, all from Messages." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عدّل مؤقتًا، وابدأ أحد تسلسلاتك المحفوظة، واجعل عدًّا تنازليًا يتكرر، وتراجع عن حذف، كل ذلك من الرسائل."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Messages থেকেই টাইমার সম্পাদনা করুন, সেভ করা সিকোয়েন্স শুরু করুন, কাউন্টডাউন পুনরাবৃত্তি করুন এবং মুছে ফেলা ফিরিয়ে আনুন।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edita un temporizador, inicia una de tus secuencias guardadas, haz que una cuenta atrás se repita y deshaz una eliminación, todo desde Mensajes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifiez un minuteur, lancez une de vos séquences enregistrées, faites répéter un compte à rebours et annulez une suppression, depuis Messages."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Messages से ही टाइमर संपादित करें, अपना सहेजा सीक्वेंस शुरू करें, काउंटडाउन दोहराएँ और हटाया हुआ वापस लाएँ।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit timer, mulai urutan tersimpan, buat hitung mundur berulang, dan batalkan penghapusan, semuanya dari Pesan."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edite um timer, inicie uma das suas sequências salvas, faça uma contagem regressiva se repetir e desfaça uma remoção, tudo pelo Mensagens."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Меняйте таймер, запускайте сохранённые последовательности, делайте отсчёт повторяющимся и отменяйте удаление — прямо в Сообщениях."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在“信息”中即可编辑计时器、开始已存的序列、让倒计时重复，以及撤销删除。"
           }
         }
       }
@@ -12419,64 +12361,6 @@
         }
       }
     },
-    "History now groups repeat runs, and a Stats page shows your week, month and streaks. Export it all as a spreadsheet." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يجمع السجل الآن التشغيلات المتكررة، وتعرض صفحة الإحصاءات أسبوعك وشهرك وأيامك المتتالية. صدّر كل شيء كجدول بيانات."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ইতিহাস এখন বারবার চালানো একসঙ্গে দেখায়, আর পরিসংখ্যান পাতায় আপনার সপ্তাহ, মাস ও টানা দিন দেখা যায়। সব স্প্রেডশিটে এক্সপোর্ট করুন।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El historial agrupa ahora las repeticiones, y una página de estadísticas muestra tu semana, tu mes y tus rachas. Exporta todo como hoja de cálculo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’historique regroupe désormais les répétitions, et une page Statistiques montre votre semaine, votre mois et vos séries. Exportez le tout en tableur."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "इतिहास अब दोहराए गए रन एक साथ दिखाता है, और आँकड़े पेज आपका हफ़्ता, महीना और लगातार दिन दिखाता है। सब कुछ स्प्रेडशीट में एक्सपोर्ट करें।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Riwayat kini mengelompokkan putaran berulang, dan halaman Statistik menampilkan minggu, bulan, dan rentetan hari Anda. Ekspor semuanya sebagai spreadsheet."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Histórico agora agrupa repetições, e uma página de estatísticas mostra sua semana, seu mês e suas sequências. Exporte tudo como planilha."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "История теперь объединяет повторы, а страница статистики показывает вашу неделю, месяц и дни подряд. Всё можно выгрузить в таблицу."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“历史”现在会合并重复的计时，“统计”页面显示你的本周、本月和连续天数。还可以全部导出为表格。"
-          }
-        }
-      }
-    },
     "Hours" : {
       "localizations" : {
         "ar" : {
@@ -12763,64 +12647,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从日历导入"
-          }
-        }
-      }
-    },
-    "In Settings, ring a real alarm in five seconds to make sure it gets through. If it doesn't, Timer shows what to change." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "في الإعدادات، شغّل منبّهًا حقيقيًا بعد خمس ثوانٍ لتتأكد من وصوله. وإن لم يصل، يوضح Timer ما يجب تغييره."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "সেটিংসে, পাঁচ সেকেন্ডে একটি আসল অ্যালার্ম বাজিয়ে দেখুন সেটি পৌঁছায় কি না। না পৌঁছালে, Timer দেখায় কী বদলাতে হবে।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En Ajustes, haz sonar una alarma real en cinco segundos para comprobar que llega. Si no, Timer te dice qué cambiar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dans Réglages, faites sonner une vraie alarme dans cinq secondes pour vérifier qu’elle passe. Sinon, Timer indique quoi changer."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "सेटिंग्स में, पाँच सेकंड में असली अलार्म बजाकर देखें कि वह पहुँचता है। अगर नहीं, तो Timer बताता है कि क्या बदलना है।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di Pengaturan, bunyikan alarm sungguhan dalam lima detik untuk memastikan alarm sampai. Jika tidak, Timer menunjukkan apa yang perlu diubah."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Em Ajustes, toque um alarme de verdade em cinco segundos para garantir que ele chega. Se não chegar, o Timer mostra o que mudar."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В Настройках включите настоящий будильник через пять секунд и убедитесь, что он звонит. Если нет, Timer подскажет, что изменить."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在“设置”中，5 秒后响一次真正的闹钟，确认它能响起。如果没响，Timer 会告诉你需要改什么。"
           }
         }
       }
@@ -14977,64 +14803,6 @@
         }
       }
     },
-    "More in Messages" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المزيد في الرسائل"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "মেসেজেসে আরও বেশি"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más en Mensajes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus dans Messages"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Messages में और भी"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lebih banyak di Pesan"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mais no Mensagens"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Больше в «Сообщениях»"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "信息中的更多功能"
-          }
-        }
-      }
-    },
     "More time options" : {
       "localizations" : {
         "ar" : {
@@ -15553,6 +15321,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建计时器"
+          }
+        }
+      }
+    },
+    "New in %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجديد في %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ নতুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novedades de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveautés de %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ में नया"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baru di %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novidades da %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новое в %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 新功能"
           }
         }
       }
@@ -17535,6 +17361,64 @@
         }
       }
     },
+    "Open in a browser" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح في متصفح"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ব্রাউজারে খুলুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en un navegador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans un navigateur"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ब्राउज़र में खोलें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka di browser"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir em um navegador"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть в браузере"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在浏览器中打开"
+          }
+        }
+      }
+    },
     "Open timer details" : {
       "localizations" : {
         "ar" : {
@@ -17705,6 +17589,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在你的手机上打开，无需安装 App。"
+          }
+        }
+      }
+    },
+    "Opens this timer full screen in a browser on a computer or TV. It shows the timer as it is now: after a pause or extend, open the link again. For a TV without a browser, or a screen that keeps up, use AirPlay." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يفتح هذا المؤقت بملء الشاشة في متصفح على كمبيوتر أو تلفاز. يعرض المؤقت كما هو الآن: بعد الإيقاف المؤقت أو التمديد، افتح الرابط مرة أخرى. لتلفاز بلا متصفح، أو لشاشة تواكب التغييرات، استخدم AirPlay."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই টাইমারটি কম্পিউটার বা টিভির ব্রাউজারে পুরো স্ক্রিনে খোলে। এটি টাইমারটি এখন যেমন আছে তেমন দেখায়: থামানো বা সময় বাড়ানোর পরে লিংকটি আবার খুলুন। ব্রাউজার নেই এমন টিভির জন্য, বা যে স্ক্রিন সাথে সাথে বদলায় তার জন্য, AirPlay ব্যবহার করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre este temporizador a pantalla completa en un navegador de un ordenador o un televisor. Lo muestra tal como está ahora: después de pausarlo o añadir tiempo, vuelve a abrir el enlace. Para un televisor sin navegador, o una pantalla que se mantenga al día, usa AirPlay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre ce minuteur en plein écran dans le navigateur d’un ordinateur ou d’un téléviseur. Il l’affiche tel qu’il est maintenant : après une pause ou un ajout de temps, rouvrez le lien. Pour un téléviseur sans navigateur, ou un écran qui suit les changements, utilisez AirPlay."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह टाइमर कंप्यूटर या टीवी के ब्राउज़र में पूरी स्क्रीन पर खुलता है। यह टाइमर को अभी जैसा है वैसा दिखाता है: रोकने या समय बढ़ाने के बाद लिंक फिर से खोलें। बिना ब्राउज़र वाले टीवी के लिए, या ऐसी स्क्रीन के लिए जो साथ-साथ बदले, AirPlay इस्तेमाल करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membuka timer ini dalam layar penuh di browser komputer atau TV. Timer ditampilkan seperti saat ini: setelah dijeda atau ditambah waktu, buka tautannya lagi. Untuk TV tanpa browser, atau layar yang selalu mengikuti, gunakan AirPlay."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre este timer em tela cheia em um navegador no computador ou na TV. Ele mostra o timer como está agora: depois de pausar ou adicionar tempo, abra o link de novo. Para uma TV sem navegador, ou uma tela que acompanhe as mudanças, use o AirPlay."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает этот таймер на весь экран в браузере компьютера или телевизора. Он показывает таймер таким, какой он сейчас: после паузы или добавления времени откройте ссылку снова. Для телевизора без браузера или экрана, который не отстаёт, используйте AirPlay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在电脑或电视的浏览器中全屏打开此计时器。它显示计时器此刻的样子：暂停或加时后，请重新打开链接。对于没有浏览器的电视，或需要随时同步的屏幕，请使用 AirPlay。"
           }
         }
       }
@@ -19643,6 +19585,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐私政策"
+          }
+        }
+      }
+    },
+    "Put one timer on an iPad, a TV or any browser, big enough for the room. People scan its code for their own countdown on their phones, no app needed. Find it under Share." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اعرض مؤقتًا واحدًا على iPad أو تلفاز أو أي متصفح، بحجم يراه الجميع في الغرفة. يمسح الحاضرون رمزه ليحصلوا على عدّهم التنازلي الخاص على هواتفهم، دون الحاجة إلى تطبيق. تجده في المشاركة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি টাইমার iPad, টিভি বা যেকোনো ব্রাউজারে দেখান, পুরো ঘর যেন দেখতে পায়। সবাই এর কোড স্ক্যান করে নিজের ফোনে নিজের কাউন্টডাউন পান, কোনো অ্যাপ লাগে না। শেয়ার-এ পাবেন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pon un temporizador en un iPad, un televisor o cualquier navegador, a un tamaño que vea toda la sala. Los demás escanean su código y tienen su propia cuenta atrás en el móvil, sin app. Está en Compartir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichez un minuteur sur un iPad, un téléviseur ou n’importe quel navigateur, assez grand pour toute la pièce. Chacun scanne son code pour avoir son propre compte à rebours sur son téléphone, sans app. Dans Partager."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक टाइमर को iPad, टीवी या किसी भी ब्राउज़र पर इतना बड़ा दिखाएँ कि पूरा कमरा देख सके। लोग इसका कोड स्कैन करके अपने फ़ोन पर अपना काउंटडाउन पाते हैं, ऐप की ज़रूरत नहीं। यह शेयर में है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan satu timer di iPad, TV, atau browser apa pun, cukup besar untuk seluruh ruangan. Orang memindai kodenya untuk hitung mundur sendiri di ponsel mereka, tanpa app. Ada di Bagikan."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coloque um timer em um iPad, uma TV ou qualquer navegador, grande o bastante para a sala toda. As pessoas escaneiam o código e têm a própria contagem no celular, sem app. Fica em Compartilhar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выведите один таймер на iPad, телевизор или в любой браузер — крупно, на всю комнату. Люди сканируют его код и получают свой отсчёт на телефоне, без приложения. Ищите в «Поделиться»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把一个计时器放到 iPad、电视或任意浏览器上，大到全屋都能看见。大家扫描它的二维码，就能在自己的手机上倒计时，无需 App。在“共享”中可以找到。"
           }
         }
       }
@@ -25099,6 +25099,122 @@
         }
       }
     },
+    "Showing on %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُعرض على %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ দেখানো হচ্ছে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestra en %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiché sur %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर दिख रहा है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditampilkan di %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrando em %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывается на %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 %@ 上显示"
+          }
+        }
+      }
+    },
+    "Showing on the TV" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُعرض على التلفاز"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভিতে দেখানো হচ্ছে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestra en la TV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiché sur la TV"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टीवी पर दिख रहा है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditampilkan di TV"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrando na TV"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывается на телевизоре"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在电视上显示"
+          }
+        }
+      }
+    },
     "Shown to people you share timers with, like \"Sam paused Pasta.\" You can change it any time in Settings." : {
       "localizations" : {
         "ar" : {
@@ -26607,6 +26723,64 @@
         }
       }
     },
+    "Start on the TV" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ على التلفاز"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভিতে শুরু করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar en la TV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer sur la TV"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टीवी पर शुरू करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai di TV"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Começar na TV"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начать на телевизоре"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在电视上开始"
+          }
+        }
+      }
+    },
     "Start something" : {
       "localizations" : {
         "ar" : {
@@ -27251,6 +27425,64 @@
         }
       }
     },
+    "Stop Showing on TV" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف العرض على التلفاز"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভিতে দেখানো বন্ধ করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de mostrar en la TV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter l’affichage sur la TV"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टीवी पर दिखाना बंद करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berhenti Tampilkan di TV"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar de mostrar na TV"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не показывать на телевизоре"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止在电视上显示"
+          }
+        }
+      }
+    },
     "Stop Timer" : {
       "localizations" : {
         "ar" : {
@@ -27657,64 +27889,6 @@
         }
       }
     },
-    "Tag timers like Kitchen or Work and filter the list. Add a note, such as “Turn at half time”, and it comes back the next time you start that timer." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ضع وسومًا للمؤقتات مثل المطبخ أو العمل وصفِّ القائمة. أضف ملاحظة مثل «اقلبه في المنتصف»، وستعود في المرة القادمة التي تبدأ فيها ذلك المؤقت."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "টাইমারে Kitchen বা Work-এর মতো ট্যাগ দিন এবং তালিকা ছাঁকুন। “অর্ধেক সময়ে উল্টে দিন”-এর মতো নোট যোগ করুন, পরের বার সেই টাইমার শুরু করলে সেটি আবার আসবে।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Etiqueta temporizadores como Cocina o Trabajo y filtra la lista. Añade una nota, como “Dar la vuelta a mitad”, y volverá la próxima vez que inicies ese temporizador."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajoutez des tags comme Cuisine ou Travail et filtrez la liste. Ajoutez une note, comme « Retourner à mi-cuisson », et elle revient la prochaine fois que vous lancez ce minuteur."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "टाइमर पर Kitchen या Work जैसे टैग लगाएँ और सूची छाँटें। “आधे समय पर पलटें” जैसा नोट जोड़ें, और अगली बार वही टाइमर शुरू करने पर वह फिर दिखेगा।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beri tag pada timer seperti Dapur atau Kerja dan saring daftarnya. Tambahkan catatan, misalnya “Balik di tengah waktu”, dan catatan itu kembali saat Anda memulai timer itu lagi."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marque timers como Cozinha ou Trabalho e filtre a lista. Adicione uma nota, como “Virar na metade”, e ela volta na próxima vez que você iniciar esse timer."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отмечайте таймеры тегами вроде «Кухня» или «Работа» и фильтруйте список. Добавьте заметку, например «Перевернуть на середине», и она вернётся, когда вы снова запустите этот таймер."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "给计时器加上“厨房”“工作”等标签并筛选列表。添加备注，比如“到一半时翻面”，下次开始同一个计时器时它会再次出现。"
-          }
-        }
-      }
-    },
     "Tags" : {
       "localizations" : {
         "ar" : {
@@ -27769,64 +27943,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标签"
-          }
-        }
-      }
-    },
-    "Tags and notes" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الوسوم والملاحظات"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ট্যাগ ও নোট"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Etiquetas y notas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tags et notes"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "टैग और नोट"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tag dan catatan"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Etiquetas e notas"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Теги и заметки"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标签与备注"
           }
         }
       }
@@ -28929,64 +29045,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此计时器已被删除或已过期。"
-          }
-        }
-      }
-    },
-    "This week" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هذا الأسبوع"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "এই সপ্তাহ"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta semana"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette semaine"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "इस हफ़्ते"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minggu ini"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta semana"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На этой неделе"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本周"
           }
         }
       }
@@ -30205,6 +30263,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "明天 %@"
+          }
+        }
+      }
+    },
+    "Too close to remind this time. It will from the next one on." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوقت قريب جدًا للتذكير هذه المرة. سيُذكّرك بدءًا من المرة القادمة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এবার মনে করানোর জন্য খুব কাছে। পরের বার থেকে মনে করাবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiado cerca para avisar esta vez. Avisará a partir de la próxima."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop proche pour un rappel cette fois. Il y en aura un dès la prochaine."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस बार याद दिलाने के लिए बहुत पास है। अगली बार से याद दिलाएगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terlalu dekat untuk mengingatkan kali ini. Mulai berikutnya akan mengingatkan."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perto demais para lembrar desta vez. Vai lembrar a partir da próxima."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слишком близко, чтобы напомнить в этот раз. Напомнит начиная со следующего."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这次太近，来不及提醒。从下一次开始会提醒。"
           }
         }
       }
