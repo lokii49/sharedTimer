@@ -173,23 +173,35 @@ enum TimerReminders {
     }
 
     /// `syncAwaiting` with the permission read and the add passed in (unit tests).
+    /// The generation is claimed before the permission read, and checked again with
+    /// the adds under the lock (as `sync` does): a delete or a newer sync during either
+    /// wait used to be overridden — the older payload's reminders came back.
     static func syncAwaiting(_ payload: TimerPayload, at date: Date,
                              status: () async -> UNAuthorizationStatus,
                              add: @escaping (UNNotificationRequest, @escaping () -> Void) -> Void) async {
-        let status = await status()
-        guard status != .notDetermined else { return sync(payload, at: date) }
         cancel(id: payload.id)
-        guard status == .authorized || status == .provisional || status == .ephemeral else { return }
         let generation = UUID()
         lock.withLock { generations[payload.id] = generation }
-        for reminder in get(payload.id) {
-            // A cancel (delete) or newer sync while these adds were awaited wins.
-            guard lock.withLock({ generations[payload.id] == generation }) else { return }
-            guard let fire = reminder.fireDate(for: payload, at: date) else { continue }
+        let status = await status()
+        guard lock.withLock({ generations[payload.id] == generation }) else { return }
+        guard status != .notDetermined else { return sync(payload, at: date) }
+        guard status == .authorized || status == .provisional || status == .ephemeral else { return }
+        let requests = get(payload.id).compactMap { reminder -> UNNotificationRequest? in
+            guard let fire = reminder.fireDate(for: payload, at: date) else { return nil }
             let wait = fire.timeIntervalSinceNow
-            guard wait > 0 else { continue }
-            let request = self.request(payload.id, reminder, label: payload.label, end: payload.endDate, wait: wait)
-            await withCheckedContinuation { continuation in add(request) { continuation.resume() } }
+            guard wait > 0 else { return nil }
+            return request(payload.id, reminder, label: payload.label, end: payload.endDate, wait: wait)
+        }
+        guard !requests.isEmpty else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            lock.lock(); defer { lock.unlock() }
+            guard generations[payload.id] == generation else { return continuation.resume() }
+            let group = DispatchGroup()
+            for request in requests {
+                group.enter()
+                add(request) { group.leave() }
+            }
+            group.notify(queue: .global()) { continuation.resume() }
         }
     }
 
