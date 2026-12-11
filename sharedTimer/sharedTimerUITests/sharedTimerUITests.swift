@@ -337,6 +337,55 @@ final class sharedTimerUITests: XCTestCase {
     /// `-SeedPeople` fills People and an older "everyone on the link" share with fixed
     /// answers, for the rows, the Invite sheet and the switch dialog (screenshots).
     @MainActor
+    /// AirPlay: with a TV connected (the simulator's TV-out screen, set up beforehand
+    /// with `simctl io <udid> screenConfig --display=2 geometry 1920x1080`), Start
+    /// puts the timer on the TV and Stop Showing hands the TV back. Skipped with no TV.
+    /// The TV's own frames are checked from outside with `simctl io … screenshot
+    /// --display=2` during the pauses below.
+    func testShowOnTVUnderAirPlay() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let id = UUID().uuidString
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: "TV check"),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(3 * 3600 + 125).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "14400"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+        ]
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
+        let shareButton = app.buttons["Share"]
+        XCTAssertTrue(shareButton.waitForExistence(timeout: 10))
+        shareButton.tap()
+        if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+        let show = app.buttons["ShowOnScreen"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        show.tap()
+        let start = app.buttons["StartDisplay"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        guard start.label == "Start on the TV" else { throw XCTSkip("No TV connected") }
+        sleep(8)  // the TV mirrors the phone here
+        if !start.isHittable { app.swipeUp() }
+        start.tap()
+        let stop = app.buttons["StopShowingOnTV"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        let showing = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        showing.name = "Phone while the TV shows the timer"
+        showing.lifetime = .keepAlways
+        add(showing)
+        sleep(12)  // the TV shows the timer here
+        stop.tap()
+        XCTAssertTrue(app.buttons["StartDisplay"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["StartDisplay"].label, "Start on the TV")
+        sleep(10)  // and mirrors the phone again here
+    }
+
+    @MainActor
     /// Show on Screen: each layout, landscape and portrait, for a multi-day countdown,
     /// a timer under a day, a paused one and one in overtime (screenshots attached).
     func testDisplayModeLayouts() throws {
