@@ -487,17 +487,37 @@ enum AlarmController {
         return true
     }
 
+    // MARK: - Per-alarm records (App Group maps keyed by alarm id)
+
+    private static var appGroup: UserDefaults? { UserDefaults(suiteName: "group.com.lokesh.sharedTimer") }
+
+    /// A whole per-alarm map, empty when nothing is recorded yet.
+    private static func records<Value>(_ key: String, in defaults: UserDefaults) -> [String: Value] {
+        defaults.dictionary(forKey: key) as? [String: Value] ?? [:]
+    }
+
+    /// One alarm's entry in a per-alarm map.
+    private static func record<Value>(_ key: String, for id: UUID) -> Value? {
+        (appGroup?.dictionary(forKey: key) as? [String: Value])?[id.uuidString]
+    }
+
+    /// The alarms AlarmKit holds now; the record helpers drop entries for any other id.
+    /// Read once per record call, never once per map.
+    private static func liveAlarmIDs() -> Set<String> {
+        Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id.uuidString))
+    }
+
     private static let pausedRemainingKey = "alarmPausedRemaining"
 
     private static func pausedRemaining(for id: UUID) -> TimeInterval? {
-        (UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.dictionary(forKey: pausedRemainingKey) as? [String: Double])?[id.uuidString]
+        record(pausedRemainingKey, for: id)
     }
 
     /// Also prunes entries for alarms AlarmKit no longer holds, so this stays tiny.
     private static func recordPausedRemaining(_ remaining: TimeInterval, for id: UUID) {
-        guard let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer") else { return }
-        let live = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id.uuidString))
-        var map = (defaults.dictionary(forKey: pausedRemainingKey) as? [String: Double] ?? [:]).filter { live.contains($0.key) }
+        guard let defaults = appGroup else { return }
+        let live = liveAlarmIDs()
+        var map: [String: Double] = records(pausedRemainingKey, in: defaults).filter { live.contains($0.key) }
         map[id.uuidString] = remaining
         defaults.set(map, forKey: pausedRemainingKey)
     }
@@ -520,8 +540,8 @@ enum AlarmController {
     /// No recorded signature (an alarm scheduled before this existed) counts as a
     /// mismatch: the alarm is re-created once, never left stale.
     private static func signatureMatches(_ payload: TimerPayload, for id: UUID) -> Bool {
-        let map = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.dictionary(forKey: signatureKey) as? [String: String]
-        return map?[id.uuidString] == signature(of: payload)
+        let recorded: String? = record(signatureKey, for: id)
+        return recorded == signature(of: payload)
     }
 
     /// Records a just-scheduled alarm's presentation signature and intended fire date,
@@ -529,16 +549,16 @@ enum AlarmController {
     /// — one `AlarmManager.alarms` read for both maps, instead of one per map per
     /// scheduled alarm (an 8-phase sequence window schedules up to 9).
     private static func recordScheduled(signature: String, end: Date, for id: UUID) {
-        guard let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer") else { return }
-        let live = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id.uuidString))
-        var signatures = (defaults.dictionary(forKey: signatureKey) as? [String: String] ?? [:]).filter { live.contains($0.key) }
+        guard let defaults = appGroup else { return }
+        let live = liveAlarmIDs()
+        var signatures: [String: String] = records(signatureKey, in: defaults).filter { live.contains($0.key) }
         signatures[id.uuidString] = signature
         defaults.set(signatures, forKey: signatureKey)
         // A fired alarm someone stopped is no longer listed, but `dismissedFinishes` needs
         // its fire time to end the overtime count: keep it for the count's hour, or any
         // alarm scheduled in between (Siri, a pull, another timer) erased it first.
         let overtimeCutoff = Date().addingTimeInterval(-TimerPayload.overtimeLimit).timeIntervalSince1970
-        var ends = (defaults.dictionary(forKey: intendedEndKey) as? [String: Double] ?? [:])
+        var ends: [String: Double] = records(intendedEndKey, in: defaults)
             .filter { live.contains($0.key) || ($0.value >= overtimeCutoff && $0.value <= Date().timeIntervalSince1970) }
         ends[id.uuidString] = end.timeIntervalSince1970
         defaults.set(ends, forKey: intendedEndKey)
@@ -580,8 +600,7 @@ enum AlarmController {
     }
 
     private static func intendedEnd(for id: UUID) -> Date? {
-        ((UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.dictionary(forKey: intendedEndKey) as? [String: Double])?[id.uuidString])
-            .map(Date.init(timeIntervalSince1970:))
+        (record(intendedEndKey, for: id) as Double?).map(Date.init(timeIntervalSince1970:))
     }
 
 
@@ -722,7 +741,7 @@ enum AlarmController {
     /// Device-check marker: what each alert-button action did (App Group, last 30).
     static let alertButtonLogKey = "debugAlertButtonLog"
     static func logAlertButton(_ line: String) {
-        let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+        let defaults = appGroup
         var log = defaults?.stringArray(forKey: alertButtonLogKey) ?? []
         log.append("\(Date().formatted(date: .omitted, time: .standard)) \(line)")
         defaults?.set(Array(log.suffix(120)), forKey: alertButtonLogKey)
