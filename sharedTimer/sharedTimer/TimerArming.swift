@@ -7,6 +7,7 @@
 //  vibration-fallback notification's Repeat), WatchSyncController's relay, and the
 //  App Intents. Used to be re-inlined at each of those sites; keep it here so a change
 //  to the routing (see AlarmController.ownsAlert) lands everywhere at once.
+//  Also the teardown for a timer deleted elsewhere, which both pull handlers run.
 //
 //  Main app target only (reaches AlarmController). Like AlarmController, never call it
 //  from TimerStore.swift.
@@ -41,6 +42,28 @@ enum TimerArming {
         } else {
             await LiveActivityController.startAwaiting(for: payload)
         }
+    }
+
+    /// A timer whose record was deleted elsewhere (a pull reported it gone): the stored
+    /// copy, its link (a link left behind made a re-imported snapshot of it read as
+    /// shared, with pushes failing silently), reminders, alarms and card. Run by
+    /// ContentView's pull; the push handler uses `removeDeletedAwaiting`.
+    static func removeDeleted(id: String) {
+        TimerStore.delete(id: id)
+        CloudLinkStore.remove(timerID: id)
+        TimerReminders.cancel(id: id)
+        AlarmController.clear(id: id)
+        LiveActivityController.end(id: id)
+    }
+
+    /// Same as `removeDeleted`, awaited: iOS may suspend the app as soon as the push
+    /// handler's completion runs.
+    static func removeDeletedAwaiting(id: String) async {
+        TimerStore.delete(id: id)
+        CloudLinkStore.remove(timerID: id)
+        TimerReminders.cancel(id: id)
+        await AlarmController.clearAwaiting(id: id)
+        await LiveActivityController.endAwaiting(id: id)
     }
 
     private static func armLiveActivity(for payload: TimerPayload) {

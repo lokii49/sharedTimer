@@ -1752,13 +1752,7 @@ struct ContentView: View {
                 }
                 for id in deletedIDs {
                     stopInAppAlertIfRinging(for: id)
-                    TimerStore.delete(id: id)
-                    // The record is gone: a link left behind made a re-imported snapshot
-                    // of it read as shared, with pushes failing silently.
-                    CloudLinkStore.remove(timerID: id)
-                    TimerReminders.cancel(id: id)
-                    AlarmController.clear(id: id)
-                    LiveActivityController.end(id: id)
+                    TimerArming.removeDeleted(id: id)
                     timers.removeAll { $0.id == id }
                 }
                 // Same reason as the scenePhase post: refresh an open detail screen.
