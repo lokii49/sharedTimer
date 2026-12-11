@@ -527,48 +527,46 @@ class MessagesViewController: MSMessagesAppViewController {
     /// Sends only once iCloud made the invite (with its rights). A copy would let the
     /// person who gets it change their own version, so it is sent only if they say so.
     /// The timer is already running here either way (no rollback, as in `deliver`).
-    /// `pendingID`: an invite that timed out, looked up before another is made.
+    /// `pending`: an invite that timed out and may still land. Try Again waits for it
+    /// rather than making a second one (`ShareInvites.sendInvite(retrying:…)`).
     private func sendInvite(payload: TimerPayload, mode: TimerShareMode, access: CloudSyncController.ShareAccess,
-                            conversation: MSConversation, pendingID: String? = nil) {
+                            conversation: MSConversation, pending: ShareInvites.InviteAttempt? = nil) {
         Task { @MainActor [weak self] in
             var url: URL?
-            var timedOut: String?
-            if let pendingID {
-                url = await ShareInvites.withTimeout(6) { await ShareInvites.inviteURL(for: payload, participantID: pendingID) } ?? nil
-            }
-            if url == nil {
-                switch await ShareInvites.createInvite(for: payload, access: access, label: nil, timeout: 6) {
-                case .link(let made, _): url = made
-                case .timedOut(let id): timedOut = id
-                case .everyoneShare:
-                    // Shared before invites: its own link, as before (switching removes
-                    // everyone on it, so that stays an explicit choice in the app). Its
-                    // rights are the share's, not the ones picked here: send it as is
-                    // only when they match, otherwise say so first.
-                    let share: CKShare? = await ShareInvites.withTimeout(6) {
-                        await withCheckedContinuation { continuation in
-                            CloudSyncController.fetchShare(for: payload) { continuation.resume(returning: $0?.0) }
-                        }
-                    } ?? nil
-                    let shareAccess = share.flatMap { CloudSyncController.ShareAccess($0.publicPermission) }
-                    guard let self else { return }
-                    if shareAccess == access { return self.sendEveryoneLink(payload: payload, mode: mode, conversation: conversation) }
-                    guard self.presentedViewController == nil, self.view.window != nil else { return self.endSendWithoutSending() }
-                    let alert = UIAlertController(
-                        title: String(localized: "Shared the older way"),
-                        message: String(localized: "Everyone with this timer's link has the same rights, set when it was first shared. To choose what each person can do, open it in Timer and tap People."),
-                        preferredStyle: .alert
-                    )
-                    alert.addAction(UIAlertAction(title: String(localized: "Send Its Link"), style: .default) { [weak self] _ in
-                        self?.sendEveryoneLink(payload: payload, mode: mode, conversation: conversation)
-                    })
-                    alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
-                        self?.endSendWithoutSending()
-                    })
-                    self.present(alert, animated: true)
-                    return
-                default: break
-                }
+            let (outcome, stillPending) = await ShareInvites.sendInvite(
+                retrying: pending, timeout: 6,
+                lookup: { id in await ShareInvites.withTimeout(6) { await ShareInvites.inviteURL(for: payload, participantID: id) } ?? nil },
+                start: { ShareInvites.startInvite(for: payload, access: access, label: nil) })
+            switch outcome {
+            case .link(let made, _): url = made
+            case .everyoneShare:
+                // Shared before invites: its own link, as before (switching removes
+                // everyone on it, so that stays an explicit choice in the app). Its
+                // rights are the share's, not the ones picked here: send it as is
+                // only when they match, otherwise say so first.
+                let share: CKShare? = await ShareInvites.withTimeout(6) {
+                    await withCheckedContinuation { continuation in
+                        CloudSyncController.fetchShare(for: payload) { continuation.resume(returning: $0?.0) }
+                    }
+                } ?? nil
+                let shareAccess = share.flatMap { CloudSyncController.ShareAccess($0.publicPermission) }
+                guard let self else { return }
+                if shareAccess == access { return self.sendEveryoneLink(payload: payload, mode: mode, conversation: conversation) }
+                guard self.presentedViewController == nil, self.view.window != nil else { return self.endSendWithoutSending() }
+                let alert = UIAlertController(
+                    title: String(localized: "Shared the older way"),
+                    message: String(localized: "Everyone with this timer's link has the same rights, set when it was first shared. To choose what each person can do, open it in Timer and tap People."),
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: String(localized: "Send Its Link"), style: .default) { [weak self] _ in
+                    self?.sendEveryoneLink(payload: payload, mode: mode, conversation: conversation)
+                })
+                alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
+                    self?.endSendWithoutSending()
+                })
+                self.present(alert, animated: true)
+                return
+            default: break
             }
             guard let self else { return }
             if let url {
@@ -584,7 +582,7 @@ class MessagesViewController: MSMessagesAppViewController {
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: String(localized: "Try Again"), style: .default) { [weak self] _ in
-                self?.sendInvite(payload: payload, mode: mode, access: access, conversation: conversation, pendingID: timedOut)
+                self?.sendInvite(payload: payload, mode: mode, access: access, conversation: conversation, pending: stillPending)
             })
             alert.addAction(UIAlertAction(title: String(localized: "Send a Copy Anyway"), style: .default) { [weak self] _ in
                 self?.deliver(payload: payload, mode: mode, shareURL: nil, conversation: conversation)
@@ -617,8 +615,11 @@ class MessagesViewController: MSMessagesAppViewController {
     /// they can ask the owner to let them in (the app adds the timer once they do).
     private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, timerID: String, removeCopy: Bool) {
         // CloudKit can answer seconds later: only take over the screen while this
-        // timer's bubble is still the one open, nothing is presented and no send runs.
+        // timer's bubble is still the one open, nothing is presented, no send runs and the
+        // person hasn't gone on to the compose form (it may be half filled). Read before
+        // removing the copy below, which shows compose itself.
         let stillOpen = TimerPayload.from(url: activeConversation?.selectedMessage?.url)?.id == timerID
+        let wasComposing = showingCompose
         if removeCopy, CloudLinkStore.get(timerID: timerID) == nil {
             TimerStore.delete(id: timerID)
             NotificationScheduler.cancel(id: timerID)
@@ -627,7 +628,7 @@ class MessagesViewController: MSMessagesAppViewController {
             NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil)
             if stillOpen, !showingCompose { presentComposeView() }
         }
-        guard stillOpen, presentedViewController == nil, view.window != nil, !isSending else { return }
+        guard stillOpen, !wasComposing, presentedViewController == nil, view.window != nil, !isSending else { return }
         // Full-height screen in place of the compose view (owner's pick, 2026-12-09).
         // Reopened after asking: it says so rather than offering to ask again.
         let asked = ShareInvites.PendingRequests.all()[timerID] != nil

@@ -90,8 +90,8 @@ struct PeopleShareSection: View {
         .alert("Stop sharing?", isPresented: $confirmingStop) {
             Button("Stop Sharing", role: .destructive) {
                 Task {
-                    let ok = await ShareInvites.withTimeout(8) { await ShareInvites.stopSharing(current()) } ?? false
-                    if !ok { problem = String(localized: "iCloud didn't answer. Nothing changed; try again in a moment.") }
+                    let stopped = await ShareInvites.withTimeout(8) { await ShareInvites.stopSharing(current()) }
+                    problem = Self.problem(after: stopped)
                     await reload()
                 }
             }
@@ -239,9 +239,10 @@ struct PeopleShareSection: View {
     }
 
     @ViewBuilder private func requestButtons(person: ShareInvites.Person, requesterID rid: String) -> some View {
-        Button("Let Them View") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .viewOnly, in: current()) } } }
-        Button("Let Them Change") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .canChange, in: current()) } } }
-        Button("Don't Allow", role: .destructive) { Task { await run(person.id) { await ShareInvites.deny(rid, in: current()) } } }
+        // `.gone`: answered already (another device) or withdrawn — the list re-reads, no error.
+        Button("Let Them View") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .viewOnly, in: current()) != .failed } } }
+        Button("Let Them Change") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .canChange, in: current()) != .failed } } }
+        Button("Don't Allow", role: .destructive) { Task { await run(person.id) { await ShareInvites.deny(rid, in: current()) != .failed } } }
     }
 
     private func ownerRow(name: String?) -> some View {
@@ -287,6 +288,16 @@ struct PeopleShareSection: View {
         }
         let copy = current()
         activity = ActivityItems(items: [copy.shareMessage, copy.url(liveShare: url)])
+    }
+
+    /// What to say after a change that's all or nothing. Timed out (nil): it may still
+    /// land, so never "Nothing changed" — the list re-reads when it does.
+    static func problem(after result: Bool?) -> String? {
+        switch result {
+        case true?: nil
+        case false?: String(localized: "iCloud didn't answer. Nothing changed; try again in a moment.")
+        case nil: String(localized: "iCloud didn't answer. Try again in a moment.")
+        }
     }
 
     // MARK: Everyone on the link (shared before invites)
@@ -341,9 +352,9 @@ struct PeopleShareSection: View {
 
     private func switchToInvites() async {
         switching = true
-        let ok = await ShareInvites.withTimeout(8) { await ShareInvites.switchToInvites(current()) } ?? false
+        let switched = await ShareInvites.withTimeout(8) { await ShareInvites.switchToInvites(current()) }
         switching = false
-        if !ok { problem = String(localized: "iCloud didn't answer. Nothing changed; try again in a moment.") }
+        problem = Self.problem(after: switched)
         await reload()
     }
 
@@ -501,8 +512,9 @@ struct InviteSheet: View {
     @State private var access: CloudSyncController.ShareAccess
     @State private var sending = false
     @State private var failed = false
-    /// An invite that timed out: Try Again looks for it before making another.
-    @State private var pendingID: String?
+    /// An invite still on its way after a timeout: Try Again waits for it, never makes a
+    /// second one.
+    @State private var pending: ShareInvites.InviteAttempt?
     @State private var activity: ActivityItems?
 
     init(payload: TimerPayload, current: @escaping () -> TimerPayload, draft: InviteDraft, onSent: @escaping () -> Void) {
@@ -534,12 +546,12 @@ struct InviteSheet: View {
                     Text("You can change this later from People.")
                 }
                 // An invite on its way already carries these rights.
-                .disabled(pendingID != nil)
+                .disabled(pending != nil)
                 Section {
                     Label("This link is for one person: the first to open it joins. Send it to them directly.", systemImage: "person")
                         .font(.footnote)
                     if failed {
-                        Label(pendingID != nil ? "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives."
+                        Label(pending != nil ? "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives."
                                                : "Couldn't make the invite. iCloud didn't answer.",
                               systemImage: "icloud.slash")
                             .font(.footnote)
@@ -596,25 +608,21 @@ struct InviteSheet: View {
         sending = true
         defer { sending = false }
         let copy = current()
-        if let pendingID, let url = await ShareInvites.withTimeout(8, { await ShareInvites.inviteURL(for: copy, participantID: pendingID) }) ?? nil {
-            return deliver(url, copy)
-        }
-        // Not landed (or never made): a fresh invite.
-        switch await ShareInvites.createInvite(for: copy, access: access, label: label) {
-        case .link(let url, _):
+        let (outcome, stillPending) = await ShareInvites.sendInvite(
+            retrying: pending, timeout: 8,
+            lookup: { id in await ShareInvites.withTimeout(8) { await ShareInvites.inviteURL(for: copy, participantID: id) } ?? nil },
+            start: { ShareInvites.startInvite(for: copy, access: access, label: label) })
+        pending = stillPending
+        if case .link(let url, _) = outcome {
             deliver(url, copy)
-        case .timedOut(let id):
-            pendingID = id
-            failed = true
-        case .failed, .everyoneShare, .notOwner:
-            pendingID = nil
+        } else {
             failed = true
         }
     }
 
     private func deliver(_ url: URL, _ copy: TimerPayload) {
         failed = false
-        pendingID = nil
+        pending = nil
         activity = ActivityItems(items: [copy.shareMessage, copy.url(liveShare: url)])
     }
 }
