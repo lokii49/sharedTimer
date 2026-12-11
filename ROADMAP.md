@@ -42,6 +42,8 @@ No 1.0.13 plan existed before this; this list gathers every open item from ROADM
 
 The lower Messages audit items of 2026-12-09 were never written down item by item; they need a fresh read before anything is built.
 
+**Owner's answers (2026-12-11):** #34 and website #8 merged (live, QR checked on mirrornotes.org); the web display is reached by a **TV link in the app**; into 1.0.13: web display polish (PR #35, website #9), release prep, clearing the stale build folder (done: moved aside), and an **administrator role** for Ask to Join. Mockups for the TV link, the admin role and What's New: https://claude.ai/artifact/2bUJ2Ch5yfs3JAh2qC6bAJ (picks pending).
+
 **Owner picks** (mockups before UI work):
 - How people reach the web display (`display=1`): a button on the normal page on wide windows, a "link for a TV" in the app (must leave the QR out for view-only shares, as the app does), or automatic on big screens.
 - The web display's differences from mockups A and C: a caption word, a progress bar, the "No app needed" line.
