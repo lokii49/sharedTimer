@@ -541,8 +541,9 @@ final class sharedTimerUITests: XCTestCase {
     }
 
     /// B23: People's View/Change switch and the detail screen's end line at the largest
-    /// text size, in English and in Spanish ("termina a las 14:05" used to truncate).
-    /// Screenshots only show it; the assertions check the screens came up.
+    /// text size, in English and in Spanish (24-hour and 12-hour clocks; the 12-hour
+    /// "termina a las 10:48 p.m." wraps). Screenshots only show it; the assertions
+    /// check the screens came up.
     @MainActor
     func testLargeTextPeopleAndDetailScreenshots() throws {
         #if targetEnvironment(simulator)
