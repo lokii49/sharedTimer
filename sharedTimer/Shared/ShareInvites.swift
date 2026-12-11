@@ -93,9 +93,13 @@ enum ShareInvites {
         let toRevoke: [String]
     }
 
+    /// How long an invite that hasn't shown up in the share yet keeps its typed name and
+    /// rights (`Memory.pendingInvites`): a save still on its way lands well within this.
+    static let inviteLandingWindow: TimeInterval = 3600
+
     /// The People list from the share's members, its requesters and this phone's memory.
     /// Order: the owner, then members as CloudKit lists them, then removed, then asking.
-    static func reconcile(members: [Member], requesters: [Requester], memory: Memory) -> Reconciled {
+    static func reconcile(members: [Member], requesters: [Requester], memory: Memory, now: Date = Date()) -> Reconciled {
         var memory = memory
         var people: [Person] = []
         var toRevoke: [String] = []
@@ -115,9 +119,13 @@ enum ShareInvites {
             case .pending where member.approved && memory.joined[member.id] == nil && memory.removed[member.id] == nil:
                 people.append(Person(id: member.id, name: member.name, label: label, status: .letIn, access: member.access))
             case .pending, .removed:
-                if let who = memory.joined[member.id] ?? (member.claimed && !member.approved ? (member.name ?? label ?? "") : nil) {
+                let seenJoined = memory.joined[member.id]
+                if seenJoined != nil || (member.claimed && !member.approved) {
                     // Joined before, and now unused again (Remove Me) or removed: they left.
-                    memory.removed[member.id] = who.isEmpty ? (label ?? "") : who
+                    // Until the cancel lands this runs again with `joined` already cleared
+                    // and often no name from iCloud: keep the name already shown.
+                    memory.removed[member.id] = [seenJoined, memory.removed[member.id], member.name, label]
+                        .compactMap { $0 }.first { !$0.isEmpty } ?? ""
                     memory.joined[member.id] = nil
                     toRevoke.append(member.id)
                 } else if memory.removed[member.id] != nil || member.status == .removed {
@@ -144,6 +152,11 @@ enum ShareInvites {
             memory.lastAccess[id] = nil
         }
         let present = Set(members.map(\.id))
+        // Invites made here and not in the share yet: kept with their name and rights until
+        // they land (then they're members) or the window passes (the save never landed).
+        let landingCutoff = now.timeIntervalSince1970 - inviteLandingWindow
+        memory.pendingInvites = memory.pendingInvites.filter { !present.contains($0.key) && $0.value > landingCutoff }
+        let onTheirWay = Set(memory.pendingInvites.keys)
         // Joined people gone from the share: the owner removed them (here or on another device).
         for id in memory.joined.keys where !present.contains(id) { memory.joined[id] = nil }
         for (id, who) in memory.removed.sorted(by: { $0.key < $1.key }) {
@@ -155,8 +168,8 @@ enum ShareInvites {
         // A request that's gone (let in, turned down, withdrawn) may be announced again later.
         let asking = Set(requesters.map(\.id))
         memory.announced.removeAll { !asking.contains($0) }
-        for id in memory.labels.keys where !present.contains(id) && memory.removed[id] == nil { memory.labels[id] = nil }
-        for id in memory.lastAccess.keys where !present.contains(id) && memory.removed[id] == nil { memory.lastAccess[id] = nil }
+        for id in memory.labels.keys where !present.contains(id) && memory.removed[id] == nil && !onTheirWay.contains(id) { memory.labels[id] = nil }
+        for id in memory.lastAccess.keys where !present.contains(id) && memory.removed[id] == nil && !onTheirWay.contains(id) { memory.lastAccess[id] = nil }
         return Reconciled(people: people, memory: memory, toRevoke: toRevoke)
     }
 
@@ -288,7 +301,7 @@ enum ShareInvites {
         }
     }
 
-    private static func mode(of share: CKShare, timerID: String) async -> Mode {
+    static func mode(of share: CKShare, timerID: String) async -> Mode {
         if share.publicPermission != .none {
             let joined = share.participants.filter { $0.role != .owner && $0.acceptanceStatus == .accepted }.count
             if let url = share.url { CloudLinkStore.setShareURL(url, timerID: timerID) }
@@ -307,12 +320,29 @@ enum ShareInvites {
         }
         guard let result = reconciled else { return .invites([]) }
         if !result.toRevoke.isEmpty {
-            for participant in share.participants where result.toRevoke.contains(participant.participantID) {
-                share.removeParticipant(participant)
-            }
-            _ = await save(share)
+            _ = await revoke(result.toRevoke, in: share, save: { await save($0) },
+                             refetch: { try? await database.record(for: share.recordID) as? CKShare })
         }
         return .invites(result.people)
+    }
+
+    /// Cancels the invites of people who left. A save refused because the share changed
+    /// on the server meanwhile (someone joined or asked) is tried once more on a fresh
+    /// read — without that their link kept working until the next reconcile. Someone on
+    /// that fresh read who has joined again (they re-opened the link: often the very save
+    /// that caused the conflict) stays.
+    static func revoke(_ ids: [String], in share: CKShare, save: (CKShare) async -> CKShare?,
+                       refetch: () async -> CKShare?) async -> Bool {
+        var current = share
+        for attempt in 0..<2 {
+            let leaving = current.participants.filter { ids.contains($0.participantID) && $0.acceptanceStatus != .accepted }
+            guard !leaving.isEmpty else { return true }
+            for participant in leaving { current.removeParticipant(participant) }
+            if await save(current) != nil { return true }
+            guard attempt == 0, let fresh = await refetch() else { return false }
+            current = fresh
+        }
+        return false
     }
 
     /// Saves the owner's share; nil on failure (a conflict included: the caller re-reads).
@@ -341,16 +371,34 @@ enum ShareInvites {
         return share
     }
 
+    /// What changing the owner's share came to.
+    private enum ShareChange {
+        case saved(CKShare)
+        /// Nothing to change: not shared (any more), or `change` found nothing to do.
+        case nothing
+        /// iCloud didn't take it (offline, an error, a conflict twice).
+        case failed
+
+        var share: CKShare? { if case .saved(let share) = self { share } else { nil } }
+    }
+
     /// Runs `change` on the owner's current share and saves it, once more from a fresh
     /// read if someone else saved it in between.
-    private static func modifyShare(_ payload: TimerPayload, _ change: (CKShare) -> Bool) async -> CKShare? {
-        guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner else { return nil }
+    private static func modifyShare(_ payload: TimerPayload, _ change: (CKShare) -> Bool) async -> ShareChange {
+        guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner else { return .nothing }
         for _ in 0..<2 {
-            guard let (_, found) = try? await ownerRecordAndShare(link), let share = found else { return nil }
-            guard change(share) else { return nil }
-            if let saved = await save(share) { notifyChanged(payload.id); return saved }
+            let found: CKShare?
+            do {
+                found = try await ownerRecordAndShare(link).1
+            } catch let error as CKError where error.code == .unknownItem {
+                return .nothing
+            } catch {
+                return .failed
+            }
+            guard let share = found, change(share) else { return .nothing }
+            if let saved = await save(share) { notifyChanged(payload.id); return .saved(saved) }
         }
-        return nil
+        return .failed
     }
 
     /// Creates one invite link for one person, with `access`. Creates the record and a
@@ -359,20 +407,73 @@ enum ShareInvites {
     /// an invite.
     static func createInvite(for payload: TimerPayload, access: CloudSyncController.ShareAccess, label: String?,
                              timeout: Double = 8) async -> InviteOutcome {
+        return await startInvite(for: payload, access: access, label: label).outcome(timeout: timeout)
+    }
+
+    /// One invite being made. Its work keeps running past a timeout, so Try Again waits on
+    /// the same work (`sendInvite(retrying:…)`) instead of making a second invite that
+    /// gives the same person two links.
+    final class InviteAttempt: @unchecked Sendable {
+        let participantID: String
+        private let task: Task<InviteOutcome, Never>
+
+        init(participantID: String, work: @escaping () async -> InviteOutcome) {
+            self.participantID = participantID
+            task = Task { await work() }
+        }
+
+        /// The outcome, or `.timedOut` if it isn't in after `timeout` (it keeps going).
+        func outcome(timeout: Double) async -> InviteOutcome {
+            let task = task
+            return await ShareInvites.withTimeout(timeout) { await task.value } ?? .timedOut(participantID: participantID)
+        }
+    }
+
+    /// Starts making one invite link for one person (see `createInvite`).
+    static func startInvite(for payload: TimerPayload, access: CloudSyncController.ShareAccess, label: String?) -> InviteAttempt {
         let invite = CKShare.Participant.oneTimeURLParticipant()
         invite.permission = access.permission
         let participantID = invite.participantID
         // Remembered before the save, so an invite that lands after a timeout still shows
-        // with its name; `reconcile` drops the label if it never lands.
+        // with its name; `reconcile` keeps them while it's on its way (`pendingInvites`).
         let typed = label?.trimmingCharacters(in: .whitespacesAndNewlines)
         MemoryStore.update(payload.id) { memory in
             if let typed, !typed.isEmpty { memory.labels[participantID] = typed }
             memory.lastAccess[participantID] = access == .viewOnly ? "view" : "change"
+            memory.pendingInvites[participantID] = Date().timeIntervalSince1970
         }
-        let outcome = await withTimeout(timeout) { await addInvite(invite, to: payload) }
-        guard let outcome else { return .timedOut(participantID: participantID) }
-        if case .link = outcome { notifyChanged(payload.id) }
-        return outcome
+        return InviteAttempt(participantID: participantID) {
+            let outcome = await addInvite(invite, to: payload)
+            if case .link = outcome {
+                notifyChanged(payload.id)
+            } else {
+                // Never landed: its name goes with the next reconcile.
+                MemoryStore.update(payload.id) { $0.pendingInvites[participantID] = nil }
+            }
+            return outcome
+        }
+    }
+
+    /// Send (or Try Again) for one person's invite. An earlier attempt still on its way is
+    /// waited on, never replaced; one that failed may still have landed (`lookup` by its
+    /// participant id); only then is a new invite started. Returns the attempt to keep for
+    /// the next Try Again (nil once it's settled).
+    static func sendInvite(retrying previous: InviteAttempt?, timeout: Double,
+                           lookup: (String) async -> URL?,
+                           start: () -> InviteAttempt) async -> (outcome: InviteOutcome, pending: InviteAttempt?) {
+        if let previous {
+            let outcome = await previous.outcome(timeout: timeout)
+            switch outcome {
+            case .timedOut: return (outcome, previous)
+            case .link, .everyoneShare, .notOwner: return (outcome, nil)
+            case .failed:
+                if let url = await lookup(previous.participantID) { return (.link(url, participantID: previous.participantID), nil) }
+            }
+        }
+        let attempt = start()
+        let outcome = await attempt.outcome(timeout: timeout)
+        if case .timedOut = outcome { return (outcome, attempt) }
+        return (outcome, nil)
     }
 
     private static func addInvite(_ invite: CKShare.Participant, to payload: TimerPayload) async -> InviteOutcome {
@@ -387,7 +488,7 @@ enum ShareInvites {
                     saved = await modifyShare(payload) { share in
                         share.addParticipant(invite)
                         return true
-                    }
+                    }.share
                     guard let saved, let url = saved.oneTimeURL(for: invite.participantID) else { return .failed }
                     return .link(url, participantID: invite.participantID)
                 }
@@ -437,7 +538,7 @@ enum ShareInvites {
             guard let participant = share.participants.first(where: { $0.participantID == participantID }) else { return false }
             participant.permission = access.permission
             return true
-        }
+        }.share
         if saved != nil { MemoryStore.update(payload.id) { $0.lastAccess[participantID] = access == .viewOnly ? "view" : "change" } }
         return saved != nil
     }
@@ -448,7 +549,7 @@ enum ShareInvites {
             guard let participant = share.participants.first(where: { $0.participantID == participantID }) else { return false }
             share.removeParticipant(participant)
             return true
-        }
+        }.share
         if saved != nil {
             MemoryStore.update(payload.id) { memory in
                 memory.labels[participantID] = nil
@@ -469,11 +570,32 @@ enum ShareInvites {
         notifyChanged(timerID)
     }
 
+    /// What answering someone asking to join came to.
+    enum Answer: Equatable {
+        case done
+        /// Nothing to answer: they were answered already (another device, People), took it
+        /// back, or the timer isn't shared any more. iCloud did respond.
+        case gone
+        case failed
+    }
+
+    /// Whether answering from the alert should say it couldn't (timed out: nil).
+    static func answerNeedsRetryNotice(_ answer: Answer?) -> Bool {
+        answer == nil || answer == .failed
+    }
+
     /// Lets someone who asked to join in, with `access`.
-    static func approve(_ wanted: String, access: CloudSyncController.ShareAccess, in payload: TimerPayload) async -> Bool {
-        guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner,
-              let (_, found) = try? await ownerRecordAndShare(link), let share = found,
-              let requester = share.requesters.first(where: { requesterID($0) == wanted }) else { return false }
+    static func approve(_ wanted: String, access: CloudSyncController.ShareAccess, in payload: TimerPayload) async -> Answer {
+        guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner else { return .gone }
+        let found: CKShare?
+        do {
+            found = try await ownerRecordAndShare(link).1
+        } catch let error as CKError where error.code == .unknownItem {
+            return .gone
+        } catch {
+            return .failed
+        }
+        guard let share = found, let requester = share.requesters.first(where: { requesterID($0) == wanted }) else { return .gone }
         let participant: CKShare.Participant? = await withCheckedContinuation { continuation in
             let operation = CKFetchShareParticipantsOperation(userIdentityLookupInfos: [requester.participantLookupInfo])
             var found: CKShare.Participant?
@@ -481,21 +603,29 @@ enum ShareInvites {
             operation.fetchShareParticipantsResultBlock = { _ in continuation.resume(returning: found) }
             CloudSyncController.container.add(operation)
         }
-        guard let participant else { return false }
+        guard let participant else { return .failed }
         participant.permission = access.permission
-        return await modifyShare(payload) { share in
+        switch await modifyShare(payload, { share in
             share.addParticipant(participant)
             return true
-        } != nil
+        }) {
+        case .saved: return .done
+        case .nothing: return .gone
+        case .failed: return .failed
+        }
     }
 
-    static func deny(_ wanted: String, in payload: TimerPayload) async -> Bool {
-        await modifyShare(payload) { share in
+    static func deny(_ wanted: String, in payload: TimerPayload) async -> Answer {
+        switch await modifyShare(payload, { share in
             let matching = share.requesters.filter { requesterID($0) == wanted }
             guard !matching.isEmpty else { return false }
             share.denyRequesters(matching)
             return true
-        } != nil
+        }) {
+        case .saved: return .done
+        case .nothing: return .gone
+        case .failed: return .failed
+        }
     }
 
     /// An "everyone on the link" share becomes invites. Everyone on it loses the timer
@@ -506,7 +636,7 @@ enum ShareInvites {
             share.publicPermission = .none
             share.allowsAccessRequests = true
             return true
-        }
+        }.share
         if saved != nil {
             CloudLinkStore.setShareURL(nil, timerID: payload.id)
             CloudLinkStore.setShareViewOnly(false, timerID: payload.id)
@@ -569,14 +699,16 @@ enum ShareInvites {
     /// The owner's answer from the alert's buttons (AppDelegate).
     static func answerFromAlert(timerID: String, requesterID: String, action: String) async {
         guard let payload = TimerStore.loadAll().first(where: { $0.id == timerID }) else { return }
-        let ok: Bool
+        let answer: Answer?
         switch action {
-        case "ACCESS_VIEW": ok = await withTimeout(20) { await approve(requesterID, access: .viewOnly, in: payload) } ?? false
-        case "ACCESS_CHANGE": ok = await withTimeout(20) { await approve(requesterID, access: .canChange, in: payload) } ?? false
-        case "ACCESS_DENY": ok = await withTimeout(20) { await deny(requesterID, in: payload) } ?? false
+        case "ACCESS_VIEW": answer = await withTimeout(20) { await approve(requesterID, access: .viewOnly, in: payload) }
+        case "ACCESS_CHANGE": answer = await withTimeout(20) { await approve(requesterID, access: .canChange, in: payload) }
+        case "ACCESS_DENY": answer = await withTimeout(20) { await deny(requesterID, in: payload) }
         default: return
         }
-        guard !ok else { return }
+        // Answered elsewhere, withdrawn or no longer shared: iCloud did respond, and
+        // there's nothing left to answer.
+        guard answerNeedsRetryNotice(answer) else { return }
         // Already announced, so it won't alert again: say so, and where to answer.
         let content = UNMutableNotificationContent()
         content.title = payload.label
@@ -627,6 +759,19 @@ enum ShareInvites {
                       let entries = try? JSONDecoder().decode([String: Entry].self, from: data) else { return [:] }
                 return entries.filter { now.timeIntervalSince($0.value.askedAt) < lifetime }
             }
+        }
+
+        /// Accepts being retried now (in this process). The app checks on appear and on
+        /// coming to the front, and both run at launch: each request is retried once.
+        nonisolated(unsafe) private static var retrying: Set<String> = []
+
+        /// Claims the retry of one request's accept; false while one is running.
+        static func beginRetry(timerID: String) -> Bool {
+            lock.withLock { retrying.insert(timerID).inserted }
+        }
+
+        static func endRetry(timerID: String) {
+            lock.withLock { _ = retrying.remove(timerID) }
         }
 
         static func set(_ entry: Entry?, timerID: String) {
