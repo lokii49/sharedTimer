@@ -68,9 +68,14 @@ enum TimerReminder: String, CaseIterable, Codable, Identifiable {
         return span > offset
     }
 
+    /// `fits(span:)` for a timer that may repeat (unit tests).
+    func fits(span: TimeInterval, repeating frequency: AnnualRecurrence.Frequency?) -> Bool {
+        fits(span: span)
+    }
+
     /// When it fires for this run, or nil if it doesn't apply (a sequence, paused,
     /// scheduled, or a reminder that doesn't fit).
-    func fireDate(for payload: TimerPayload, at date: Date = Date()) -> Date? {
+    func fireDate(for payload: TimerPayload, at date: Date = Date(), calendar: Calendar = .current) -> Date? {
         guard payload.sequence == nil, !payload.isPaused, !payload.isPending(at: date),
               TimerReminder.choices(for: payload.kind).contains(self), fits(span: payload.span) else { return nil }
         let fire = offset.map { payload.endDate.addingTimeInterval(-$0) } ?? payload.endDate.addingTimeInterval(-payload.span / 2)
@@ -103,6 +108,12 @@ enum TimerReminders {
         if kept.count != map.count { defaults?.set(kept, forKey: key) }
     }
 
+    /// The chosen reminders a new timer keeps — the compose sheets (app and Messages)
+    /// drop the ones that don't apply to it.
+    static func kept(_ selection: Set<TimerReminder>, for payload: TimerPayload) -> Set<TimerReminder> {
+        selection.filter { $0.fits(span: payload.span) && TimerReminder.choices(for: payload.kind).contains($0) }
+    }
+
     static func identifier(_ timerID: String, _ reminder: TimerReminder) -> String {
         "\(timerID).reminder.\(reminder.rawValue)"
     }
@@ -130,14 +141,7 @@ enum TimerReminders {
             for (reminder, fire) in planned {
                 let wait = fire.timeIntervalSinceNow
                 guard wait > 0 else { continue }
-                let content = UNMutableNotificationContent()
-                content.title = label
-                content.body = String(localized: "\(reminder.body) · ends \(end.formatted(date: .omitted, time: .shortened))")
-                content.sound = .default
-                content.userInfo["timerID"] = id
-                content.filterCriteria = NotificationScheduler.headsUpCriteria
-                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, wait), repeats: false)
-                center.add(UNNotificationRequest(identifier: identifier(id, reminder), content: content, trigger: trigger))
+                center.add(request(id, reminder, label: label, end: end, wait: wait))
             }
         }
     }
@@ -147,7 +151,16 @@ enum TimerReminders {
     /// it doesn't wait for the person's answer — it falls back to `sync`.
     static func syncAwaiting(_ payload: TimerPayload, at date: Date = Date()) async {
         let center = UNUserNotificationCenter.current()
-        let status = await center.notificationSettings().authorizationStatus
+        await syncAwaiting(payload, at: date,
+                           status: { await center.notificationSettings().authorizationStatus },
+                           add: { request, done in center.add(request) { _ in done() } })
+    }
+
+    /// `syncAwaiting` with the permission read and the add passed in (unit tests).
+    static func syncAwaiting(_ payload: TimerPayload, at date: Date,
+                             status: () async -> UNAuthorizationStatus,
+                             add: @escaping (UNNotificationRequest, @escaping () -> Void) -> Void) async {
+        let status = await status()
         guard status != .notDetermined else { return sync(payload, at: date) }
         cancel(id: payload.id)
         guard status == .authorized || status == .provisional || status == .ephemeral else { return }
@@ -159,15 +172,20 @@ enum TimerReminders {
             guard let fire = reminder.fireDate(for: payload, at: date) else { continue }
             let wait = fire.timeIntervalSinceNow
             guard wait > 0 else { continue }
-            let content = UNMutableNotificationContent()
-            content.title = payload.label
-            content.body = String(localized: "\(reminder.body) · ends \(payload.endDate.formatted(date: .omitted, time: .shortened))")
-            content.sound = .default
-            content.userInfo["timerID"] = payload.id
-            content.filterCriteria = NotificationScheduler.headsUpCriteria
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, wait), repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: identifier(payload.id, reminder), content: content, trigger: trigger))
+            let request = self.request(payload.id, reminder, label: payload.label, end: payload.endDate, wait: wait)
+            await withCheckedContinuation { continuation in add(request) { continuation.resume() } }
         }
+    }
+
+    private static func request(_ id: String, _ reminder: TimerReminder, label: String, end: Date, wait: TimeInterval) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = label
+        content.body = String(localized: "\(reminder.body) · ends \(end.formatted(date: .omitted, time: .shortened))")
+        content.sound = .default
+        content.userInfo["timerID"] = id
+        content.filterCriteria = NotificationScheduler.headsUpCriteria
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, wait), repeats: false)
+        return UNNotificationRequest(identifier: identifier(id, reminder), content: content, trigger: trigger)
     }
 
     static func cancel(id: String) {

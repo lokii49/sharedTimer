@@ -185,7 +185,7 @@ struct NewTimerSheet: View {
                             guard canStart(at: Date()) else { return }
                             let payload = composedPayload
                             // Set before onCreate: its arm plans the reminders.
-                            TimerReminders.set(reminders.filter { $0.fits(span: payload.span) && TimerReminder.choices(for: payload.kind).contains($0) }, for: payload.id)
+                            TimerReminders.set(TimerReminders.kept(reminders, for: payload), for: payload.id)
                             let tags = tagIDs, text = note
                             TimerTagStore.update { organizer in
                                 organizer.setTags(tags, for: payload.id)
