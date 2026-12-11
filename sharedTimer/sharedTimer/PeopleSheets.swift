@@ -34,6 +34,7 @@ struct PeopleShareSection: View {
     @State private var problem: String?
     @State private var activity: ActivityItems?
     @State private var confirmingStop = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 16) {
@@ -256,18 +257,31 @@ struct PeopleShareSection: View {
     }
 
     private func accessToggle(_ person: ShareInvites.Person) -> some View {
-        Picker("What they can do", selection: Binding(
+        let access = Binding(
             get: { person.access ?? .viewOnly },
-            set: { wanted in
+            set: { (wanted: CloudSyncController.ShareAccess) in
                 guard wanted != person.access else { return }
                 Task { await run(person.id) { await ShareInvites.setAccess(wanted, for: person.id, in: current()) } }
-            })) {
-            Text("View").tag(CloudSyncController.ShareAccess.viewOnly)
-            Text("Change").tag(CloudSyncController.ShareAccess.canChange)
+            })
+        return Group {
+            // A segmented control keeps its small type at every text size; at the
+            // accessibility sizes a menu that grows with the text shows the same choice.
+            if typeSize.isAccessibilitySize {
+                Picker("What they can do", selection: access) { accessChoices }
+                    .pickerStyle(.menu)
+                    .tint(.white)
+            } else {
+                Picker("What they can do", selection: access) { accessChoices }
+                    .pickerStyle(.segmented)
+                    .frame(width: 132)
+            }
         }
-        .pickerStyle(.segmented)
-        .frame(width: 132)
         .disabled(busy.contains(person.id))
+    }
+
+    @ViewBuilder private var accessChoices: some View {
+        Text("View").tag(CloudSyncController.ShareAccess.viewOnly)
+        Text("Change").tag(CloudSyncController.ShareAccess.canChange)
     }
 
     private func removeTitle(_ person: ShareInvites.Person) -> String {
