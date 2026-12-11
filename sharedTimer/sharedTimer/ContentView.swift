@@ -15,6 +15,9 @@ struct ContentView: View {
     @State private var showingHistory = false
     @State private var pendingNewTimerKind: TimerKind?
     @State private var sharingPayload: TimerPayload?
+    /// A People sheet about to open (`openPeople`, after the previous one closes): a
+    /// second tap for it meanwhile (foreground plus the posted notification) is a no-op.
+    @State private var openingPeopleID: String?
     @State private var editingPayload: TimerPayload?
     /// The row whose context-menu "Custom…" add-time picker is open.
     @State private var customExtendPayload: TimerPayload?
@@ -1514,7 +1517,8 @@ struct ContentView: View {
         let root = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
         let presented = root?.presentedViewController
         let otherSheetUp = sharingPayload == nil ? presented != nil : presented?.presentedViewController != nil
-        switch Self.peopleSheetRequest(for: id, stored: TimerStore.loadAll(), showing: sharingPayload?.id, otherSheetUp: otherSheetUp) {
+        let showing = openingPeopleID ?? sharingPayload?.id
+        switch Self.peopleSheetRequest(for: id, stored: TimerStore.loadAll(), showing: showing, otherSheetUp: openingPeopleID == nil && otherSheetUp) {
         case .ignore:
             ShareInvites.openPeopleFor = nil
         case .open(let payload):
@@ -1523,8 +1527,14 @@ struct ContentView: View {
         case .replace(let payload):
             ShareInvites.openPeopleFor = nil
             sharingPayload = nil
+            openingPeopleID = payload.id
             // A sheet presented while another is dismissing is dropped.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { sharingPayload = payload }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                // A later tap for another timer took over meanwhile.
+                guard openingPeopleID == payload.id else { return }
+                openingPeopleID = nil
+                sharingPayload = payload
+            }
         case .later:
             ShareInvites.openPeopleFor = id
         }

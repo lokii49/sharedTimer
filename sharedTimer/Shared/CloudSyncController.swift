@@ -1308,7 +1308,7 @@ enum CloudSyncController {
     enum AccessRequestClaims {
         nonisolated(unsafe) static var directory: URL? =
             FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer")
-        static let lifetime: TimeInterval = 120
+        static let lifetime: TimeInterval = 60
 
         /// True for the first caller per request within `lifetime`. Without the App Group
         /// folder (it always exists in a signed build) everyone may announce.

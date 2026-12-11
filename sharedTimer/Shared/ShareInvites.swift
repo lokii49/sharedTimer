@@ -328,12 +328,14 @@ enum ShareInvites {
 
     /// Cancels the invites of people who left. A save refused because the share changed
     /// on the server meanwhile (someone joined or asked) is tried once more on a fresh
-    /// read — without that their link kept working until the next reconcile.
+    /// read — without that their link kept working until the next reconcile. Someone on
+    /// that fresh read who has joined again (they re-opened the link: often the very save
+    /// that caused the conflict) stays.
     static func revoke(_ ids: [String], in share: CKShare, save: (CKShare) async -> CKShare?,
                        refetch: () async -> CKShare?) async -> Bool {
         var current = share
         for attempt in 0..<2 {
-            let leaving = current.participants.filter { ids.contains($0.participantID) }
+            let leaving = current.participants.filter { ids.contains($0.participantID) && $0.acceptanceStatus != .accepted }
             guard !leaving.isEmpty else { return true }
             for participant in leaving { current.removeParticipant(participant) }
             if await save(current) != nil { return true }
