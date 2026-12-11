@@ -5787,16 +5787,16 @@
     },
     "Background" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "背景"
+            "value" : "الخلفية"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "बैकग्राउंड"
+            "value" : "পটভূমি"
           }
         },
         "es" : {
@@ -5805,22 +5805,22 @@
             "value" : "Fondo"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الخلفية"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrière-plan"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "পটভূমি"
+            "value" : "बैकग्राउंड"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latar"
           }
         },
         "pt-BR" : {
@@ -5835,26 +5835,26 @@
             "value" : "Фон"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Latar"
+            "value" : "背景"
           }
         }
       }
     },
     "Bloom" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "绽放"
+            "value" : "تفتّح"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "खिलना"
+            "value" : "প্রস্ফুটন"
           }
         },
         "es" : {
@@ -5863,22 +5863,22 @@
             "value" : "Flor"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تفتّح"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Éclosion"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "প্রস্ফুটন"
+            "value" : "खिलना"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mekar"
           }
         },
         "pt-BR" : {
@@ -5893,10 +5893,10 @@
             "value" : "Цветение"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mekar"
+            "value" : "绽放"
           }
         }
       }
@@ -6715,16 +6715,16 @@
     },
     "Change…" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更改…"
+            "value" : "تغيير…"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "बदलें…"
+            "value" : "বদলান…"
           }
         },
         "es" : {
@@ -6733,22 +6733,22 @@
             "value" : "Cambiar…"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تغيير…"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer…"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "বদলান…"
+            "value" : "बदलें…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ubah…"
           }
         },
         "pt-BR" : {
@@ -6763,10 +6763,10 @@
             "value" : "Изменить…"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ubah…"
+            "value" : "更改…"
           }
         }
       }
@@ -6831,16 +6831,16 @@
     },
     "Chime" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "钟声"
+            "value" : "رنين"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "घंटी"
+            "value" : "ঘণ্টাধ্বনি"
           }
         },
         "es" : {
@@ -6849,22 +6849,22 @@
             "value" : "Campanilla"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رنين"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Carillon"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ঘণ্টাধ্বনি"
+            "value" : "घंटी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lonceng"
           }
         },
         "pt-BR" : {
@@ -6879,26 +6879,26 @@
             "value" : "Перезвон"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lonceng"
+            "value" : "钟声"
           }
         }
       }
     },
     "Choose Photo…" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "选择照片…"
+            "value" : "اختر صورة…"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "फ़ोटो चुनें…"
+            "value" : "ছবি বেছে নিন…"
           }
         },
         "es" : {
@@ -6907,22 +6907,22 @@
             "value" : "Elegir foto…"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختر صورة…"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisir une photo…"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ছবি বেছে নিন…"
+            "value" : "फ़ोटो चुनें…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih Foto…"
           }
         },
         "pt-BR" : {
@@ -6937,10 +6937,10 @@
             "value" : "Выбрать фото…"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pilih Foto…"
+            "value" : "选择照片…"
           }
         }
       }
@@ -7412,16 +7412,16 @@
     },
     "Close" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭"
+            "value" : "إغلاق"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "बंद करें"
+            "value" : "বন্ধ করুন"
           }
         },
         "es" : {
@@ -7430,22 +7430,22 @@
             "value" : "Cerrar"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إغلاق"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fermer"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "বন্ধ করুন"
+            "value" : "बंद करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutup"
           }
         },
         "pt-BR" : {
@@ -7460,10 +7460,10 @@
             "value" : "Закрыть"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tutup"
+            "value" : "关闭"
           }
         }
       }
@@ -7522,6 +7522,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "继续"
+          }
+        }
+      }
+    },
+    "Corner" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زاوية"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কোণ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esquina"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coin"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोना"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sudut"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Угол"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "角落"
           }
         }
       }
@@ -7876,16 +7934,16 @@
     },
     "Count the days since something, or time anything with a stopwatch that keeps laps. Both are under the + button." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "数一数距离某件事已过去多少天，或用可记录分段的秒表为任何事计时。两者都在 + 按钮里。"
+            "value" : "احسب الأيام منذ أمر ما، أو قِس أي شيء بساعة إيقاف تحفظ اللفّات. كلاهما تحت زر +."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "किसी बात को कितने दिन हुए गिनें, या लैप रखने वाली स्टॉपवॉच से कुछ भी मापें। दोनों + बटन में हैं।"
+            "value" : "কোনো কিছুর পর কত দিন হলো গুনুন, বা ল্যাপ রাখা স্টপওয়াচে যেকোনো কিছুর সময় মাপুন। দুটোই + বোতামে।"
           }
         },
         "es" : {
@@ -7894,22 +7952,22 @@
             "value" : "Cuenta los días desde algo, o cronometra lo que quieras con un cronómetro que guarda vueltas. Ambos están en el botón +."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "احسب الأيام منذ أمر ما، أو قِس أي شيء بساعة إيقاف تحفظ اللفّات. كلاهما تحت زر +."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comptez les jours depuis un événement, ou chronométrez n’importe quoi avec un chronomètre qui garde les tours. Les deux sont sous le bouton +."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "কোনো কিছুর পর কত দিন হলো গুনুন, বা ল্যাপ রাখা স্টপওয়াচে যেকোনো কিছুর সময় মাপুন। দুটোই + বোতামে।"
+            "value" : "किसी बात को कितने दिन हुए गिनें, या लैप रखने वाली स्टॉपवॉच से कुछ भी मापें। दोनों + बटन में हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitung hari sejak sesuatu, atau ukur waktu apa saja dengan stopwatch yang menyimpan putaran. Keduanya ada di tombol +."
           }
         },
         "pt-BR" : {
@@ -7924,10 +7982,10 @@
             "value" : "Считайте дни с какого-то события или засекайте время секундомером с кругами. Оба — под кнопкой +."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hitung hari sejak sesuatu, atau ukur waktu apa saja dengan stopwatch yang menyimpan putaran. Keduanya ada di tombol +."
+            "value" : "数一数距离某件事已过去多少天，或用可记录分段的秒表为任何事计时。两者都在 + 按钮里。"
           }
         }
       }
@@ -8341,16 +8399,16 @@
     },
     "Counts whole days, ticking over at midnight. Kept on this iPhone." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按整天计数，在午夜时增加。仅保存在这台 iPhone 上。"
+            "value" : "يعدّ الأيام الكاملة ويتغيّر عند منتصف الليل. يُحفظ على هذا الـ iPhone."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "पूरे दिन गिनता है, आधी रात को बढ़ता है। इसी iPhone पर रहता है।"
+            "value" : "পুরো দিন গোনে, মধ্যরাতে বাড়ে। এই iPhone-এই থাকে।"
           }
         },
         "es" : {
@@ -8359,22 +8417,22 @@
             "value" : "Cuenta días completos y cambia a medianoche. Se guarda en este iPhone."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يعدّ الأيام الكاملة ويتغيّر عند منتصف الليل. يُحفظ على هذا الـ iPhone."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compte des jours entiers, change à minuit. Conservé sur cet iPhone."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "পুরো দিন গোনে, মধ্যরাতে বাড়ে। এই iPhone-এই থাকে।"
+            "value" : "पूरे दिन गिनता है, आधी रात को बढ़ता है। इसी iPhone पर रहता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menghitung hari penuh, berganti tengah malam. Disimpan di iPhone ini."
           }
         },
         "pt-BR" : {
@@ -8389,10 +8447,10 @@
             "value" : "Считает целые дни, меняется в полночь. Хранится на этом iPhone."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menghitung hari penuh, berganti tengah malam. Disimpan di iPhone ini."
+            "value" : "按整天计数，在午夜时增加。仅保存在这台 iPhone 上。"
           }
         }
       }
@@ -8747,16 +8805,16 @@
     },
     "Days Since" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已过天数"
+            "value" : "أيام منذ"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "कितने दिन हुए"
+            "value" : "কত দিন হলো"
           }
         },
         "es" : {
@@ -8765,22 +8823,22 @@
             "value" : "Días desde"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أيام منذ"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jours depuis"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "কত দিন হলো"
+            "value" : "कितने दिन हुए"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hari Sejak"
           }
         },
         "pt-BR" : {
@@ -8795,26 +8853,26 @@
             "value" : "Дней с"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hari Sejak"
+            "value" : "已过天数"
           }
         }
       }
     },
     "Days Since…" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已过天数…"
+            "value" : "أيام منذ…"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "कितने दिन हुए…"
+            "value" : "কত দিন হলো…"
           }
         },
         "es" : {
@@ -8823,22 +8881,22 @@
             "value" : "Días desde…"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أيام منذ…"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jours depuis…"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "কত দিন হলো…"
+            "value" : "कितने दिन हुए…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hari Sejak…"
           }
         },
         "pt-BR" : {
@@ -8853,10 +8911,10 @@
             "value" : "Дней с…"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hari Sejak…"
+            "value" : "已过天数…"
           }
         }
       }
@@ -8921,16 +8979,16 @@
     },
     "Days since and a stopwatch" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已过天数与秒表"
+            "value" : "أيام منذ وساعة إيقاف"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "कितने दिन हुए और स्टॉपवॉच"
+            "value" : "কত দিন হলো আর স্টপওয়াচ"
           }
         },
         "es" : {
@@ -8939,22 +8997,22 @@
             "value" : "Días desde y un cronómetro"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أيام منذ وساعة إيقاف"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jours depuis et un chronomètre"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "কত দিন হলো আর স্টপওয়াচ"
+            "value" : "कितने दिन हुए और स्टॉपवॉच"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hari sejak dan stopwatch"
           }
         },
         "pt-BR" : {
@@ -8969,10 +9027,10 @@
             "value" : "Дни с события и секундомер"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hari sejak dan stopwatch"
+            "value" : "已过天数与秒表"
           }
         }
       }
@@ -9211,16 +9269,16 @@
     },
     "Delete this count?" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除此计数？"
+            "value" : "حذف هذا العدّ؟"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यह गिनती हटाएँ?"
+            "value" : "এই গণনা মুছবেন?"
           }
         },
         "es" : {
@@ -9229,22 +9287,22 @@
             "value" : "¿Eliminar este contador?"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حذف هذا العدّ؟"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer ce compteur ?"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এই গণনা মুছবেন?"
+            "value" : "यह गिनती हटाएँ?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus hitungan ini?"
           }
         },
         "pt-BR" : {
@@ -9259,10 +9317,10 @@
             "value" : "Удалить этот счётчик?"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hapus hitungan ini?"
+            "value" : "删除此计数？"
           }
         }
       }
@@ -10370,6 +10428,64 @@
         }
       }
     },
+    "Ended %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ শেষ হয়েছে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminó %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर समाप्त"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selesai %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminou %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закончился %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已于 %@ 结束"
+          }
+        }
+      }
+    },
     "Ends" : {
       "localizations" : {
         "ar" : {
@@ -10424,6 +10540,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "结束时间"
+          }
+        }
+      }
+    },
+    "Ends %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينتهي %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ শেষ হবে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se termine %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर समाप्त होगा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berakhir %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закончится %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 结束"
           }
         }
       }
@@ -11444,16 +11618,16 @@
     },
     "Fastest" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最快"
+            "value" : "الأسرع"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "सबसे तेज़"
+            "value" : "দ্রুততম"
           }
         },
         "es" : {
@@ -11462,22 +11636,22 @@
             "value" : "Más rápida"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الأسرع"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le plus rapide"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "দ্রুততম"
+            "value" : "सबसे तेज़"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tercepat"
           }
         },
         "pt-BR" : {
@@ -11492,10 +11666,68 @@
             "value" : "Самый быстрый"
           }
         },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最快"
+          }
+        }
+      }
+    },
+    "Fills this screen with the timer and its QR code, and keeps it on. Mirror it to a TV with AirPlay." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يملأ هذه الشاشة بالمؤقت ورمز QR الخاص به ويبقيها مضاءة. اعرضها على تلفاز عبر AirPlay."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টাইমার আর তার QR কোড দিয়ে এই স্ক্রিন ভরে দেয় এবং চালু রাখে। AirPlay দিয়ে টিভিতে দেখান।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llena esta pantalla con el temporizador y su código QR, y la mantiene encendida. Duplícala en un televisor con AirPlay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplit cet écran avec le minuteur et son code QR, et le garde allumé. Recopiez-le sur une télé avec AirPlay."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमर और उसके QR कोड से यह स्क्रीन भर देता है और इसे चालू रखता है। AirPlay से इसे टीवी पर दिखाएँ।"
+          }
+        },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tercepat"
+            "value" : "Memenuhi layar ini dengan timer dan kode QR-nya, dan menjaganya tetap menyala. Cerminkan ke TV dengan AirPlay."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preenche esta tela com o timer e o código QR dele, e a mantém ligada. Espelhe numa TV com AirPlay."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывает таймер и его QR-код на весь экран и не даёт экрану погаснуть. Выведите его на телевизор через AirPlay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用计时器和它的二维码铺满屏幕，并保持屏幕常亮。可通过 AirPlay 镜像到电视。"
           }
         }
       }
@@ -14232,16 +14464,16 @@
     },
     "Lap" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分段"
+            "value" : "لفّة"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "लैप"
+            "value" : "ল্যাপ"
           }
         },
         "es" : {
@@ -14250,22 +14482,22 @@
             "value" : "Vuelta"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لفّة"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tour"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ল্যাপ"
+            "value" : "लैप"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Putaran"
           }
         },
         "pt-BR" : {
@@ -14280,26 +14512,26 @@
             "value" : "Круг"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Putaran"
+            "value" : "分段"
           }
         }
       }
     },
     "Lap %lld" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分段 %lld"
+            "value" : "اللفّة %lld"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "लैप %lld"
+            "value" : "ল্যাপ %lld"
           }
         },
         "es" : {
@@ -14308,22 +14540,22 @@
             "value" : "Vuelta %lld"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اللفّة %lld"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tour %lld"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ল্যাপ %lld"
+            "value" : "लैप %lld"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Putaran %lld"
           }
         },
         "pt-BR" : {
@@ -14338,32 +14570,32 @@
             "value" : "Круг %lld"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Putaran %lld"
+            "value" : "分段 %lld"
           }
         }
       }
     },
     "Lap %lld · %@" : {
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللفّة %1$lld · %2$@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ল্যাপ %1$lld · %2$@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Lap %1$lld · %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分段 %1$lld · %2$@"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "लैप %1$lld · %2$@"
           }
         },
         "es" : {
@@ -14372,22 +14604,22 @@
             "value" : "Vuelta %1$lld · %2$@"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اللفّة %1$lld · %2$@"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tour %1$lld · %2$@"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ল্যাপ %1$lld · %2$@"
+            "value" : "लैप %1$lld · %2$@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Putaran %1$lld · %2$@"
           }
         },
         "pt-BR" : {
@@ -14402,10 +14634,10 @@
             "value" : "Круг %1$lld · %2$@"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Putaran %1$lld · %2$@"
+            "value" : "分段 %1$lld · %2$@"
           }
         }
       }
@@ -15283,16 +15515,16 @@
     },
     "Marimba" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "马林巴"
+            "value" : "ماريمبا"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "मरिम्बा"
+            "value" : "মারিম্বা"
           }
         },
         "es" : {
@@ -15301,22 +15533,22 @@
             "value" : "Marimba"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ماريمبا"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marimba"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "মারিম্বা"
+            "value" : "मरिम्बा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marimba"
           }
         },
         "pt-BR" : {
@@ -15331,10 +15563,10 @@
             "value" : "Маримба"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Marimba"
+            "value" : "马林巴"
           }
         }
       }
@@ -16675,6 +16907,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有计时器"
+          }
+        }
+      }
+    },
+    "No app needed" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا حاجة إلى تطبيق"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কোনো অ্যাপ লাগবে না"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hace falta ninguna app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune app nécessaire"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "किसी ऐप की ज़रूरत नहीं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanpa aplikasi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não precisa de app"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение не нужно"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需安装 App"
           }
         }
       }
@@ -18304,6 +18594,64 @@
         }
       }
     },
+    "Opens on your phone. No app needed." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُفتح على هاتفك. لا حاجة إلى تطبيق."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনার ফোনে খোলে। কোনো অ্যাপ লাগবে না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se abre en tu teléfono. No hace falta ninguna app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’ouvre sur votre téléphone. Aucune app nécessaire."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपके फ़ोन पर खुलता है। किसी ऐप की ज़रूरत नहीं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terbuka di ponsel Anda. Tanpa aplikasi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre no seu celular. Não precisa de app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откроется на вашем телефоне. Приложение не нужно."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的手机上打开，无需安装 App。"
+          }
+        }
+      }
+    },
     "Other" : {
       "localizations" : {
         "ar" : {
@@ -19780,16 +20128,16 @@
     },
     "Photo" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "照片"
+            "value" : "صورة"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "फ़ोटो"
+            "value" : "ছবি"
           }
         },
         "es" : {
@@ -19798,22 +20146,22 @@
             "value" : "Foto"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "صورة"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Photo"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ছবি"
+            "value" : "फ़ोटो"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
           }
         },
         "pt-BR" : {
@@ -19828,10 +20176,10 @@
             "value" : "Фото"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Foto"
+            "value" : "照片"
           }
         }
       }
@@ -20006,6 +20354,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "番茄钟"
+          }
+        }
+      }
+    },
+    "Portrait" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عمودي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "খাড়া"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertical"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portrait"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खड़ा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potret"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrato"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вертикально"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "竖向"
           }
         }
       }
@@ -20592,16 +20998,16 @@
     },
     "Remove" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除"
+            "value" : "إزالة"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "हटाएँ"
+            "value" : "সরান"
           }
         },
         "es" : {
@@ -20610,22 +21016,22 @@
             "value" : "Quitar"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إزالة"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirer"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "সরান"
+            "value" : "हटाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus"
           }
         },
         "pt-BR" : {
@@ -20640,10 +21046,10 @@
             "value" : "Убрать"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hapus"
+            "value" : "移除"
           }
         }
       }
@@ -21346,16 +21752,16 @@
     },
     "Rename" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重命名"
+            "value" : "إعادة تسمية"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "नाम बदलें"
+            "value" : "নাম বদলান"
           }
         },
         "es" : {
@@ -21364,22 +21770,22 @@
             "value" : "Renombrar"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إعادة تسمية"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renommer"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "নাম বদলান"
+            "value" : "नाम बदलें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganti Nama"
           }
         },
         "pt-BR" : {
@@ -21394,10 +21800,10 @@
             "value" : "Переименовать"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ganti Nama"
+            "value" : "重命名"
           }
         }
       }
@@ -22043,16 +22449,16 @@
     },
     "Reset" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重置"
+            "value" : "إعادة تعيين"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "रीसेट"
+            "value" : "রিসেট"
           }
         },
         "es" : {
@@ -22061,22 +22467,22 @@
             "value" : "Restablecer"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إعادة تعيين"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réinitialiser"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "রিসেট"
+            "value" : "रीसेट"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atur Ulang"
           }
         },
         "pt-BR" : {
@@ -22091,10 +22497,10 @@
             "value" : "Сбросить"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Atur Ulang"
+            "value" : "重置"
           }
         }
       }
@@ -22855,16 +23261,16 @@
     },
     "Rise" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "升起"
+            "value" : "صعود"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "उदय"
+            "value" : "উত্থান"
           }
         },
         "es" : {
@@ -22873,22 +23279,22 @@
             "value" : "Ascenso"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "صعود"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envol"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "উত্থান"
+            "value" : "उदय"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naik"
           }
         },
         "pt-BR" : {
@@ -22903,10 +23309,10 @@
             "value" : "Подъём"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Naik"
+            "value" : "升起"
           }
         }
       }
@@ -23545,6 +23951,180 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用自己的话说，比如“工作 25，休息 5，重复 4 次”。"
+          }
+        }
+      }
+    },
+    "Scan to count down on your phone" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "امسح الرمز للعد التنازلي على هاتفك"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ফোনে কাউন্টডাউন দেখতে স্ক্যান করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanea para seguir la cuenta atrás en tu teléfono"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez pour suivre le compte à rebours sur votre téléphone"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपने फ़ोन पर काउंटडाउन के लिए स्कैन करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindai untuk hitung mundur di ponsel Anda"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escaneie para acompanhar a contagem no seu celular"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсканируйте, чтобы следить за отсчётом на телефоне"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫码在手机上倒计时"
+          }
+        }
+      }
+    },
+    "Scan to follow along" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "امسح الرمز للمتابعة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সঙ্গে থাকতে স্ক্যান করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanea para seguirlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez pour suivre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साथ चलने के लिए स्कैन करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindai untuk ikut"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escaneie para acompanhar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсканируйте, чтобы следить"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫码一起倒计时"
+          }
+        }
+      }
+    },
+    "Scan with your camera. It opens on your phone, no app needed." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "امسحه بالكاميرا. سيُفتح على هاتفك دون الحاجة إلى تطبيق."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ক্যামেরা দিয়ে স্ক্যান করুন। আপনার ফোনে খুলবে, কোনো অ্যাপ লাগবে না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escanéalo con la cámara. Se abre en tu teléfono, sin ninguna app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez avec l’appareil photo. Il s’ouvre sur votre téléphone, sans app."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कैमरे से स्कैन करें। यह आपके फ़ोन पर खुलेगा, किसी ऐप की ज़रूरत नहीं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindai dengan kamera. Terbuka di ponsel Anda, tanpa aplikasi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escaneie com a câmera. Abre no seu celular, sem app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсканируйте камерой. Откроется на телефоне, без приложения."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用相机扫描，即可在手机上打开，无需安装 App。"
           }
         }
       }
@@ -25521,6 +26101,122 @@
         }
       }
     },
+    "Show QR code" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار رمز QR"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR কোড দেখান"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar código QR"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le code QR"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR कोड दिखाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan kode QR"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar código QR"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать QR-код"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示二维码"
+          }
+        }
+      }
+    },
+    "Show on Screen" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العرض على الشاشة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিনে দেখান"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher à l’écran"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन पर दिखाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan di Layar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar na tela"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать на экране"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在屏幕上展示"
+          }
+        }
+      }
+    },
     "Shown to people you share timers with, like \"Sam paused Pasta.\" You can change it any time in Settings." : {
       "localizations" : {
         "ar" : {
@@ -25639,16 +26335,16 @@
     },
     "Since" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自"
+            "value" : "منذ"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "से"
+            "value" : "থেকে"
           }
         },
         "es" : {
@@ -25657,22 +26353,22 @@
             "value" : "Desde"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "منذ"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Depuis"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "থেকে"
+            "value" : "से"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sejak"
           }
         },
         "pt-BR" : {
@@ -25687,26 +26383,26 @@
             "value" : "С"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sejak"
+            "value" : "自"
           }
         }
       }
     },
     "Since %@" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "自 %@"
+            "value" : "منذ %@"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ से"
+            "value" : "%@ থেকে"
           }
         },
         "es" : {
@@ -25715,22 +26411,22 @@
             "value" : "Desde el %@"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "منذ %@"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Depuis le %@"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ থেকে"
+            "value" : "%@ से"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sejak %@"
           }
         },
         "pt-BR" : {
@@ -25745,10 +26441,10 @@
             "value" : "С %@"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sejak %@"
+            "value" : "自 %@"
           }
         }
       }
@@ -25871,16 +26567,16 @@
     },
     "Sky" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "天空"
+            "value" : "سماء"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आकाश"
+            "value" : "আকাশ"
           }
         },
         "es" : {
@@ -25889,22 +26585,22 @@
             "value" : "Cielo"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سماء"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ciel"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আকাশ"
+            "value" : "आकाश"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langit"
           }
         },
         "pt-BR" : {
@@ -25919,26 +26615,26 @@
             "value" : "Небо"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Langit"
+            "value" : "天空"
           }
         }
       }
     },
     "Slowest" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最慢"
+            "value" : "الأبطأ"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "सबसे धीमा"
+            "value" : "ধীরতম"
           }
         },
         "es" : {
@@ -25947,22 +26643,22 @@
             "value" : "Más lenta"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الأبطأ"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le plus lent"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ধীরতম"
+            "value" : "सबसे धीमा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paling lambat"
           }
         },
         "pt-BR" : {
@@ -25977,10 +26673,10 @@
             "value" : "Самый медленный"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paling lambat"
+            "value" : "最慢"
           }
         }
       }
@@ -26213,6 +26909,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已有其他人通过此链接加入"
+          }
+        }
+      }
+    },
+    "Split" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مقسوم"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ভাগ করা"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dividido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagé"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "विभाजित"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terbagi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dividido"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разделено"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分栏"
           }
         }
       }
@@ -26509,16 +27263,16 @@
     },
     "Start Over" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新开始"
+            "value" : "البدء من جديد"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "फिर से शुरू करें"
+            "value" : "আবার শুরু"
           }
         },
         "es" : {
@@ -26527,22 +27281,22 @@
             "value" : "Empezar de nuevo"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "البدء من جديد"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recommencer"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আবার শুরু"
+            "value" : "फिर से शुरू करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai Lagi"
           }
         },
         "pt-BR" : {
@@ -26557,10 +27311,10 @@
             "value" : "Начать заново"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mulai Lagi"
+            "value" : "重新开始"
           }
         }
       }
@@ -27791,16 +28545,16 @@
     },
     "Stopwatch" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "秒表"
+            "value" : "ساعة إيقاف"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "स्टॉपवॉच"
+            "value" : "স্টপওয়াচ"
           }
         },
         "es" : {
@@ -27809,22 +28563,22 @@
             "value" : "Cronómetro"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ساعة إيقاف"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chronomètre"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "স্টপওয়াচ"
+            "value" : "स्टॉपवॉच"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopwatch"
           }
         },
         "pt-BR" : {
@@ -27839,10 +28593,10 @@
             "value" : "Секундомер"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stopwatch"
+            "value" : "秒表"
           }
         }
       }
@@ -28308,6 +29062,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标签与备注"
+          }
+        }
+      }
+    },
+    "Take it with you" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خذه معك"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সঙ্গে নিয়ে যান"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llévatelo contigo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emportez-le"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसे साथ ले जाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bawa bersama Anda"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leve com você"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возьмите с собой"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随身带走"
           }
         }
       }
@@ -30918,6 +31730,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开启下方已关闭的项目，然后再试一次。"
+          }
+        }
+      }
+    },
+    "Turn the screen sideways for this layout" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدر الشاشة أفقيًا لهذا التخطيط"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই লেআউটের জন্য স্ক্রিন আড়াআড়ি ঘোরান"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gira la pantalla en horizontal para esta disposición"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tournez l’écran à l’horizontale pour cette disposition"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस लेआउट के लिए स्क्रीन को आड़ा करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Putar layar ke samping untuk tata letak ini"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gire a tela na horizontal para este layout"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для этого вида поверните экран горизонтально"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此布局请将屏幕横放"
+          }
+        }
+      }
+    },
+    "Turn the screen upright for this layout" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدر الشاشة عموديًا لهذا التخطيط"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই লেআউটের জন্য স্ক্রিন খাড়া করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pon la pantalla en vertical para esta disposición"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez l’écran à la verticale pour cette disposition"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस लेआउट के लिए स्क्रीन को खड़ा करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tegakkan layar untuk tata letak ini"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coloque a tela na vertical para este layout"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для этого вида поверните экран вертикально"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此布局请将屏幕竖放"
           }
         }
       }

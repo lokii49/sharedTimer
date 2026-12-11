@@ -13,7 +13,7 @@ function page(extra = {}, env = {}) {
   let now = epoch;
   let callback;
   let intervalCount = 0;
-  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open'].map(id => [id, { textContent: '', hidden: true }]));
+  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open'].map(id => [id, { textContent: '', hidden: true, style: {} }]));
   const classes = new Set();
   const document = { title: '', getElementById: id => elements[id], body: { dataset: {}, style: {}, classList: {
     toggle(name, value) { value ? classes.add(name) : classes.delete(name); }
@@ -422,4 +422,17 @@ test('recurrence envelopes are judged like the app decodes them', () => {
   assert(page({ kind: 'countdown', annual: annualRule({ weekday: 2.5 }) }).elements.status.textContent.includes('invalid'));
   // null is absent to decodeIfPresent.
   assert(!page({ kind: 'countdown', annual: annualRule({ weekday: null, hour: null }) }).elements.status.textContent.includes('invalid'));
+});
+
+test('a multi-day clock is sized to fit on one line', () => {
+  const short = page({ end: String(epoch + 300), dur: '300' });
+  assert.equal(short.elements.clock.textContent, '05:00');
+  assert.match(short.elements.clock.style.fontSize, /\/ 3\.10\)\)$/);
+  const long = page({ end: String(epoch + 99 * 86400 + 7 * 3600), dur: '8640000', kind: 'countdown' });
+  assert.equal(long.elements.clock.textContent, '99d 07:00:00');
+  assert.match(long.elements.clock.style.fontSize, /\/ 7\.44\)\)$/);
+  // Rewritten only when the length changes.
+  long.elements.clock.style.fontSize = 'kept';
+  long.advance(1);
+  assert.equal(long.elements.clock.style.fontSize, 'kept');
 });

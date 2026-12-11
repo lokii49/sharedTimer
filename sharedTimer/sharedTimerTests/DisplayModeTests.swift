@@ -1,0 +1,95 @@
+//
+//  DisplayModeTests.swift
+//  sharedTimerTests
+//
+//  Show on Screen (DisplayMode.swift): what each state says, and that the QR is only
+//  ever the snapshot link.
+//
+
+import Foundation
+import Testing
+@testable import sharedTimer
+
+struct DisplayModeTests {
+    private let now = ISO8601DateFormatter().date(from: "2026-12-11T12:00:00Z")!
+
+    @Test func multiDayCountdownSplitsDaysFromTheClock() {
+        let countdown = TimerPayload(id: "display-c", label: "Night Market", endDate: now.addingTimeInterval(99 * 86400 + 7 * 3600 + 38 * 60 + 12),
+                                     duration: 100 * 86400, kind: .countdown)
+        let content = DisplayContent.make(countdown, at: now)
+        #expect(content.status == .running)
+        #expect(content.digits == TimeFormat.remaining(99 * 86400 + 7 * 3600 + 38 * 60 + 12))
+        #expect(content.days == String(localized: "\(99)d", comment: "Compact days"))
+        #expect(content.clock == "07:38:12")
+        #expect(content.title == "Night Market")
+        #expect(content.detail != nil)
+        #expect(content.isOvertime == false)
+        let elapsed = try! #require(content.elapsed)
+        #expect(abs(elapsed - 0.0074) < 0.001)
+    }
+
+    @Test func underADayTheClockTakesTheBigLine() {
+        let timer = TimerPayload(id: "display-t", label: "Bake sale", endDate: now.addingTimeInterval(3 * 3600 + 125), duration: 14_400)
+        let content = DisplayContent.make(timer, at: now)
+        #expect(content.days == nil)
+        #expect(content.clock == "3:02:05")
+        #expect(content.digits == "3:02:05")
+    }
+
+    @Test func pausedFreezesItsTime() {
+        let paused = TimerPayload(id: "display-p", label: "Halftime", endDate: now.addingTimeInterval(600), duration: 900, pausedRemaining: 421)
+        let content = DisplayContent.make(paused, at: now.addingTimeInterval(500))
+        #expect(content.status == .paused)
+        #expect(content.clock == "07:01")
+        #expect(content.caption == String(localized: "Paused"))
+    }
+
+    @Test func finishedCountsOvertimeUntilAcknowledged() {
+        let done = TimerPayload(id: "display-f-\(UUID().uuidString)", label: "Doors open", endDate: now.addingTimeInterval(-95), duration: 600)
+        let content = DisplayContent.make(done, at: now)
+        #expect(content.status == .finished)
+        #expect(content.isOvertime)
+        #expect(content.digits == "+01:35")
+        #expect(content.elapsed == nil)
+
+        let stopped = DisplayContent.make(done, at: now, acknowledgedEnd: done.endDate)
+        #expect(stopped.isOvertime == false)
+        #expect(stopped.digits == "00:00")
+
+        let longAgo = DisplayContent.make(done, at: now.addingTimeInterval(TimerPayload.overtimeLimit))
+        #expect(longAgo.isOvertime == false)
+    }
+
+    @Test func pendingSequenceShowsWhenItStarts() {
+        let phases = [SequencePhase(label: "Work", duration: 1500), SequencePhase(label: "Rest", duration: 300)]
+        let start = now.addingTimeInterval(7200)
+        let pending = TimerPayload(id: "display-s", label: "Work", endDate: start.addingTimeInterval(1500), duration: 1500,
+                                   sequence: SequenceInfo(phases: phases, loopCount: 2, phaseIndex: 0, loopIndex: 0),
+                                   scheduledStartDate: start)
+        let content = DisplayContent.make(pending, at: now)
+        #expect(content.status == .pending)
+        #expect(content.digits == Sky.pendingStartText(for: start, at: now))
+        #expect(content.detail == Sky.pendingSequenceCaption(pending.sequence!))
+    }
+
+    @Test func runningSequenceShowsItsCurrentPhase() {
+        let phases = [SequencePhase(label: "Work", duration: 60), SequencePhase(label: "Rest", duration: 30)]
+        let sequence = TimerPayload(id: "display-r", label: "Work", endDate: now.addingTimeInterval(60), duration: 60,
+                                    sequence: SequenceInfo(phases: phases, loopCount: 2, phaseIndex: 0, loopIndex: 0))
+        let content = DisplayContent.make(sequence, at: now.addingTimeInterval(70))
+        #expect(content.title == "Rest")
+        #expect(content.clock == "00:20")
+        #expect(content.detail == sequence.advancedSequence(at: now.addingTimeInterval(70)).sequenceCaption)
+    }
+
+    @Test func qrIsTheSnapshotLinkAndNeverForAViewOnlyShare() {
+        let timer = TimerPayload(id: "display-qr-\(UUID().uuidString)", label: "Market", endDate: now.addingTimeInterval(600), duration: 600)
+        let url = try! #require(DisplayQR.url(for: timer))
+        #expect(url == timer.url())
+        #expect(!url.absoluteString.contains("ckshare"))
+
+        TimerStore.setReadOnly(id: timer.id, true)
+        defer { TimerStore.setReadOnly(id: timer.id, false) }
+        #expect(DisplayQR.url(for: timer) == nil)
+    }
+}
