@@ -7,6 +7,7 @@
 //  TwoDeviceClashTests invite-* roles.
 //
 
+import CloudKit
 import Foundation
 import Testing
 @testable import sharedTimer
@@ -238,6 +239,124 @@ struct ShareInvitesTests {
         #expect(!ContentView.accessRequestSettled(link: link(owner: false), stored: false))
         #expect(!ContentView.accessRequestSettled(link: nil, stored: true))
     }
+
+    /// B2: Ask to Join drops only a copy this open added, once Add closed the sheet.
+    @Test func askToJoinDropsOnlyTheCopyThisOpenAdded() {
+        #expect(ContentView.dropsCopyBeforeAskToJoin(addedThisOpen: true, stillOffered: false, link: nil, stored: true))
+        #expect(!ContentView.dropsCopyBeforeAskToJoin(addedThisOpen: false, stillOffered: false, link: nil, stored: true))
+        #expect(!ContentView.dropsCopyBeforeAskToJoin(addedThisOpen: true, stillOffered: true, link: nil, stored: true))
+        let joined = CloudLink(timerID: "t", recordName: "t", zoneName: "SharedTimers", zoneOwnerName: "someone", isOwner: false, shareRecordName: "s")
+        #expect(!ContentView.dropsCopyBeforeAskToJoin(addedThisOpen: true, stillOffered: false, link: joined, stored: true))
+    }
+
+    /// B4: the cancel of a leaver's invite is tried again on a fresh read when the save is
+    /// refused (someone else saved the share in between).
+    @Test func aLeaversCancelIsRetriedAfterAConflict() async {
+        let record = CKRecord(recordType: "Timer", recordID: CKRecord.ID(recordName: "revoke-\(UUID().uuidString)",
+                                                                        zoneID: CKRecordZone.ID(zoneName: "SharedTimers", ownerName: CKCurrentUserDefaultName)))
+        let share = CKShare(rootRecord: record)
+        let leaver = CKShare.Participant.oneTimeURLParticipant(), stays = CKShare.Participant.oneTimeURLParticipant()
+        share.addParticipant(leaver)
+        share.addParticipant(stays)
+        var saves = 0, refetches = 0
+        let ok = await ShareInvites.revoke([leaver.participantID], in: share, save: { saved in
+            saves += 1
+            return saves == 1 ? nil : saved
+        }, refetch: {
+            refetches += 1
+            // The server's copy: the leaver is still on it.
+            share.addParticipant(leaver)
+            return share
+        })
+        #expect(ok)
+        #expect(saves == 2 && refetches == 1)
+        #expect(!share.participants.contains { $0.participantID == leaver.participantID })
+        #expect(share.participants.contains { $0.participantID == stays.participantID })
+
+        // Twice refused: given up (the next reconcile tries again).
+        share.addParticipant(leaver)
+        let refused = await ShareInvites.revoke([leaver.participantID], in: share, save: { _ in nil }, refetch: {
+            share.addParticipant(leaver)
+            return share
+        })
+        #expect(!refused)
+    }
+
+    /// B9: Try Again after a timeout waits for the invite on its way instead of making a
+    /// second one; a new one only once the first failed without landing.
+    @Test func tryAgainWaitsForTheInviteOnItsWay() async {
+        final class Counter: @unchecked Sendable {
+            private let lock = NSLock(); private var n = 0
+            func next() -> Int { lock.withLock { n += 1; return n } }
+            var count: Int { lock.withLock { n } }
+        }
+        let made = Counter()
+        let url = URL(string: "https://www.icloud.com/share/one")!
+        func start() -> ShareInvites.InviteAttempt {
+            _ = made.next()
+            return ShareInvites.InviteAttempt(participantID: "p\(made.count)") {
+                try? await Task.sleep(for: .milliseconds(400))
+                return .link(url, participantID: "p1")
+            }
+        }
+        let first = await ShareInvites.sendInvite(retrying: nil, timeout: 0.05, lookup: { _ in nil }, start: start)
+        guard case .timedOut = first.outcome else { Issue.record("expected a timeout"); return }
+        #expect(first.pending != nil)
+        let again = await ShareInvites.sendInvite(retrying: first.pending, timeout: 5, lookup: { _ in nil }, start: start)
+        #expect(again.outcome == .link(url, participantID: "p1"))
+        #expect(again.pending == nil)
+        #expect(made.count == 1)
+
+        // Failed (and not found by its id): a fresh invite.
+        let failing = ShareInvites.InviteAttempt(participantID: "f") { .failed }
+        let fresh = await ShareInvites.sendInvite(retrying: failing, timeout: 5, lookup: { _ in nil }, start: start)
+        #expect(fresh.outcome == .link(url, participantID: "p1"))
+        #expect(made.count == 2)
+        // Failed but there after all: its link, no new invite.
+        let landed = await ShareInvites.sendInvite(retrying: failing, timeout: 5, lookup: { id in id == "f" ? url : nil }, start: start)
+        #expect(landed.outcome == .link(url, participantID: "f"))
+        #expect(made.count == 2)
+    }
+
+    /// B7: answering from the alert says "iCloud didn't respond" only when it didn't.
+    @Test func anAnswerThatFoundNothingToAnswerIsNotAFailure() {
+        #expect(!ShareInvites.answerNeedsRetryNotice(.done))
+        #expect(!ShareInvites.answerNeedsRetryNotice(.gone))
+        #expect(ShareInvites.answerNeedsRetryNotice(.failed))
+        #expect(ShareInvites.answerNeedsRetryNotice(nil))
+    }
+
+    /// B10: a timed-out Stop Sharing or switch may still land, so it never says
+    /// "Nothing changed".
+    @Test func aTimeoutNeverSaysNothingChanged() {
+        #expect(PeopleShareSection.problem(after: true) == nil)
+        #expect(PeopleShareSection.problem(after: false)?.contains("Nothing changed") == true)
+        #expect(PeopleShareSection.problem(after: nil).map { !$0.contains("Nothing changed") } == true)
+    }
+
+    /// B11: a request alert's tap never closes an open sheet for a timer that's gone, and
+    /// waits while another sheet is up instead of being dropped.
+    @Test func aRequestAlertTapKeepsWhatIsOpen() {
+        let a = TimerPayload(id: "a", label: "A", endDate: Date().addingTimeInterval(60), duration: 60, kind: .timer)
+        let b = TimerPayload(id: "b", label: "B", endDate: Date().addingTimeInterval(60), duration: 60, kind: .timer)
+        #expect(ContentView.peopleSheetRequest(for: "gone", stored: [a], showing: "a", otherSheetUp: false) == .ignore)
+        #expect(ContentView.peopleSheetRequest(for: "a", stored: [a], showing: "a", otherSheetUp: false) == .ignore)
+        #expect(ContentView.peopleSheetRequest(for: "a", stored: [a], showing: nil, otherSheetUp: false) == .open(a))
+        #expect(ContentView.peopleSheetRequest(for: "b", stored: [a, b], showing: "a", otherSheetUp: false) == .replace(b))
+        #expect(ContentView.peopleSheetRequest(for: "b", stored: [a, b], showing: nil, otherSheetUp: true) == .later)
+        #expect(ContentView.peopleSheetRequest(for: "b", stored: [a, b], showing: "a", otherSheetUp: true) == .later)
+    }
+
+    /// B12: onAppear and the move to the front both retry pending requests at launch:
+    /// one accept per request at a time.
+    @Test func aPendingRequestIsRetriedOnceAtATime() {
+        let id = "retry-\(UUID().uuidString)"
+        #expect(ShareInvites.PendingRequests.beginRetry(timerID: id))
+        #expect(!ShareInvites.PendingRequests.beginRetry(timerID: id))
+        ShareInvites.PendingRequests.endRetry(timerID: id)
+        #expect(ShareInvites.PendingRequests.beginRetry(timerID: id))
+        ShareInvites.PendingRequests.endRetry(timerID: id)
+    }
 }
 
 /// Tests that swap the App Group stores (`ShareInviteMemoryStore.defaults`, which also
@@ -324,5 +443,30 @@ struct ShareInviteStoreTests {
             CloudLinkStore.remove(timerID: stopped)
             #expect(CloudSyncController.takeAccessRequestAnnouncements() == [request(kept)])
         }
+    }
+
+    /// B3 across processes: one claim per request among everyone woken by the same push.
+    @Test func onlyOneProcessClaimsARequest() throws {
+        let saved = CloudSyncController.AccessRequestClaims.directory
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("claims-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        CloudSyncController.AccessRequestClaims.directory = dir
+        defer {
+            CloudSyncController.AccessRequestClaims.directory = saved
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let now = Date()
+        #expect(CloudSyncController.AccessRequestClaims.claim(timerID: "t", requesterID: "r", now: now))
+        #expect(!CloudSyncController.AccessRequestClaims.claim(timerID: "t", requesterID: "r", now: now.addingTimeInterval(5)))
+        #expect(CloudSyncController.AccessRequestClaims.claim(timerID: "t", requesterID: "other", now: now))
+        // Expired: a later request from the same person can be announced.
+        #expect(CloudSyncController.AccessRequestClaims.claim(timerID: "t", requesterID: "r",
+                                                               now: now.addingTimeInterval(CloudSyncController.AccessRequestClaims.lifetime + 1)))
+        let lock = NSLock()
+        var wins = 0
+        DispatchQueue.concurrentPerform(iterations: 32) { _ in
+            if CloudSyncController.AccessRequestClaims.claim(timerID: "race", requesterID: "r") { lock.withLock { wins += 1 } }
+        }
+        #expect(wins == 1)
     }
 }
