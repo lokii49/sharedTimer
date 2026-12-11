@@ -68,9 +68,13 @@ enum TimerReminder: String, CaseIterable, Codable, Identifiable {
         return span > offset
     }
 
-    /// `fits(span:)` for a timer that may repeat (unit tests).
+    /// `fits(span:)` for a countdown that may repeat: its later occurrences are a whole
+    /// period apart, so a reminder too long for a first occurrence that's coming up soon
+    /// still applies to every one after it ("1 day before" a birthday 20 hours away —
+    /// it used to be dimmed and dropped, so no later year reminded). Still never
+    /// "1 day before" a daily countdown.
     func fits(span: TimeInterval, repeating frequency: AnnualRecurrence.Frequency?) -> Bool {
-        fits(span: span)
+        fits(span: max(span, frequency?.shortestPeriod ?? 0))
     }
 
     /// When it fires for this run, or nil if it doesn't apply (a sequence, paused,
@@ -78,7 +82,17 @@ enum TimerReminder: String, CaseIterable, Codable, Identifiable {
     func fireDate(for payload: TimerPayload, at date: Date = Date(), calendar: Calendar = .current) -> Date? {
         guard payload.sequence == nil, !payload.isPaused, !payload.isPending(at: date),
               TimerReminder.choices(for: payload.kind).contains(self), fits(span: payload.span) else { return nil }
-        let fire = offset.map { payload.endDate.addingTimeInterval(-$0) } ?? payload.endDate.addingTimeInterval(-payload.span / 2)
+        let fire: Date
+        if self == .oneDay {
+            // The same time on the day before, not 24 hours: across a clock change that
+            // is 23 or 25 hours (it fired an hour off). A repeating countdown keeps the
+            // wall clock of its own time zone.
+            var calendar = calendar
+            if let zone = payload.recurrence.flatMap({ TimeZone(identifier: $0.timeZoneID) }) { calendar.timeZone = zone }
+            fire = calendar.date(byAdding: .day, value: -1, to: payload.endDate) ?? payload.endDate.addingTimeInterval(-86_400)
+        } else {
+            fire = offset.map { payload.endDate.addingTimeInterval(-$0) } ?? payload.endDate.addingTimeInterval(-payload.span / 2)
+        }
         return fire > date ? fire : nil
     }
 }
@@ -111,7 +125,9 @@ enum TimerReminders {
     /// The chosen reminders a new timer keeps — the compose sheets (app and Messages)
     /// drop the ones that don't apply to it.
     static func kept(_ selection: Set<TimerReminder>, for payload: TimerPayload) -> Set<TimerReminder> {
-        selection.filter { $0.fits(span: payload.span) && TimerReminder.choices(for: payload.kind).contains($0) }
+        selection.filter {
+            $0.fits(span: payload.span, repeating: payload.recurrence?.frequency) && TimerReminder.choices(for: payload.kind).contains($0)
+        }
     }
 
     static func identifier(_ timerID: String, _ reminder: TimerReminder) -> String {
@@ -218,6 +234,8 @@ struct ReminderChips: View {
     let kind: TimerKind
     /// The run these reminders are for — dims ones that don't fit.
     let span: TimeInterval
+    /// A repeating countdown's rule: its later occurrences decide what fits too.
+    var repeating: AnnualRecurrence.Frequency? = nil
     @Binding var selection: Set<TimerReminder>
 
     var body: some View {
@@ -226,7 +244,7 @@ struct ReminderChips: View {
             ChipFlowLayout(spacing: 8) {
                 ForEach(TimerReminder.choices(for: kind)) { reminder in
                     let on = selection.contains(reminder)
-                    let fits = reminder.fits(span: span)
+                    let fits = reminder.fits(span: span, repeating: kind == .countdown ? repeating : nil)
                     Button {
                         if on { selection.remove(reminder) } else { selection.insert(reminder) }
                     } label: {
@@ -281,6 +299,18 @@ struct ChipFlowLayout: Layout {
             subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
+extension AnnualRecurrence.Frequency {
+    /// The shortest gap between two occurrences (a day can be 23 hours, a month 28 days).
+    var shortestPeriod: TimeInterval {
+        switch self {
+        case .daily: 23 * 3_600
+        case .weekly: 7 * 86_400 - 3_600
+        case .monthly: 28 * 86_400 - 3_600
+        case .yearly: 365 * 86_400 - 3_600
         }
     }
 }
