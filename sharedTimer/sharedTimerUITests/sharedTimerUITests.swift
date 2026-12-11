@@ -337,12 +337,17 @@ final class sharedTimerUITests: XCTestCase {
     /// `-SeedPeople` fills People and an older "everyone on the link" share with fixed
     /// answers, for the rows, the Invite sheet and the switch dialog (screenshots).
     @MainActor
-    /// AirPlay: with a TV connected (the simulator's TV-out screen, set up beforehand
-    /// with `simctl io <udid> screenConfig --display=2 geometry 1920x1080`), Start
+    /// AirPlay: with a TV connected (a device mirroring to one; the simulator's
+    /// `simctl io` TV-out screen is not seen as a connected display), Start
     /// puts the timer on the TV and Stop Showing hands the TV back. Skipped with no TV.
     /// The TV's own frames are checked from outside with `simctl io … screenshot
     /// --display=2` during the pauses below.
     func testShowOnTVUnderAirPlay() throws {
+        // Opt-in (SHOW_ON_TV_TEST=1 in the test environment): without a TV it can
+        // only skip, and finding that out takes a minute of setup.
+        guard ProcessInfo.processInfo.environment["SHOW_ON_TV_TEST"] == "1" else {
+            throw XCTSkip("Set SHOW_ON_TV_TEST=1 with a TV connected")
+        }
         let app = XCUIApplication()
         app.launch()
         let id = UUID().uuidString
