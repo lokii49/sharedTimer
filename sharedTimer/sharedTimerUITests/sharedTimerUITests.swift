@@ -584,6 +584,81 @@ final class sharedTimerUITests: XCTestCase {
         #endif
     }
 
+    /// B23: People's View/Change switch and the detail screen's end line at the largest
+    /// text size, in English and in Spanish (24-hour and 12-hour clocks; the 12-hour
+    /// "termina a las 10:48 p.m." wraps). Screenshots only show it; the assertions
+    /// check the screens came up.
+    @MainActor
+    func testLargeTextPeopleAndDetailScreenshots() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        // Ends at the next 22:48: wide digits, the longest the end line gets.
+        let end = try XCTUnwrap(Calendar.current.nextDate(after: Date().addingTimeInterval(120),
+                                                          matching: DateComponents(hour: 22, minute: 48), matchingPolicy: .nextTime))
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "label", value: "Large Text People"),
+            URLQueryItem(name: "end", value: String(end.timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: String(end.timeIntervalSinceNow.rounded())),
+            URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"),
+            URLQueryItem(name: "vib", value: "0")
+        ]
+        let link = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.launch()
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+
+        func shot(_ name: String) {
+            let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+        }
+        // es_US: Spanish with a 12-hour clock ("termina a las 10:48 p.m."), the longest line.
+        let passes: [(language: String, locale: String, shareLabel: String?)] = [("en", "en_US", "Share"), ("es", "es_ES", "Compartir"), ("es", "es_US", nil)]
+        for (language, locale, shareLabel) in passes {
+            app.terminate()
+            app.launchArguments = ["-SeedPeople", id, "people", "-AppleLanguages", "(\(language))", "-AppleLocale", locale,
+                                   "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            app.launch()
+            app.open(link)
+            XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 10))
+            shot("Detail, largest text, \(locale)")
+            guard let shareLabel else { continue }
+            let shareButton = app.buttons[shareLabel]
+            XCTAssertTrue(shareButton.waitForExistence(timeout: 5))
+            shareButton.tap()
+            let nameAlert = app.alerts.firstMatch
+            if nameAlert.waitForExistence(timeout: 3) {
+                nameAlert.buttons.matching(NSPredicate(format: "label IN %@", ["Skip", "Omitir"])).firstMatch.tap()
+            }
+            let sam = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Sam")).firstMatch
+            XCTAssertTrue(sam.waitForExistence(timeout: 10))
+            shot("People, largest text, \(locale)")
+            app.swipeUp()
+            shot("People, largest text, \(locale), scrolled")
+            app.swipeUp()
+            shot("People, largest text, \(locale), scrolled more")
+        }
+
+        // The seeded link makes this "Delete for Everyone" (a confirmation first).
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        app.open(link)
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        if !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let confirms = app.buttons.matching(NSPredicate(format: "label == %@", "Delete for Everyone"))
+        if confirms.element(boundBy: 1).waitForExistence(timeout: 3) { confirms.element(boundBy: confirms.count - 1).tap() }
+        app.terminate()
+        #endif
+    }
+
     /// A friend's link opened while a detail screen is pushed must still offer the timer:
     /// the Add sheet hung off the list root inside the NavigationStack and never appeared
     /// there (1.0.9 moved it outside the stack, like the share sheet).
