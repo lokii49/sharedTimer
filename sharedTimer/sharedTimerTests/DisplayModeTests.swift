@@ -92,4 +92,19 @@ struct DisplayModeTests {
         defer { TimerStore.setReadOnly(id: timer.id, false) }
         #expect(DisplayQR.url(for: timer) == nil)
     }
+
+    @Test func theScreensShapePicksTheLayout() {
+        // A phone held upright, held sideways, a TV, an iPad either way.
+        #expect(DisplayLayout.fitting(CGSize(width: 402, height: 874)) == .portrait)
+        #expect(DisplayLayout.fitting(CGSize(width: 874, height: 402)) == .corner)
+        #expect(DisplayLayout.fitting(CGSize(width: 1920, height: 1080)) == .corner)
+        #expect(DisplayLayout.fitting(CGSize(width: 1024, height: 1366)) == .portrait)
+        #expect(DisplayLayout.fitting(CGSize(width: 500, height: 500)) == .portrait)
+        // The long side follows a long screen, so a sideways phone fills edge to edge…
+        #expect(DisplayLayout.corner.canvas(for: CGSize(width: 874, height: 402)).width > 1500)
+        #expect(DisplayLayout.portrait.canvas(for: CGSize(width: 402, height: 874)).height > 1500)
+        // …and never drops below the 16:9 / 9:16 layout on a squarer one.
+        #expect(DisplayLayout.corner.canvas(for: CGSize(width: 1366, height: 1024)) == CGSize(width: 1280, height: 720))
+        #expect(DisplayLayout.portrait.canvas(for: CGSize(width: 1024, height: 1366)) == CGSize(width: 720, height: 1280))
+    }
 }
