@@ -330,7 +330,11 @@ enum ShareInviteMemoryStore {
         }
     }
 
+    /// Forgets the timer's invites and its requests to join not announced yet (Stop
+    /// Sharing, `CloudLinkStore.remove` — delete, account change). Not under `lock`: the
+    /// heard list's lock is taken before this one elsewhere.
     static func remove(_ timerID: String) {
         update(timerID) { $0 = ShareInviteMemory() }
+        CloudSyncController.forgetHeardRequests(timerID: timerID)
     }
 }
