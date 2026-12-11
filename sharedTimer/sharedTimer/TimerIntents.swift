@@ -86,14 +86,15 @@ struct StartCountdownIntent: AppIntent {
 
 /// A Siri/Shortcuts start writes straight to TimerStore, outside ContentView's own
 /// mutation path — push it to the watch, and tell a foregrounded app to reload (from
-/// the main actor; see CLAUDE.md's `.externalTimerStoreChange` notes).
+/// the main actor; see CLAUDE.md's `.externalTimerStoreChange` notes) — before
+/// waiting on Spotlight, which can take its time (in the simulator it never answers).
 private func announceExternalChange() async {
-    await TimerSpotlightIndex.shared.refreshAwaiting()
     WatchSyncController.pushCurrentState()
     await MainActor.run {
         TimerShortcuts.updateAppShortcutParameters()
         NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
     }
+    await TimerSpotlightIndex.shared.refreshAwaiting()
 }
 
 enum TimerIntentError: LocalizedError, Equatable {
