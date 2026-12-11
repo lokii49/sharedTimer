@@ -179,16 +179,6 @@ struct TimerClipView: View {
     }
 
     private func subtitle(payload: TimerPayload, done: Bool) -> String {
-        if payload.isPending(), let sequence = payload.sequence { return Sky.pendingFirstPhaseText(sequence) ?? String(localized: "Scheduled") }
-        if done {
-            return String(localized: "Finished \(payload.endDate.formatted(date: .omitted, time: .shortened))")
-        }
-        if payload.isPaused {
-            return String(localized: "Paused")
-        }
-        if payload.kind == .countdown {
-            return TimeFormat.targetDate(payload.endDate)
-        }
-        return String(localized: "ends at \(payload.endDate.formatted(date: .omitted, time: .shortened))")
+        TimerSubtitle.text(for: payload, done: done, pending: payload.isPending(), scheduledIfNoPhase: true)
     }
 }
