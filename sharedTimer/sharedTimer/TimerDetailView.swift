@@ -516,22 +516,7 @@ struct TimerDetailView: View {
     }
 
     private func subtitle(done: Bool, pending: Bool = false) -> String {
-        // The big digits above already show the start date/time -- repeating it here
-        // ("Starts Sun, 3:00 PM") is the exact duplication SkyCard's redesign fixed.
-        // What phase 0 actually is fills this slot instead, same as SkyCard's endText.
-        if pending, let sequence = payload.sequence, let phaseText = Sky.pendingFirstPhaseText(sequence) {
-            return phaseText
-        }
-        if done {
-            return String(localized: "Finished \(payload.endDate.formatted(date: .omitted, time: .shortened))")
-        }
-        if payload.isPaused {
-            return String(localized: "Paused")
-        }
-        if payload.kind == .countdown {
-            return TimeFormat.targetDate(payload.endDate)
-        }
-        return String(localized: "ends at \(payload.endDate.formatted(date: .omitted, time: .shortened))")
+        TimerSubtitle.text(for: payload, done: done, pending: pending)
     }
 
     private func togglePause() {
