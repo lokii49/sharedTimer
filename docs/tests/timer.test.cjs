@@ -465,6 +465,12 @@ test('display=1 shows the timer for a room and loads the QR library; the normal 
   assert(!shown.elements.clock.classList.has('has-days'));
   assert(!page({ kind: 'countdown', end: String(epoch + 99 * 86400), dur: '8640000' }).elements.clock.classList.has('has-days'));
 
+  // The line under the digits gives the day and time a room needs.
+  assert.match(days.elements.status.textContent, /2027/);
+  assert.match(days.elements.status.textContent, /\d:\d\d/);
+  assert.match(shown.elements.status.textContent, /^Ends \d/);
+  assert.equal(page({ kind: 'countdown', end: String(epoch + 99 * 86400) }).elements.status.textContent.length, 10);
+
   // Anything but display=1 is the normal page; an invalid link gets no QR code.
   assert(!page({ display: '0' }).classes.has('display'));
   assert.equal(page({ display: '1', end: 'soon' }).appended.length, 0);

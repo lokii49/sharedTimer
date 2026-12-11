@@ -607,6 +607,7 @@
     statusEl.textContent = done ? "Time's up" : pending
       ? `Starts ${new Date(startSeconds * 1000).toLocaleString()}`
       : Number.isFinite(pausedSeconds) ? "Paused" : sequence ? "counting down"
+      : displayMode ? displayEndText(kind === "countdown", annualEnd)
       : kind === "countdown" ? formatTargetDate(annualEnd * 1000) : "counting down";
     const currentDuration = projected ? projected.phase.duration : (Number.isFinite(duration) && duration > 0 ? duration : Math.max(1, endSeconds - now));
     const family = done ? "over" : Number.isFinite(pausedSeconds) ? "mist" : familyFor(currentDuration);
@@ -632,6 +633,17 @@
     });
     const url = (location.origin || "") + (location.pathname || "") + (kept.length ? "?" + kept.join("&") : "");
     return new TextEncoder().encode(url).length <= 1200 ? url : null;
+  }
+
+  // Show on Screen's line under the digits, like the app's: a room needs the day and
+  // time ("Saturday, 20 March 2027, 6:00 PM"), not the normal page's bare date. A
+  // timer says when it ends, with the day only when that isn't today.
+  function displayEndText(countdown, end) {
+    const date = new Date(end * 1000);
+    const today = new Date(Date.now()).toDateString() === date.toDateString();
+    const when = date.toLocaleString(undefined, today && !countdown ? { hour: "numeric", minute: "2-digit" }
+      : { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
+    return countdown ? when : "Ends " + when;
   }
 
   // Show on Screen, held upright: "99d" on its own big line above "07:38:12". The text
