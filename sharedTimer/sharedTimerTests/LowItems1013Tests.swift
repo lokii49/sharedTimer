@@ -154,4 +154,17 @@ struct LowItems1013Tests {
         #expect(tea.paused(at: now).resumed(at: now.addingTimeInterval(10)).endDate == now.addingTimeInterval(250))
         #expect(tea.extended(by: 60).endDate == now.addingTimeInterval(300))
     }
+
+    // MARK: Spotlight wait (Claude's pick, delegated by the owner 2026-12-11: give up after a timeout)
+
+    @Test func aSpotlightWaitGivesUpWithoutStoppingTheWork() async {
+        let clock = ContinuousClock()
+        let start = clock.now
+        let finished = await TimerSpotlightIndex.finishes(within: .milliseconds(200)) {
+            try? await Task.sleep(for: .seconds(30))
+        }
+        #expect(!finished)
+        #expect(clock.now - start < .seconds(5))
+        #expect(await TimerSpotlightIndex.finishes(within: .seconds(5)) {})
+    }
 }

@@ -31502,6 +31502,64 @@
         }
       }
     },
+    "Too close to remind this time. It will from the next one on." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الوقت قريب جدًا للتذكير هذه المرة. سيُذكّرك بدءًا من المرة القادمة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এবার মনে করানোর জন্য খুব কাছে। পরের বার থেকে মনে করাবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiado cerca para avisar esta vez. Avisará a partir de la próxima."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop proche pour un rappel cette fois. Il y en aura un dès la prochaine."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस बार याद दिलाने के लिए बहुत पास है। अगली बार से याद दिलाएगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terlalu dekat untuk mengingatkan kali ini. Mulai berikutnya akan mengingatkan."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perto demais para lembrar desta vez. Vai lembrar a partir da próxima."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слишком близко, чтобы напомнить в этот раз. Напомнит начиная со следующего."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这次太近，来不及提醒。从下一次开始会提醒。"
+          }
+        }
+      }
+    },
     "Try Again" : {
       "localizations" : {
         "ar" : {

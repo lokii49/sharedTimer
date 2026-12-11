@@ -273,6 +273,17 @@ struct ReminderChips: View {
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
+            // A repeating countdown's chip stays pickable when this occurrence is too
+            // close for it (Claude's pick, delegated by the owner 2026-12-11): say so,
+            // since a pickable chip otherwise means it will remind.
+            if kind == .countdown, repeating != nil,
+               selection.contains(where: { !$0.fits(span: span) && $0.fits(span: span, repeating: repeating) }) {
+                Text("Too close to remind this time. It will from the next one on.")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ReminderNextTime")
+            }
         }
         .padding(.vertical, 4)
     }
