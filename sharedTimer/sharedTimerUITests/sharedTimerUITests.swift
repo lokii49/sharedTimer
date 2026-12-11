@@ -384,13 +384,12 @@ final class sharedTimerUITests: XCTestCase {
         func reveal(_ button: XCUIElement) {
             if !button.waitForExistence(timeout: 1) { tapScreen() }
         }
-        func pick(_ layout: String) {
-            let button = app.buttons["Layout-" + layout]
-            reveal(button)
-            XCTAssertTrue(button.waitForExistence(timeout: 3))
-            button.tap()
-            tapScreen()
-            XCTAssertTrue(button.waitForNonExistence(timeout: 3))
+        // The screen's shape picks the layout: Corner sideways, Portrait upright.
+        func turn(_ orientation: UIDeviceOrientation, expect layout: String) {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(app.otherElements["DisplayLayout-" + layout].waitForExistence(timeout: 5), layout)
+            if app.buttons["DisplayDone"].exists { tapScreen() }
+            XCTAssertTrue(app.buttons["DisplayDone"].waitForNonExistence(timeout: 3))
         }
         func close() {
             reveal(app.buttons["DisplayDone"])
@@ -401,37 +400,28 @@ final class sharedTimerUITests: XCTestCase {
 
         let countdown = try importTimer("Riverside Night Market", end: 99 * 86400 + 7 * 3600, dur: "8640000", kind: "countdown")
         try openDisplay(countdown)
-        XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(2)
+        turn(.landscapeLeft, expect: "corner")
         let window = app.windows.firstMatch.frame
         XCTAssertGreaterThan(window.width, window.height, "the display turned with the phone")
-        pick("corner"); shot("Corner · countdown · landscape")
-        pick("split"); shot("Split · countdown · landscape")
-        pick("portrait"); shot("Portrait · countdown · landscape (turn hint)")
-        XCUIDevice.shared.orientation = .portrait
-        sleep(1); shot("Portrait · countdown · portrait")
-        pick("corner"); shot("Corner · countdown · portrait (letterboxed)")
+        shot("Corner · countdown · sideways")
+        turn(.portrait, expect: "portrait"); shot("Portrait · countdown · upright")
         close()
 
         let short = try importTimer("Bake sale ends", end: 3 * 3600 + 125, dur: "14400", kind: "timer")
         try openDisplay(short)
-        XCUIDevice.shared.orientation = .landscapeLeft
-        pick("corner"); shot("Corner · timer under a day")
-        pick("split"); shot("Split · timer under a day")
-        XCUIDevice.shared.orientation = .portrait
-        pick("portrait"); shot("Portrait · timer under a day")
+        turn(.landscapeLeft, expect: "corner"); shot("Corner · timer under a day")
+        turn(.portrait, expect: "portrait"); shot("Portrait · timer under a day")
         close()
 
         let paused = try importTimer("Halftime", end: 600, dur: "900", kind: "timer", paused: "421")
         try openDisplay(paused)
-        XCUIDevice.shared.orientation = .landscapeLeft
-        pick("split"); shot("Split · paused")
+        turn(.landscapeLeft, expect: "corner"); shot("Corner · paused")
+        turn(.portrait, expect: "portrait"); shot("Portrait · paused")
         close()
 
         let over = try importTimer("Doors open", end: -95, dur: "600", kind: "timer")
         try openDisplay(over)
-        XCUIDevice.shared.orientation = .landscapeLeft
-        pick("corner"); shot("Corner · finished, overtime")
+        turn(.landscapeLeft, expect: "corner"); shot("Corner · finished, overtime")
         close()
 
         for id in [countdown, short, paused, over] {

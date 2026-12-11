@@ -93,7 +93,7 @@ struct DisplayModeTests {
         #expect(DisplayQR.url(for: timer) == nil)
     }
 
-    /// A future web display link (`display=1`) and a live share (`ckshare`) are extra
+    /// The web display link (`display=1`, the TV link) and a live share (`ckshare`) are extra
     /// query items: the app must decode exactly the payload the plain link carries.
     @Test func linkDecodeIgnoresDisplayAndCkshareItems() throws {
         let end = Date().addingTimeInterval(3600)
@@ -127,5 +127,20 @@ struct DisplayModeTests {
             }
         }
         #expect(plain.url(liveShare: share).absoluteString.contains("ckshare="))
+    }
+
+    @Test func theScreensShapePicksTheLayout() {
+        // A phone held upright, held sideways, a TV, an iPad either way.
+        #expect(DisplayLayout.fitting(CGSize(width: 402, height: 874)) == .portrait)
+        #expect(DisplayLayout.fitting(CGSize(width: 874, height: 402)) == .corner)
+        #expect(DisplayLayout.fitting(CGSize(width: 1920, height: 1080)) == .corner)
+        #expect(DisplayLayout.fitting(CGSize(width: 1024, height: 1366)) == .portrait)
+        #expect(DisplayLayout.fitting(CGSize(width: 500, height: 500)) == .portrait)
+        // The long side follows a long screen, so a sideways phone fills edge to edge…
+        #expect(DisplayLayout.corner.canvas(for: CGSize(width: 874, height: 402)).width > 1500)
+        #expect(DisplayLayout.portrait.canvas(for: CGSize(width: 402, height: 874)).height > 1500)
+        // …and never drops below the 16:9 / 9:16 layout on a squarer one.
+        #expect(DisplayLayout.corner.canvas(for: CGSize(width: 1366, height: 1024)) == CGSize(width: 1280, height: 720))
+        #expect(DisplayLayout.portrait.canvas(for: CGSize(width: 1024, height: 1366)) == CGSize(width: 720, height: 1280))
     }
 }

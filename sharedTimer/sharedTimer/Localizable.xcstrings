@@ -7349,64 +7349,6 @@
         }
       }
     },
-    "Corner" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "زاوية"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "কোণ"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esquina"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coin"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कोना"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sudut"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Canto"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Угол"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "角落"
-          }
-        }
-      }
-    },
     "Couldn't answer the request: iCloud didn't respond. Open People to try again." : {
       "localizations" : {
         "ar" : {
@@ -11143,60 +11085,60 @@
         }
       }
     },
-    "Fills this screen with the timer and its QR code, and keeps it on. Mirror it to a TV with AirPlay." : {
+    "Fills this screen with the timer and its QR code, and keeps it on. Turn it sideways for a wide screen. Mirror it to a TV with AirPlay." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يملأ هذه الشاشة بالمؤقت ورمز QR الخاص به ويبقيها مضاءة. اعرضها على تلفاز عبر AirPlay."
+            "value" : "يملأ هذه الشاشة بالمؤقت ورمز QR الخاص به ويبقيها مضاءة. أدِرها أفقيًا للشاشات العريضة. اعرضها على تلفاز عبر AirPlay."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "টাইমার আর তার QR কোড দিয়ে এই স্ক্রিন ভরে দেয় এবং চালু রাখে। AirPlay দিয়ে টিভিতে দেখান।"
+            "value" : "টাইমার আর তার QR কোড দিয়ে এই স্ক্রিন ভরে দেয় এবং চালু রাখে। চওড়া স্ক্রিনের জন্য আড়াআড়ি ঘোরান। AirPlay দিয়ে টিভিতে দেখান।"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Llena esta pantalla con el temporizador y su código QR, y la mantiene encendida. Duplícala en un televisor con AirPlay."
+            "value" : "Llena esta pantalla con el temporizador y su código QR, y la mantiene encendida. Gírala de lado para una pantalla ancha. Duplícala en un televisor con AirPlay."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remplit cet écran avec le minuteur et son code QR, et le garde allumé. Recopiez-le sur une télé avec AirPlay."
+            "value" : "Remplit cet écran avec le minuteur et son code QR, et le garde allumé. Tournez-le à l’horizontale pour un écran large. Recopiez-le sur une télé avec AirPlay."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "टाइमर और उसके QR कोड से यह स्क्रीन भर देता है और इसे चालू रखता है। AirPlay से इसे टीवी पर दिखाएँ।"
+            "value" : "टाइमर और उसके QR कोड से यह स्क्रीन भर देता है और इसे चालू रखता है। चौड़ी स्क्रीन के लिए इसे आड़ा घुमाएँ। AirPlay से इसे टीवी पर दिखाएँ।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Memenuhi layar ini dengan timer dan kode QR-nya, dan menjaganya tetap menyala. Cerminkan ke TV dengan AirPlay."
+            "value" : "Memenuhi layar ini dengan timer dan kode QR-nya, dan menjaganya tetap menyala. Putar ke samping untuk layar lebar. Cerminkan ke TV dengan AirPlay."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preenche esta tela com o timer e o código QR dele, e a mantém ligada. Espelhe numa TV com AirPlay."
+            "value" : "Preenche esta tela com o timer e o código QR dele, e a mantém ligada. Vire de lado para uma tela larga. Espelhe numa TV com AirPlay."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Показывает таймер и его QR-код на весь экран и не даёт экрану погаснуть. Выведите его на телевизор через AirPlay."
+            "value" : "Показывает таймер и его QR-код на весь экран и не даёт экрану погаснуть. Поверните его горизонтально для широкого экрана. Выведите его на телевизор через AirPlay."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用计时器和它的二维码铺满屏幕，并保持屏幕常亮。可通过 AirPlay 镜像到电视。"
+            "value" : "用计时器和它的二维码铺满屏幕，并保持屏幕常亮。横过来即可用于宽屏。可通过 AirPlay 镜像到电视。"
           }
         }
       }
@@ -19473,64 +19415,6 @@
         }
       }
     },
-    "Portrait" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عمودي"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "খাড়া"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vertical"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Portrait"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "खड़ा"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Potret"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retrato"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вертикально"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "竖向"
-          }
-        }
-      }
-    },
     "Preparing link…" : {
       "localizations" : {
         "ar" : {
@@ -23127,64 +23011,6 @@
         }
       }
     },
-    "Scan with your camera. It opens on your phone, no app needed." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "امسحه بالكاميرا. سيُفتح على هاتفك دون الحاجة إلى تطبيق."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ক্যামেরা দিয়ে স্ক্যান করুন। আপনার ফোনে খুলবে, কোনো অ্যাপ লাগবে না।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escanéalo con la cámara. Se abre en tu teléfono, sin ninguna app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scannez avec l’appareil photo. Il s’ouvre sur votre téléphone, sans app."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कैमरे से स्कैन करें। यह आपके फ़ोन पर खुलेगा, किसी ऐप की ज़रूरत नहीं।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pindai dengan kamera. Terbuka di ponsel Anda, tanpa aplikasi."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escaneie com a câmera. Abre no seu celular, sem app."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отсканируйте камерой. Откроется на телефоне, без приложения."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用相机扫描，即可在手机上打开，无需安装 App。"
-          }
-        }
-      }
-    },
     "Scheduled" : {
       "localizations" : {
         "ar" : {
@@ -25969,64 +25795,6 @@
         }
       }
     },
-    "Split" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مقسوم"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ভাগ করা"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dividido"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Partagé"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "विभाजित"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terbagi"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dividido"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Разделено"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分栏"
-          }
-        }
-      }
-    },
     "Spoken cues" : {
       "localizations" : {
         "ar" : {
@@ -28059,64 +27827,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标签与备注"
-          }
-        }
-      }
-    },
-    "Take it with you" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "خذه معك"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "সঙ্গে নিয়ে যান"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Llévatelo contigo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emportez-le"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "इसे साथ ले जाएँ"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bawa bersama Anda"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leve com você"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Возьмите с собой"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "随身带走"
           }
         }
       }
@@ -30727,122 +30437,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开启下方已关闭的项目，然后再试一次。"
-          }
-        }
-      }
-    },
-    "Turn the screen sideways for this layout" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أدر الشاشة أفقيًا لهذا التخطيط"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "এই লেআউটের জন্য স্ক্রিন আড়াআড়ি ঘোরান"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gira la pantalla en horizontal para esta disposición"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tournez l’écran à l’horizontale pour cette disposition"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "इस लेआउट के लिए स्क्रीन को आड़ा करें"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Putar layar ke samping untuk tata letak ini"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gire a tela na horizontal para este layout"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для этого вида поверните экран горизонтально"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此布局请将屏幕横放"
-          }
-        }
-      }
-    },
-    "Turn the screen upright for this layout" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أدر الشاشة عموديًا لهذا التخطيط"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "এই লেআউটের জন্য স্ক্রিন খাড়া করুন"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pon la pantalla en vertical para esta disposición"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettez l’écran à la verticale pour cette disposition"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "इस लेआउट के लिए स्क्रीन को खड़ा करें"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tegakkan layar untuk tata letak ini"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coloque a tela na vertical para este layout"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для этого вида поверните экран вертикально"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此布局请将屏幕竖放"
           }
         }
       }
