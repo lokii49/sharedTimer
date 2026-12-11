@@ -2051,65 +2051,6 @@
         }
       }
     },
-    "%@ ×%lld" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ×%lld"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ×%lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ×%lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ×%lld"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ×%lld"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ×%lld"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ×%lld"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ×%lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ×%lld"
-          }
-        }
-      }
-    },
     "%@, %@" : {
       "localizations" : {
         "ar" : {
@@ -5610,65 +5551,6 @@
         }
       }
     },
-    "Ask Siri how long is left, then pause or add a minute from the answer. Describe a sequence in your own words with Apple Intelligence." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اسأل Siri كم تبقّى، ثم أوقف مؤقتًا أو أضف دقيقة من الإجابة. صِف تسلسلًا بكلماتك باستخدام Apple Intelligence."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siri-কে জিজ্ঞেস করুন কত সময় বাকি, তারপর উত্তর থেকে থামান বা এক মিনিট যোগ করুন। Apple Intelligence দিয়ে নিজের ভাষায় সিকোয়েন্স বর্ণনা করুন।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pregunta a Siri cuánto queda y pausa o añade un minuto desde la respuesta. Describe una secuencia con tus palabras con Apple Intelligence."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demandez à Siri le temps restant, puis mettez en pause ou ajoutez une minute depuis la réponse. Décrivez une séquence avec vos mots grâce à Apple Intelligence."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siri से पूछें कितना समय बचा है, फिर जवाब से रोकें या एक मिनट जोड़ें। Apple Intelligence से अपने शब्दों में अनुक्रम बताएँ।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tanya Siri berapa lama lagi, lalu jeda atau tambah satu menit dari jawabannya. Jelaskan urutan dengan kata-kata Anda bersama Apple Intelligence."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pergunte à Siri quanto falta e pause ou adicione um minuto pela resposta. Descreva uma sequência com suas palavras usando a Apple Intelligence."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Спросите Siri, сколько осталось, и поставьте паузу или добавьте минуту прямо из ответа. Опишите последовательность своими словами с Apple Intelligence."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "问 Siri 还剩多久，并在回答中暂停或加一分钟。用 Apple 智能以自己的话描述序列。"
-          }
-        }
-      }
-    },
     "Ask to Join" : {
       "localizations" : {
         "ar" : {
@@ -7351,65 +7233,6 @@
         }
       }
     },
-    "Clearer text on every sky, Liquid Glass buttons, bigger cards with large text, and a sun to keep the screen on." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "نص أوضح على كل سماء، وأزرار Liquid Glass، وبطاقات أكبر مع النص الكبير، وزر شمس لإبقاء الشاشة مضاءة."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "প্রতিটি আকাশে স্পষ্ট লেখা, Liquid Glass বোতাম, বড় লেখায় বড় কার্ড, আর স্ক্রিন চালু রাখতে একটি সূর্য বোতাম।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Texto más claro en cada cielo, botones Liquid Glass, tarjetas más grandes con texto grande y un sol para mantener la pantalla encendida."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Texte plus clair sur chaque ciel, boutons Liquid Glass, cartes plus grandes en grande taille de texte et un soleil pour garder l’écran allumé."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "हर आसमान पर साफ़ टेक्स्ट, Liquid Glass बटन, बड़े टेक्स्ट में बड़े कार्ड, और स्क्रीन चालू रखने के लिए सूरज बटन।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Teks lebih jelas di setiap langit, tombol Liquid Glass, kartu lebih besar saat teks besar, dan matahari agar layar tetap menyala."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Texto mais claro em cada céu, botões Liquid Glass, cartões maiores com texto grande e um sol para manter a tela ligada."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Более чёткий текст на каждом небе, кнопки Liquid Glass, крупные карточки при большом тексте и солнце, чтобы экран не гас."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每片天空上的文字更清晰、Liquid Glass 按钮、大字体下更大的卡片，还有让屏幕常亮的太阳按钮。"
-          }
-        }
-      }
-    },
     "Close" : {
       "localizations" : {
         "ar" : {
@@ -8218,65 +8041,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已到达的倒计时：%lld"
-          }
-        }
-      }
-    },
-    "Countdowns that come back" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عدّات تنازلية تعود"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ফিরে আসা কাউন্টডাউন"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuentas atrás que vuelven"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Des comptes à rebours qui reviennent"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "लौटकर आने वाले काउंटडाउन"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hitung mundur yang kembali"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contagens que voltam"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отсчёты, которые возвращаются"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会重复的倒计时"
           }
         }
       }
@@ -9847,65 +9611,6 @@
         }
       }
     },
-    "Easier on the eyes" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أريح للعين"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "চোখের জন্য আরামদায়ক"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más agradable a la vista"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus agréable à lire"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आँखों के लिए आसान"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lebih nyaman di mata"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mais fácil de ver"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Приятнее для глаз"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "看起来更舒服"
-          }
-        }
-      }
-    },
     "Eat" : {
       "localizations" : {
         "ar" : {
@@ -10782,124 +10487,6 @@
         }
       }
     },
-    "Every Monday" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كل يوم اثنين"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "প্রতি সোমবার"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada lunes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaque lundi"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "हर सोमवार"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setiap Senin"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toda segunda"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Каждый понедельник"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每周一"
-          }
-        }
-      }
-    },
-    "Every day" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كل يوم"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "প্রতিদিন"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada día"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les jours"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "हर दिन"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setiap hari"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todo dia"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Каждый день"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每天"
-          }
-        }
-      }
-    },
     "Every day at %@ in %@." : {
       "localizations" : {
         "ar" : {
@@ -11092,65 +10679,6 @@
         }
       }
     },
-    "Every month on the 1st" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كل شهر في اليوم الأول"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "প্রতি মাসের ১ তারিখে"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada mes el día 1"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaque mois le 1er"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "हर महीने की 1 तारीख"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setiap bulan tanggal 1"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todo mês no dia 1"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Каждый месяц 1-го числа"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每月 1 日"
-          }
-        }
-      }
-    },
     "Everyone loses the timer, and every link to it stops working. It stays on this phone." : {
       "localizations" : {
         "ar" : {
@@ -11263,65 +10791,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此链接上的所有人"
-          }
-        }
-      }
-    },
-    "Everything you've timed" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كل ما وقّتّه"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "আপনার সব টাইমার"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todo lo que has cronometrado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tout ce que vous avez minuté"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आपका हर टाइमर"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Semua yang pernah Anda hitung"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tudo o que você cronometrou"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Всё, что вы засекали"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你计过的所有时间"
           }
         }
       }
@@ -11964,65 +11433,6 @@
         }
       }
     },
-    "Finished timers stay in History for 90 days. Run one again in a tap." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تبقى المؤقتات المنتهية في السجل 90 يومًا. شغّل أحدها مجددًا بلمسة."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "শেষ হওয়া টাইমার ৯০ দিন ইতিহাসে থাকে। এক ট্যাপে আবার চালান।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los temporizadores terminados se quedan 90 días en el Historial. Repite uno con un toque."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les minuteurs terminés restent 90 jours dans l’Historique. Relancez-en un d’un toucher."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "खत्म हुए टाइमर 90 दिन इतिहास में रहते हैं। एक टैप में फिर चलाएँ।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Timer yang selesai tetap di Riwayat selama 90 hari. Jalankan lagi dengan sekali ketuk."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Timers terminados ficam 90 dias no Histórico. Rode um de novo com um toque."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Завершённые таймеры хранятся в Истории 90 дней. Запустите снова одним касанием."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已结束的计时器会在历史记录中保留 90 天，一点即可再次运行。"
-          }
-        }
-      }
-    },
     "For %@" : {
       "localizations" : {
         "ar" : {
@@ -12483,65 +11893,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "获取剩余时间"
-          }
-        }
-      }
-    },
-    "Get a heads-up halfway or a few minutes before the end, and see “+2:13” once it's over." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "احصل على تنبيه في المنتصف أو قبل النهاية بدقائق، وشاهد «+2:13» بعد انتهائه."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "অর্ধেক সময়ে বা শেষের কয়েক মিনিট আগে সতর্কতা পান, আর শেষ হলে “+2:13” দেখুন।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recibe un aviso a mitad de tiempo o unos minutos antes del final, y ve «+2:13» cuando termine."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recevez un rappel à mi-parcours ou quelques minutes avant la fin, et voyez « +2:13 » une fois terminé."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आधे समय पर या खत्म होने से कुछ मिनट पहले सूचना पाएँ, और खत्म होने के बाद “+2:13” देखें।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dapatkan pengingat di separuh waktu atau beberapa menit sebelum selesai, dan lihat “+2:13” setelahnya."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Receba um aviso na metade ou alguns minutos antes do fim, e veja “+2:13” quando acabar."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Получайте напоминание на полпути или за несколько минут до конца, а после — «+2:13»."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在一半时或结束前几分钟收到提醒，结束后还能看到“+2:13”。"
           }
         }
       }
@@ -14054,65 +13405,6 @@
         }
       }
     },
-    "Just ask" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اسأل فقط"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "শুধু জিজ্ঞেস করুন"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo pregunta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demandez, tout simplement"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "बस पूछें"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tanya saja"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "É só perguntar"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Просто спросите"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "直接问"
-          }
-        }
-      }
-    },
     "Keep" : {
       "localizations" : {
         "ar" : {
@@ -14341,65 +13633,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "类型"
-          }
-        }
-      }
-    },
-    "Know before it ends" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اعرف قبل أن ينتهي"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "শেষ হওয়ার আগেই জানুন"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entérate antes de que termine"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soyez prévenu avant la fin"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "खत्म होने से पहले जानें"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tahu sebelum selesai"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saiba antes de acabar"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Узнайте до конца"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "结束前就知道"
           }
         }
       }
@@ -15334,65 +14567,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "循环：%lld"
-          }
-        }
-      }
-    },
-    "Made for iPad" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مصمَّم لـ iPad"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPad-এর জন্য তৈরি"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hecho para iPad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conçu pour l’iPad"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPad के लिए बना"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dibuat untuk iPad"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Feito para iPad"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Создано для iPad"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "为 iPad 打造"
           }
         }
       }
@@ -17951,65 +17125,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开"
-          }
-        }
-      }
-    },
-    "On every screen you use" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "على كل شاشة تستخدمها"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "আপনার প্রতিটি স্ক্রিনে"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En cada pantalla que usas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur tous vos écrans"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आपकी हर स्क्रीन पर"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di setiap layar Anda"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Em todas as suas telas"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На каждом вашем экране"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在你用的每块屏幕上"
           }
         }
       }
@@ -22036,65 +21151,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重复计时器"
-          }
-        }
-      }
-    },
-    "Repeat a countdown every day, week or month. Next Week skips ahead when you need it." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "كرّر العدّ التنازلي كل يوم أو أسبوع أو شهر. يتخطّى «الأسبوع التالي» إلى الموعد التالي عند الحاجة."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "কাউন্টডাউন প্রতিদিন, সপ্তাহে বা মাসে পুনরাবৃত্তি করুন। দরকার হলে “পরের সপ্তাহ” দিয়ে এগিয়ে যান।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Repite una cuenta atrás cada día, semana o mes. «Semana siguiente» la adelanta cuando lo necesites."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Répétez un compte à rebours chaque jour, semaine ou mois. « Semaine suivante » passe au suivant si besoin."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "काउंटडाउन को हर दिन, हफ़्ते या महीने दोहराएँ। ज़रूरत हो तो “अगला सप्ताह” से आगे बढ़ें।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ulangi hitung mundur setiap hari, minggu, atau bulan. “Minggu Berikutnya” melompat maju saat perlu."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Repita uma contagem todo dia, semana ou mês. “Próxima semana” pula para a próxima quando precisar."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Повторяйте отсчёт каждый день, неделю или месяц. «Следующая неделя» переходит вперёд, когда нужно."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "让倒计时每天、每周或每月重复。需要时可用“下一周”跳过。"
           }
         }
       }
@@ -28833,65 +27889,6 @@
         }
       }
     },
-    "Sync your own timers with iCloud, and run one together in a FaceTime call with SharePlay." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "زامن مؤقتاتك مع iCloud، وشغّل مؤقتًا معًا في مكالمة FaceTime عبر SharePlay."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud দিয়ে নিজের টাইমার সিঙ্ক করুন, আর FaceTime কলে SharePlay দিয়ে একসাথে চালান।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincroniza tus temporizadores con iCloud y usa uno a la vez con otros en una llamada FaceTime con SharePlay."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Synchronisez vos minuteurs avec iCloud et lancez-en un ensemble dans un appel FaceTime avec SharePlay."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "अपने टाइमर iCloud से सिंक करें, और FaceTime कॉल में SharePlay से साथ चलाएँ।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sinkronkan timer Anda dengan iCloud, dan jalankan bersama di panggilan FaceTime dengan SharePlay."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincronize seus timers com o iCloud e rode um junto numa chamada FaceTime com SharePlay."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Синхронизируйте свои таймеры через iCloud и запускайте их вместе в звонке FaceTime через SharePlay."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通过 iCloud 同步你的计时器，并在 FaceTime 通话中用同播共享一起运行。"
-          }
-        }
-      }
-    },
     "Tag timers like Kitchen or Work and filter the list. Add a note, such as “Turn at half time”, and it comes back the next time you start that timer." : {
       "localizations" : {
         "ar" : {
@@ -33706,65 +32703,6 @@
         }
       }
     },
-    "Your timers in a sidebar, the live sky right beside them." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مؤقتاتك في شريط جانبي، والسماء الحية بجانبها مباشرة."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "সাইডবারে আপনার টাইমার, ঠিক পাশেই লাইভ আকাশ।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tus temporizadores en una barra lateral y el cielo en directo justo al lado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vos minuteurs dans une barre latérale, le ciel en direct juste à côté."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "साइडबार में आपके टाइमर, ठीक बगल में लाइव आसमान।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Timer Anda di bar samping, langit langsung tepat di sebelahnya."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seus timers numa barra lateral, o céu ao vivo bem ao lado."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Таймеры в боковой панели, живое небо рядом."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "计时器在侧边栏，实时天空就在旁边。"
-          }
-        }
-      }
-    },
     "countdown" : {
       "localizations" : {
         "ar" : {
@@ -34753,65 +33691,6 @@
     },
     "—" : {
       "shouldTranslate" : false
-    },
-    "“How long is left on Pasta?”" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“كم تبقّى على المعكرونة؟”"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“পাস্তায় আর কত সময় বাকি?”"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«¿Cuánto le queda a la pasta?»"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« Combien de temps reste-t-il pour les pâtes ? »"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“पास्ता में कितना समय बचा है?”"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Berapa lama lagi pastanya?”"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Quanto falta para o macarrão?”"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«Сколько осталось пасте?»"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“意面还剩多久？”"
-          }
-        }
-      }
     },
     "−%lld min" : {
       "localizations" : {
