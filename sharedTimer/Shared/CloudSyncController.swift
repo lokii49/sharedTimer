@@ -141,6 +141,7 @@ enum CloudSyncController {
                     CloudLinkStore.remove(timerID: id)
                     SyncBase.remove(timerID: id)
                 }
+                forgetHeardRequests(timerID: nil)
                 DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: nil) }
             }
             completion()
@@ -1233,11 +1234,12 @@ enum CloudSyncController {
         guard share.publicPermission == .none, !share.requesters.isEmpty,
               let link = CloudLinkStore.all().values.first(where: { $0.isOwner && $0.shareRecordName == share.recordID.recordName })
         else { return }
-        let announced = Set(ShareInviteMemoryStore.get(link.timerID).announced)
         let label = TimerStore.loadAll().first { $0.id == link.timerID }?.label ?? (share[CKShare.SystemFieldKey.title] as? String) ?? ""
+        // Already announced ones are skipped by `rememberHeard`, under its lock: read here,
+        // outside it, an announcement in between let the same request be heard again.
         let heard = share.requesters.compactMap { requester -> AccessRequestAnnouncement? in
             let id = accessRequesterID(requester)
-            guard !id.isEmpty, !announced.contains(id) else { return nil }
+            guard !id.isEmpty else { return nil }
             let name = requester.userIdentity.nameComponents
                 .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
                 .flatMap { $0.isEmpty ? nil : $0 }
@@ -1246,12 +1248,14 @@ enum CloudSyncController {
         rememberHeard(heard)
     }
 
-    /// Adds requests to the persisted not-yet-announced list, once per person and share.
+    /// Adds requests to the persisted not-yet-announced list, once per person and share,
+    /// skipping any already announced (checked under the same lock `take…` marks them in).
     static func rememberHeard(_ heard: [AccessRequestAnnouncement]) {
         guard !heard.isEmpty else { return }
         announcementLock.withLock {
             var all = heardRequests
-            for item in heard where !all.contains(where: { $0.timerID == item.timerID && $0.requesterID == item.requesterID }) {
+            for item in heard where !all.contains(where: { $0.timerID == item.timerID && $0.requesterID == item.requesterID })
+                && !ShareInviteMemoryStore.get(item.timerID).announced.contains(item.requesterID) {
                 all.append(item)
             }
             heardRequests = all
@@ -1259,24 +1263,75 @@ enum CloudSyncController {
     }
 
     /// Requests to join heard by pulls and not announced yet, at most `limit`; each one
-    /// returned is marked announced (one alert per person and share).
+    /// returned is marked announced (one alert per person and share). Marked before the
+    /// lock is released, so a pull collecting meanwhile can't hear it again; and claimed
+    /// across processes (`AccessRequestClaims`), since the app and the notification service
+    /// are woken by the same push and each has only its own lock.
     static func takeAccessRequestAnnouncements(limit: Int = .max) -> [AccessRequestAnnouncement] {
-        let taken: [AccessRequestAnnouncement] = announcementLock.withLock {
+        announcementLock.withLock {
             var all = heardRequests
-            let first = Array(all.prefix(limit))
-            all.removeFirst(first.count)
-            heardRequests = all
-            return first
-        }
-        for item in taken {
-            ShareInviteMemoryStore.update(item.timerID) { memory in
-                if !memory.announced.contains(item.requesterID) { memory.announced.append(item.requesterID) }
+            var taken: [AccessRequestAnnouncement] = []
+            while taken.count < limit, !all.isEmpty {
+                let item = all.removeFirst()
+                // Already announced (by another process), or being announced by one right
+                // now: dropped here, and not marked announced by this one.
+                guard !ShareInviteMemoryStore.get(item.timerID).announced.contains(item.requesterID),
+                      AccessRequestClaims.claim(timerID: item.timerID, requesterID: item.requesterID) else { continue }
+                taken.append(item)
             }
+            heardRequests = all
+            for item in taken {
+                ShareInviteMemoryStore.update(item.timerID) { memory in
+                    if !memory.announced.contains(item.requesterID) { memory.announced.append(item.requesterID) }
+                }
+            }
+            return taken
         }
-        return taken
     }
 
-    private static func applyPermission(_ permission: CKShare.ParticipantPermission, shareRecordName: String) {
+    /// Forgets requests heard for a timer and not announced yet (all of them for nil):
+    /// it stopped being shared, left this phone or the iCloud account changed, so an
+    /// alert would offer answers that can only fail.
+    static func forgetHeardRequests(timerID: String?) {
+        announcementLock.withLock {
+            let all = heardRequests
+            let kept = timerID.map { id in all.filter { $0.timerID != id } } ?? []
+            if kept.count != all.count { heardRequests = kept }
+        }
+    }
+
+    /// Who is announcing a request right now, across the app, Messages and the
+    /// notification service: a file in the App Group, locked with `flock` (an `NSLock`
+    /// only covers one process, and one process may not see another's UserDefaults write
+    /// at once). A claim lasts `lifetime`, long enough for processes woken by the same
+    /// push; `announced` in the invite memory is what keeps it to one alert after that.
+    enum AccessRequestClaims {
+        nonisolated(unsafe) static var directory: URL? =
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer")
+        static let lifetime: TimeInterval = 60
+
+        /// True for the first caller per request within `lifetime`. Without the App Group
+        /// folder (it always exists in a signed build) everyone may announce.
+        static func claim(timerID: String, requesterID: String, now: Date = Date()) -> Bool {
+            guard let directory else { return true }
+            let fd = open(directory.appendingPathComponent("accessRequestClaims.lock").path, O_CREAT | O_RDWR, 0o600)
+            guard fd >= 0 else { return true }
+            defer { close(fd) }
+            guard flock(fd, LOCK_EX) == 0 else { return true }
+            defer { flock(fd, LOCK_UN) }
+            let file = directory.appendingPathComponent("accessRequestClaims.json")
+            let time = now.timeIntervalSince1970
+            var claims = ((try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: Double].self, from: $0) } ?? [:])
+                .filter { $0.value > time - lifetime && $0.value <= time + lifetime }
+            let key = timerID + "\n" + requesterID
+            guard claims[key] == nil else { return false }
+            claims[key] = time
+            if let data = try? JSONEncoder().encode(claims) { try? data.write(to: file, options: .atomic) }
+            return true
+        }
+    }
+
+    static func applyPermission(_ permission: CKShare.ParticipantPermission, shareRecordName: String) {
         let readOnly = permission == .readOnly
         let links = CloudLinkStore.all().values.filter { !$0.isOwner && $0.shareRecordName == shareRecordName }
         var changed: [String] = []

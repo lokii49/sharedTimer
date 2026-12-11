@@ -15,6 +15,9 @@ struct ContentView: View {
     @State private var showingHistory = false
     @State private var pendingNewTimerKind: TimerKind?
     @State private var sharingPayload: TimerPayload?
+    /// A People sheet about to open (`openPeople`, after the previous one closes): a
+    /// second tap for it meanwhile (foreground plus the posted notification) is a no-op.
+    @State private var openingPeopleID: String?
     @State private var editingPayload: TimerPayload?
     /// The row whose context-menu "Custom…" add-time picker is open.
     @State private var customExtendPayload: TimerPayload?
@@ -490,8 +493,7 @@ struct ContentView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: ShareInvites.openPeopleRequested)) { note in
                 guard let id = note.object as? String else { return }
-                ShareInvites.openPeopleFor = nil
-                sharingPayload = TimerStore.loadAll().first { $0.id == id }
+                openPeople(id)
             }
     }
 
@@ -558,10 +560,7 @@ struct ContentView: View {
         }
         .onAppear {
             checkPendingAccessRequests()
-            if let id = ShareInvites.openPeopleFor {
-                ShareInvites.openPeopleFor = nil
-                sharingPayload = TimerStore.loadAll().first { $0.id == id }
-            }
+            if let id = ShareInvites.openPeopleFor { openPeople(id) }
             TimerShortcuts.updateAppShortcutParameters()
             TimerSpotlightIndex.shared.requestRefresh()
             timers = TimerStore.loadAll()
@@ -640,6 +639,8 @@ struct ContentView: View {
             let beforeBackground = Dictionary(timers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             timers = TimerStore.loadAll()
             checkPendingAccessRequests()
+            // A request alert tapped while another sheet was up (`openPeople`).
+            if let id = ShareInvites.openPeopleFor { openPeople(id) }
             // Same sequence re-derivation as onAppear, and for the same reason: must
             // run before reconcileRepeat, since a mid-sequence payload sitting
             // un-advanced also reads as `isFinished`.
@@ -1451,12 +1452,21 @@ struct ContentView: View {
     /// with iCloud on, that uploads it as this person's own timer).
     /// Replaces the Add sheet with Ask to Join: adding would only make a copy that never
     /// follows the owner's timer.
-    private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, preview: TimerPayload) {
+    private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, preview: TimerPayload, addedThisOpen: Bool) {
         let request = request.timerID.isEmpty
             ? CloudSyncController.AccessRequestNeeded(shareURL: request.shareURL, timerID: preview.id, label: request.label, ownerName: request.ownerName)
             : request
         // Not Now was already tapped on this offer: don't bring it back as Ask to Join.
         if incomingPayload?.id != preview.id, declinedShareIDs.contains(preview.id) { return }
+        // Add was tapped before iCloud answered. Removed here, in the turn before the
+        // accept's failure callback, which would otherwise push it (Sync with iCloud) as
+        // this person's own timer.
+        if let copy = TimerStore.loadAll().first(where: { $0.id == preview.id }),
+           Self.dropsCopyBeforeAskToJoin(addedThisOpen: addedThisOpen, stillOffered: incomingPayload?.id == preview.id,
+                                         link: CloudLinkStore.get(timerID: preview.id), stored: true) {
+            removeLocally(copy)
+            freshOfferIDs.remove(preview.id)
+        }
         accessRequestPreview = preview
         if incomingPayload?.id == preview.id {
             freshOfferIDs.remove(preview.id)
@@ -1473,6 +1483,63 @@ struct ContentView: View {
         }
     }
 
+    /// What a request alert's tap does with the People sheet.
+    enum PeopleSheetRequest: Equatable {
+        /// Nothing: the timer is gone (it never closes what's open), or its People is open.
+        case ignore
+        case open(TimerPayload)
+        /// Another timer's People is open: close it, then open this one.
+        case replace(TimerPayload)
+        /// Another sheet is up, and a sheet presented over it is dropped: on the next
+        /// move to the front.
+        case later
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            switch (lhs, rhs) {
+            case (.ignore, .ignore), (.later, .later): true
+            case (.open(let a), .open(let b)), (.replace(let a), .replace(let b)): a.id == b.id
+            default: false
+            }
+        }
+    }
+
+    static func peopleSheetRequest(for id: String, stored: [TimerPayload], showing: String?, otherSheetUp: Bool) -> PeopleSheetRequest {
+        guard let payload = stored.first(where: { $0.id == id }) else { return .ignore }
+        if showing == id { return .ignore }
+        if otherSheetUp { return .later }
+        return showing == nil ? .open(payload) : .replace(payload)
+    }
+
+    /// A request alert was tapped: this timer's share sheet (People).
+    private func openPeople(_ id: String) {
+        // Something presented other than the share sheet, or over it (Invite, the system
+        // share sheet): presenting now would be dropped or would close it.
+        let root = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+        let presented = root?.presentedViewController
+        let otherSheetUp = sharingPayload == nil ? presented != nil : presented?.presentedViewController != nil
+        let showing = openingPeopleID ?? sharingPayload?.id
+        switch Self.peopleSheetRequest(for: id, stored: TimerStore.loadAll(), showing: showing, otherSheetUp: openingPeopleID == nil && otherSheetUp) {
+        case .ignore:
+            ShareInvites.openPeopleFor = nil
+        case .open(let payload):
+            ShareInvites.openPeopleFor = nil
+            sharingPayload = payload
+        case .replace(let payload):
+            ShareInvites.openPeopleFor = nil
+            sharingPayload = nil
+            openingPeopleID = payload.id
+            // A sheet presented while another is dismissing is dropped.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                // A later tap for another timer took over meanwhile.
+                guard openingPeopleID == payload.id else { return }
+                openingPeopleID = nil
+                sharingPayload = payload
+            }
+        case .later:
+            ShareInvites.openPeopleFor = id
+        }
+    }
+
     /// Requests to join sent from this phone: once the owner lets them in, joining works,
     /// so the timer is added (the request is forgotten after two weeks).
     private func checkPendingAccessRequests() {
@@ -1481,19 +1548,37 @@ struct ContentView: View {
             Task { await ShareInvites.checkForRequests() }
         }
         for (id, entry) in ShareInvites.PendingRequests.all() {
-            if CloudLinkStore.get(timerID: id) != nil, TimerStore.loadAll().contains(where: { $0.id == id }) {
+            if Self.accessRequestSettled(link: CloudLinkStore.get(timerID: id), stored: TimerStore.loadAll().contains(where: { $0.id == id })) {
                 ShareInvites.PendingRequests.set(nil, timerID: id)
                 continue
             }
+            // onAppear and the move to the front both run at launch: one accept per request.
+            guard ShareInvites.PendingRequests.beginRetry(timerID: id) else { continue }
             CloudSyncController.acceptShare(from: entry.shareURL) { payload in
-                guard let payload else { return }
                 DispatchQueue.main.async {
+                    ShareInvites.PendingRequests.endRetry(timerID: id)
+                    guard let payload else { return }
                     ShareInvites.PendingRequests.set(nil, timerID: id)
                     declinedShareIDs.remove(id)
                     addOffered(payload)
                 }
             }
         }
+    }
+
+    /// A request to join this phone sent is settled once the timer is here, joined (a
+    /// participant link). Any link wasn't enough: with Sync with iCloud on, a copy added
+    /// before iCloud answered could be uploaded as this person's own timer, and its owner
+    /// link dropped the request.
+    static func accessRequestSettled(link: CloudLink?, stored: Bool) -> Bool {
+        link?.isOwner == false && stored
+    }
+
+    /// Ask to Join arrived for a link whose copy was added (Add tapped before iCloud
+    /// answered): that copy never follows the owner's timer, so it goes, as in Messages.
+    /// Only a copy this open added (`addedThisOpen`): a timer already here stays.
+    static func dropsCopyBeforeAskToJoin(addedThisOpen: Bool, stillOffered: Bool, link: CloudLink?, stored: Bool) -> Bool {
+        addedThisOpen && !stillOffered && link == nil && stored
     }
 
     private func addOffered(_ accepted: TimerPayload) {
@@ -1545,10 +1630,14 @@ struct ContentView: View {
               let shareString = components.queryItems?.first(where: { $0.name == "ckshare" })?.value,
               let shareURL = URL(string: shareString) else { return }
 
+        // Not here before this open: a copy that Add saves before iCloud answers is this
+        // open's, and goes if the answer is Ask to Join.
+        let newThisOpen = CloudLinkStore.get(timerID: parsed.id) == nil && !TimerStore.loadAll().contains(where: { $0.id == parsed.id })
+            && !timers.contains(where: { $0.id == parsed.id })
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: parsed.id, true)
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { request in
-            DispatchQueue.main.async { offerAccessRequest(request, preview: parsed) }
+            DispatchQueue.main.async { offerAccessRequest(request, preview: parsed, addedThisOpen: newThisOpen) }
         }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
             guard let authoritative else {

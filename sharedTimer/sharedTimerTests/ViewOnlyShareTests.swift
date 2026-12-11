@@ -2,8 +2,11 @@
 //  ViewOnlyShareTests.swift
 //  sharedTimerTests
 //
-//  The share sheet's "Who can change it" choice: what `prepareShare` does for each
-//  state of a timer's iCloud share. The CloudKit calls themselves need real iCloud.
+//  View-only sharing. `ViewOnlyShareTests` covers `shareAction`, which only the test-only
+//  `prepareShare` uses (the two-phone TwoDeviceClashTests roles; 1.0.11-style shares).
+//  `ShippedViewOnlyTests` covers what the app runs: per-person invites' rights, an older
+//  share's view-only mark, and a participant's permission change. The CloudKit calls
+//  themselves need real iCloud.
 //
 
 import CloudKit
@@ -68,5 +71,61 @@ struct ShareViewOnlyMarkTests {
         CloudSyncController.didStopSharing(timerID: id)
         #expect(!CloudLinkStore.isShareViewOnly(timerID: id))
         CloudLinkStore.remove(timerID: id)
+    }
+}
+
+/// The view-only paths the app ships (B16): what the People list reads from a share, and
+/// what a participant's permission change does on this phone. CKShares built locally.
+@Suite(.serialized)
+struct ShippedViewOnlyTests {
+    private func share(timerID: String) -> CKShare {
+        CKShare(rootRecord: CKRecord(recordType: "Timer", recordID: CKRecord.ID(
+            recordName: timerID, zoneID: CKRecordZone.ID(zoneName: "SharedTimers", ownerName: CKCurrentUserDefaultName))))
+    }
+
+    @Test func eachInviteCarriesItsOwnRights() {
+        let share = share(timerID: "rights-\(UUID().uuidString)")
+        let viewer = CKShare.Participant.oneTimeURLParticipant(), changer = CKShare.Participant.oneTimeURLParticipant()
+        viewer.permission = CloudSyncController.ShareAccess.viewOnly.permission
+        changer.permission = CloudSyncController.ShareAccess.canChange.permission
+        share.addParticipant(viewer)
+        share.addParticipant(changer)
+        let members = ShareInvites.members(of: share)
+        #expect(members.first { $0.id == viewer.participantID }?.access == .viewOnly)
+        #expect(members.first { $0.id == changer.participantID }?.access == .canChange)
+        // Unopened invites: pending, carrying nobody's identity (never "joined and left").
+        #expect(members.filter { !$0.isOwner }.allSatisfy { $0.status == .pending && !$0.claimed })
+    }
+
+    /// An older "everyone on the link" share that's view only: People says so, and the
+    /// offline fallback remembers it (`isShareViewOnly`).
+    @Test func anOlderViewOnlyShareIsShownAndRemembered() async {
+        let id = "everyone-\(UUID().uuidString)"
+        let share = share(timerID: id)
+        share.publicPermission = .readOnly
+        defer { CloudLinkStore.remove(timerID: id) }
+        let mode = await ShareInvites.mode(of: share, timerID: id)
+        #expect(mode == .everyone(access: .viewOnly, joined: 0, url: nil))
+        #expect(CloudLinkStore.isShareViewOnly(timerID: id))
+
+        share.publicPermission = .readWrite
+        #expect(await ShareInvites.mode(of: share, timerID: id) == .everyone(access: .canChange, joined: 0, url: nil))
+        #expect(!CloudLinkStore.isShareViewOnly(timerID: id))
+    }
+
+    /// The owner switched this phone to view only (the share record in a pull): the
+    /// timer turns read-only here, and back.
+    @Test func aPermissionChangeReachesTheTimer() {
+        let id = "perm-\(UUID().uuidString)", shareName = "share-\(UUID().uuidString)"
+        CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: "someone",
+                                     isOwner: false, shareRecordName: shareName))
+        defer { CloudLinkStore.remove(timerID: id) }
+        CloudSyncController.applyPermission(.readOnly, shareRecordName: shareName)
+        #expect(TimerStore.isReadOnly(id: id))
+        CloudSyncController.applyPermission(.readWrite, shareRecordName: shareName)
+        #expect(!TimerStore.isReadOnly(id: id))
+        // Another share's change leaves it alone.
+        CloudSyncController.applyPermission(.readOnly, shareRecordName: "other")
+        #expect(!TimerStore.isReadOnly(id: id))
     }
 }
