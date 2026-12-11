@@ -37,6 +37,9 @@ final class TimerSpotlightIndex: NSObject, CSSearchableIndexDelegate {
     private var pending = false
     private var rebuild = false
     private var work: Task<Void, Never>?
+    /// The indexing run a wait already gave up on: later waits don't sit through
+    /// the same timeout again while it's still out.
+    private var abandoned: Task<Void, Never>?
     private var started = false
     private(set) var lastError: Error?
 
@@ -66,12 +69,38 @@ final class TimerSpotlightIndex: NSObject, CSSearchableIndexDelegate {
         work = Task { await drain() }
     }
 
-    /// Background intents await indexing before returning and losing their process.
+    /// Background intents await indexing before returning and losing their process —
+    /// but at most `timeout` (Claude's pick, delegated by the owner 2026-12-11):
+    /// Spotlight that never answers (seen in the simulator, where it hung whole test
+    /// runs) must not hold an intent until the system kills it. The indexing itself
+    /// carries on past the limit; a later wait on that same run returns at once.
     @discardableResult
-    func refreshAwaiting() async -> Bool {
+    func refreshAwaiting(timeout: Duration = .seconds(8)) async -> Bool {
         requestRefresh()
-        await work?.value
+        if let work {
+            if work == abandoned { return false }
+            guard await Self.finishes(within: timeout, { await work.value }) else {
+                abandoned = work
+                return false
+            }
+        }
         return CSSearchableIndex.isIndexingAvailable() && lastError == nil
+    }
+
+    /// Whether `operation` finished within `limit`. It keeps running either way: the
+    /// wait gives up, the work doesn't.
+    nonisolated static func finishes(within limit: Duration, _ operation: @escaping @Sendable () async -> Void) async -> Bool {
+        let gate = FirstAnswer()
+        return await withCheckedContinuation { continuation in
+            Task {
+                await operation()
+                if gate.claim() { continuation.resume(returning: true) }
+            }
+            Task {
+                try? await Task.sleep(for: limit)
+                if gate.claim() { continuation.resume(returning: false) }
+            }
+        }
     }
 
     private func drain() async {
@@ -167,5 +196,19 @@ final class TimerSpotlightIndex: NSObject, CSSearchableIndexDelegate {
             await refreshAwaiting()
             acknowledgementHandler()
         }
+    }
+}
+
+/// Lets exactly one of two racing tasks resume a continuation.
+private final class FirstAnswer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var answered = false
+
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if answered { return false }
+        answered = true
+        return true
     }
 }

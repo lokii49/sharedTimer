@@ -156,7 +156,7 @@ struct EditTimerSheet: View {
                         && (alarmEnabled != original.alarmEnabled || vibrationEnabled != original.vibrationEnabled)
                         ? Text("Open Timer to apply. Until then, its alarm rings as it was set.") : nil,
                     whenItEndsExtra: original.sequence == nil
-                        ? AnyView(ReminderChips(kind: kind, span: kind == .timer ? original.span : max(0, targetDate.timeIntervalSince(original.endDate.addingTimeInterval(-original.duration))), selection: $reminders))
+                        ? AnyView(ReminderChips(kind: kind, span: kind == .timer ? original.span : max(0, targetDate.timeIntervalSince(original.endDate.addingTimeInterval(-original.duration))), repeating: original.recurrence?.frequency, selection: $reminders))
                         : nil
                 )
                 .environment(\.timeZone, timeZone)

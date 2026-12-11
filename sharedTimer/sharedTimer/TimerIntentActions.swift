@@ -89,8 +89,10 @@ enum TimerIntentActions {
             TimerShortcuts.updateAppShortcutParameters()
             NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
         }
-        await TimerSpotlightIndex.shared.refreshAwaiting()
+        // iCloud before Spotlight: the people sharing it matter more than search,
+        // and Spotlight's wait can run to its timeout.
         await CloudSyncController.pushUpAwaiting(updated, action: mutation.action)
+        await TimerSpotlightIndex.shared.refreshAwaiting()
         return updated
     }
 

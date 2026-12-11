@@ -200,7 +200,9 @@ struct sharedTimerTests {
         #expect(TimerReminder.halfway.fireDate(for: timer, at: now.addingTimeInterval(400)) == nil)
 
         let countdown = TimerPayload(id: "c", label: "Trip", endDate: now.addingTimeInterval(3 * 86_400), duration: 4 * 86_400, kind: .countdown)
-        #expect(TimerReminder.oneDay.fireDate(for: countdown, at: now) == now.addingTimeInterval(2 * 86_400))
+        // A calendar day before (B17); in GMT that is always 24 hours.
+        var gmt = Calendar(identifier: .gregorian); gmt.timeZone = .gmt
+        #expect(TimerReminder.oneDay.fireDate(for: countdown, at: now, calendar: gmt) == now.addingTimeInterval(2 * 86_400))
         #expect(TimerReminder.halfway.fireDate(for: countdown, at: now) == nil)
     }
 
