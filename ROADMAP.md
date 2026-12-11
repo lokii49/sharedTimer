@@ -40,7 +40,9 @@ No 1.0.13 plan existed before this; this list gathers every open item from ROADM
 | B25 | CLAUDE.md test counts are out of date | CLAUDE.md |
 | B26 | Code health: `ContentView.swift` expiry tick and cloud merge, duplicated sequence re-derive, `subtitle()` copied in 3 views, three record-and-prune helpers in AlarmController | 1.0.7 plan (opportunistic) |
 
-The lower Messages audit items of 2026-12-09 were never written down item by item; they need a fresh read before anything is built.
+**Not started:** B26 (waits until the fix PRs merge, since it rewrites the same files) and the lower Messages audit items of 2026-12-09, which were never written down item by item and need a fresh read before anything is built.
+
+**Admin role, re-asked (2026-12-11):** Apple's administrator role also removes people and changes anyone's rights, more than "let people in"; the canvas now has A/B/C and "don't ship it", with the cost. Not built until the owner picks again.
 
 **Owner's answers (2026-12-11):** #34 and website #8 merged (live, QR checked on mirrornotes.org); the web display is reached by a **TV link in the app**; into 1.0.13: web display polish (PR #35, website #9), release prep, clearing the stale build folder (done: moved aside), and an **administrator role** for Ask to Join. Mockups for the TV link, the admin role and What's New: https://claude.ai/artifact/2bUJ2Ch5yfs3JAh2qC6bAJ (picks pending).
 
@@ -54,7 +56,8 @@ The lower Messages audit items of 2026-12-09 were never written down item by ite
 **Owner's hands:**
 - 1.0.12 on-screen checks before Release: the "older way" alert, Send update sending a copy, the Ask to Join sheet on a device.
 - A third Apple ID opening a claimed invite; native-speaker review of the translations.
-- Show on Screen on a device, over AirPlay to a TV, and the web display's wake lock on a TV browser.
+- Show on Screen on a device and over AirPlay to a TV; the web display's wake lock on a TV browser, and whether a TV stays awake past its idle time. **Seen 2026-12-11 on the Sony KD-55X80AJ** (Google Cast, `catt cast_site`, the polished page served from the Mac): Corner layout whole, digits ticking, caption and progress line, QR card, and the code scanned from the sofa opened the countdown (owner's report; the TV fetched `timer-qr.js` per the server log). Not seen: wake lock (local http), idle time, a TV browser app.
+- Older checks still open: SharePlay on two devices, Apple Calendar ICS import, the Pomodoro question (was a paused Pomodoro in that phone's list?), Siri by voice, Describe on an Apple Intelligence device, the CarPlay and Watch tiles, Watch pairing and sync, AlarmKit's alarm cap (`maximumLimitReached`) with several long sequences, the "Start later" pending→running timing, the staged "Sam paused…" text in Messages.
 - Earlier hardware looks: StandBy day/night, tinted Home Screen, Mac menu-bar Live Activity, Watch Control Center, the Watch corner arc, the AlarmKit card with a photo, Face ID gating of the card photo, the new tones on a full-screen alarm, two-phone N15 and iCloud sharing checks.
 
 **Not doing:** anything that needs a server of ours (privacy label), and no version bump or fastlane lane without the owner.
