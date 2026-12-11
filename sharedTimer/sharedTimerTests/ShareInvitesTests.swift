@@ -150,22 +150,6 @@ struct ShareInvitesTests {
         #expect(memory.joined.isEmpty && memory.removed.isEmpty && memory.lastAccess.isEmpty)
     }
 
-    @Test func memoryStoreKeepsEachTimerApartAndForgets() throws {
-        let saved = ShareInvites.MemoryStore.defaults
-        let suite = "share-invites-tests-\(UUID().uuidString)"
-        ShareInvites.MemoryStore.defaults = UserDefaults(suiteName: suite)
-        defer {
-            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
-            ShareInvites.MemoryStore.defaults = saved
-        }
-        ShareInvites.MemoryStore.update("t1") { $0.removed["s"] = "Sam" }
-        ShareInvites.MemoryStore.update("t2") { $0.labels["g"] = "Grandma" }
-        #expect(ShareInvites.MemoryStore.get("t1").removed == ["s": "Sam"])
-        #expect(ShareInvites.MemoryStore.get("t2").labels == ["g": "Grandma"])
-        ShareInvites.forgetRemoved("s", in: "t1")
-        #expect(ShareInvites.MemoryStore.get("t1") == ShareInvites.Memory())
-    }
-
     /// The owner's phone missed both the join and the Remove Me: the slot is pending
     /// again but carries the person's identity, so it's cancelled all the same.
     @Test func aClaimedPendingSlotIsTreatedAsLeftWithoutMemory() {
@@ -201,25 +185,144 @@ struct ShareInvitesTests {
         #expect(left.people.contains { $0.id == "r" && $0.status == .removed })
     }
 
+    /// B5: a slot that left keeps its "Removed it" name when its cancel hasn't landed by
+    /// the next reconcile (iCloud gives no name for it by then).
+    @Test func aRemovedNameSurvivesASecondReconcile() {
+        let first = ShareInvites.reconcile(
+            members: [owner, Member(id: "s", isOwner: false, status: .accepted, access: .viewOnly, name: "Sam")],
+            requesters: [], memory: ShareInviteMemory())
+        let left = Member(id: "s", isOwner: false, status: .pending, access: .viewOnly, name: nil, claimed: true)
+        let second = ShareInvites.reconcile(members: [owner, left], requesters: [], memory: first.memory)
+        #expect(second.memory.removed["s"] == "Sam")
+        let third = ShareInvites.reconcile(members: [owner, left], requesters: [], memory: second.memory)
+        #expect(third.toRevoke == ["s"])
+        #expect(third.memory.removed["s"] == "Sam")
+        #expect(third.people.contains { $0.id == "s" && $0.status == .removed && $0.displayName == "Sam" })
+    }
+
+    /// B6: an invite made but not in the share yet (its save timed out, or a pull read
+    /// the share first) keeps the name typed for it; one that never lands is forgotten.
+    @Test func anInviteStillOnItsWayKeepsItsName() {
+        let now = Date()
+        var memory = ShareInviteMemory()
+        memory.labels["new"] = "Grandma"
+        memory.lastAccess["new"] = "change"
+        memory.pendingInvites["new"] = now.addingTimeInterval(-30).timeIntervalSince1970
+        let early = ShareInvites.reconcile(members: [owner], requesters: [], memory: memory)
+        #expect(early.memory.labels["new"] == "Grandma")
+        #expect(early.memory.lastAccess["new"] == "change")
+        // It lands: shown with its name, and no longer waited for.
+        let landed = ShareInvites.reconcile(
+            members: [owner, Member(id: "new", isOwner: false, status: .pending, access: .canChange, name: nil)],
+            requesters: [], memory: early.memory)
+        #expect(landed.people.contains { $0.id == "new" && $0.status == .notOpened && $0.displayName == "Grandma" })
+        #expect(landed.memory.pendingInvites.isEmpty)
+        // One that never landed is dropped after a while.
+        var stale = memory
+        stale.pendingInvites["new"] = now.addingTimeInterval(-2 * 3600).timeIntervalSince1970
+        let gone = ShareInvites.reconcile(members: [owner], requesters: [], memory: stale)
+        #expect(gone.memory.labels["new"] == nil)
+        #expect(gone.memory.pendingInvites.isEmpty)
+    }
+
+    /// B2: a request this phone sent is settled only by joining the share (a participant
+    /// link). With Sync with iCloud on, a copy added before iCloud answered was uploaded
+    /// as this person's own timer, and that owner link dropped the request.
+    @Test func aRequestIsSettledOnlyByJoiningTheShare() {
+        func link(owner: Bool) -> CloudLink {
+            CloudLink(timerID: "t", recordName: "t", zoneName: "SharedTimers", zoneOwnerName: owner ? "__defaultOwner__" : "someone",
+                      isOwner: owner, shareRecordName: owner ? nil : "share")
+        }
+        #expect(ContentView.accessRequestSettled(link: link(owner: false), stored: true))
+        #expect(!ContentView.accessRequestSettled(link: link(owner: true), stored: true))
+        #expect(!ContentView.accessRequestSettled(link: link(owner: false), stored: false))
+        #expect(!ContentView.accessRequestSettled(link: nil, stored: true))
+    }
+}
+
+/// Tests that swap the App Group stores (`ShareInviteMemoryStore.defaults`, which also
+/// holds the heard requests): one at a time.
+@Suite(.serialized)
+struct ShareInviteStoreTests {
+    private func withScratchDefaults(_ body: () throws -> Void) rethrows {
+        let saved = ShareInviteMemoryStore.defaults
+        let suite = "ShareInviteStoreTests.\(UUID().uuidString)"
+        ShareInviteMemoryStore.defaults = UserDefaults(suiteName: suite)
+        defer {
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+            ShareInviteMemoryStore.defaults = saved
+        }
+        try body()
+    }
+
+    private func request(_ timerID: String, _ requesterID: String = "r1") -> CloudSyncController.AccessRequestAnnouncement {
+        CloudSyncController.AccessRequestAnnouncement(timerID: timerID, label: "Homework", requesterID: requesterID, name: "Alex")
+    }
+
+    @Test func memoryStoreKeepsEachTimerApartAndForgets() {
+        withScratchDefaults {
+            ShareInvites.MemoryStore.update("t1") { $0.removed["s"] = "Sam" }
+            ShareInvites.MemoryStore.update("t2") { $0.labels["g"] = "Grandma" }
+            #expect(ShareInvites.MemoryStore.get("t1").removed == ["s": "Sam"])
+            #expect(ShareInvites.MemoryStore.get("t2").labels == ["g": "Grandma"])
+            ShareInvites.forgetRemoved("s", in: "t1")
+            #expect(ShareInvites.MemoryStore.get("t1") == ShareInvites.Memory())
+        }
+    }
 
     /// A request heard by a process that ends before announcing it must still be there
     /// for the next one (the pull already saved its change token).
-    @Test func heardRequestsPersistUntilAnnouncedOnce() throws {
-        let saved = ShareInviteMemoryStore.defaults
-        let suite = "ShareInvitesTests.heard.\(UUID().uuidString)"
-        ShareInviteMemoryStore.defaults = UserDefaults(suiteName: suite)
-        defer { UserDefaults().removePersistentDomain(forName: suite); ShareInviteMemoryStore.defaults = saved }
-        let a = CloudSyncController.AccessRequestAnnouncement(timerID: "t1", label: "Homework", requesterID: "r1", name: "Alex")
-        let b = CloudSyncController.AccessRequestAnnouncement(timerID: "t2", label: "Piano", requesterID: "r1", name: "Alex")
-        CloudSyncController.rememberHeard([a])
-        CloudSyncController.rememberHeard([a, b])
-        // Stored, not in memory: read straight from the defaults.
-        #expect(ShareInviteMemoryStore.defaults?.data(forKey: "heardAccessRequests.v1") != nil)
-        #expect(CloudSyncController.takeAccessRequestAnnouncements(limit: 1) == [a])
-        #expect(CloudSyncController.takeAccessRequestAnnouncements() == [b])
-        #expect(CloudSyncController.takeAccessRequestAnnouncements().isEmpty)
-        #expect(ShareInviteMemoryStore.get("t1").announced == ["r1"])
-        #expect(ShareInviteMemoryStore.get("t2").announced == ["r1"])
+    @Test func heardRequestsPersistUntilAnnouncedOnce() {
+        withScratchDefaults {
+            let t1 = "heard-\(UUID().uuidString)", t2 = "heard-\(UUID().uuidString)"
+            let a = CloudSyncController.AccessRequestAnnouncement(timerID: t1, label: "Homework", requesterID: "r1", name: "Alex")
+            let b = CloudSyncController.AccessRequestAnnouncement(timerID: t2, label: "Piano", requesterID: "r1", name: "Alex")
+            CloudSyncController.rememberHeard([a])
+            CloudSyncController.rememberHeard([a, b])
+            // Stored, not in memory: read straight from the defaults.
+            #expect(ShareInviteMemoryStore.defaults?.data(forKey: "heardAccessRequests.v1") != nil)
+            #expect(CloudSyncController.takeAccessRequestAnnouncements(limit: 1) == [a])
+            #expect(CloudSyncController.takeAccessRequestAnnouncements() == [b])
+            #expect(CloudSyncController.takeAccessRequestAnnouncements().isEmpty)
+            #expect(ShareInviteMemoryStore.get(t1).announced == ["r1"])
+            #expect(ShareInviteMemoryStore.get(t2).announced == ["r1"])
+        }
     }
 
+    /// B3: a request already announced isn't heard again (the check used to sit outside
+    /// the lock, in `collectAccessRequests`), even with collecting and announcing racing.
+    @Test func anAnnouncedRequestIsNeverAnnouncedTwice() {
+        withScratchDefaults {
+            let a = request("dup-\(UUID().uuidString)")
+            CloudSyncController.rememberHeard([a])
+            #expect(CloudSyncController.takeAccessRequestAnnouncements() == [a])
+            CloudSyncController.rememberHeard([a])
+            #expect(CloudSyncController.takeAccessRequestAnnouncements().isEmpty)
+
+            let b = request("race-\(UUID().uuidString)")
+            let lock = NSLock()
+            var taken = 0
+            DispatchQueue.concurrentPerform(iterations: 64) { _ in
+                CloudSyncController.rememberHeard([b])
+                let got = CloudSyncController.takeAccessRequestAnnouncements().filter { $0 == b }.count
+                lock.withLock { taken += got }
+            }
+            #expect(taken == 1)
+        }
+    }
+
+    /// B7: Stop Sharing, an account change or a delete forgets the timer's requests not
+    /// announced yet — announcing one later offered buttons that could only fail.
+    @Test func forgettingATimersSharingDropsItsHeardRequests() {
+        withScratchDefaults {
+            let gone = "forget-\(UUID().uuidString)", kept = "keep-\(UUID().uuidString)", stopped = "stop-\(UUID().uuidString)"
+            CloudSyncController.rememberHeard([request(gone), request(kept), request(stopped)])
+            ShareInviteMemoryStore.remove(gone)
+            CloudLinkStore.set(CloudLink(timerID: stopped, recordName: stopped, zoneName: "SharedTimers", zoneOwnerName: "__defaultOwner__",
+                                         isOwner: true, shareRecordName: "share"))
+            CloudSyncController.didStopSharing(timerID: stopped)
+            CloudLinkStore.remove(timerID: stopped)
+            #expect(CloudSyncController.takeAccessRequestAnnouncements() == [request(kept)])
+        }
+    }
 }

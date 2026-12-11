@@ -1481,7 +1481,7 @@ struct ContentView: View {
             Task { await ShareInvites.checkForRequests() }
         }
         for (id, entry) in ShareInvites.PendingRequests.all() {
-            if CloudLinkStore.get(timerID: id) != nil, TimerStore.loadAll().contains(where: { $0.id == id }) {
+            if Self.accessRequestSettled(link: CloudLinkStore.get(timerID: id), stored: TimerStore.loadAll().contains(where: { $0.id == id })) {
                 ShareInvites.PendingRequests.set(nil, timerID: id)
                 continue
             }
@@ -1494,6 +1494,11 @@ struct ContentView: View {
                 }
             }
         }
+    }
+
+    /// A request to join this phone sent is settled once the timer is here with its link.
+    static func accessRequestSettled(link: CloudLink?, stored: Bool) -> Bool {
+        link != nil && stored
     }
 
     private func addOffered(_ accepted: TimerPayload) {
