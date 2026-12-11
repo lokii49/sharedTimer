@@ -22,23 +22,11 @@ class SceneDelegate: NSObject, UIWindowSceneDelegate {
     static var pendingSpotlightIdentifier: String?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        // A TV through AirPlay mirroring (ExternalDisplay.swift): note it, draw nothing,
-        // so the TV keeps mirroring until someone taps Start on the TV.
-        if session.role == .windowExternalDisplayNonInteractive {
-            if let windowScene = scene as? UIWindowScene { ExternalDisplay.shared.connect(windowScene) }
-            return
-        }
         if let activity = connectionOptions.userActivities.first(where: { $0.activityType == CSSearchableItemActionType }) {
             Self.pendingSpotlightIdentifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String
         }
         if let shortcutItem = connectionOptions.shortcutItem {
             Self.pendingShortcutType = shortcutItem.type
-        }
-    }
-
-    func sceneDidDisconnect(_ scene: UIScene) {
-        if scene.session.role == .windowExternalDisplayNonInteractive, let windowScene = scene as? UIWindowScene {
-            ExternalDisplay.shared.disconnect(windowScene)
         }
     }
 

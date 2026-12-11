@@ -130,7 +130,6 @@ struct DisplayModeSetup: View {
     @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
     @State private var expanded = false
     @State private var presenting = false
-    @ObservedObject private var tv = ExternalDisplay.shared
 
     /// The newest stored copy, so a TV link copied after a pause or extend in this
     /// session carries it.
@@ -166,21 +165,14 @@ struct DisplayModeSetup: View {
                             .font(.subheadline)
                             .tint(.green)
                     }
-                    if tv.shownTimerID == payload.id {
-                        DisplayOnTVCard(receiverName: tv.receiverName) { tv.stop() }
-                            .id(Self.startID)
-                    } else {
-                        Button {
-                            // Mirroring to a TV (AirPlay): the TV gets its own wide
-                            // screen and this phone stays free. Otherwise this screen.
-                            if tv.isConnected { tv.show(timerID: payload.id) } else { presenting = true }
-                        } label: {
-                            Text(tv.isConnected ? "Start on the TV" : "Start").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassPill)
-                        .accessibilityIdentifier("StartDisplay")
-                        .id(Self.startID)
+                    Button {
+                        presenting = true
+                    } label: {
+                        Text("Start").frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.glassPill)
+                    .accessibilityIdentifier("StartDisplay")
+                    .id(Self.startID)
                     if let tvURL = DisplayQR.tvURL(for: latest, showsQR: showsQR) {
                         DisplayTVLink(url: tvURL)
                     }
@@ -276,8 +268,7 @@ struct DisplayTVLink: View {
 // MARK: - The screen
 
 /// The timer drawn full screen: its sky, then Corner or Portrait by the screen's
-/// shape. The phone's Show on Screen and the TV's own screen under AirPlay
-/// (ExternalDisplay.swift) both draw this; neither ever changes the timer.
+/// shape. Never changes the timer.
 struct DisplayStage: View {
     let payload: TimerPayload
     let showsQR: Bool
