@@ -140,13 +140,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                     // (AlarmKit runs its own whenever it owns the alert).
                     await TimerArming.armAwaiting(payload)
                 }
-                for id in deletedIDs {
-                    TimerStore.delete(id: id)
-                    CloudLinkStore.remove(timerID: id)
-                    TimerReminders.cancel(id: id)
-                    await AlarmController.clearAwaiting(id: id)
-                    await LiveActivityController.endAwaiting(id: id)
-                }
+                for id in deletedIDs { await TimerArming.removeDeletedAwaiting(id: id) }
                 if !updated.isEmpty || !deletedIDs.isEmpty {
                     WatchSyncController.pushCurrentState()
                     NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)

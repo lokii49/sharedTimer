@@ -569,13 +569,9 @@ struct ContentView: View {
             // (even having missed several whole phases), and must run before
             // reconcileRepeat so a legitimately mid-sequence payload never reaches it
             // still reading as merely "finished" (see AlarmController.reconcileRepeat).
-            for index in timers.indices where timers[index].sequence != nil || timers[index].recurrence != nil {
-                let advanced = timers[index].advancedSequence()
-                if advanced.endDate != timers[index].endDate || advanced.sequence?.phaseIndex != timers[index].sequence?.phaseIndex {
-                    timers[index] = advanced
-                    TimerStore.save(advanced)
-                }
-            }
+            let rederived = Self.rederivedSequences(timers)
+            timers = rederived.timers
+            for advanced in rederived.moved { TimerStore.save(advanced) }
             // Fold any "Repeat" tapped on a fired timer's AlarmKit panel back in before
             // arming — the arm loop below then re-aligns the alarm to the revived endDate.
             for id in AlarmController.reconcileRepeat(into: &timers) {
@@ -644,13 +640,11 @@ struct ContentView: View {
             // Same sequence re-derivation as onAppear, and for the same reason: must
             // run before reconcileRepeat, since a mid-sequence payload sitting
             // un-advanced also reads as `isFinished`.
-            for index in timers.indices where timers[index].sequence != nil || timers[index].recurrence != nil {
-                let advanced = timers[index].advancedSequence()
-                if advanced.endDate != timers[index].endDate || advanced.sequence?.phaseIndex != timers[index].sequence?.phaseIndex {
-                    timers[index] = advanced
-                    TimerStore.save(advanced)
-                    armAlerts(for: advanced)
-                }
+            let rederived = Self.rederivedSequences(timers)
+            timers = rederived.timers
+            for advanced in rederived.moved {
+                TimerStore.save(advanced)
+                armAlerts(for: advanced)
             }
             // Fold any "Repeat" tapped on a fired timer's AlarmKit panel back into the
             // local model, then re-arm ONLY those so the alarm and our copy agree on the
@@ -1711,6 +1705,23 @@ struct ContentView: View {
         return alertShape(before.advancedSequence()) != alertShape(payload)
     }
 
+    /// Every sequence and repeating countdown re-derived to its current phase or
+    /// occurrence (onAppear and the foreground handler, before `reconcileRepeat`), plus
+    /// the copies that moved, in list order, for the caller to save (and, on returning
+    /// to the foreground, re-arm). Plain timers are never touched. Pure, unit-tested.
+    static func rederivedSequences(_ timers: [TimerPayload], at date: Date = Date()) -> (timers: [TimerPayload], moved: [TimerPayload]) {
+        var timers = timers
+        var moved: [TimerPayload] = []
+        for index in timers.indices where timers[index].sequence != nil || timers[index].recurrence != nil {
+            let advanced = timers[index].advancedSequence(at: date)
+            if advanced.endDate != timers[index].endDate || advanced.sequence?.phaseIndex != timers[index].sequence?.phaseIndex {
+                timers[index] = advanced
+                moved.append(advanced)
+            }
+        }
+        return (timers, moved)
+    }
+
     private static func alertShape(_ payload: TimerPayload) -> String {
         "\(payload.endDate.timeIntervalSince1970)|\(payload.pausedRemaining ?? -1)|\(payload.alarmEnabled)|\(payload.vibrationEnabled)|\(payload.label)"
             + "|\(payload.sequence?.phaseIndex ?? -1)|\(payload.sequence?.loopIndex ?? -1)"
@@ -1741,13 +1752,7 @@ struct ContentView: View {
                 }
                 for id in deletedIDs {
                     stopInAppAlertIfRinging(for: id)
-                    TimerStore.delete(id: id)
-                    // The record is gone: a link left behind made a re-imported snapshot
-                    // of it read as shared, with pushes failing silently.
-                    CloudLinkStore.remove(timerID: id)
-                    TimerReminders.cancel(id: id)
-                    AlarmController.clear(id: id)
-                    LiveActivityController.end(id: id)
+                    TimerArming.removeDeleted(id: id)
                     timers.removeAll { $0.id == id }
                 }
                 // Same reason as the scenePhase post: refresh an open detail screen.
