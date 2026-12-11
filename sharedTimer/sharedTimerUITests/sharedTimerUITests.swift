@@ -337,6 +337,113 @@ final class sharedTimerUITests: XCTestCase {
     /// `-SeedPeople` fills People and an older "everyone on the link" share with fixed
     /// answers, for the rows, the Invite sheet and the switch dialog (screenshots).
     @MainActor
+    /// Show on Screen: each layout, landscape and portrait, for a multi-day countdown,
+    /// a timer under a day, a paused one and one in overtime (screenshots attached).
+    func testDisplayModeLayouts() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-DisplayControlsStay"]
+        app.launch()
+        func importTimer(_ label: String, end: TimeInterval, dur: String, kind: String, paused: String? = nil) throws -> String {
+            let id = UUID().uuidString
+            var share = URLComponents(string: "https://mirrornotes.org/timer")!
+            share.queryItems = [
+                URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+                URLQueryItem(name: "end", value: String(Date().addingTimeInterval(end).timeIntervalSince1970)),
+                URLQueryItem(name: "dur", value: dur), URLQueryItem(name: "kind", value: kind),
+                URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+            ] + (paused.map { [URLQueryItem(name: "paused", value: $0)] } ?? [])
+            app.open(try XCTUnwrap(share.url))
+            let add = app.buttons["Add to My Timers"]
+            XCTAssertTrue(add.waitForExistence(timeout: 10))
+            add.tap()
+            if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+            return id
+        }
+        func shot(_ name: String) {
+            sleep(1); let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+        }
+        var sheetShot = false
+        func openDisplay(_ id: String) throws {
+            XCUIDevice.shared.orientation = .portrait
+            app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
+            let shareButton = app.buttons["Share"]
+            XCTAssertTrue(shareButton.waitForExistence(timeout: 10))
+            shareButton.tap()
+            if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+            let show = app.buttons["ShowOnScreen"]
+            XCTAssertTrue(show.waitForExistence(timeout: 10))
+            show.tap()
+            let start = app.buttons["StartDisplay"]
+            if !start.waitForExistence(timeout: 3) || !start.isHittable { app.swipeUp() }
+            if !sheetShot { shot("Share sheet · Show on Screen"); sheetShot = true }
+            start.tap()
+            XCTAssertTrue(app.buttons["DisplayDone"].waitForExistence(timeout: 5))
+        }
+        // With -DisplayControlsStay the controls stay until a tap hides them.
+        func tapScreen() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        func reveal(_ button: XCUIElement) {
+            if !button.waitForExistence(timeout: 1) { tapScreen() }
+        }
+        func pick(_ layout: String) {
+            let button = app.buttons["Layout-" + layout]
+            reveal(button)
+            XCTAssertTrue(button.waitForExistence(timeout: 3))
+            button.tap()
+            tapScreen()
+            XCTAssertTrue(button.waitForNonExistence(timeout: 3))
+        }
+        func close() {
+            reveal(app.buttons["DisplayDone"])
+            app.buttons["DisplayDone"].tap()
+            XCUIDevice.shared.orientation = .portrait
+            if app.buttons["Done"].firstMatch.waitForExistence(timeout: 3) { app.buttons["Done"].firstMatch.tap() }
+        }
+
+        let countdown = try importTimer("Riverside Night Market", end: 99 * 86400 + 7 * 3600, dur: "8640000", kind: "countdown")
+        try openDisplay(countdown)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(window.width, window.height, "the display turned with the phone")
+        pick("corner"); shot("Corner · countdown · landscape")
+        pick("split"); shot("Split · countdown · landscape")
+        pick("portrait"); shot("Portrait · countdown · landscape (turn hint)")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1); shot("Portrait · countdown · portrait")
+        pick("corner"); shot("Corner · countdown · portrait (letterboxed)")
+        close()
+
+        let short = try importTimer("Bake sale ends", end: 3 * 3600 + 125, dur: "14400", kind: "timer")
+        try openDisplay(short)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        pick("corner"); shot("Corner · timer under a day")
+        pick("split"); shot("Split · timer under a day")
+        XCUIDevice.shared.orientation = .portrait
+        pick("portrait"); shot("Portrait · timer under a day")
+        close()
+
+        let paused = try importTimer("Halftime", end: 600, dur: "900", kind: "timer", paused: "421")
+        try openDisplay(paused)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        pick("split"); shot("Split · paused")
+        close()
+
+        let over = try importTimer("Doors open", end: -95, dur: "600", kind: "timer")
+        try openDisplay(over)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        pick("corner"); shot("Corner · finished, overtime")
+        close()
+
+        for id in [countdown, short, paused, over] {
+            app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
+            let delete = app.buttons["Delete"]
+            if delete.waitForExistence(timeout: 5) {
+                delete.tap()
+                if app.buttons["Delete"].waitForExistence(timeout: 2) { app.buttons["Delete"].firstMatch.tap() }
+            }
+        }
+    }
+
     func testShareSheetPeopleAndFallbacks() throws {
         #if targetEnvironment(simulator)
         let app = XCUIApplication()

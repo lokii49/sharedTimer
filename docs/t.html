@@ -31,6 +31,9 @@
   .clock {
     font-variant-numeric: tabular-nums;
     font-size: clamp(56px, 17vw, 96px); font-weight: 100; letter-spacing: 0.01em; margin: 0;
+    /* One line, always: "99d 06:59:56" wrapped into two at phone width. fitClock()
+       shrinks the size for longer texts instead. */
+    white-space: nowrap; text-align: center;
   }
   body.done .clock { opacity: 0.55; }
   /* Overtime (1.0.7): a finished plain timer counts up in the ember sky's orange. */
@@ -428,6 +431,16 @@
 
   const labelEl = document.getElementById("label");
   const clockEl = document.getElementById("clock");
+  // Shrinks the digits so the whole text fits on one line: a thin digit is about 0.6 em
+  // wide, and the body has 24px of padding each side. Only rewritten when the length
+  // changes (once a minute at most), not every tick.
+  let fittedLength = 0;
+  function fitClock() {
+    const length = clockEl.textContent.length;
+    if (length === fittedLength) return;
+    fittedLength = length;
+    clockEl.style.fontSize = `min(clamp(56px, 17vw, 96px), calc((100vw - 48px) / ${(length * 0.62).toFixed(2)}))`;
+  }
   const statusEl = document.getElementById("status");
 
   // rawParam, not qs: links from 1.0.4–1.0.6 carry `+` unescaped and the app reads it
@@ -545,6 +558,7 @@
     const overtime = over >= 0 && over < 3600;
     document.body.classList.toggle("overtime", overtime);
     clockEl.textContent = overtime ? "+" + formatRemaining(over) : formatRemaining(remaining);
+    fitClock();
     statusEl.textContent = done ? "Time's up" : pending
       ? `Starts ${new Date(startSeconds * 1000).toLocaleString()}`
       : Number.isFinite(pausedSeconds) ? "Paused" : sequence ? "counting down"

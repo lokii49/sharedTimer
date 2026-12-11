@@ -49,10 +49,17 @@ struct ShareTimerSheet: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroller in
             ScrollView {
                 VStack(spacing: 18) {
                     SkyCard(payload: payload, date: Date())
                         .padding(.horizontal, 20)
+
+                    // Opening the panel scrolls Start into view: at the sheet's half
+                    // height it sat below the edge.
+                    DisplayModeSetup(payload: payload) {
+                        withAnimation { scroller.scrollTo(DisplayModeSetup.startID, anchor: .bottom) }
+                    }
 
                     // D11 · B: only during a FaceTime call, never for a view-only share —
                     // nor one already shared live through iCloud: its owner's device
@@ -81,6 +88,7 @@ struct ShareTimerSheet: View {
                 .padding(.bottom, 20)
             }
             .background(Sky.room)
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
