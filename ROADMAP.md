@@ -42,7 +42,11 @@ No 1.0.13 plan existed before this; this list gathers every open item from ROADM
 
 **Not started:** B26 (waits until the fix PRs merge, since it rewrites the same files) and the lower Messages audit items of 2026-12-09, which were never written down item by item and need a fresh read before anything is built.
 
-**Admin role, re-asked (2026-12-11):** Apple's administrator role also removes people and changes anyone's rights, more than "let people in"; the canvas now has A/B/C and "don't ship it", with the cost. Not built until the owner picks again.
+**Owner's picks on the canvas (2026-12-11):** TV link **A** (a row under Start: Copy Link / Share), admin role **D** (not shipped; owner-only admission stays), What's New **A** (one page, Show on Screen).
+
+**A TV without a browser (2026-12-11):** the Sony test worked through Google Cast (catt, someone else's receiver), and the owner wants both AirPlay and Cast. **AirPlay in 1.0.13**: while the phone mirrors to a TV, Show on Screen draws the wide Corner layout on the TV as a separate screen (live: pause and extend reach it), with the phone keeping its own controls; phone-side look needs a mockup. **Cast decided later**, because both routes cost something: Google's Cast SDK sends a device ID, diagnostics and usage data to Google (the label would become "Data Not Linked to You"), and talking to a Chromecast without the SDK breaks Google's terms (apps have been blocked). Either route needs a receiver registered under the owner's Google account (one-time US$5), and a TV may close a non-media receiver after ~5 minutes idle. The TV link row is worded for browsers, since this Sony has none.
+
+**Admin role, re-asked (2026-12-11):** Apple's administrator role also removes people and changes anyone's rights, more than "let people in"; the canvas now has A/B/C and "don't ship it", with the cost. Owner picked D (don't ship it).
 
 **Owner's answers (2026-12-11):** #34 and website #8 merged (live, QR checked on mirrornotes.org); the web display is reached by a **TV link in the app**; into 1.0.13: web display polish (PR #35, website #9), release prep, clearing the stale build folder (done: moved aside), and an **administrator role** for Ask to Join. Mockups for the TV link, the admin role and What's New: https://claude.ai/artifact/2bUJ2Ch5yfs3JAh2qC6bAJ (picks pending).
 
