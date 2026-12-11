@@ -289,10 +289,17 @@ struct TimerPayload: Codable, Identifiable {
         return copy
     }
 
+    /// The latest end a link (`end`) or a CloudKit record is accepted with: the last
+    /// second of the year 9999. `paused` and `dur` are accepted up to `longestInterval`
+    /// (~31,700 years), so a resume, repeat or extend clamps to it — otherwise a timer
+    /// from such a link got an end its own link, and every other phone, rejected.
+    static let latestEnd = Date(timeIntervalSince1970: 253_402_300_799)
+    static let longestInterval: TimeInterval = 1_000_000_000_000
+
     func resumed(at date: Date = Date()) -> TimerPayload {
         guard let pausedRemaining else { return self }
         var copy = self
-        copy.endDate = date.addingTimeInterval(pausedRemaining)
+        copy.endDate = min(date.addingTimeInterval(pausedRemaining), Self.latestEnd)
         copy.pausedRemaining = nil
         copy.updatedAt = date
         return copy
@@ -318,9 +325,9 @@ struct TimerPayload: Codable, Identifiable {
     func extended(by interval: TimeInterval) -> TimerPayload {
         var copy = self
         if let pausedRemaining = copy.pausedRemaining {
-            copy.pausedRemaining = max(0, pausedRemaining + interval)
+            copy.pausedRemaining = min(max(0, pausedRemaining + interval), Self.longestInterval)
         } else {
-            copy.endDate = copy.endDate.addingTimeInterval(interval)
+            copy.endDate = min(copy.endDate.addingTimeInterval(interval), Self.latestEnd)
         }
         copy.extraTime = max(0, copy.extraTime + interval)
         copy.updatedAt = Date()
@@ -379,7 +386,7 @@ struct TimerPayload: Codable, Identifiable {
             copy.endDate = next
             copy.duration = max(1, next.timeIntervalSince(date))
         } else {
-            copy.endDate = date.addingTimeInterval(duration)
+            copy.endDate = min(date.addingTimeInterval(duration), Self.latestEnd)
         }
         copy.extraTime = 0
         copy.pausedRemaining = nil

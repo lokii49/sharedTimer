@@ -15,8 +15,8 @@
 //  when exhausted (never per phase), a yearly countdown once per occurrence. It also
 //  remembers the last copy it saw of each timer, so a run that finished and was then
 //  repeated, extended past its end or deleted before a scan saw it finished is still
-//  recorded. Entries are keyed by timer id + end second, so CloudKit echoes and
-//  repeated scans never duplicate one.
+//  recorded. A run is the timer id + its end (within a second), so CloudKit echoes
+//  and repeated scans never duplicate one.
 //
 //  Main app only.
 //
@@ -180,10 +180,14 @@ enum TimerHistory {
 
     /// Adds `runs` to `existing`, skipping ones already logged, pruning old entries;
     /// newest first.
+    /// A run already logged is the same timer ending within a second — not the same
+    /// rounded `id`: CloudKit keeps milliseconds, so a pulled copy of a run can end a
+    /// hair the other side of a half second and rounded to a different id (a duplicate).
     static func merged(_ existing: [TimerHistoryEntry], adding runs: [TimerHistoryEntry], now: Date) -> [TimerHistoryEntry] {
-        var seen = Set(existing.map(\.id))
         var all = existing
-        for run in runs where seen.insert(run.id).inserted { all.append(run) }
+        for run in runs where !all.contains(where: { $0.timerID == run.timerID && abs($0.endedAt.timeIntervalSince(run.endedAt)) < 1 }) {
+            all.append(run)
+        }
         return Array(all.filter { now.timeIntervalSince($0.endedAt) <= retention }
             .sorted { $0.endedAt > $1.endedAt }
             .prefix(limit))
