@@ -201,11 +201,14 @@ enum DisplayQR {
 
     /// The link for a TV's or computer's browser (owner's pick A, 2026-12-11): the
     /// snapshot link plus `display=1`, never `ckshare`, so it can't change the timer.
-    /// `qr=0` when this phone wouldn't show a code (a view-only share, too long, or
-    /// the switch off), so the page draws none either. Appended to the encoded link
-    /// rather than rebuilt from query items, which would re-encode the label.
+    /// None for a timer shared with this phone view-only: the link is the same
+    /// changeable copy the QR rule holds back. `qr=0` when this phone wouldn't show a
+    /// code (too long, or the switch off), so the page draws none either. Appended to
+    /// the encoded link rather than rebuilt from query items, which would re-encode
+    /// the label.
     static func tvURL(for payload: TimerPayload, showsQR: Bool) -> URL? {
-        guard payload.sequence.map(TimerSequenceWire.isValid) ?? true else { return nil }
+        guard !TimerStore.isReadOnly(id: payload.id),
+              payload.sequence.map(TimerSequenceWire.isValid) ?? true else { return nil }
         let qr = showsQR && url(for: payload) != nil
         return URL(string: payload.url().absoluteString + "&display=1" + (qr ? "" : "&qr=0"))
     }

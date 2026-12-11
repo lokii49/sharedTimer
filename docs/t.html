@@ -698,8 +698,8 @@
   function showOnScreen() {
     document.body.classList.toggle("display", true);
     const card = document.getElementById("qrcard");
-    // qr=0: the app's TV link for a timer its phone wouldn't show a code for (a
-    // view-only share, or the QR switch off), so the page draws none either.
+    // qr=0: the app's TV link with the QR switch off (or a link too long for a code
+    // on the phone), so the page draws none either.
     const qrURL = invalidSequence || missingData || rawParam("qr") === "0" ? null : displayQRURL(window.location);
     document.body.classList.toggle("noqr", !qrURL);
     if (card && qrURL) {

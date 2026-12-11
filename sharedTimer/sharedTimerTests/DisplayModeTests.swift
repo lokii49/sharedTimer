@@ -93,7 +93,7 @@ struct DisplayModeTests {
         #expect(DisplayQR.url(for: timer) == nil)
     }
 
-    @Test func tvLinkIsTheSnapshotInDisplayModeAndDropsTheCodeWhenThePhoneWould() throws {
+    @Test func tvLinkIsTheSnapshotInDisplayModeAndNeverForAViewOnlyShare() throws {
         // A label with a plus and a space: appending must not re-encode them.
         let timer = TimerPayload(id: "display-tv-\(UUID().uuidString)", label: "Bake sale + raffle", endDate: now.addingTimeInterval(600), duration: 600)
         let tv = try #require(DisplayQR.tvURL(for: timer, showsQR: true))
@@ -107,7 +107,8 @@ struct DisplayModeTests {
         #expect(DisplayQR.tvURL(for: timer, showsQR: false)!.absoluteString.hasSuffix("&display=1&qr=0"))
         TimerStore.setReadOnly(id: timer.id, true)
         defer { TimerStore.setReadOnly(id: timer.id, false) }
-        #expect(DisplayQR.tvURL(for: timer, showsQR: true)!.absoluteString.hasSuffix("&display=1&qr=0"))
+        // View-only: no TV link at all, like the QR code.
+        #expect(DisplayQR.tvURL(for: timer, showsQR: true) == nil)
     }
 
     @Test func theScreensShapePicksTheLayout() {
