@@ -957,29 +957,17 @@ final class sharedTimerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShowWhatsNew"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Tags and notes"].waitForExistence(timeout: 10))
-        sleep(4)  // the tags scene filters and shows the note
-        let firstPage = XCTAttachment(screenshot: app.screenshot())
-        firstPage.name = "What's New page 1"
-        firstPage.lifetime = .keepAlways
-        add(firstPage)
-        let continueButton = app.buttons["Continue"]
-        for (index, title) in ["Stats", "Test my alarm", "More in Messages", "Days since and a stopwatch"].enumerated() {
-            continueButton.tap()
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), title)
-            sleep(2)  // let the page's scene play to a telling frame
-            let page = XCTAttachment(screenshot: app.screenshot())
-            page.name = "What's New page \(index + 2)"
-            page.lifetime = .keepAlways
-            add(page)
-        }
-        let lastPage = XCTAttachment(screenshot: app.screenshot())
-        lastPage.name = "What's New last page"
-        lastPage.lifetime = .keepAlways
-        add(lastPage)
+        XCTAssertTrue(app.staticTexts["Show on Screen"].waitForExistence(timeout: 10))
+        // The label is drawn in capitals; match it case-insensitively.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current)")).firstMatch.exists)
+        sleep(5)  // the phone rises and "scans" the TV's code
+        let page = XCTAttachment(screenshot: app.screenshot())
+        page.name = "What's New page 1"
+        page.lifetime = .keepAlways
+        add(page)
         app.buttons["Start"].tap()
         XCTAssertTrue(app.navigationBars["Timers"].waitForExistence(timeout: 5) || app.buttons["New"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Alarms that listen"].exists)
+        XCTAssertFalse(app.staticTexts["Show on Screen"].exists)
     }
 
     @MainActor
@@ -1207,4 +1195,9 @@ private extension XCUIElement {
         while Date() < end { if exists && isHittable { return true }; usleep(100_000) }
         return exists && isHittable
     }
+}
+
+/// The tour's version, kept beside the UI test so a new tour updates both.
+enum WhatsNewVersion {
+    static let current = "1.0.13"
 }

@@ -93,6 +93,23 @@ struct DisplayModeTests {
         #expect(DisplayQR.url(for: timer) == nil)
     }
 
+    @Test func tvLinkIsTheSnapshotInDisplayModeAndDropsTheCodeWhenThePhoneWould() throws {
+        // A label with a plus and a space: appending must not re-encode them.
+        let timer = TimerPayload(id: "display-tv-\(UUID().uuidString)", label: "Bake sale + raffle", endDate: now.addingTimeInterval(600), duration: 600)
+        let tv = try #require(DisplayQR.tvURL(for: timer, showsQR: true))
+        #expect(tv.absoluteString == timer.url().absoluteString + "&display=1")
+        #expect(!tv.absoluteString.contains("ckshare"))
+        // The app still reads it as the same timer.
+        let decoded = try #require(TimerPayload.from(url: tv))
+        #expect(decoded.id == timer.id && decoded.label == timer.label)
+        #expect(abs(decoded.endDate.timeIntervalSince(timer.endDate)) < 1)
+
+        #expect(DisplayQR.tvURL(for: timer, showsQR: false)!.absoluteString.hasSuffix("&display=1&qr=0"))
+        TimerStore.setReadOnly(id: timer.id, true)
+        defer { TimerStore.setReadOnly(id: timer.id, false) }
+        #expect(DisplayQR.tvURL(for: timer, showsQR: true)!.absoluteString.hasSuffix("&display=1&qr=0"))
+    }
+
     @Test func theScreensShapePicksTheLayout() {
         // A phone held upright, held sideways, a TV, an iPad either way.
         #expect(DisplayLayout.fitting(CGSize(width: 402, height: 874)) == .portrait)

@@ -13,7 +13,7 @@ import SwiftUI
 enum WhatsNew {
     /// The version whose features the pages below describe. Bump it (and the pages)
     /// when a later release gets its own tour; a release without one shows nothing.
-    static let contentVersion = "1.0.10"
+    static let contentVersion = "1.0.13"
     static let seenVersionKey = "whatsNewSeenVersion"
     /// UI tests and screenshots: present regardless of the stored version.
     static let forceShowArgument = "-ShowWhatsNew"
@@ -60,21 +60,12 @@ enum WhatsNew {
         let body: String
     }
 
-    /// 1.0.10 lineup A (owner's pick 2026-11-28, https://claude.ai/artifact/DstXtpzgtHHLtfAVJLQDXe):
-    /// only claims already seen working. Spoken cues and the − button are in the
-    /// release notes instead.
+    /// 1.0.13: one page, Show on Screen (owner's pick A, 2026-12-11,
+    /// https://claude.ai/artifact/2bUJ2Ch5yfs3JAh2qC6bAJ). A scan gives people their
+    /// own copy, so the text says "their own countdown", never "follow it".
     static let features: [Feature] = [
-        Feature(id: 0, title: String(localized: "Tags and notes"),
-                body: String(localized: "Tag timers like Kitchen or Work and filter the list. Add a note, such as “Turn at half time”, and it comes back the next time you start that timer.")),
-        Feature(id: 1, title: String(localized: "Stats"),
-                body: String(localized: "History now groups repeat runs, and a Stats page shows your week, month and streaks. Export it all as a spreadsheet.")),
-        Feature(id: 2, title: String(localized: "Test my alarm"),
-                body: String(localized: "In Settings, ring a real alarm in five seconds to make sure it gets through. If it doesn't, Timer shows what to change.")),
-        Feature(id: 3, title: String(localized: "More in Messages"),
-                body: String(localized: "Edit a timer, start one of your saved sequences, make a countdown repeat, and undo a removal, all from Messages.")),
-        // Owner asked for a tour page for the late 1.0.10 additions (2026-11-28).
-        Feature(id: 4, title: String(localized: "Days since and a stopwatch"),
-                body: String(localized: "Count the days since something, or time anything with a stopwatch that keeps laps. Both are under the + button."))
+        Feature(id: 0, title: String(localized: "Show on Screen"),
+                body: String(localized: "Put one timer on an iPad, a TV or any browser, big enough for the room. People scan its code for their own countdown on their phones, no app needed. Find it under Share."))
     ]
 }
 
@@ -89,7 +80,8 @@ struct WhatsNewView: View {
     /// Afternoon into evening: dusk's drained (day) end blending into a fresh ember sky,
     /// eased like a timer's own drain — the tour ends at sunset.
     private func skyColors(_ index: Int) -> [Color] {
-        let t = Double(index) / Double(max(1, features.count - 1))
+        // A one-page tour starts at the evening end, where the white text reads best.
+        let t = features.count == 1 ? 0.7 : Double(index) / Double(max(1, features.count - 1))
         return zip(Sky.dusk.drained, Sky.ember.fresh).map { $0.mixed(toward: $1, by: t * t).color }
     }
 
@@ -168,7 +160,8 @@ private struct WhatsNewPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("New in \(WhatsNew.contentVersion) · \(feature.id + 1) of \(count)")
+            (count == 1 ? Text("New in \(WhatsNew.contentVersion)")
+                        : Text("New in \(WhatsNew.contentVersion) · \(feature.id + 1) of \(count)"))
                 .skyLabel(11)
                 .foregroundStyle(.white.opacity(0.7))
             Text(feature.title)
@@ -197,23 +190,15 @@ private struct WhatsNewIllustration: View {
     let isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var period: Double { [6, 5, 6, 7, 6][index] }
-    private var restingT: Double { [0.85, 0.8, 0.85, 0.9, 0.8][index] }
+    private var period: Double { [8][index] }
+    private var restingT: Double { [0.9][index] }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !isActive)) { context in
             let seconds = context.date.timeIntervalSinceReferenceDate
             let t = reduceMotion ? restingT : (seconds.truncatingRemainder(dividingBy: period)) / period
-            Group {
-                switch index {
-                case 0: TagsScene(t: t)
-                case 1: StatsScene(t: t)
-                case 2: TestAlarmScene(t: t)
-                case 3: MessagesParityScene(t: t)
-                default: CountUpScene(t: t)
-                }
-            }
-            .frame(width: 260, height: 210)
+            ShowOnScreenScene(t: t, seconds: reduceMotion ? 0 : seconds)
+                .frame(width: 260, height: 210)
         }
     }
 }
@@ -245,253 +230,84 @@ private func pulse(_ t: Double, _ inStart: Double, _ inEnd: Double, _ outStart: 
     min(ramp(t, inStart, inEnd), 1 - ramp(t, outStart, outEnd))
 }
 
-private let emberCard = LinearGradient(colors: Sky.ember.stops(drain: 0), startPoint: .topLeading, endPoint: .bottomTrailing)
-
-private let duskCard = LinearGradient(colors: Sky.dusk.stops(drain: 0.2), startPoint: .topLeading, endPoint: .bottomTrailing)
-
-private let tealCard = LinearGradient(colors: [Color(red: 0.07, green: 0.23, blue: 0.23), Color(red: 0.18, green: 0.49, blue: 0.43)], startPoint: .topLeading, endPoint: .bottomTrailing)
-
-/// The tag row filters the list (Kitchen: the Work timer drops out), then a note
-/// appears under the first timer.
-private struct TagsScene: View {
+/// A TV showing one timer in Corner, its QR card bottom-right; a phone rises in front,
+/// "scans" it, and shows its own copy counting down.
+private struct ShowOnScreenScene: View {
     let t: Double
+    let seconds: Double
 
     var body: some View {
-        let filtered = ramp(t, 0.2, 0.32)
-        let note = ramp(t, 0.5, 0.62)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                chip(String(localized: "All"), on: filtered < 0.5)
-                chip("Kitchen", on: filtered >= 0.5)
-                    .overlay {
-                        Circle().stroke(.white.opacity(0.8), lineWidth: 2)
-                            .frame(width: 18 + 26 * ramp(t, 0.14, 0.26), height: 18 + 26 * ramp(t, 0.14, 0.26))
-                            .opacity(pulse(t, 0.12, 0.16, 0.24, 0.3))
+        let left = 10_919 - Int(seconds.truncatingRemainder(dividingBy: 3600))
+        let clock = String(format: "%d:%02d:%02d", left / 3600, left / 60 % 60, left % 60)
+        let phone = ramp(t, 0.35, 0.5)
+        let scanned = ramp(t, 0.6, 0.7)
+        ZStack {
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottomTrailing) {
+                    LinearGradient(colors: Sky.dusk.stops(drain: 0.3), startPoint: .top, endPoint: .bottom)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "TIMER").skyLabel(6).opacity(0.75)
+                        Text(verbatim: "Bake sale ends").font(.system(size: 9, weight: .semibold))
+                        Text(verbatim: clock).skyDigits(34, weight: .thin).monospacedDigit()
+                        Capsule().fill(.white.opacity(0.25)).frame(width: 120, height: 2)
+                            .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: 54, height: 2) }
+                            .padding(.top, 8)
                     }
-                chip("Work", on: false)
-            }
-            card("PIZZA", tag: "Kitchen", digits: "13:51", fill: emberCard)
-            if note > 0 {
-                Text(verbatim: "Turn at half time")
-                    .font(.caption2)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .frame(width: 230, alignment: .leading)
-                    .background(.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .opacity(note)
-            }
-            card("REPORT", tag: "Work", digits: "42:10", fill: duskCard)
-                .frame(height: 50 * (1 - filtered), alignment: .top)
-                .clipped()
-                .opacity(1 - filtered)
-            card("EGGS", tag: "Kitchen", digits: "06:10", fill: tealCard)
-        }
-        .frame(width: 240, height: 210, alignment: .top)
-    }
-
-    private func chip(_ title: String, on: Bool) -> some View {
-        Text(verbatim: title)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(on ? Color.white.opacity(0.9) : .white.opacity(0.15), in: Capsule())
-            .foregroundStyle(on ? Color.black : .white)
-    }
-
-    private func card(_ name: String, tag: String, digits: String, fill: LinearGradient) -> some View {
-        HStack(alignment: .lastTextBaseline) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 5) {
-                    Text(verbatim: name).skyLabel(9).opacity(0.9)
-                    Text(verbatim: tag).font(.system(size: 8, weight: .semibold))
-                        .padding(.horizontal, 5).padding(.vertical, 1)
-                        .background(.white.opacity(0.22), in: Capsule())
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    FauxQR()
+                        .frame(width: 34, height: 34)
+                        .padding(5)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .scaleEffect(1 + 0.08 * pulse(t, 0.5, 0.56, 0.62, 0.68))
+                        .padding(10)
                 }
-                Text(verbatim: digits).skyDigits(20, weight: .regular)
+                .frame(width: 236, height: 134)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.85), lineWidth: 3))
+                Capsule().fill(.white.opacity(0.85)).frame(width: 60, height: 4).padding(.top, 8)
             }
-            Spacer()
+            .offset(y: -18)
+
+            VStack(spacing: 3) {
+                Text(verbatim: "Bake sale ends").font(.system(size: 6, weight: .semibold)).opacity(scanned)
+                Text(verbatim: clock).skyDigits(13, weight: .light).monospacedDigit().opacity(scanned)
+            }
+            .frame(width: 58, height: 104)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(LinearGradient(colors: Sky.ember.stops(drain: 0.1), startPoint: .top, endPoint: .bottom).opacity(0.25 + 0.75 * scanned))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.55 * (1 - scanned))))
+            )
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.9), lineWidth: 2))
+            .offset(x: -70, y: 140 - 90 * phone)
+            .opacity(phone)
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .frame(width: 230, height: 50)
-        .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(width: 260, height: 210)
+        .clipped()
     }
 }
 
-/// A week of day bars growing in, the week's total and the days-in-a-row streak.
-private struct StatsScene: View {
-    let t: Double
-    private let days: [Double] = [0.35, 0.6, 0.2, 0.8, 0.55, 0.9, 0.45]
-
+/// A fixed, QR-looking pattern: three finder squares and a scatter of modules.
+private struct FauxQR: View {
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 10) {
-                tile(value: "6h 40m", label: String(localized: "This week"), shown: ramp(t, 0.45, 0.55))
-                tile(value: "4", label: String(localized: "Days in a row"), shown: ramp(t, 0.6, 0.7))
+        Canvas { context, size in
+            let n = 13
+            let m = size.width / CGFloat(n)
+            func cell(_ x: Int, _ y: Int) {
+                context.fill(Path(CGRect(x: CGFloat(x) * m, y: CGFloat(y) * m, width: m, height: m)), with: .color(Color(red: 0.07, green: 0.1, blue: 0.23)))
             }
-            HStack(alignment: .bottom, spacing: 10) {
-                ForEach(days.indices, id: \.self) { i in
-                    let grow = ramp(t, 0.05 + Double(i) * 0.05, 0.25 + Double(i) * 0.05)
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(i == days.count - 1 ? Color(red: 1, green: 0.62, blue: 0.25) : .white.opacity(0.75))
-                        .frame(width: 20, height: max(2, 90 * days[i] * grow))
+            for (ox, oy) in [(0, 0), (n - 5, 0), (0, n - 5)] {
+                for i in 0..<5 { cell(ox + i, oy); cell(ox + i, oy + 4); cell(ox, oy + i); cell(ox + 4, oy + i) }
+                cell(ox + 2, oy + 2)
+            }
+            var bits: UInt64 = 0x9E37_79B9_7F4A_7C15
+            for y in 0..<n {
+                for x in 0..<n where !(x < 6 && y < 6) && !(x > n - 7 && y < 6) && !(x < 6 && y > n - 7) {
+                    bits = bits &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                    if bits >> 61 & 1 == 1 { cell(x, y) }
                 }
             }
-            .frame(height: 92, alignment: .bottom)
         }
-        .frame(width: 250, height: 210)
-    }
-
-    private func tile(value: String, label: String, shown: Double) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: value).font(.headline.weight(.semibold)).monospacedDigit()
-            Text(label).font(.caption2).opacity(0.75)
-        }
-        .padding(10)
-        .frame(width: 118, alignment: .leading)
-        .background(.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .opacity(0.25 + 0.75 * shown)
     }
 }
-
-/// Settings' "Test my alarm": tapped, a five-second count, the alarm rings, "Did it ring?"
-private struct TestAlarmScene: View {
-    let t: Double
-
-    var body: some View {
-        let counting = t >= 0.15 && t < 0.55
-        let left = max(1, Int((5 * (1 - ramp(t, 0.15, 0.55))).rounded(.up)))
-        let ringing = t >= 0.55 && t < 0.78
-        let asked = ramp(t, 0.78, 0.86)
-        VStack(spacing: 16) {
-            Text("Test my alarm")
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 16).padding(.vertical, 8)
-                .glassEffect(.regular, in: Capsule())
-                .overlay {
-                    Capsule().stroke(.white.opacity(0.8), lineWidth: 2)
-                        .scaleEffect(1 + 0.25 * ramp(t, 0.06, 0.16))
-                        .opacity(pulse(t, 0.04, 0.08, 0.13, 0.17))
-                }
-            ZStack {
-                if counting {
-                    Text(verbatim: "\(left)").skyDigits(54, weight: .thin)
-                }
-                if ringing {
-                    Image(systemName: "alarm.fill")
-                        .font(.system(size: 50))
-                        .foregroundStyle(Color(red: 1, green: 0.62, blue: 0.25))
-                        .rotationEffect(.degrees(sin(t * 120) * 10))
-                }
-                if asked > 0 {
-                    VStack(spacing: 10) {
-                        Text("Did it ring?").font(.subheadline.weight(.semibold))
-                        HStack(spacing: 8) {
-                            Label("Yes", systemImage: "checkmark")
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 12).padding(.vertical, 6)
-                                .background(.white.opacity(0.22), in: Capsule())
-                        }
-                    }
-                    .opacity(asked)
-                }
-            }
-            .frame(height: 90)
-        }
-        .frame(width: 250, height: 210)
-    }
-}
-
-/// Messages: a countdown set to repeat weekly, a saved sequence started, then a removed
-/// timer brought back with Undo.
-private struct MessagesParityScene: View {
-    let t: Double
-
-    var body: some View {
-        VStack(spacing: 10) {
-            row(title: String(localized: "Repeat"), value: "Weekly", shown: ramp(t, 0.05, 0.15))
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(emberCard).frame(width: 26, height: 26)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: "Pomodoro").font(.footnote.weight(.semibold))
-                    Text(verbatim: "25 + 5 min").font(.caption2).opacity(0.7)
-                }
-                Spacer()
-                Text("Start").font(.caption.weight(.semibold))
-                    .foregroundStyle(Color(red: 1, green: 0.62, blue: 0.25))
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .frame(width: 230)
-            .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .opacity(0.2 + 0.8 * ramp(t, 0.3, 0.4))
-            HStack {
-                Text("Removed “\("Tea")”").font(.caption.weight(.semibold)).lineLimit(1)
-                Spacer()
-                Text("Undo").font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(.white.opacity(0.22), in: Capsule())
-            }
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .frame(width: 230)
-            .glassEffect(.regular, in: Capsule())
-            .offset(y: 20 * (1 - ramp(t, 0.55, 0.65)))
-            .opacity(pulse(t, 0.55, 0.65, 0.95, 1))
-        }
-        .frame(width: 250, height: 210)
-    }
-
-    private func row(title: String, value: String, shown: Double) -> some View {
-        HStack {
-            Text(title).font(.footnote)
-            Spacer()
-            Text(verbatim: value).font(.footnote.weight(.semibold))
-                .foregroundStyle(Color(red: 1, green: 0.42, blue: 0.4))
-        }
-        .padding(.horizontal, 12).padding(.vertical, 9)
-        .frame(width: 230)
-        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .opacity(0.2 + 0.8 * shown)
-    }
-}
-
-/// A "Since" card turning over to the next day, and a stopwatch running with a lap
-/// dropping into its list.
-private struct CountUpScene: View {
-    let t: Double
-
-    var body: some View {
-        let days = t < 0.35 ? 12 : 13
-        let elapsed = 3 + t * 12
-        VStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: "QUIT COFFEE").skyLabel(9).opacity(0.9)
-                HStack(alignment: .lastTextBaseline) {
-                    // The real card's wording: the system formatter, plurals included.
-                    Text(verbatim: DaysSince(label: "", startDate: Date().addingTimeInterval(-Double(days) * 86_400)).countText())
-                        .skyDigits(24, weight: .regular)
-                        .contentTransition(.numericText())
-                    Spacer()
-                    Text(verbatim: "16 NOV").skyLabel(8).opacity(0.8)
-                }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 9)
-            .frame(width: 230)
-            .background(tealCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .animation(.easeInOut(duration: 0.4), value: days)
-            VStack(spacing: 6) {
-                Text(verbatim: Stopwatch.text(elapsed)).skyDigits(30, weight: .thin).monospacedDigit()
-                HStack {
-                    Text(verbatim: "Lap 1").font(.caption2)
-                    Spacer()
-                    Text(verbatim: "00:05.12").font(.caption2).monospacedDigit()
-                }
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .frame(width: 200)
-                .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .opacity(ramp(t, 0.6, 0.7))
-            }
-            .padding(12)
-            .frame(width: 230)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .frame(width: 250, height: 210)
-    }
-}
-
