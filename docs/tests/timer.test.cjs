@@ -13,11 +13,15 @@ function page(extra = {}, env = {}) {
   let now = epoch;
   let callback;
   let intervalCount = 0;
-  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open'].map(id => [id, { textContent: '', hidden: true, style: {} }]));
+  const classList = set => ({ toggle(name, value) { value ? set.add(name) : set.delete(name); }, has: name => set.has(name) });
+  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open', 'qrcard', 'qr', 'dhint', 'awake', 'full']
+    .map(id => [id, { textContent: '', hidden: true, style: {}, classList: classList(new Set()), addEventListener() {} }]));
   const classes = new Set();
-  const document = { title: '', getElementById: id => elements[id], body: { dataset: {}, style: {}, classList: {
-    toggle(name, value) { value ? classes.add(name) : classes.delete(name); }
-  } } };
+  const appended = [];
+  const listeners = {};
+  const document = { title: '', getElementById: id => elements[id], body: { dataset: {}, style: {}, classList: classList(classes) },
+    head: { appendChild(node) { appended.push(node); } }, createElement: tag => ({ tag }),
+    documentElement: {}, visibilityState: 'visible', addEventListener(type, fn) { listeners[type] = fn; } };
   const params = { id: 'test-id', label: 'Sequence', end: String(epoch + 60), dur: '60', kind: 'timer', ...extra };
   // Encoded the way the app's url() does (spaces %20, `+` %2B) — URLSearchParams'
   // toString writes spaces as `+`, which the app never sends and reads literally.
@@ -25,11 +29,13 @@ function page(extra = {}, env = {}) {
   const search = env.search !== undefined ? env.search
     : '?' + Object.entries(params).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
   class TestDate extends Date { static now() { return now * 1000; } }
-  const context = vm.createContext({ document, window: { location: { search, host: env.host || 'mirrornotes.org' } }, Date: TestDate,
+  const context = vm.createContext({ document, window: { location: { search, host: env.host || 'mirrornotes.org',
+    origin: 'https://' + (env.host || 'mirrornotes.org'), pathname: env.pathname || '/timer' } }, Date: TestDate,
+    setTimeout() { return 2; }, clearTimeout() {},
     ...(env.navigator ? { navigator: env.navigator } : {}),
     URLSearchParams, TextEncoder, Blob, URL: { createObjectURL() { return 'blob:calendar'; }, revokeObjectURL() {} }, setInterval(fn) { intervalCount++; callback = fn; return 1; }, clearInterval() { callback = null; } });
   vm.runInContext(script, context);
-  return { context, elements, document, classes, intervalCount, advance(seconds) { now = epoch + seconds; if (callback) callback(); } };
+  return { context, elements, document, classes, appended, listeners, intervalCount, advance(seconds) { now = epoch + seconds; if (callback) callback(); } };
 }
 function seq(overrides = {}) {
   return JSON.stringify({ version: 1, sequence: { phases, loopCount: 3, phaseIndex: 0, loopIndex: 0, ...overrides } });
@@ -435,4 +441,43 @@ test('a multi-day clock is sized to fit on one line', () => {
   long.elements.clock.style.fontSize = 'kept';
   long.advance(1);
   assert.equal(long.elements.clock.style.fontSize, 'kept');
+});
+
+test('display=1 shows the timer for a room and loads the QR library; the normal page does neither', () => {
+  const plain = page();
+  assert(!plain.classes.has('display'));
+  assert.equal(plain.appended.length, 0);
+  assert.equal(plain.elements.dhint.hidden, true);
+  assert.equal(plain.elements.qrcard.hidden, true);
+  assert(plain.elements.clock.style.fontSize.startsWith('min(clamp(56px'));
+
+  const shown = page({ display: '1' });
+  assert(shown.classes.has('display'));
+  assert.equal(shown.elements.dhint.hidden, false);
+  assert.deepEqual(shown.appended.map(node => node.src), ['timer-qr.js']);
+  assert.equal(shown.elements.clock.style.fontSize, 'min(16vw, 30vh, calc(88vw / 3.10))');
+  assert.equal(shown.elements.clock.textContent, '01:00');
+
+  // Upright, the day count gets its own line: marked here, stacked by the portrait CSS.
+  const days = page({ display: '1', kind: 'countdown', end: String(epoch + 99 * 86400 + 60), dur: '8640000' });
+  assert.equal(days.elements.clock.textContent, '99d 00:01:00');
+  assert(days.elements.clock.classList.has('has-days'));
+  assert(!shown.elements.clock.classList.has('has-days'));
+  assert(!page({ kind: 'countdown', end: String(epoch + 99 * 86400), dur: '8640000' }).elements.clock.classList.has('has-days'));
+
+  // Anything but display=1 is the normal page; an invalid link gets no QR code.
+  assert(!page({ display: '0' }).classes.has('display'));
+  assert.equal(page({ display: '1', end: 'soon' }).appended.length, 0);
+});
+test('the display QR link drops display and ckshare and keeps every other byte', () => {
+  const search = '?id=a&label=C++%20bake%20sale&display=1&end=1800000060&ckshare=https%3A%2F%2Fwww.icloud.com%2Fshare%2Fx&kind=countdown';
+  const p = page({}, { search });
+  assert.equal(p.context.displayQRURL(p.context.window.location),
+    'https://mirrornotes.org/timer?id=a&label=C++%20bake%20sale&end=1800000060&kind=countdown');
+  const old = page({}, { search: '?id=a&label=T&end=1800000060&display=1', host: 'lokii49.github.io', pathname: '/sharedTimer/t.html' });
+  assert.equal(old.context.displayQRURL(old.context.window.location), 'https://lokii49.github.io/sharedTimer/t.html?id=a&label=T&end=1800000060');
+  // Past the app's 1,200-byte limit there is no code at all.
+  const long = page({}, { search: '?id=a&end=1800000060&label=' + 'x'.repeat(1200) + '&display=1' });
+  assert.equal(long.context.displayQRURL(long.context.window.location), null);
+  assert.equal(long.appended.length, 0);
 });

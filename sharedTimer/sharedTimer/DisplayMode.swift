@@ -4,9 +4,9 @@
 //
 //  "Show on Screen" (owner's picks 2026-12-11, canvas
 //  https://claude.ai/artifact/6i8ZehN4ngZkVfUoPdciS6): one timer full screen for a room —
-//  a TV through AirPlay, an iPad on a stand — with its QR code, in one of three layouts
-//  the person picks: Corner (landscape, QR card in the corner), Split (landscape, QR on
-//  its own panel) and Portrait (vertical screens). App only.
+//  a TV through AirPlay, an iPad on a stand — with its QR code. The screen's shape picks
+//  the layout (owner, 2026-12-11): wider than tall is Corner (QR card in the corner),
+//  taller than wide is Portrait (a vertical sign). It changes as the screen turns. App only.
 //
 //  Read-only: it never saves, arms or pushes. It shows the stored copy, re-derived each
 //  second, and reloads when the store changes elsewhere. The QR is always the snapshot
@@ -16,34 +16,27 @@
 import SwiftUI
 import UIKit
 
-enum DisplayLayout: String, CaseIterable, Identifiable {
-    case corner, split, portrait
+enum DisplayLayout: String {
+    case corner, portrait
 
-    var id: String { rawValue }
+    /// Wider than tall: Corner. Otherwise (a phone held upright, a vertical screen): Portrait.
+    static func fitting(_ size: CGSize) -> DisplayLayout {
+        size.width > size.height ? .corner : .portrait
+    }
 
-    var title: LocalizedStringKey {
+    /// The size the layout is drawn at; everything scales from it to the screen. The short
+    /// side is fixed and the long side grows to the screen's shape, so a phone held sideways
+    /// (19.5:9) fills edge to edge. A squarer screen (an iPad) keeps the 16:9 or 9:16
+    /// layout, centered.
+    func canvas(for screen: CGSize) -> CGSize {
+        let aspect = screen.height > 0 && screen.width > 0 ? screen.width / screen.height : 16 / 9
         switch self {
-        case .corner: "Corner"
-        case .split: "Split"
-        case .portrait: "Portrait"
+        case .corner: return CGSize(width: max(1280, 720 * aspect), height: 720)
+        case .portrait: return CGSize(width: 720, height: max(1280, 720 / aspect))
         }
     }
 
-    var systemImage: String {
-        switch self {
-        case .corner: "rectangle.inset.bottomtrailing.filled"
-        case .split: "rectangle.split.2x1"
-        case .portrait: "rectangle.portrait"
-        }
-    }
-
-    /// The size the layout is drawn at; everything scales from it to the screen.
-    var canvas: CGSize {
-        self == .portrait ? CGSize(width: 720, height: 1280) : CGSize(width: 1280, height: 720)
-    }
-
-    /// Last picked, on this phone only.
-    static let storageKey = "displayModeLayout"
+    /// Whether the QR code shows, on this phone only.
     static let showsQRKey = "displayModeShowsQR"
 }
 
@@ -57,9 +50,9 @@ struct DisplayContent: Equatable {
     var title: String
     /// Corner's single line ("99d 07:38:12", "+02:13", a start time).
     var digits: String
-    /// Split and Portrait: the day count on its own line ("99d"), nil under a day.
+    /// Portrait: the day count on its own line ("99d"), nil under a day.
     var days: String?
-    /// Split and Portrait's second line: the rest of `digits` when `days` is set.
+    /// Portrait's second line: the rest of `digits` when `days` is set.
     var clock: String
     /// When it ends or starts, or the sequence's phase.
     var detail: String?
@@ -128,14 +121,12 @@ struct DisplayContent: Equatable {
 
 // MARK: - Setup, in the share sheet
 
-/// "Show on Screen" in the share sheet: pick a layout and whether to show the QR code,
-/// then Start.
+/// "Show on Screen" in the share sheet: whether to show the QR code, then Start.
 struct DisplayModeSetup: View {
     static let startID = "DisplayModeSetup.start"
     let payload: TimerPayload
     /// Called once the panel has opened, so the sheet can bring Start into view.
     var onExpand: () -> Void = {}
-    @AppStorage(DisplayLayout.storageKey) private var layout: DisplayLayout = .corner
     @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
     @State private var expanded = false
     @State private var presenting = false
@@ -159,11 +150,10 @@ struct DisplayModeSetup: View {
 
             if expanded {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Fills this screen with the timer and its QR code, and keeps it on. Mirror it to a TV with AirPlay.")
+                    Text("Fills this screen with the timer and its QR code, and keeps it on. Turn it sideways for a wide screen. Mirror it to a TV with AirPlay.")
                         .font(.footnote)
                         .foregroundStyle(Sky.roomInk)
                         .fixedSize(horizontal: false, vertical: true)
-                    DisplayLayoutPicker(layout: $layout, identifierPrefix: "SetupLayout-")
                     if DisplayQR.url(for: payload) != nil {
                         Toggle("Show QR code", isOn: $showsQR)
                             .font(.subheadline)
@@ -190,34 +180,6 @@ struct DisplayModeSetup: View {
     }
 }
 
-struct DisplayLayoutPicker: View {
-    @Binding var layout: DisplayLayout
-    /// UI tests tell the share sheet's picker from the screen's.
-    var identifierPrefix = "Layout-"
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(DisplayLayout.allCases) { option in
-                Button {
-                    layout = option
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: option.systemImage)
-                        Text(option.title).font(.caption)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .foregroundStyle(layout == option ? Sky.room : .white)
-                    .background(layout == option ? Color.white : Color.white.opacity(0.08),
-                                in: RoundedRectangle(cornerRadius: 12))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(layout == option ? .isSelected : [])
-                .accessibilityIdentifier("\(identifierPrefix)\(option.rawValue)")
-            }
-        }
-    }
-}
-
 enum DisplayQR {
     /// The snapshot link, when one may be shown: never for a timer shared with this
     /// phone view-only (the share sheet's rule), never past the QR size limit.
@@ -233,7 +195,6 @@ enum DisplayQR {
 
 struct DisplayModeView: View {
     @State private var payload: TimerPayload
-    @AppStorage(DisplayLayout.storageKey) private var layout: DisplayLayout = .corner
     @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
@@ -253,32 +214,18 @@ struct DisplayModeView: View {
             let content = DisplayContent.make(payload, at: context.date, acknowledgedEnd: acknowledgedEnd)
             let current = payload.advancedSequence(at: context.date)
             GeometryReader { proxy in
-                let canvas = layout.canvas
+                let layout = DisplayLayout.fitting(proxy.size)
+                let canvas = layout.canvas(for: proxy.size)
                 let scale = min(proxy.size.width / canvas.width, proxy.size.height / canvas.height)
                 ZStack {
                     LinearGradient(colors: Sky.colors(for: current, at: context.date), startPoint: .top, endPoint: .bottom)
                         .ignoresSafeArea()
-                    // Split's dark QR panel runs to the screen's edge on a screen wider
-                    // than the layout, instead of the sky showing again beyond it.
-                    if layout == .split && showsQR && DisplayQR.url(for: current) != nil {
-                        Sky.room
-                            .frame(width: (proxy.size.width - canvas.width * scale) / 2 + DisplayCanvas.splitPanelWidth * scale)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                            .ignoresSafeArea()
-                    }
-                    DisplayCanvas(layout: layout, content: content,
+                    DisplayCanvas(layout: layout, size: canvas, content: content,
                                   qr: showsQR ? DisplayQR.url(for: current).flatMap(QRCode.image(for:)) : nil,
                                   u: scale)
                         .frame(width: canvas.width * scale, height: canvas.height * scale)
-                    if (canvas.width > canvas.height) != (proxy.size.width > proxy.size.height) && showingControls {
-                        Label(layout == .portrait ? LocalizedStringKey("Turn the screen upright for this layout") : LocalizedStringKey("Turn the screen sideways for this layout"),
-                              systemImage: "rotate.right")
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .glassEffect(.regular, in: Capsule())
-                            .frame(maxHeight: .infinity, alignment: .bottom)
-                            .padding(.bottom, 24)
-                    }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("DisplayLayout-\(layout.rawValue)")
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
@@ -320,9 +267,6 @@ struct DisplayModeView: View {
                 .buttonStyle(.glassPill)
                 .accessibilityIdentifier("DisplayDone")
             Spacer(minLength: 8)
-            DisplayLayoutPicker(layout: $layout)
-                .frame(maxWidth: 300)
-                .onChange(of: layout) { _, _ in scheduleHide() }
             if DisplayQR.url(for: payload) != nil {
                 Button {
                     showsQR.toggle()
@@ -394,11 +338,12 @@ struct DisplayModeView: View {
     }
 }
 
-/// The three layouts, drawn in canvas points times `u` (the screen's scale), so text
+/// The two layouts, drawn in canvas points times `u` (the screen's scale), so text
 /// stays sharp at any size.
 private struct DisplayCanvas: View {
-    static let splitPanelWidth: CGFloat = 460
     let layout: DisplayLayout
+    /// The canvas in points: 720 on the short side, the long side following the screen.
+    let size: CGSize
     let content: DisplayContent
     let qr: UIImage?
     let u: CGFloat
@@ -406,7 +351,6 @@ private struct DisplayCanvas: View {
     var body: some View {
         switch layout {
         case .corner: corner
-        case .split: split
         case .portrait: portrait
         }
     }
@@ -435,7 +379,8 @@ private struct DisplayCanvas: View {
             .padding(.trailing, 64 * u)
 
             if let elapsed = content.elapsed {
-                progressBar(elapsed, width: qr == nil ? 1152 : 760)
+                // Runs from the left margin to the QR card (or the right margin).
+                progressBar(elapsed, width: size.width - 128 - (qr == nil ? 0 : 392))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(.leading, 64 * u)
                     .padding(.bottom, 64 * u)
@@ -445,43 +390,6 @@ private struct DisplayCanvas: View {
                 qrCard(qr, side: 200)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(56 * u)
-            }
-        }
-    }
-
-    // MARK: Split
-
-    private var split: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 10 * u) {
-                caption(15)
-                bigNumbers(days: 220, clock: 72, alignment: .leading)
-                title(40, lines: 2)
-                    .padding(.top, 28 * u)
-                detailText(20)
-            }
-            .padding(64 * u)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-
-            if let qr {
-                VStack(spacing: 26 * u) {
-                    qrImage(qr, side: 296)
-                        .padding(16 * u)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 24 * u))
-                    VStack(spacing: 8 * u) {
-                        Text("Take it with you")
-                            .font(.system(size: 28 * u, weight: .semibold))
-                        Text("Scan with your camera. It opens on your phone, no app needed.")
-                            .font(.system(size: 18 * u, weight: .light))
-                            .opacity(0.72)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .padding(.horizontal, 48 * u)
-                .frame(width: Self.splitPanelWidth * u)
-                .frame(maxHeight: .infinity)
-                .background(Sky.room)
             }
         }
     }
