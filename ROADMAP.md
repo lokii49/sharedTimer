@@ -46,6 +46,11 @@ No 1.0.13 plan existed before this; this list gathers every open item from ROADM
 
 **A TV without a browser (2026-12-11):** the Sony test worked through Google Cast (catt, someone else's receiver), and the owner wants both AirPlay and Cast. **AirPlay in 1.0.13**: while the phone mirrors to a TV, Show on Screen draws the wide Corner layout on the TV as a separate screen (live: pause and extend reach it), with the phone keeping its own controls; phone-side look needs a mockup. **Cast decided later**, because both routes cost something: Google's Cast SDK sends a device ID, diagnostics and usage data to Google (the label would become "Data Not Linked to You"), and talking to a Chromecast without the SDK breaks Google's terms (apps have been blocked). Either route needs a receiver registered under the owner's Google account (one-time US$5), and a TV may close a non-media receiver after ~5 minutes idle. The TV link row is worded for browsers, since this Sony has none.
 
+**AirPlay result on the Sony (2026-12-11):**
+- **Second screen (#40): doesn't work.** With mirroring on, iOS gave Timer no second screen, so the code was removed.
+- **AirPlay as video: works in a spike.** The countdown played full screen on the TV, with the phone free and no mirroring.
+- **Next:** the owner said build the prototype (live changes, staying in time, background), with mockups for the phone side.
+
 **Open questions with defaults applied (owner said "go ahead", 2026-12-11, no answers):** AirPlay phone side A or B (build the TV side first; A if still unpicked — B's buttons can go on top); #37's four: no stricter link decoder (wire change), "1 day before" = same clock time the day before, silent first occurrence kept without a new string, Spotlight simulator hang undecided pending a quiet re-run. TV link hidden for a view-only share (#38).
 
 **Five decisions, Claude's picks (owner: "come up with these", 2026-12-11; each reversible):**
