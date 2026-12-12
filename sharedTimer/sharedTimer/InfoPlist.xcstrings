@@ -274,6 +274,72 @@
           }
         }
       }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Sends the timer to your TV over Wi-Fi when you show it on a TV with AirPlay.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "يرسل المؤقت إلى تلفازك عبر Wi-Fi عند عرضه على تلفاز عبر AirPlay."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "AirPlay দিয়ে টিভিতে টাইমার দেখালে এটি Wi-Fi-এর মাধ্যমে আপনার টিভিতে টাইমার পাঠায়।"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sends the timer to your TV over Wi-Fi when you show it on a TV with AirPlay."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Envía el temporizador a tu televisor por Wi-Fi cuando lo muestras en un televisor con AirPlay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Envoie le minuteur à votre télévision par Wi-Fi quand vous l’affichez sur une télévision avec AirPlay."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जब आप AirPlay वाले टीवी पर टाइमर दिखाते हैं, तो यह उसे वाई-फ़ाई से आपके टीवी पर भेजता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mengirim timer ke TV Anda lewat Wi-Fi saat Anda menampilkannya di TV dengan AirPlay."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Envia o timer para a sua TV pelo Wi-Fi quando você o mostra em uma TV com AirPlay."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Передаёт таймер на телевизор по Wi-Fi, когда вы показываете его на телевизоре через AirPlay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在通过 AirPlay 在电视上显示计时器时，通过 Wi-Fi 将计时器发送到电视。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

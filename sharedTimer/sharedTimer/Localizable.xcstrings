@@ -2537,6 +2537,64 @@
         }
       }
     },
+    "%lld." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld."
+          }
+        }
+      }
+    },
     "%lldd" : {
       "comment" : "Compact days",
       "localizations" : {
@@ -3216,6 +3274,64 @@
         }
       }
     },
+    "**When it ends, the TV sounds the alarm.** This phone rings instead if the TV isn't showing it then, or if nobody stops it within a minute." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**عند الانتهاء، يُطلق التلفزيون المنبّه.** يرن هذا الهاتف بدلًا منه إذا لم يكن التلفزيون يعرضه حينها، أو إذا لم يوقفه أحد خلال دقيقة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**শেষ হলে টিভিতে অ্যালার্ম বাজবে।** তখন টিভিতে এটি দেখানো না হলে, বা এক মিনিটের মধ্যে কেউ বন্ধ না করলে, এর বদলে এই ফোনে বাজবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Al terminar, el televisor hace sonar la alarma.** Si en ese momento el televisor no lo está mostrando, o nadie la detiene en un minuto, suena este teléfono."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**À la fin, le téléviseur fait sonner l’alarme.** Ce téléphone sonne à sa place si le téléviseur ne l’affiche pas à ce moment-là, ou si personne ne l’arrête dans la minute."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**खत्म होने पर TV अलार्म बजाएगा।** अगर तब TV इसे नहीं दिखा रहा हो, या एक मिनट में कोई इसे बंद न करे, तो इसकी जगह यह फ़ोन बजेगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Saat selesai, TV membunyikan alarm.** Ponsel ini yang berdering jika saat itu TV tidak sedang menampilkannya, atau jika tidak ada yang menghentikannya dalam satu menit."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Ao terminar, a TV toca o alarme.** Se a TV não estiver mostrando o timer nesse momento, ou se ninguém parar o alarme em um minuto, este celular toca no lugar dela."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**По окончании сигнал прозвучит на телевизоре.** Если телевизор в этот момент его не показывает или никто не остановит сигнал в течение минуты, зазвонит этот телефон."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**结束时，由电视响起闹钟。**如果届时电视没有在展示它，或一分钟内无人停止，则改由这部手机响铃。"
+          }
+        }
+      }
+    },
     "+%lld min" : {
       "localizations" : {
         "ar" : {
@@ -3857,6 +3973,180 @@
         }
       }
     },
+    "A browser or billboard" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متصفح أو لوحة إعلانية"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ব্রাউজার বা বিলবোর্ড"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navegador o pantalla publicitaria"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigateur ou panneau d’affichage"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ब्राउज़र या बिलबोर्ड"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browser atau papan reklame"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navegador ou painel digital"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Браузер или рекламный экран"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浏览器或广告屏"
+          }
+        }
+      }
+    },
+    "A browser or billboard link" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رابط لمتصفح أو لوحة إعلانية"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ব্রাউজার বা বিলবোর্ড লিংক"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace para navegador o pantalla publicitaria"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien pour navigateur ou panneau d’affichage"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ब्राउज़र या बिलबोर्ड लिंक"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tautan untuk browser atau papan reklame"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link para navegador ou painel digital"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылка для браузера или рекламного экрана"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浏览器或广告屏链接"
+          }
+        }
+      }
+    },
+    "A cable (HDMI adapter) from an iPad or iPhone, then This screen." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كابل (محوّل HDMI) من iPad أو iPhone، ثم هذه الشاشة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad বা iPhone থেকে কেবল (HDMI অ্যাডাপ্টার), তারপর এই স্ক্রিন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cable (adaptador HDMI) desde un iPad o iPhone y, después, Esta pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un câble (adaptateur HDMI) depuis un iPad ou un iPhone, puis Cet écran."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad या iPhone से केबल (HDMI एडैप्टर) लगाएँ, फिर यह स्क्रीन।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kabel (adaptor HDMI) dari iPad atau iPhone, lalu Layar ini."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um cabo (adaptador HDMI) de um iPad ou iPhone e depois Esta tela."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кабель (адаптер HDMI) от iPad или iPhone, затем «Этот экран»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用线缆（HDMI 转换器）连接 iPad 或 iPhone，然后选择“此屏幕”。"
+          }
+        }
+      }
+    },
     "A copy: people who scan this get their own timer. Their changes don't reach anyone, and it won't follow later pauses or extensions." : {
       "localizations" : {
         "ar" : {
@@ -3911,6 +4201,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "副本：扫描的人会得到自己的计时器。他们的更改不会传给任何人，也不会跟随之后的暂停或延长。"
+          }
+        }
+      }
+    },
+    "A countdown to a date, set once (most billboards, lobby screens)" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عد تنازلي حتى تاريخ، يُضبط مرة واحدة (معظم اللوحات الإعلانية وشاشات الردهات)"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি তারিখ পর্যন্ত কাউন্টডাউন, একবার সেট করা (বেশিরভাগ বিলবোর্ড, লবি স্ক্রিন)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cuenta atrás hasta una fecha, configurada una vez (la mayoría de pantallas publicitarias y de recepción)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un compte à rebours jusqu’à une date, réglé une fois (la plupart des panneaux d’affichage, écrans d’accueil)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "किसी तारीख तक का काउंटडाउन, एक बार सेट करें (ज़्यादातर बिलबोर्ड, लॉबी स्क्रीन)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitung mundur ke suatu tanggal, diatur sekali (kebanyakan papan reklame, layar lobi)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma contagem regressiva até uma data, definida uma vez (a maioria dos painéis digitais, telas de recepção)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсчет до даты, настраивается один раз (большинство рекламных экранов, экраны в холлах)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到某个日期的倒计时，只需设置一次（大多数广告屏、大堂屏幕）"
+          }
+        }
+      }
+    },
+    "A link for any screen with a browser. Fixed: later changes don't reach it." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رابط لأي شاشة فيها متصفح. ثابت: التغييرات اللاحقة لا تصل إليه."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ব্রাউজার আছে এমন যেকোনো স্ক্রিনের জন্য লিংক। স্থির: পরের পরিবর্তন সেখানে পৌঁছায় না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un enlace para cualquier pantalla con navegador. Fijo: los cambios posteriores no le llegan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un lien pour tout écran doté d’un navigateur. Figé : les modifications ultérieures ne l’atteignent pas."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ब्राउज़र वाली किसी भी स्क्रीन के लिए लिंक। स्थिर: बाद के बदलाव उस तक नहीं पहुँचते।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tautan untuk layar apa pun yang punya browser. Tetap: perubahan selanjutnya tidak sampai ke sana."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um link para qualquer tela com navegador. Fixo: alterações posteriores não chegam a ele."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ссылка для любого экрана с браузером. Не обновляется: последующие изменения до нее не доходят."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适用于任何带浏览器的屏幕的链接。内容固定：之后的更改不会同步过去。"
           }
         }
       }
@@ -4085,6 +4491,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共享的计时器已更改。"
+          }
+        }
+      }
+    },
+    "A spare iPhone or iPad at the screen" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone أو iPad إضافي بجوار الشاشة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিনের কাছে একটি বাড়তি iPhone বা iPad"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un iPhone o iPad de sobra junto a la pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un iPhone ou un iPad d’appoint près de l’écran"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन के पास रखा एक अतिरिक्त iPhone या iPad"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone atau iPad cadangan di dekat layar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um iPhone ou iPad extra junto à tela"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запасной iPhone или iPad у экрана"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放在屏幕旁的一部闲置 iPhone 或 iPad"
           }
         }
       }
@@ -5087,6 +5551,64 @@
         }
       }
     },
+    "Alarm sounding" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المنبّه يرن"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অ্যালার্ম বাজছে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarma sonando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarme en cours"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अलार्म बज रहा है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarm berbunyi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarme tocando"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Звучит будильник"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "闹钟正在响"
+          }
+        }
+      }
+    },
     "Alerts" : {
       "localizations" : {
         "ar" : {
@@ -5377,6 +5899,122 @@
         }
       }
     },
+    "An Apple TV with AirPlay." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV مع AirPlay."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay সহ একটি Apple TV।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un Apple TV con AirPlay."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une Apple TV avec AirPlay."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay वाला Apple TV।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV dengan AirPlay."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma Apple TV com AirPlay."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV с AirPlay."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 AirPlay 的 Apple TV。"
+          }
+        }
+      }
+    },
+    "An iPad on a stand, or this phone. Keeps it on." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad على حامل، أو هذا الهاتف. تبقى الشاشة مضاءة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ট্যান্ডে রাখা একটি iPad, বা এই ফোন। স্ক্রিন চালু থাকে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un iPad en un soporte, o este teléfono. La pantalla se mantiene encendida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un iPad sur un support, ou ce téléphone. L’écran reste allumé."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्टैंड पर रखा iPad, या यह फ़ोन। स्क्रीन चालू रहती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad di dudukan, atau ponsel ini. Layar tetap menyala."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um iPad em um suporte, ou este celular. A tela fica ligada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad на подставке или этот телефон. Экран не гаснет."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放在支架上的 iPad，或这部手机。屏幕会保持常亮。"
+          }
+        }
+      }
+    },
     "Anniversary reached!" : {
       "localizations" : {
         "ar" : {
@@ -5431,6 +6069,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "周年日到了！"
+          }
+        }
+      }
+    },
+    "Another timer is on the TV. Picking a TV here shows this one instead." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوجد مؤقت آخر على التلفزيون. اختيار تلفزيون هنا يعرض هذا المؤقت بدلًا منه."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভিতে অন্য একটি টাইমার দেখানো হচ্ছে। এখানে টিভি বাছলে তার বদলে এটি দেখাবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay otro temporizador en el televisor. Si eliges un televisor aquí, se mostrará este en su lugar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre minuteur est affiché sur le téléviseur. Choisir un téléviseur ici affiche celui-ci à la place."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV पर कोई दूसरा टाइमर दिख रहा है। यहाँ TV चुनने पर उसकी जगह यह टाइमर दिखेगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer lain sedang tampil di TV. Memilih TV di sini akan menampilkan timer ini sebagai gantinya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro timer está na TV. Escolher uma TV aqui mostra este no lugar dele."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На телевизоре показывается другой таймер. Если выбрать телевизор здесь, вместо него появится этот."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电视上正在展示另一个计时器。在这里选择电视会改为展示这个计时器。"
           }
         }
       }
@@ -5547,6 +6243,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple 智能在这台 iPhone 上生成阶段，不会发送任何内容。"
+          }
+        }
+      }
+    },
+    "Ask the operator whether the screen can show a web page. Many only play uploaded videos or images." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسأل مشغّل الشاشة إن كانت تستطيع عرض صفحة ويب. كثير منها يعرض فقط مقاطع الفيديو أو الصور المرفوعة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিনটি ওয়েব পেজ দেখাতে পারে কিনা তা পরিচালনাকারীকে জিজ্ঞেস করুন। অনেকগুলো শুধু আপলোড করা ভিডিও বা ছবি চালায়।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta al operador si la pantalla puede mostrar una página web. Muchas solo reproducen vídeos o imágenes subidos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez à l’exploitant si l’écran peut afficher une page web. Beaucoup ne lisent que des vidéos ou images téléversées."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन चलाने वाले से पूछें कि क्या वह वेब पेज दिखा सकती है। कई सिर्फ़ अपलोड किए गए वीडियो या इमेज चलाती हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanyakan kepada operator apakah layar bisa menampilkan halaman web. Banyak yang hanya memutar video atau gambar yang diunggah."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pergunte ao operador se a tela pode mostrar uma página web. Muitas só reproduzem vídeos ou imagens enviados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спросите у оператора, может ли экран показывать веб-страницу. Многие воспроизводят только загруженные видео или изображения."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请询问屏幕运营方能否显示网页。很多屏幕只能播放上传的视频或图片。"
           }
         }
       }
@@ -5721,6 +6475,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "背景"
+          }
+        }
+      }
+    },
+    "Billboards and signage players" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللوحات الإعلانية ومشغّلات اللافتات الرقمية"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বিলবোর্ড ও সাইনেজ প্লেয়ার"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantallas publicitarias y reproductores de señalización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Panneaux d’affichage et lecteurs d’affichage dynamique"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बिलबोर्ड और साइनेज प्लेयर"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papan reklame dan pemutar signage"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Painéis digitais e players de sinalização"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рекламные экраны и плееры цифровых вывесок"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "广告屏和数字标牌播放器"
           }
         }
       }
@@ -6653,6 +7465,64 @@
         }
       }
     },
+    "Check the screen's clock is right: the countdown trusts it." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تأكد من أن ساعة الشاشة صحيحة: العد التنازلي يعتمد عليها."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিনের ঘড়ি ঠিক আছে কিনা দেখুন: কাউন্টডাউন সেটির উপর নির্ভর করে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba que el reloj de la pantalla esté en hora: la cuenta atrás se basa en él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez que l’horloge de l’écran est à l’heure : le compte à rebours s’y fie."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जाँचें कि स्क्रीन की घड़ी सही है: काउंटडाउन उसी पर चलता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pastikan jam layar sudah benar: hitung mundur mengandalkannya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confira se o relógio da tela está certo: a contagem regressiva depende dele."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убедитесь, что часы экрана идут верно: отсчет опирается на них."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查屏幕的时钟是否准确：倒计时以它为准。"
+          }
+        }
+      }
+    },
     "Checking who has it…" : {
       "localizations" : {
         "ar" : {
@@ -7291,6 +8161,122 @@
         }
       }
     },
+    "Connect this phone to the TV's Wi-Fi." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وصّل هذا الهاتف بشبكة Wi-Fi التي يتصل بها التلفاز."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই ফোনটি টিভির Wi-Fi-তে যুক্ত করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta este teléfono a la red Wi-Fi del televisor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez ce téléphone au Wi-Fi de la télévision."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस फ़ोन को टीवी वाले वाई-फ़ाई से कनेक्ट करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hubungkan ponsel ini ke Wi-Fi TV."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecte este celular ao Wi-Fi da TV."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключите этот телефон к той же сети Wi-Fi, что и телевизор."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请将这部手机连接到电视所在的 Wi-Fi。"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الاتصال…"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সংযুক্ত হচ্ছে…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कनेक्ट हो रहा है…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menghubungkan…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключение…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接…"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "ar" : {
@@ -7751,6 +8737,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法发送请求。iCloud 没有响应。"
+          }
+        }
+      }
+    },
+    "Couldn't start. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر البدء. حاول مرة أخرى."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শুরু করা যায়নি। আবার চেষ্টা করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo iniciar. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de démarrer. Réessayez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शुरू नहीं हो सका। फिर से कोशिश करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat memulai. Coba lagi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível iniciar. Tente de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось начать. Попробуйте ещё раз."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法开始。请重试。"
           }
         }
       }
@@ -9379,6 +10423,64 @@
         }
       }
     },
+    "Done. Lock the phone if you like." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم. يمكنك قفل الهاتف إن أردت."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "হয়ে গেছে। চাইলে ফোন লক করতে পারেন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo. Puedes bloquear el teléfono si quieres."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est fait. Vous pouvez verrouiller le téléphone si vous le souhaitez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हो गया। चाहें तो फ़ोन लॉक कर दें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selesai. Kunci ponsel jika mau."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto. Bloqueie o celular se quiser."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово. Можно заблокировать телефон."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成。你可以锁定手机。"
+          }
+        }
+      }
+    },
     "Each invite to “%@” is for one person. Ask %@ to let you in; they choose what you can do." : {
       "localizations" : {
         "ar" : {
@@ -10965,64 +12067,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最快"
-          }
-        }
-      }
-    },
-    "Fills this screen with the timer and its QR code, and keeps it on. Turn it sideways for a wide screen. Mirror it to a TV with AirPlay." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يملأ هذه الشاشة بالمؤقت ورمز QR الخاص به ويبقيها مضاءة. أدِرها أفقيًا للشاشات العريضة. اعرضها على تلفاز عبر AirPlay."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "টাইমার আর তার QR কোড দিয়ে এই স্ক্রিন ভরে দেয় এবং চালু রাখে। চওড়া স্ক্রিনের জন্য আড়াআড়ি ঘোরান। AirPlay দিয়ে টিভিতে দেখান।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Llena esta pantalla con el temporizador y su código QR, y la mantiene encendida. Gírala de lado para una pantalla ancha. Duplícala en un televisor con AirPlay."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remplit cet écran avec le minuteur et son code QR, et le garde allumé. Tournez-le à l’horizontale pour un écran large. Recopiez-le sur une télé avec AirPlay."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "टाइमर और उसके QR कोड से यह स्क्रीन भर देता है और इसे चालू रखता है। चौड़ी स्क्रीन के लिए इसे आड़ा घुमाएँ। AirPlay से इसे टीवी पर दिखाएँ।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memenuhi layar ini dengan timer dan kode QR-nya, dan menjaganya tetap menyala. Putar ke samping untuk layar lebar. Cerminkan ke TV dengan AirPlay."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preenche esta tela com o timer e o código QR dele, e a mantém ligada. Vire de lado para uma tela larga. Espelhe numa TV com AirPlay."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показывает таймер и его QR-код на весь экран и не даёт экрану погаснуть. Поверните его горизонтально для широкого экрана. Выведите его на телевизор через AirPlay."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用计时器和它的二维码铺满屏幕，并保持屏幕常亮。横过来即可用于宽屏。可通过 AirPlay 镜像到电视。"
           }
         }
       }
@@ -12999,6 +14043,64 @@
         }
       }
     },
+    "Invite the spare device's Apple Account (View only). On it: open the timer › Show on Screen › TV with AirPlay, or plug it in. Change the timer from your own phone anywhere." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ادعُ حساب Apple الخاص بالجهاز الإضافي (للعرض فقط). على ذلك الجهاز: افتح المؤقت › العرض على الشاشة › تلفزيون يدعم AirPlay، أو وصّله بكابل. غيّر المؤقت من هاتفك أينما كنت."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বাড়তি ডিভাইসের Apple অ্যাকাউন্টকে আমন্ত্রণ জানান (শুধু দেখা)। সেটিতে: টাইমার খুলুন › স্ক্রিনে দেখান › AirPlay সহ টিভি, অথবা কেবল লাগান। যেকোনো জায়গা থেকে নিজের ফোনে টাইমার বদলান।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invita a la cuenta de Apple del dispositivo de sobra (Solo ver). En él: abre el temporizador › Mostrar en pantalla › Televisor con AirPlay, o conéctalo con cable. Cambia el temporizador desde tu propio teléfono, estés donde estés."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitez le compte Apple de l’appareil d’appoint (Lecture seule). Sur celui-ci : ouvrez le minuteur › Afficher à l’écran › Téléviseur avec AirPlay, ou branchez-le. Modifiez le minuteur depuis votre propre téléphone, où que vous soyez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अतिरिक्त डिवाइस के Apple अकाउंट को आमंत्रित करें (सिर्फ़ देखें)। उस पर: टाइमर खोलें › स्क्रीन पर दिखाएँ › AirPlay वाला TV, या केबल लगाएँ। टाइमर को कहीं से भी अपने फ़ोन से बदलें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undang Akun Apple perangkat cadangan (Hanya lihat). Di perangkat itu: buka timer › Tampilkan di Layar › TV dengan AirPlay, atau sambungkan kabel. Ubah timer dari ponsel Anda sendiri di mana saja."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convide a Conta Apple do aparelho extra (Somente visualização). Nele: abra o timer › Mostrar na tela › TV com AirPlay, ou conecte-o com cabo. Altere o timer pelo seu próprio celular, de qualquer lugar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пригласите Аккаунт Apple запасного устройства (Только просмотр). На нем: откройте таймер › Показать на экране › Телевизор с AirPlay или подключите его кабелем. Меняйте таймер со своего телефона откуда угодно."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请闲置设备的 Apple 账户（仅查看）。在该设备上：打开计时器 › 在屏幕上展示 › 支持 AirPlay 的电视，或接上线缆。你可以在任何地方用自己的手机更改计时器。"
+          }
+        }
+      }
+    },
     "Invite…" : {
       "localizations" : {
         "ar" : {
@@ -13111,6 +14213,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "与你共享的所有人都会停止该计时器。"
+          }
+        }
+      }
+    },
+    "It would need a server holding your timers. Timer keeps none, so use one of the ways above." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتطلب ذلك خادمًا يحتفظ بمؤقتاتك. لا يحتفظ Timer بأي منها، لذا استخدم إحدى الطرق أعلاه."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এর জন্য আপনার টাইমার রাখে এমন একটি সার্ভার লাগবে। Timer কোনো টাইমার রাখে না, তাই উপরের কোনো একটি উপায় ব্যবহার করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haría falta un servidor que guardara tus temporizadores. Timer no guarda ninguno, así que usa una de las opciones de arriba."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il faudrait un serveur qui conserve vos minuteurs. Timer n’en conserve aucun : utilisez l’une des méthodes ci-dessus."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसके लिए आपके टाइमर रखने वाले सर्वर की ज़रूरत होगी। Timer कोई टाइमर नहीं रखता, इसलिए ऊपर दिए तरीकों में से किसी एक का इस्तेमाल करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ini memerlukan server yang menyimpan timer Anda. Timer tidak menyimpan apa pun, jadi gunakan salah satu cara di atas."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seria preciso um servidor guardando seus timers. O Timer não guarda nenhum, então use uma das opções acima."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для этого нужен сервер, хранящий ваши таймеры. Timer их не хранит, поэтому воспользуйтесь одним из способов выше."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这需要一台保存你计时器的服务器。Timer 不保存任何计时器，因此请使用上面的方法之一。"
           }
         }
       }
@@ -14103,6 +15263,238 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "实时链接 · 仅查看"
+          }
+        }
+      }
+    },
+    "Live, on a screen that only takes a web address" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مباشر، على شاشة لا تقبل إلا عنوان ويب"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লাইভ, এমন স্ক্রিনে যা শুধু ওয়েব ঠিকানা নেয়"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En directo, en una pantalla que solo admite una dirección web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En direct, sur un écran qui n’accepte qu’une adresse web"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइव, ऐसी स्क्रीन पर जो सिर्फ़ वेब पता लेती है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langsung, di layar yang hanya menerima alamat web"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao vivo, em uma tela que só aceita um endereço web"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В реальном времени, на экране, который принимает только веб-адрес"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时，在只能输入网址的屏幕上"
+          }
+        }
+      }
+    },
+    "Live, with nobody near the screen" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مباشر، دون وجود أحد قرب الشاشة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লাইভ, স্ক্রিনের কাছে কেউ না থাকলে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En directo, sin nadie junto a la pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En direct, sans personne près de l’écran"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइव, जब स्क्रीन के पास कोई न हो"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langsung, tanpa ada orang di dekat layar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao vivo, sem ninguém perto da tela"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В реальном времени, когда у экрана никого нет"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时，屏幕旁无人"
+          }
+        }
+      }
+    },
+    "Live, with your phone in the room" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مباشر، وهاتفك في الغرفة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লাইভ, আপনার ফোন ঘরে থাকলে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En directo, con tu teléfono en la sala"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En direct, avec votre téléphone dans la pièce"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइव, जब आपका फ़ोन उसी कमरे में हो"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langsung, dengan ponsel Anda di ruangan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao vivo, com seu celular no local"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В реальном времени, когда ваш телефон в комнате"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时，手机在同一房间"
+          }
+        }
+      }
+    },
+    "Live: pause and +1:00 reach the TV. Phone stays free." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مباشر: الإيقاف المؤقت و+1:00 يصلان إلى التلفزيون. يبقى الهاتف متاحًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লাইভ: বিরতি ও +1:00 টিভিতে পৌঁছায়। ফোন ব্যবহারের জন্য মুক্ত থাকে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En directo: la pausa y +1:00 llegan al televisor. El teléfono queda libre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En direct : la pause et +1:00 arrivent sur le téléviseur. Le téléphone reste libre."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइव: पॉज़ और +1:00 TV तक पहुँचते हैं। फ़ोन खाली रहता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langsung: jeda dan +1:00 sampai ke TV. Ponsel tetap bebas dipakai."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao vivo: pausa e +1:00 chegam à TV. O celular fica livre."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В реальном времени: пауза и +1:00 доходят до телевизора. Телефон остается свободен."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时：暂停和 +1:00 会同步到电视。手机仍可自由使用。"
           }
         }
       }
@@ -16375,6 +17767,64 @@
         }
       }
     },
+    "Not offered" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير متاح"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "দেওয়া হয় না"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non proposé"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "उपलब्ध नहीं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak tersedia"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não oferecido"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Недоступно"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不提供"
+          }
+        }
+      }
+    },
     "Not set" : {
       "localizations" : {
         "ar" : {
@@ -17303,60 +18753,60 @@
         }
       }
     },
-    "Open in a browser" : {
+    "Open the timer › Share › Show on Screen." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "فتح في متصفح"
+            "value" : "افتح المؤقت › مشاركة › العرض على الشاشة."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ব্রাউজারে খুলুন"
+            "value" : "টাইমার খুলুন › শেয়ার › স্ক্রিনে দেখান।"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir en un navegador"
+            "value" : "Abre el temporizador › Compartir › Mostrar en pantalla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir dans un navigateur"
+            "value" : "Ouvrez le minuteur › Partager › Afficher à l’écran."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ब्राउज़र में खोलें"
+            "value" : "टाइमर खोलें › शेयर करें › स्क्रीन पर दिखाएँ।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buka di browser"
+            "value" : "Buka timer › Bagikan › Tampilkan di Layar."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir em um navegador"
+            "value" : "Abra o timer › Compartilhar › Mostrar na tela."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открыть в браузере"
+            "value" : "Откройте таймер › Поделиться › Показать на экране."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在浏览器中打开"
+            "value" : "打开计时器 › 共享 › 在屏幕上展示。"
           }
         }
       }
@@ -17535,60 +18985,118 @@
         }
       }
     },
-    "Opens this timer full screen in a browser on a computer or TV. It shows the timer as it is now: after a pause or extend, open the link again. For a TV without a browser, or a screen that keeps up, use AirPlay." : {
+    "Opens the AirPlay list. Pick the TV; the timer is back on it about 10 seconds later. Just turned the TV on? It can take a minute to appear in the list." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يفتح هذا المؤقت بملء الشاشة في متصفح على كمبيوتر أو تلفاز. يعرض المؤقت كما هو الآن: بعد الإيقاف المؤقت أو التمديد، افتح الرابط مرة أخرى. لتلفاز بلا متصفح، أو لشاشة تواكب التغييرات، استخدم AirPlay."
+            "value" : "يفتح قائمة AirPlay. اختر التلفزيون؛ يعود المؤقت إليه بعد نحو 10 ثوانٍ. هل شغّلت التلفزيون للتو؟ قد يستغرق ظهوره في القائمة دقيقة."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এই টাইমারটি কম্পিউটার বা টিভির ব্রাউজারে পুরো স্ক্রিনে খোলে। এটি টাইমারটি এখন যেমন আছে তেমন দেখায়: থামানো বা সময় বাড়ানোর পরে লিংকটি আবার খুলুন। ব্রাউজার নেই এমন টিভির জন্য, বা যে স্ক্রিন সাথে সাথে বদলায় তার জন্য, AirPlay ব্যবহার করুন।"
+            "value" : "AirPlay তালিকা খোলে। টিভি বাছুন; প্রায় 10 সেকেন্ড পরে টাইমার আবার সেখানে দেখাবে। টিভি এইমাত্র চালু করেছেন? তালিকায় আসতে এক মিনিট লাগতে পারে।"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre este temporizador a pantalla completa en un navegador de un ordenador o un televisor. Lo muestra tal como está ahora: después de pausarlo o añadir tiempo, vuelve a abrir el enlace. Para un televisor sin navegador, o una pantalla que se mantenga al día, usa AirPlay."
+            "value" : "Abre la lista de AirPlay. Elige el televisor; el temporizador vuelve a aparecer en él unos 10 segundos después. ¿Acabas de encender el televisor? Puede tardar un minuto en aparecer en la lista."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre ce minuteur en plein écran dans le navigateur d’un ordinateur ou d’un téléviseur. Il l’affiche tel qu’il est maintenant : après une pause ou un ajout de temps, rouvrez le lien. Pour un téléviseur sans navigateur, ou un écran qui suit les changements, utilisez AirPlay."
+            "value" : "Ouvre la liste AirPlay. Choisissez le téléviseur ; le minuteur y revient environ 10 secondes plus tard. Vous venez d’allumer le téléviseur ? Il peut mettre une minute à apparaître dans la liste."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यह टाइमर कंप्यूटर या टीवी के ब्राउज़र में पूरी स्क्रीन पर खुलता है। यह टाइमर को अभी जैसा है वैसा दिखाता है: रोकने या समय बढ़ाने के बाद लिंक फिर से खोलें। बिना ब्राउज़र वाले टीवी के लिए, या ऐसी स्क्रीन के लिए जो साथ-साथ बदले, AirPlay इस्तेमाल करें।"
+            "value" : "AirPlay सूची खोलता है। TV चुनें; करीब 10 सेकंड बाद टाइमर फिर से उस पर दिखेगा। TV अभी चालू किया है? सूची में आने में एक मिनट लग सकता है।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Membuka timer ini dalam layar penuh di browser komputer atau TV. Timer ditampilkan seperti saat ini: setelah dijeda atau ditambah waktu, buka tautannya lagi. Untuk TV tanpa browser, atau layar yang selalu mengikuti, gunakan AirPlay."
+            "value" : "Membuka daftar AirPlay. Pilih TV; timer kembali tampil di sana sekitar 10 detik kemudian. Baru menyalakan TV? Mungkin perlu satu menit hingga muncul di daftar."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre este timer em tela cheia em um navegador no computador ou na TV. Ele mostra o timer como está agora: depois de pausar ou adicionar tempo, abra o link de novo. Para uma TV sem navegador, ou uma tela que acompanhe as mudanças, use o AirPlay."
+            "value" : "Abre a lista do AirPlay. Escolha a TV; o timer volta a aparecer nela cerca de 10 segundos depois. Acabou de ligar a TV? Ela pode levar um minuto para aparecer na lista."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открывает этот таймер на весь экран в браузере компьютера или телевизора. Он показывает таймер таким, какой он сейчас: после паузы или добавления времени откройте ссылку снова. Для телевизора без браузера или экрана, который не отстаёт, используйте AirPlay."
+            "value" : "Открывает список AirPlay. Выберите телевизор — примерно через 10 секунд таймер снова появится на нем. Только что включили телевизор? Он может появиться в списке через минуту."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在电脑或电视的浏览器中全屏打开此计时器。它显示计时器此刻的样子：暂停或加时后，请重新打开链接。对于没有浏览器的电视，或需要随时同步的屏幕，请使用 AirPlay。"
+            "value" : "打开 AirPlay 列表。选择电视，大约 10 秒后计时器会重新显示在电视上。刚打开电视？它可能需要一分钟才会出现在列表中。"
+          }
+        }
+      }
+    },
+    "Opens this timer full screen in a browser on a computer, TV or signage player. It shows the timer as it is now: after a pause or extend, open the link again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يفتح هذا المؤقت بملء الشاشة في متصفح على كمبيوتر أو تلفزيون أو مشغّل لافتات رقمية. يعرض المؤقت كما هو الآن: بعد الإيقاف المؤقت أو التمديد، افتح الرابط مجددًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কম্পিউটার, টিভি বা সাইনেজ প্লেয়ারের ব্রাউজারে এই টাইমারটি ফুল স্ক্রিনে খোলে। এটি টাইমারকে এখনকার অবস্থায় দেখায়: বিরতি বা সময় বাড়ানোর পরে লিংকটি আবার খুলুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre este temporizador a pantalla completa en un navegador de un ordenador, televisor o reproductor de señalización. Muestra el temporizador tal como está ahora: después de pausarlo o ampliarlo, vuelve a abrir el enlace."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre ce minuteur en plein écran dans un navigateur sur un ordinateur, un téléviseur ou un lecteur d’affichage dynamique. Il montre le minuteur tel qu’il est maintenant : après une pause ou une prolongation, rouvrez le lien."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस टाइमर को कंप्यूटर, TV या साइनेज प्लेयर के ब्राउज़र में फ़ुल स्क्रीन खोलता है। यह टाइमर को अभी की स्थिति में दिखाता है: पॉज़ करने या समय बढ़ाने के बाद लिंक फिर से खोलें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membuka timer ini dalam layar penuh di browser komputer, TV, atau pemutar signage. Timer ditampilkan seperti sekarang: setelah dijeda atau diperpanjang, buka tautannya lagi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre este timer em tela cheia em um navegador de computador, TV ou player de sinalização. Ele mostra o timer como está agora: depois de pausar ou estender, abra o link de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывает этот таймер на весь экран в браузере компьютера, телевизора или плеера цифровых вывесок. Показывает таймер в текущем состоянии: после паузы или продления откройте ссылку снова."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在电脑、电视或数字标牌播放器的浏览器中全屏打开此计时器。它显示的是计时器当前的状态：暂停或延长后，请重新打开链接。"
           }
         }
       }
@@ -17647,6 +19155,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他"
+          }
+        }
+      }
+    },
+    "Other ways that also work" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طرق أخرى تعمل أيضًا"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অন্য যে উপায়গুলোও কাজ করে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras formas que también funcionan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres méthodes qui fonctionnent aussi"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दूसरे तरीके जो भी काम करते हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cara lain yang juga berfungsi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outras formas que também funcionam"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другие способы, которые тоже работают"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他可行的方法"
           }
         }
       }
@@ -17769,6 +19335,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %lld 页，共 %lld 页"
+          }
+        }
+      }
+    },
+    "Paste the link as the page to show. It fills the screen and turns sideways or upright to fit." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصق الرابط كصفحة العرض. يملأ الشاشة ويتحول إلى الوضع الأفقي أو العمودي ليناسبها."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লিংকটি দেখানোর পেজ হিসেবে পেস্ট করুন। এটি পুরো স্ক্রিন জুড়ে থাকে এবং মানানসই হতে আড়াআড়ি বা খাড়া হয়।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega el enlace como la página que se mostrará. Ocupa toda la pantalla y se pone en horizontal o vertical para ajustarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collez le lien comme page à afficher. Il remplit l’écran et passe à l’horizontale ou à la verticale pour s’adapter."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लिंक को दिखाए जाने वाले पेज के रूप में पेस्ट करें। यह पूरी स्क्रीन भर देता है और फ़िट होने के लिए आड़ा या खड़ा हो जाता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempel tautan sebagai halaman yang ditampilkan. Tautan memenuhi layar dan berputar mendatar atau tegak agar pas."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cole o link como a página a ser exibida. Ele preenche a tela e fica na horizontal ou na vertical para se ajustar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставьте ссылку как страницу для показа. Она заполняет экран и поворачивается горизонтально или вертикально под его форму."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将链接粘贴为要显示的页面。它会占满屏幕，并自动横排或竖排以适应屏幕。"
           }
         }
       }
@@ -19125,6 +20749,64 @@
         }
       }
     },
+    "Pick a TV. That device can't show video." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر تلفازًا. هذا الجهاز لا يمكنه عرض الفيديو."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি টিভি বেছে নিন। ওই ডিভাইসে ভিডিও দেখানো যায় না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un televisor. Ese dispositivo no puede mostrar vídeo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une télévision. Cet appareil ne peut pas afficher de vidéo."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई टीवी चुनें। वह डिवाइस वीडियो नहीं दिखा सकता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih TV. Perangkat itu tidak dapat menampilkan video."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha uma TV. Esse dispositivo não mostra vídeo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите телевизор. Это устройство не может показывать видео."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择电视。该设备无法显示视频。"
+          }
+        }
+      }
+    },
     "Pick a timer on the left, or start a new one with +." : {
       "localizations" : {
         "ar" : {
@@ -19179,6 +20861,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在左侧选择一个计时器，或用 + 新建。"
+          }
+        }
+      }
+    },
+    "Pick by what you need, not by the screen." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر حسب ما تحتاجه، لا حسب الشاشة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিন দেখে নয়, আপনার প্রয়োজন দেখে বাছুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige según lo que necesites, no según la pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez selon votre besoin, pas selon l’écran."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन के हिसाब से नहीं, अपनी ज़रूरत के हिसाब से चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih berdasarkan kebutuhan Anda, bukan layarnya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha pelo que você precisa, não pela tela."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбирайте по задаче, а не по экрану."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "根据你的需求来选，而不是根据屏幕。"
+          }
+        }
+      }
+    },
+    "Pick the TV." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر التلفزيون."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভি বাছুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el televisor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le téléviseur."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih TV."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha a TV."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите телевизор."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择电视。"
           }
         }
       }
@@ -22489,6 +24287,64 @@
         }
       }
     },
+    "Same Wi-Fi as the TV. Show on Screen › TV with AirPlay › pick the TV. Switch apps or lock the phone; pause and +1:00 reach the TV in about 6 seconds." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شبكة Wi-Fi نفسها التي يتصل بها التلفزيون. العرض على الشاشة › تلفزيون يدعم AirPlay › اختر التلفزيون. بدّل التطبيقات أو اقفل الهاتف؛ الإيقاف المؤقت و+1:00 يصلان إلى التلفزيون خلال نحو 6 ثوانٍ."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভির মতো একই Wi-Fi। স্ক্রিনে দেখান › AirPlay সহ টিভি › টিভি বাছুন। অ্যাপ বদলান বা ফোন লক করুন; বিরতি ও +1:00 প্রায় 6 সেকেন্ডে টিভিতে পৌঁছায়।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La misma red Wi-Fi que el televisor. Mostrar en pantalla › Televisor con AirPlay › elige el televisor. Cambia de app o bloquea el teléfono; la pausa y +1:00 llegan al televisor en unos 6 segundos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Même réseau Wi-Fi que le téléviseur. Afficher à l’écran › Téléviseur avec AirPlay › choisissez le téléviseur. Changez d’app ou verrouillez le téléphone ; la pause et +1:00 arrivent sur le téléviseur en 6 secondes environ."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV वाला ही Wi-Fi। स्क्रीन पर दिखाएँ › AirPlay वाला TV › TV चुनें। ऐप बदलें या फ़ोन लॉक करें; पॉज़ और +1:00 करीब 6 सेकंड में TV तक पहुँचते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi yang sama dengan TV. Tampilkan di Layar › TV dengan AirPlay › pilih TV. Beralih app atau kunci ponsel; jeda dan +1:00 sampai ke TV dalam sekitar 6 detik."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesma rede Wi-Fi da TV. Mostrar na tela › TV com AirPlay › escolha a TV. Troque de app ou bloqueie o celular; pausa e +1:00 chegam à TV em cerca de 6 segundos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Та же сеть Wi-Fi, что и у телевизора. Показать на экране › Телевизор с AirPlay › выберите телевизор. Можно переключать приложения или заблокировать телефон; пауза и +1:00 доходят до телевизора примерно за 6 секунд."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与电视连接同一 Wi-Fi。在屏幕上展示 › 支持 AirPlay 的电视 › 选择电视。你可以切换 App 或锁定手机；暂停和 +1:00 大约 6 秒后同步到电视。"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "ar" : {
@@ -23181,6 +25037,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕可自动锁定"
+          }
+        }
+      }
+    },
+    "Screen mirroring, then This screen: the TV shows your phone as it is." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النسخ المطابق للشاشة، ثم هذه الشاشة: يعرض التلفزيون هاتفك كما هو."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিন মিররিং, তারপর এই স্ক্রিন: টিভি আপনার ফোনকে যেমন আছে তেমন দেখায়।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicar pantalla y, después, Esta pantalla: el televisor muestra tu teléfono tal cual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recopie de l’écran, puis Cet écran : le téléviseur affiche votre téléphone tel quel."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन मिररिंग, फिर यह स्क्रीन: TV आपके फ़ोन को वैसा ही दिखाता है जैसा वह है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pencerminan Layar, lalu Layar ini: TV menampilkan ponsel Anda apa adanya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espelhamento de Tela e depois Esta tela: a TV mostra seu celular exatamente como está."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повтор экрана, затем «Этот экран»: телевизор показывает экран вашего телефона как есть."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用“屏幕镜像”，然后选择“此屏幕”：电视会照原样显示你的手机画面。"
           }
         }
       }
@@ -25041,6 +26955,180 @@
         }
       }
     },
+    "Show on Screen › A browser or billboard › Copy Link. Open it on the screen, or give it to whoever runs the screen. It counts down by the screen's own clock; a later pause or +1:00 doesn't reach it." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العرض على الشاشة › متصفح أو لوحة إعلانية › نسخ الرابط. افتحه على الشاشة، أو أعطه لمن يدير الشاشة. يعدّ تنازليًا حسب ساعة الشاشة نفسها؛ الإيقاف المؤقت أو +1:00 لاحقًا لا يصل إليه."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিনে দেখান › ব্রাউজার বা বিলবোর্ড › লিংক কপি করুন। এটি স্ক্রিনে খুলুন, অথবা যিনি স্ক্রিন চালান তাঁকে দিন। এটি স্ক্রিনের নিজের ঘড়ি ধরে কাউন্টডাউন করে; পরে বিরতি বা +1:00 সেখানে পৌঁছায় না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en pantalla › Navegador o pantalla publicitaria › Copiar enlace. Ábrelo en la pantalla o dáselo a quien la gestione. La cuenta atrás usa el reloj de la propia pantalla; una pausa o +1:00 posterior no le llega."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher à l’écran › Navigateur ou panneau d’affichage › Copier le lien. Ouvrez-le sur l’écran, ou donnez-le à la personne qui gère l’écran. Le décompte suit l’horloge de l’écran ; une pause ou un +1:00 ultérieur ne l’atteint pas."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन पर दिखाएँ › ब्राउज़र या बिलबोर्ड › लिंक कॉपी करें। इसे स्क्रीन पर खोलें, या स्क्रीन चलाने वाले को दें। यह स्क्रीन की अपनी घड़ी से काउंटडाउन करता है; बाद में किया गया पॉज़ या +1:00 उस तक नहीं पहुँचता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan di Layar › Browser atau papan reklame › Salin Tautan. Buka di layar, atau berikan kepada pengelola layar. Hitung mundurnya memakai jam layar itu sendiri; jeda atau +1:00 setelahnya tidak sampai ke sana."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar na tela › Navegador ou painel digital › Copiar link. Abra-o na tela ou entregue a quem cuida da tela. A contagem usa o relógio da própria tela; uma pausa ou +1:00 posterior não chega a ele."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать на экране › Браузер или рекламный экран › Скопировать ссылку. Откройте ее на экране или передайте тому, кто управляет экраном. Отсчет идет по часам самого экрана; последующие пауза или +1:00 до него не доходят."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在屏幕上展示 › 浏览器或广告屏 › 拷贝链接。在该屏幕上打开链接，或交给负责该屏幕的人。它按屏幕自己的时钟倒计时；之后的暂停或 +1:00 不会同步过去。"
+          }
+        }
+      }
+    },
+    "Show on the TV Again" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العرض على التلفزيون مجددًا"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভিতে আবার দেখান"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a mostrar en el televisor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réafficher sur le téléviseur"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV पर फिर से दिखाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan di TV Lagi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar na TV novamente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снова показать на телевизоре"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新在电视上展示"
+          }
+        }
+      }
+    },
+    "Showing on %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُعرض على %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ দেখানো হচ্ছে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrando en %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiché sur %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर दिख रहा है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditampilkan di %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrando em %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показ на %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在 %@ 上展示"
+          }
+        }
+      }
+    },
     "Shown to people you share timers with, like \"Sam paused Pasta.\" You can change it any time in Settings." : {
       "localizations" : {
         "ar" : {
@@ -25733,6 +27821,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已有其他人通过此链接加入"
+          }
+        }
+      }
+    },
+    "Sound from this phone goes to the TV too: music or a video started here takes the TV over. Play music from another device." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يذهب صوت هذا الهاتف إلى التلفزيون أيضًا: الموسيقى أو الفيديو الذي تبدأه هنا يستولي على التلفزيون. شغّل الموسيقى من جهاز آخر."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই ফোনের শব্দও টিভিতে যায়: এখানে চালু করা গান বা ভিডিও টিভি দখল করে নেয়। অন্য ডিভাইস থেকে গান চালান।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El sonido de este teléfono también va al televisor: la música o un vídeo que inicies aquí ocupa el televisor. Reproduce música desde otro dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le son de ce téléphone va aussi au téléviseur : une musique ou une vidéo lancée ici prend le contrôle du téléviseur. Écoutez de la musique depuis un autre appareil."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस फ़ोन की आवाज़ भी TV पर जाती है: यहाँ शुरू किया गया संगीत या वीडियो TV पर छा जाता है। संगीत किसी दूसरे डिवाइस से चलाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suara dari ponsel ini juga masuk ke TV: musik atau video yang dimulai di sini mengambil alih TV. Putar musik dari perangkat lain."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O som deste celular também vai para a TV: músicas ou vídeos iniciados aqui tomam conta da TV. Toque música em outro aparelho."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Звук с этого телефона тоже идет на телевизор: музыка или видео, запущенные здесь, займут телевизор. Включайте музыку на другом устройстве."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这部手机的声音也会传到电视：在这里播放的音乐或视频会占用电视。请用其他设备播放音乐。"
           }
         }
       }
@@ -27193,6 +29339,64 @@
         }
       }
     },
+    "Stop Showing on TV" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف العرض على التلفزيون"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভিতে দেখানো বন্ধ করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de mostrar en el televisor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter l’affichage sur le téléviseur"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV पर दिखाना बंद करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berhenti Menampilkan di TV"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar de mostrar na TV"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановить показ на телевизоре"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止在电视上展示"
+          }
+        }
+      }
+    },
     "Stop Timer" : {
       "localizations" : {
         "ar" : {
@@ -27251,6 +29455,64 @@
         }
       }
     },
+    "Stop screen mirroring if it's on." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقف النسخ المطابق للشاشة إن كان قيد التشغيل."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিন মিররিং চালু থাকলে বন্ধ করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detén Duplicar pantalla si está activado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêtez la recopie de l’écran si elle est activée."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगर स्क्रीन मिररिंग चालू है, तो उसे बंद करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hentikan pencerminan layar jika aktif."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pare o Espelhamento de Tela se estiver ativo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановите повтор экрана, если он включен."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果正在使用屏幕镜像，请停止。"
+          }
+        }
+      }
+    },
     "Stop sharing?" : {
       "localizations" : {
         "ar" : {
@@ -27305,6 +29567,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止共享？"
+          }
+        }
+      }
+    },
+    "Stop the Alarm" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف المنبّه"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অ্যালার্ম বন্ধ করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener la alarma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter l’alarme"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अलार्म बंद करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hentikan Alarm"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar o alarme"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановить сигнал"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止闹钟"
           }
         }
       }
@@ -27599,6 +29919,296 @@
         }
       }
     },
+    "TV and phone on the same Wi-Fi. If you're mirroring, stop mirroring first." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التلفزيون والهاتف على شبكة Wi-Fi نفسها. إذا كنت تستخدم النسخ المطابق، فأوقفه أولًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভি ও ফোন একই Wi-Fi-তে। মিররিং চালু থাকলে আগে সেটি বন্ধ করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El televisor y el teléfono en la misma red Wi-Fi. Si estás duplicando la pantalla, detenlo primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléviseur et téléphone sur le même réseau Wi-Fi. Si vous recopiez l’écran, arrêtez d’abord la recopie."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV और फ़ोन एक ही Wi-Fi पर हों। अगर मिररिंग चल रही है, तो पहले उसे बंद करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV dan ponsel di Wi-Fi yang sama. Jika sedang mencerminkan layar, hentikan dulu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV e celular na mesma rede Wi-Fi. Se estiver espelhando, pare o espelhamento primeiro."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Телевизор и телефон в одной сети Wi-Fi. Если включен повтор экрана, сначала остановите его."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电视和手机连接同一 Wi-Fi。如果正在镜像，请先停止镜像。"
+          }
+        }
+      }
+    },
+    "TV disconnected" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم قطع اتصال التلفزيون"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভি সংযোগ বিচ্ছিন্ন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Televisor desconectado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléviseur déconnecté"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV डिस्कनेक्ट हो गया"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV terputus"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV desconectada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Телевизор отключен"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电视已断开连接"
+          }
+        }
+      }
+    },
+    "TV on, same Wi-Fi as the phone." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التلفزيون قيد التشغيل، وعلى شبكة Wi-Fi نفسها التي يتصل بها الهاتف."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভি চালু, ফোনের মতো একই Wi-Fi-তে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Televisor encendido y en la misma red Wi-Fi que el teléfono."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléviseur allumé, sur le même réseau Wi-Fi que le téléphone."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV चालू हो, फ़ोन वाले Wi-Fi पर।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV menyala, di Wi-Fi yang sama dengan ponsel."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV ligada, na mesma rede Wi-Fi do celular."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Телевизор включен и в той же сети Wi-Fi, что и телефон."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电视已打开，并与手机连接同一 Wi-Fi。"
+          }
+        }
+      }
+    },
+    "TV with AirPlay" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تلفزيون يدعم AirPlay"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay সহ টিভি"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Televisor con AirPlay"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléviseur avec AirPlay"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay वाला TV"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV dengan AirPlay"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV com AirPlay"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Телевизор с AirPlay"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持 AirPlay 的电视"
+          }
+        }
+      }
+    },
+    "TV with AirPlay: steps" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تلفزيون يدعم AirPlay: الخطوات"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay সহ টিভি: ধাপ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Televisor con AirPlay: pasos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléviseur avec AirPlay : étapes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay वाला TV: चरण"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV dengan AirPlay: langkah"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV com AirPlay: etapas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Телевизор с AirPlay: шаги"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持 AirPlay 的电视：步骤"
+          }
+        }
+      }
+    },
     "Tags" : {
       "localizations" : {
         "ar" : {
@@ -27769,6 +30379,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "为正在运行或已暂停的计时器、倒计时或当前序列阶段减少时间。不会减完，也不适用于重复倒计时。"
+          }
+        }
+      }
+    },
+    "Tap TV with AirPlay and pick the TV." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط على تلفزيون يدعم AirPlay واختر التلفزيون."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay সহ টিভি-এ ট্যাপ করুন এবং টিভি বাছুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca Televisor con AirPlay y elige el televisor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez Téléviseur avec AirPlay et choisissez le téléviseur."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AirPlay वाला TV पर टैप करें और TV चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ketuk TV dengan AirPlay dan pilih TV."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em TV com AirPlay e escolha a TV."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коснитесь «Телевизор с AirPlay» и выберите телевизор."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点“支持 AirPlay 的电视”，然后选择电视。"
           }
         }
       }
@@ -28411,6 +31079,64 @@
         }
       }
     },
+    "The TV stopped showing the timer. It was turned off, another phone started AirPlay to it, or another app on this phone played sound. Nothing is being sent now." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توقف التلفزيون عن عرض المؤقت. ربما أُطفئ، أو بدأ هاتف آخر AirPlay إليه، أو شغّل تطبيق آخر على هذا الهاتف صوتًا. لا يُرسل شيء الآن."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভি টাইমার দেখানো বন্ধ করেছে। টিভিটি বন্ধ করা হয়েছে, অন্য কোনো ফোন এতে AirPlay শুরু করেছে, বা এই ফোনের অন্য কোনো অ্যাপ শব্দ চালিয়েছে। এখন কিছুই পাঠানো হচ্ছে না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El televisor ha dejado de mostrar el temporizador. Se apagó, otro teléfono empezó a usar AirPlay con él u otra app de este teléfono reprodujo sonido. Ahora no se envía nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le téléviseur n’affiche plus le minuteur. Il a été éteint, un autre téléphone a lancé AirPlay vers lui, ou une autre app de ce téléphone a émis du son. Plus rien n’est envoyé."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV ने टाइमर दिखाना बंद कर दिया। वह बंद हो गया, किसी दूसरे फ़ोन ने उस पर AirPlay शुरू किया, या इस फ़ोन पर किसी दूसरे ऐप ने आवाज़ चलाई। अभी कुछ नहीं भेजा जा रहा है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV berhenti menampilkan timer. TV dimatikan, ponsel lain memulai AirPlay ke TV itu, atau app lain di ponsel ini memutar suara. Tidak ada yang dikirim sekarang."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A TV parou de mostrar o timer. Ela foi desligada, outro celular iniciou o AirPlay para ela ou outro app deste celular tocou som. Nada está sendo enviado agora."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Телевизор перестал показывать таймер. Его выключили, другой телефон начал AirPlay на него или другое приложение на этом телефоне воспроизвело звук. Сейчас ничего не передается."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电视已停止展示计时器。可能是电视被关闭、另一部手机向它开始了 AirPlay，或这部手机上的其他 App 播放了声音。现在没有发送任何内容。"
+          }
+        }
+      }
+    },
     "The link stops working." : {
       "localizations" : {
         "ar" : {
@@ -28585,6 +31311,64 @@
         }
       }
     },
+    "The timer itself is fine: it keeps running on this phone, and its alarm rings here at the end." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المؤقت نفسه سليم: يستمر في العمل على هذا الهاتف، ويرن منبّهه هنا عند الانتهاء."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টাইমারটি ঠিক আছে: এটি এই ফোনে চলতে থাকবে, এবং শেষে এর অ্যালার্ম এখানেই বাজবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El temporizador está bien: sigue funcionando en este teléfono y su alarma sonará aquí al terminar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le minuteur lui-même va bien : il continue sur ce téléphone, et son alarme sonnera ici à la fin."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमर खुद ठीक है: यह इस फ़ोन पर चलता रहेगा, और खत्म होने पर इसका अलार्म यहीं बजेगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer itu sendiri baik-baik saja: timer tetap berjalan di ponsel ini, dan alarmnya berbunyi di sini saat selesai."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O timer em si está bem: ele continua rodando neste celular, e o alarme toca aqui no final."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С самим таймером все в порядке: он продолжает идти на этом телефоне, и в конце сигнал прозвучит здесь."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计时器本身没有问题：它会继续在这部手机上运行，结束时闹钟会在这里响起。"
+          }
+        }
+      }
+    },
     "They lose the timer, and their link stops working." : {
       "localizations" : {
         "ar" : {
@@ -28697,6 +31481,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此链接只供一人使用：第一个打开的人会加入。请直接发给对方。"
+          }
+        }
+      }
+    },
+    "This screen" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذه الشاشة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই স্ক্রিন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet écran"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह स्क्रीन"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layar ini"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta tela"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот экран"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此屏幕"
           }
         }
       }
@@ -29741,6 +32583,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "倒数到某个日期。生日、旅行、发布。"
+          }
+        }
+      }
+    },
+    "To pause or add time, use the timer's own screen, Lock Screen card or widget. The TV follows, including changes made on another phone the timer is shared with." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للإيقاف المؤقت أو إضافة وقت، استخدم شاشة المؤقت نفسه أو بطاقته على شاشة القفل أو الأداة. يتبعه التلفزيون، بما في ذلك التغييرات التي تتم على هاتف آخر يُشارَك معه المؤقت."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বিরতি দিতে বা সময় যোগ করতে টাইমারের নিজের স্ক্রিন, লক স্ক্রিন কার্ড বা উইজেট ব্যবহার করুন। টিভিও সেই অনুযায়ী বদলায়, যে অন্য ফোনের সঙ্গে টাইমার শেয়ার করা আছে সেখানে করা পরিবর্তনসহ।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para pausar o añadir tiempo, usa la pantalla del propio temporizador, su tarjeta en la pantalla bloqueada o el widget. El televisor lo sigue, incluidos los cambios hechos en otro teléfono con el que se comparte el temporizador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour mettre en pause ou ajouter du temps, utilisez l’écran du minuteur, sa carte sur l’écran verrouillé ou le widget. Le téléviseur suit, y compris les modifications faites sur un autre téléphone avec lequel le minuteur est partagé."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पॉज़ करने या समय जोड़ने के लिए टाइमर की अपनी स्क्रीन, लॉक स्क्रीन कार्ड या विजेट इस्तेमाल करें। TV साथ-साथ बदलता है, जिसमें उन दूसरे फ़ोन पर किए गए बदलाव भी शामिल हैं जिनके साथ टाइमर शेयर किया गया है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untuk menjeda atau menambah waktu, gunakan layar timer itu sendiri, kartu Layar Terkunci, atau widget. TV ikut berubah, termasuk perubahan yang dibuat di ponsel lain yang dibagikan timer ini."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para pausar ou adicionar tempo, use a tela do próprio timer, o cartão na Tela Bloqueada ou o widget. A TV acompanha, incluindo alterações feitas em outro celular com o qual o timer é compartilhado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы поставить на паузу или добавить время, используйте экран самого таймера, карточку на экране блокировки или виджет. Телевизор следует за ними, включая изменения с другого телефона, с которым таймер общий."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要暂停或增加时间，请使用计时器自己的界面、锁定屏幕卡片或小组件。电视会随之更新，包括在共享此计时器的其他手机上所做的更改。"
           }
         }
       }
@@ -31195,6 +34095,64 @@
         }
       }
     },
+    "What the TV shows. You can switch apps or lock this phone. Changes reach the TV in about 6 seconds." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما يعرضه التلفزيون. يمكنك تبديل التطبيقات أو قفل هذا الهاتف. تصل التغييرات إلى التلفزيون خلال نحو 6 ثوانٍ."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভিতে যা দেখাচ্ছে। আপনি অ্যাপ বদলাতে বা এই ফোন লক করতে পারেন। পরিবর্তন প্রায় 6 সেকেন্ডে টিভিতে পৌঁছায়।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que muestra el televisor. Puedes cambiar de app o bloquear este teléfono. Los cambios llegan al televisor en unos 6 segundos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’affiche le téléviseur. Vous pouvez changer d’app ou verrouiller ce téléphone. Les modifications arrivent sur le téléviseur en 6 secondes environ."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV पर क्या दिख रहा है। आप ऐप बदल सकते हैं या यह फ़ोन लॉक कर सकते हैं। बदलाव करीब 6 सेकंड में TV तक पहुँचते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yang ditampilkan TV. Anda bisa beralih app atau mengunci ponsel ini. Perubahan sampai ke TV dalam sekitar 6 detik."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que a TV mostra. Você pode trocar de app ou bloquear este celular. As alterações chegam à TV em cerca de 6 segundos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что показывает телевизор. Можно переключать приложения или заблокировать этот телефон. Изменения доходят до телевизора примерно за 6 секунд."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电视上显示的内容。你可以切换 App 或锁定这部手机。更改大约 6 秒后同步到电视。"
+          }
+        }
+      }
+    },
     "What they can do" : {
       "localizations" : {
         "ar" : {
@@ -31369,6 +34327,64 @@
         }
       }
     },
+    "When it ends, this phone rings and the TV stops showing it." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند انتهائه، يرن هذا الهاتف ويتوقف التلفاز عن عرضه."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেষ হলে এই ফোনটি বাজবে এবং টিভিতে এটি আর দেখাবে না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al terminar, este teléfono suena y el televisor deja de mostrarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À la fin, ce téléphone sonne et la télévision cesse de l’afficher."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खत्म होने पर यह फ़ोन बजेगा और टीवी पर यह दिखना बंद हो जाएगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saat selesai, ponsel ini berdering dan TV berhenti menampilkannya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando terminar, este celular toca e a TV deixa de mostrá-lo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда время выйдет, зазвонит этот телефон, а телевизор перестанет его показывать."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结束时，这部手机会响铃，电视将停止显示。"
+          }
+        }
+      }
+    },
     "When this phase ends" : {
       "localizations" : {
         "ar" : {
@@ -31423,6 +34439,180 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此阶段结束时"
+          }
+        }
+      }
+    },
+    "Where should it show?" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أين تريد عرضه؟"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এটি কোথায় দেখাবে?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dónde quieres mostrarlo?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où l’afficher ?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसे कहाँ दिखाना है?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan di mana?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onde mostrar?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Где показать?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要在哪里展示？"
+          }
+        }
+      }
+    },
+    "Which Screen?" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أي شاشة؟"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কোন স্ক্রিন?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué pantalla?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quel écran ?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कौन-सी स्क्रीन?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layar Mana?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qual tela?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Какой экран?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哪个屏幕？"
+          }
+        }
+      }
+    },
+    "Which screen should I use?" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أي شاشة أستخدم؟"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আমি কোন স্ক্রিন ব্যবহার করব?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué pantalla debo usar?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quel écran utiliser ?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मुझे कौन-सी स्क्रीन इस्तेमाल करनी चाहिए?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layar mana yang sebaiknya saya pakai?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qual tela devo usar?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Какой экран использовать?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我该用哪个屏幕？"
           }
         }
       }
@@ -32935,6 +36125,64 @@
         }
       }
     },
+    "the TV" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التلفاز"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টিভি"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el televisor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la télévision"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टीवी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a TV"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "телевизоре"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电视"
+          }
+        }
+      }
+    },
     "the owner" : {
       "localizations" : {
         "ar" : {
@@ -33111,6 +36359,64 @@
     },
     "—" : {
       "shouldTranslate" : false
+    },
+    "•" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "•"
+          }
+        }
+      }
     },
     "−%lld min" : {
       "localizations" : {

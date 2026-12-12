@@ -121,70 +121,23 @@ struct DisplayContent: Equatable {
 
 // MARK: - Setup, in the share sheet
 
-/// "Show on Screen" in the share sheet: whether to show the QR code, then Start.
+/// "Show on Screen" in the share sheet: opens the sheet that asks where it should show.
 struct DisplayModeSetup: View {
-    static let startID = "DisplayModeSetup.start"
     let payload: TimerPayload
-    /// Called once the panel has opened, so the sheet can bring Start into view.
-    var onExpand: () -> Void = {}
-    @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
-    @State private var expanded = false
-    @State private var presenting = false
-
-    /// The newest stored copy, so a TV link copied after a pause or extend in this
-    /// session carries it.
-    private var latest: TimerPayload {
-        TimerStore.loadAll().first { $0.id == payload.id } ?? payload
-    }
+    @State private var showing = false
 
     var body: some View {
-        VStack(spacing: 12) {
-            Button {
-                withAnimation { expanded.toggle() }
-                if expanded {
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(80))
-                        onExpand()
-                    }
-                }
-            } label: {
-                Label("Show on Screen", systemImage: "tv")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glassPill)
-            .accessibilityIdentifier("ShowOnScreen")
-
-            if expanded {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Fills this screen with the timer and its QR code, and keeps it on. Turn it sideways for a wide screen. Mirror it to a TV with AirPlay.")
-                        .font(.footnote)
-                        .foregroundStyle(Sky.roomInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if DisplayQR.url(for: payload) != nil {
-                        Toggle("Show QR code", isOn: $showsQR)
-                            .font(.subheadline)
-                            .tint(.green)
-                    }
-                    Button {
-                        presenting = true
-                    } label: {
-                        Text("Start").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glassPill)
-                    .accessibilityIdentifier("StartDisplay")
-                    .id(Self.startID)
-                    if let tvURL = DisplayQR.tvURL(for: latest, showsQR: showsQR) {
-                        DisplayTVLink(url: tvURL)
-                    }
-                }
-                .padding(16)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
-                .transition(.opacity)
-            }
+        Button {
+            showing = true
+        } label: {
+            Label("Show on Screen", systemImage: "tv")
+                .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.glassPill)
+        .accessibilityIdentifier("ShowOnScreen")
         .padding(.horizontal, 20)
-        .fullScreenCover(isPresented: $presenting) {
-            DisplayModeView(payload: payload)
+        .sheet(isPresented: $showing) {
+            ShowOnScreenSheet(payload: payload)
         }
     }
 }
@@ -214,7 +167,7 @@ enum DisplayQR {
     }
 }
 
-/// "Open in a browser" under Start: copy or share the web display link. The
+/// "A browser or billboard": copy or share the web display link. The
 /// page shows the timer as it was when the link was made (a snapshot), so the text
 /// says to open it again after a change and points at AirPlay for a screen that
 /// keeps up.
@@ -224,9 +177,7 @@ struct DisplayTVLink: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Open in a browser")
-                .font(.subheadline.weight(.semibold))
-            Text("Opens this timer full screen in a browser on a computer or TV. It shows the timer as it is now: after a pause or extend, open the link again. For a TV without a browser, or a screen that keeps up, use AirPlay.")
+            Text("Opens this timer full screen in a browser on a computer, TV or signage player. It shows the timer as it is now: after a pause or extend, open the link again.")
                 .font(.footnote)
                 .foregroundStyle(Sky.roomInk)
                 .fixedSize(horizontal: false, vertical: true)
@@ -276,25 +227,43 @@ struct DisplayStage: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let content = DisplayContent.make(payload, at: context.date, acknowledgedEnd: acknowledgedEnd)
-            let current = payload.advancedSequence(at: context.date)
             GeometryReader { proxy in
-                let layout = DisplayLayout.fitting(proxy.size)
-                let canvas = layout.canvas(for: proxy.size)
-                let scale = min(proxy.size.width / canvas.width, proxy.size.height / canvas.height)
-                ZStack {
-                    LinearGradient(colors: Sky.colors(for: current, at: context.date), startPoint: .top, endPoint: .bottom)
-                        .ignoresSafeArea()
-                    DisplayCanvas(layout: layout, size: canvas, content: content,
-                                  qr: showsQR ? DisplayQR.url(for: current).flatMap(QRCode.image(for:)) : nil,
-                                  u: scale)
-                        .frame(width: canvas.width * scale, height: canvas.height * scale)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("DisplayLayout-\(layout.rawValue)")
-                }
-                .frame(width: proxy.size.width, height: proxy.size.height)
+                DisplayFrame(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd,
+                             date: context.date, size: proxy.size)
             }
         }
+    }
+}
+
+/// One frame of the stage, for a moment and a screen size: what `DisplayStage` draws
+/// each second, and what `TVStream` renders into the video it sends to a TV.
+struct DisplayFrame: View {
+    let payload: TimerPayload
+    let showsQR: Bool
+    let acknowledgedEnd: Date?
+    let date: Date
+    let size: CGSize
+    /// The TV is sounding this finish (TVStream): "Alarm sounding" under the time, as on
+    /// the approved board (2026-12-12). Never on this phone's own screen.
+    var sounding = false
+
+    var body: some View {
+        let content = DisplayContent.make(payload, at: date, acknowledgedEnd: acknowledgedEnd)
+        let current = payload.advancedSequence(at: date)
+        let layout = DisplayLayout.fitting(size)
+        let canvas = layout.canvas(for: size)
+        let scale = min(size.width / canvas.width, size.height / canvas.height)
+        ZStack {
+            LinearGradient(colors: Sky.colors(for: current, at: date), startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            DisplayCanvas(layout: layout, size: canvas, content: content,
+                          qr: showsQR ? DisplayQR.url(for: current).flatMap(QRCode.image(for:)) : nil,
+                          u: scale, sounding: sounding)
+                .frame(width: canvas.width * scale, height: canvas.height * scale)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("DisplayLayout-\(layout.rawValue)")
+        }
+        .frame(width: size.width, height: size.height)
     }
 }
 
@@ -433,6 +402,7 @@ private struct DisplayCanvas: View {
     let content: DisplayContent
     let qr: UIImage?
     let u: CGFloat
+    var sounding = false
 
     var body: some View {
         switch layout {
@@ -464,6 +434,13 @@ private struct DisplayCanvas: View {
             .padding(.top, 52 * u)
             .padding(.trailing, 64 * u)
 
+            if sounding {
+                soundingLabel
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(.leading, 64 * u)
+                    .padding(.bottom, 64 * u)
+            }
+
             if let elapsed = content.elapsed {
                 // Runs from the left margin to the QR card (or the right margin).
                 progressBar(elapsed, width: size.width - 128 - (qr == nil ? 0 : 392))
@@ -480,6 +457,14 @@ private struct DisplayCanvas: View {
         }
     }
 
+    /// Speaker and "Alarm sounding", in the warm tint of the board.
+    private var soundingLabel: some View {
+        Label("Alarm sounding", systemImage: "speaker.wave.2.fill")
+            .font(.system(size: 26 * u, weight: .medium))
+            .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.76))
+            .accessibilityIdentifier("DisplaySounding")
+    }
+
     // MARK: Portrait
 
     private var portrait: some View {
@@ -493,6 +478,7 @@ private struct DisplayCanvas: View {
             detailText(20)
                 .multilineTextAlignment(.center)
                 .padding(.top, 14 * u)
+            if sounding { soundingLabel.padding(.top, 28 * u) }
             Spacer(minLength: 0)
             if let qr {
                 HStack(spacing: 22 * u) {

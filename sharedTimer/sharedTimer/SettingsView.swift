@@ -337,8 +337,10 @@ struct SettingsView: View {
         // The session comes up off the main thread (it can block — see AlarmPlayer).
         preview = player
         AlarmPlayer.sessionQueue.async {
-            try? AVAudioSession.sharedInstance().setCategory(.playback)
-            try? AVAudioSession.sharedInstance().setActive(true)
+            if !AudioSessionLease.heldByStream() {
+                try? AVAudioSession.sharedInstance().setCategory(.playback)
+                try? AVAudioSession.sharedInstance().setActive(true)
+            }
             DispatchQueue.main.async {
                 if preview === player { player.play() }
             }
@@ -356,6 +358,7 @@ struct SettingsView: View {
         // Leave the session alone while the in-app alarm loop owns it.
         guard !AlarmPlayer.shared.isPlaying else { return }
         AlarmPlayer.sessionQueue.async {
+            guard !AudioSessionLease.heldByStream() else { return }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }

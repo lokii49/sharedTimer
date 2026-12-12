@@ -375,7 +375,17 @@ final class sharedTimerUITests: XCTestCase {
             show.tap()
             let start = app.buttons["StartDisplay"]
             if !start.waitForExistence(timeout: 3) || !start.isHittable { app.swipeUp() }
-            if !sheetShot { shot("Share sheet · Show on Screen"); sheetShot = true }
+            if !sheetShot {
+                shot("Show on Screen · where should it show?")
+                let guide = app.buttons["BigScreenGuideLink"]
+                if !guide.isHittable { app.swipeUp() }
+                guide.tap()
+                XCTAssertTrue(app.otherElements["BigScreenGuide"].waitForExistence(timeout: 5) || app.navigationBars["Which Screen?"].waitForExistence(timeout: 2))
+                shot("Show on Screen · which screen guide")
+                app.navigationBars.buttons.element(boundBy: 0).tap()
+                if !start.waitForExistence(timeout: 3) || !start.isHittable { app.swipeDown() }
+                sheetShot = true
+            }
             start.tap()
             XCTAssertTrue(app.buttons["DisplayDone"].waitForExistence(timeout: 5))
         }
@@ -395,6 +405,7 @@ final class sharedTimerUITests: XCTestCase {
             reveal(app.buttons["DisplayDone"])
             app.buttons["DisplayDone"].tap()
             XCUIDevice.shared.orientation = .portrait
+            if app.buttons["ShowOnScreenClose"].waitForExistence(timeout: 3) { app.buttons["ShowOnScreenClose"].tap() }
             if app.buttons["Done"].firstMatch.waitForExistence(timeout: 3) { app.buttons["Done"].firstMatch.tap() }
         }
 

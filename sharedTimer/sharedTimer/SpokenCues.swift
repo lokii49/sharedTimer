@@ -145,8 +145,10 @@ final class SpokenCuePlayer: NSObject, AVSpeechSynthesizerDelegate {
     private func activate(_ then: @escaping @MainActor () -> Void) {
         deactivate?.cancel()
         AlarmPlayer.sessionQueue.async {
-            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: [.duckOthers])
-            try? AVAudioSession.sharedInstance().setActive(true)
+            if !AudioSessionLease.heldByStream() {
+                try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: [.duckOthers])
+                try? AVAudioSession.sharedInstance().setActive(true)
+            }
             DispatchQueue.main.async { MainActor.assumeIsolated { then() } }
         }
     }
@@ -164,6 +166,7 @@ final class SpokenCuePlayer: NSObject, AVSpeechSynthesizerDelegate {
         let work = DispatchWorkItem {
             guard !AlarmPlayer.shared.isPlaying else { return }
             AlarmPlayer.sessionQueue.async {
+                guard !AudioSessionLease.heldByStream() else { return }
                 try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             }
         }
