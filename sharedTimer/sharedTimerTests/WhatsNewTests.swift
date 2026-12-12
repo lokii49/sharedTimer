@@ -48,8 +48,8 @@ struct WhatsNewTests {
     }
 
     @Test func everyPageHasCopy() {
-        #expect(WhatsNew.features.count == 1)
+        #expect(WhatsNew.features.count == 2)
         #expect(WhatsNew.features.allSatisfy { !$0.title.isEmpty && !$0.body.isEmpty })
-        #expect(WhatsNew.features.map(\.id) == Array(0..<1))
+        #expect(WhatsNew.features.map(\.id) == Array(0..<2))
     }
 }

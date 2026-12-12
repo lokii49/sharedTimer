@@ -1045,15 +1045,25 @@ final class sharedTimerUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Show on Screen"].waitForExistence(timeout: 10))
         // The label is drawn in capitals; match it case-insensitively.
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current)")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current) · 1 of 2")).firstMatch.exists)
         sleep(5)  // the phone rises and "scans" the TV's code
         let page = XCTAttachment(screenshot: app.screenshot())
         page.name = "What's New page 1"
         page.lifetime = .keepAlways
         add(page)
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["TV with AirPlay"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current) · 2 of 2")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Continue"].exists)
+        sleep(7)  // the scene loops on the clock, so this may catch the count or "Time's up"
+        let second = XCTAttachment(screenshot: app.screenshot())
+        second.name = "What's New page 2"
+        second.lifetime = .keepAlways
+        add(second)
         app.buttons["Start"].tap()
         XCTAssertTrue(app.navigationBars["Timers"].waitForExistence(timeout: 5) || app.buttons["New"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Show on Screen"].exists)
+        XCTAssertFalse(app.staticTexts["TV with AirPlay"].exists)
     }
 
     @MainActor
