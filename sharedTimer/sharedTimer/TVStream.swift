@@ -824,7 +824,9 @@ final class TVStream: ObservableObject {
         finishSounding = Self.soundsFinish(stored, at: now, acknowledged: TimerStore.isFinishAcknowledged(id: stored.id))
         guard case .showing = state, player?.isExternalPlaybackActive == true,
               let fetched = server?.lastRemoteFetch, now.timeIntervalSince(fetched) < Self.fetchFreshness,
-              AlarmController.ownsAlert(for: stored), AlarmController.tvFinishWindowOpen(stored, at: now) else { return }
+              // AlarmKit allowed, not just wanted: denied, there's no alarm to hand off
+              // (seen on the 14 Pro: the attempt only came back refused).
+              AlarmController.alarmKitOwnsAlert(for: stored), AlarmController.tvFinishWindowOpen(stored, at: now) else { return }
         let left = stored.endDate.timeIntervalSince(now)
         guard left > 0, left <= Self.handOffLead else { return }
         guard handOffRefused != stored.endDate else { return }
