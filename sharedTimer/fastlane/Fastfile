@@ -124,7 +124,9 @@ platform :ios do
     subtitles = JSON.parse(File.read("appclip/subtitles.json"))
     have = Spaceship::ConnectAPI::AppClipDefaultExperienceLocalization
       .find_all(app_clip_default_experience_id: experience_id).map(&:locale)
-    locales = Dir.children("metadata").select { |entry| File.directory?(File.join("metadata", entry)) }
+    # deliver keeps non-language folders beside the locales (review notes since 1.0.13).
+    not_locales = %w[review_information app_clip_review_information trade_representative_contact_information]
+    locales = Dir.children("metadata").select { |entry| File.directory?(File.join("metadata", entry)) } - not_locales
     (locales - have).sort.each do |locale|
       subtitle = subtitles[locale]
       UI.user_error!("No App Clip subtitle for #{locale} in fastlane/appclip/subtitles.json") unless subtitle
