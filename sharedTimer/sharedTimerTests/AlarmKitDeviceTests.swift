@@ -34,6 +34,8 @@ final class AlarmKitDeviceTests {
             }
             await AlarmController.cancelSequenceAlarms(for: payload)
             if let id = UUID(uuidString: payload.id) { try? AlarmManager.shared.cancel(id: id) }
+            try? AlarmManager.shared.cancel(id: AlarmController.tvBackupID(for: payload.id))
+            AlarmController.dropTVHold(id: payload.id)
         }
         created.removeAll()
     }
@@ -1220,6 +1222,126 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    // MARK: - The TV sounds the finish (option B, 2026-12-12)
+
+    private func backupFireDate(_ payload: TimerPayload) -> Date? {
+        guard case .fixed(let date)? = alarmsByID()[AlarmController.tvBackupID(for: payload.id)]?.schedule else { return nil }
+        return date
+    }
+
+    private func hasBuzzNotification(_ payload: TimerPayload) async -> Bool {
+        await UNUserNotificationCenter.current().pendingNotificationRequests().contains {
+            $0.content.userInfo["timerID"] as? String == payload.id
+                && $0.content.categoryIdentifier == NotificationScheduler.vibrationFinishCategoryID
+        }
+    }
+
+    /// The hand-off swaps the on-time alarm for a backup at end + 60 s and a buzz-only
+    /// notification at the end, and a later re-arm (foreground, a pull) keeps all of it.
+    @Test func tvHandOffArmsTheBackupAndARearmKeepsIt() async {
+        let payload = TimerPayload(label: "TV hand-off", duration: 120, kind: .timer)
+        created.append(payload)
+        let onTime = UUID(uuidString: payload.id)!
+        await AlarmController.rescheduleAwaiting(for: payload)
+        #expect(alarmsByID()[onTime]?.state == .countdown)
+
+        #expect(await AlarmController.holdForTV(payload))
+        #expect(alarmsByID()[onTime] == nil)
+        #expect(backupFireDate(payload).map { abs($0.timeIntervalSince(payload.endDate.addingTimeInterval(AlarmController.tvFinishWindow))) < 1 } == true)
+        #expect(await hasBuzzNotification(payload))
+        #expect(TimerStore.isAlarmKitArmed(id: payload.id))
+
+        let count = AlarmController.scheduledAlarmCount
+        await AlarmController.rescheduleAwaiting(for: payload)
+        #expect(AlarmController.scheduledAlarmCount == count)
+        #expect(backupFireDate(payload) != nil)
+        #expect(alarmsByID()[onTime] == nil)
+        await tearDown()
+    }
+
+    /// Extend, pause or the TV going away before the end: the backup goes and the
+    /// on-time alarm comes back.
+    @Test func tvHandOffUndoneByExtendPauseAndRelease() async {
+        for change in ["extend", "pause", "release"] {
+            let payload = TimerPayload(label: "TV \(change)", duration: 120, kind: .timer)
+            created.append(payload)
+            let onTime = UUID(uuidString: payload.id)!
+            #expect(await AlarmController.holdForTV(payload))
+            #expect(backupFireDate(payload) != nil)
+            switch change {
+            case "extend":
+                let extended = payload.extended(by: 60)
+                await AlarmController.rescheduleAwaiting(for: extended)
+                #expect(alarmsByID()[onTime]?.state == .countdown, "\(change)")
+            case "pause":
+                await AlarmController.rescheduleAwaiting(for: payload.paused())
+                #expect(alarmsByID()[onTime]?.state == .paused, "\(change)")
+            default:
+                await AlarmController.releaseTV(payload)
+                #expect(alarmsByID()[onTime]?.state == .countdown, "\(change)")
+            }
+            #expect(backupFireDate(payload) == nil, "\(change)")
+            #expect(!AlarmController.isHeldForTV(id: payload.id), "\(change)")
+        }
+        await tearDown()
+    }
+
+    /// After the end: a Stop (re-armed by the notification's Stop, the card, Done via
+    /// the list tick) drops the backup; nobody stopping it keeps it through a re-arm
+    /// even with no hold in this process (a relaunch during the minute).
+    @Test func tvBackupAfterTheEndKeptUntilStopped() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "TV finished", endDate: Date().addingTimeInterval(-5), duration: 60, kind: .timer)
+        created.append(payload)
+        #expect(await AlarmController.holdForTV(payload))
+        #expect(backupFireDate(payload) != nil)
+        #expect(!(await hasBuzzNotification(payload)))
+
+        // Relaunch: no hold, the window still open, nobody stopped it → kept as is.
+        AlarmController.dropTVHold(id: payload.id)
+        let count = AlarmController.scheduledAlarmCount
+        await AlarmController.rescheduleAwaiting(for: payload)
+        #expect(AlarmController.scheduledAlarmCount == count)
+        #expect(backupFireDate(payload) != nil)
+        // Its finish isn't read as a dismissed alarm (that would silence the TV).
+        #expect(AlarmController.dismissedFinishes([payload], at: Date()).isEmpty)
+
+        // Done / the banner: acknowledged without a re-arm; the list tick drops it.
+        TimerStore.acknowledgeFinish(id: payload.id)
+        AlarmController.dropStoppedTVBackups([payload], at: Date())
+        await waitUntil { backupFireDate(payload) == nil }
+        #expect(backupFireDate(payload) == nil)
+        await tearDown()
+    }
+
+    /// The TV went away during the minute: the phone rings now, not at +60 s.
+    @Test func tvLostDuringTheMinuteRingsThePhoneNow() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "TV lost", endDate: Date().addingTimeInterval(-3), duration: 60, kind: .timer)
+        created.append(payload)
+        #expect(await AlarmController.holdForTV(payload))
+        let before = Date()
+        await AlarmController.releaseTV(payload)
+        let fire = backupFireDate(payload)
+        // Cancelled at once: the check is the date it was set for, not the ring.
+        try? AlarmManager.shared.cancel(id: AlarmController.tvBackupID(for: payload.id))
+        #expect(fire.map { $0.timeIntervalSince(before) < 4 } == true, "fire \(String(describing: fire))")
+        await tearDown()
+    }
+
+    /// A TV lost a moment before the end (caller still saw time left) rings now too:
+    /// the decision is made on the timer's queue, from the clock.
+    @Test func tvLostJustBeforeTheEndStillRingsNow() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "TV lost early", endDate: Date().addingTimeInterval(0.5), duration: 60, kind: .timer)
+        created.append(payload)
+        #expect(await AlarmController.holdForTV(payload))
+        try? await Task.sleep(for: .seconds(1))
+        let before = Date()
+        await AlarmController.releaseTV(payload)
+        let fire = backupFireDate(payload)
+        try? AlarmManager.shared.cancel(id: AlarmController.tvBackupID(for: payload.id))
+        #expect(fire.map { $0.timeIntervalSince(before) < 4 } == true, "fire \(String(describing: fire))")
+        await tearDown()
+    }
+
     @Test func sweepStrayTestAlarms() async {
         var owned: Set<UUID> = []
         let stored = TimerStore.loadAll()
@@ -1232,6 +1354,7 @@ final class AlarmKitDeviceTests {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: orphanedFixtures.map(\.identifier))
         for payload in stored {
             if let id = UUID(uuidString: payload.id) { owned.insert(id) }
+            owned.insert(AlarmController.tvBackupID(for: payload.id))
             if payload.recurrence != nil {
                 owned.formUnion((1...9998).flatMap { year in (0...1).map { AlarmController.annualAlarmID(timerID: payload.id, year: year, slot: $0) } })
             }

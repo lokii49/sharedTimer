@@ -355,15 +355,22 @@ enum AlarmController {
         return isHeldForTV(id: payload.id)
     }
 
-    /// TVStream stopped showing this timer. With `ringNow` (the TV went away during the
-    /// minute it was sounding the finish) the backup moves to now, so the phone rings.
-    /// Then re-arms as usual: a timer that hasn't ended gets its on-time alarm back.
-    static func releaseTV(_ payload: TimerPayload, ringNow: Bool) async {
+    /// TVStream stopped showing this timer. If it has already ended (decided here, on
+    /// the timer's queue, not by the caller: a TV lost a moment before the end would
+    /// otherwise find nothing left to arm) the backup moves to now, so the phone rings.
+    /// Otherwise it re-arms as usual and the timer gets its on-time alarm back.
+    static func releaseTV(_ payload: TimerPayload) async {
         let held = tvHeld.withLock { $0.removeValue(forKey: payload.id) } != nil
-        if held, ringNow, tvFinishWindowOpen(payload, at: Date()) {
-            await Serializer.shared.runAndWait(payload.id) {
-                try? AlarmManager.shared.cancel(id: tvBackupID(for: payload.id))
-                let backup = tvBackupID(for: payload.id)
+        NotificationScheduler.cancel(id: payload.id)
+        await Serializer.shared.runAndWait(payload.id) {
+            // A second of margin: an on-time alarm for under a second may never be armed.
+            guard held, payload.endDate <= Date().addingTimeInterval(1), tvFinishWindowOpen(payload, at: Date()) else {
+                await performReschedule(for: payload)
+                return
+            }
+            let backup = tvBackupID(for: payload.id)
+            try? AlarmManager.shared.cancel(id: backup)
+            do {
                 if await scheduleAlarm(for: payload, id: backup, fixedAt: Date().addingTimeInterval(2), tvBackup: true) == .scheduled {
                     // Recorded as the window's backup, so a re-arm before it rings keeps it.
                     recordScheduled(signature: signature(of: payload) + "|tv", end: payload.endDate.addingTimeInterval(tvFinishWindow), for: backup)
@@ -373,9 +380,28 @@ enum AlarmController {
                     print("AlarmController: TV backup could not be re-armed for \(payload.id)")
                 }
             }
-            return
         }
-        await rescheduleAwaiting(for: payload)
+    }
+
+    /// Whether the backup alarm is still set (or ringing) for this timer.
+    static func tvBackupPending(id: String) -> Bool {
+        ((try? AlarmManager.shared.alarms) ?? []).contains { $0.id == tvBackupID(for: id) }
+    }
+
+    /// Stops that don't re-arm (Done, the list's banner, Show on Screen's Stop, and
+    /// Messages or the Clip, which can't reach AlarmKit at all): drop the TV backup, or it
+    /// still rang at +60 s. Run from the list's one-second tick; reads AlarmKit only
+    /// when a stopped finish is within its minute (plus a margin).
+    static func dropStoppedTVBackups(_ payloads: [TimerPayload], at date: Date) {
+        let stopped = payloads.filter {
+            $0.sequence == nil && $0.recurrence == nil && !$0.isPaused && $0.endDate <= date
+                && date < $0.endDate.addingTimeInterval(tvFinishWindow + 10) && TimerStore.isFinishAcknowledged(id: $0.id)
+        }
+        guard !stopped.isEmpty, let alarms = try? AlarmManager.shared.alarms else { return }
+        let listed = Set(alarms.filter { $0.state != .alerting }.map(\.id))
+        for payload in stopped where listed.contains(tvBackupID(for: payload.id)) {
+            reschedule(for: payload)
+        }
     }
 
     /// The finish is still the TV's to sound: alarm on, not stopped, within the minute.

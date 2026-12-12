@@ -887,6 +887,9 @@ struct ContentView: View {
         for id in AlarmController.dismissedFinishes(timers, at: date) {
             TimerStore.acknowledgeFinish(id: id)
         }
+        // A Stop that doesn't re-arm (Done, the banner, Messages) must still drop the
+        // backup alarm of a finish the TV was sounding.
+        AlarmController.dropStoppedTVBackups(timers, at: date)
 
         let stillRunning = Set(timers.filter { !$0.isExpired }.map(\.id))
         let justFinished = armedIDs.subtracting(stillRunning)

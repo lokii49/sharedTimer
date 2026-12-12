@@ -49,7 +49,6 @@ struct ShareTimerSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { _ in
             ScrollView {
                 VStack(spacing: 18) {
                     SkyCard(payload: payload, date: Date())
@@ -84,7 +83,6 @@ struct ShareTimerSheet: View {
                 .padding(.bottom, 20)
             }
             .background(Sky.room)
-            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -158,7 +158,8 @@ struct ShowOnScreenSheet: View {
                 Text("What the TV shows. You can switch apps or lock this phone. Changes reach the TV in about 6 seconds.")
                     .font(.footnote)
                     .foregroundStyle(Sky.roomInk)
-                if current.alarmEnabled && current.sequence == nil && current.recurrence == nil {
+                if current.alarmEnabled && current.sequence == nil && current.recurrence == nil
+                    && AlarmController.alarmKitOwnsAlert(for: current) {
                     // Option B (owner's picks 1A/2A, 2026-12-12).
                     Text("**When it ends, the TV sounds the alarm.** This phone rings instead if the TV isn't showing it then, or if nobody stops it within a minute.")
                         .font(.footnote)

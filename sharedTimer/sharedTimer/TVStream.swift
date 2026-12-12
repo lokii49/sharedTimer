@@ -324,11 +324,10 @@ nonisolated final class TVStreamServer: @unchecked Sendable {
     private var ownAddress: String?
 
     private func handle(_ connection: NWConnection) {
+        var remote = false
         if case .hostPort(let host, _) = connection.endpoint {
             let peer = "\(host)".split(separator: "%").first.map(String.init) ?? ""
-            if peer != ownAddress, peer != "127.0.0.1", peer != "::1" {
-                fetchLock.lock(); lastRemote = Date(); fetchLock.unlock()
-            }
+            remote = peer != ownAddress && peer != "127.0.0.1" && peer != "::1"
         }
         connection.start(queue: .global(qos: .userInitiated))
         connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { [weak self] data, _, _, _ in
@@ -339,6 +338,9 @@ nonisolated final class TVStreamServer: @unchecked Sendable {
                                 completion: .contentProcessed { _ in connection.cancel() })
                 return
             }
+            // Only a request for this stream counts as the TV fetching: anything else on
+            // the Wi-Fi reaching the port must not pass for it (the hand-off checks it).
+            if remote { fetchLock.lock(); lastRemote = Date(); fetchLock.unlock() }
             let type = name.hasSuffix(".m3u8") ? "application/vnd.apple.mpegurl" : "video/mp4"
             var header = "HTTP/1.1 200 OK\r\nContent-Type: \(type)\r\nContent-Length: \(body.count)\r\n"
             header += "Cache-Control: no-cache\r\nConnection: close\r\n\r\n"
@@ -478,7 +480,7 @@ final class TVStream: ObservableObject {
             if player?.isExternalPlaybackActive == true { externalChanged(true); return }
             // An AirPlay speaker plays sound only: nothing reached a screen.
             teardown()
-            state = .failed("Pick a TV. That device can't show video.")
+            state = .failed(String(localized: "Pick a TV. That device can't show video."))
         }
     }
 
@@ -520,10 +522,10 @@ final class TVStream: ObservableObject {
             if state != .choosing { player.play() }
         } catch TVStreamError.noWiFi {
             teardown()
-            state = .failed("Connect this phone to the TV's Wi-Fi.")
+            state = .failed(String(localized: "Connect this phone to the TV's Wi-Fi."))
         } catch {
             teardown()
-            state = .failed("Couldn't start. Try again.")
+            state = .failed(String(localized: "Couldn't start. Try again."))
         }
     }
 
@@ -546,7 +548,7 @@ final class TVStream: ObservableObject {
             if player?.rate == 0 { player?.play() }
             wasExternal = true
             connectTimeout?.cancel()
-            state = .showing(device: Self.airPlayName() ?? "the TV")
+            state = .showing(device: Self.airPlayName() ?? String(localized: "the TV"))
             showingSince = Date()
             startWatchdog()
         } else if wasExternal {
@@ -698,7 +700,7 @@ final class TVStream: ObservableObject {
             self.handedOff = nil
             if let stored = TimerStore.loadAll().first(where: { $0.id == handedOff.id }) {
                 Self.log("release hand-off remaining=\(stored.remaining)")
-                Task { await AlarmController.releaseTV(stored, ringNow: stored.remaining <= 0) }
+                Task { await AlarmController.releaseTV(stored) }
             } else {
                 AlarmController.dropTVHold(id: handedOff.id)
             }
@@ -765,10 +767,14 @@ final class TVStream: ObservableObject {
     private func manageFinish(_ stored: TimerPayload, at now: Date) {
         if let handed = handedOff {
             if handed.id != stored.id || abs(handed.end.timeIntervalSince(stored.endDate)) >= 1 || stored.isPaused {
-                // Extended, paused or repeated: that change re-armed the phone already.
+                // Extended, paused or repeated. A change made in this app re-armed the
+                // phone already; one saved by Messages or the notification service didn't,
+                // and the old backup would ring at the old end + 60 s. Re-arm from the
+                // stored copy either way (the hold no longer matches, so it's dropped).
                 Self.log("hand-off over: timer changed")
                 handedOff = nil
                 finishSounding = false
+                Task { await AlarmController.rescheduleAwaiting(for: stored) }
                 return
             }
             let stopped = TimerStore.isFinishAcknowledged(id: stored.id)
@@ -781,14 +787,23 @@ final class TVStream: ObservableObject {
             } else if !stopped, now >= stored.endDate.addingTimeInterval(Self.finishSoundLimit - 2) {
                 // Nobody stopped it (2A): the TV has gone quiet and the phone's backup
                 // rings in a moment, which takes the TV anyway. End the stream first.
-                Self.log("finish unanswered: the phone rings")
-                AlarmController.dropTVHold(id: stored.id)
                 handedOff = nil
                 finishSounding = false
+                if AlarmController.tvBackupPending(id: stored.id) {
+                    Self.log("finish unanswered: the phone rings")
+                    AlarmController.dropTVHold(id: stored.id)
+                } else {
+                    // The backup is gone (cancelled elsewhere): ring the phone now instead.
+                    Self.log("finish unanswered, no backup: ringing now")
+                    Task { await AlarmController.releaseTV(stored) }
+                }
                 Task { @MainActor in self.stop() }
             }
             return
         }
+        // Not handed off (AlarmKit off or refused, or the TV wasn't fetching): the TV
+        // still sounds an alarm-on finish, so the card still offers Stop.
+        finishSounding = Self.soundsFinish(stored, at: now, acknowledged: TimerStore.isFinishAcknowledged(id: stored.id))
         guard case .showing = state, player?.isExternalPlaybackActive == true,
               let fetched = server?.lastRemoteFetch, now.timeIntervalSince(fetched) < Self.fetchFreshness,
               AlarmController.ownsAlert(for: stored), AlarmController.tvFinishWindowOpen(stored, at: now) else { return }

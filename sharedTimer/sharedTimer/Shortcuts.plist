@@ -17,6 +17,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Sends the timer to your TV over Wi-Fi when you show it on a TV with AirPlay.</string>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Lets a finished timer sound a full-screen alarm you can stop or repeat, even when the app isn't open.</string>
 	<key>UIApplicationShortcutItems</key>
