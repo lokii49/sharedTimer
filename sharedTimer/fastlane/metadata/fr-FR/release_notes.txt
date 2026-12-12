@@ -1,5 +1,4 @@
-• Partagez un minuteur avec chaque personne selon ses droits. Invitez quelqu’un et choisissez s’il peut seulement le voir ou aussi le mettre en pause, ajouter du temps et le modifier. Vous pouvez changer ce choix pour chaque personne à tout moment.
-• Une personne qui ouvre un lien déjà utilisé peut demander à rejoindre, et vous choisissez ce qu’elle peut faire.
-• Dans Personnes, voyez qui a ouvert votre invitation, qui a retiré le minuteur et qui demande à rejoindre.
-• Les minuteurs déjà partagés continuent de fonctionner ; vous pouvez passer aux invitations quand vous voulez.
+• Afficher à l’écran : affichez un minuteur en plein écran sur un iPad, un téléviseur ou un navigateur, assez grand pour toute la pièce. Chacun scanne son code QR pour le suivre sur son propre téléphone, sans app. Dans Partager.
+• Téléviseur avec AirPlay : envoyez le minuteur sur un téléviseur AirPlay sans recopie de l’écran, puis verrouillez ou posez votre téléphone. Quand un minuteur avec alarme se termine, le téléviseur fait sonner l’alarme ; si personne ne l’arrête dans la minute, votre téléphone sonne.
+• Pas d’AirPlay ? Choisissez « Navigateur ou panneau d’affichage » pour obtenir un lien qui ouvre le minuteur en plein écran dans n’importe quel navigateur.
 • Et d’autres améliorations.

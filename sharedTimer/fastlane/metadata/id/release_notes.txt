@@ -1,5 +1,4 @@
-• Bagikan timer ke setiap orang dengan hak masing-masing. Undang seseorang dan pilih apakah dia hanya bisa melihat, atau juga menjeda, menambah waktu, dan mengedit. Anda bisa mengubahnya untuk setiap orang kapan saja.
-• Orang yang membuka tautan yang sudah dipakai bisa meminta bergabung, dan Anda yang memilih apa yang bisa dia lakukan.
-• Di Orang, lihat siapa yang membuka undangan Anda, siapa yang menghapus timer, dan siapa yang meminta bergabung.
-• Timer yang sudah Anda bagikan tetap berfungsi; Anda bisa beralih ke undangan kapan saja.
+• Tampilkan di Layar: tampilkan satu timer layar penuh di iPad, TV, atau browser, cukup besar untuk seisi ruangan. Orang lain memindai kode QR-nya untuk mengikutinya di ponsel mereka sendiri, tanpa app. Ada di Bagikan.
+• TV dengan AirPlay: kirim timer ke TV AirPlay tanpa pencerminan layar, lalu kunci atau letakkan ponsel Anda. Saat timer dengan alarm menyala berakhir, TV membunyikan alarm; jika tidak ada yang menghentikannya dalam satu menit, ponsel Anda berdering.
+• Tidak ada AirPlay? Pilih "Browser atau papan reklame" untuk mendapatkan tautan yang membuka timer layar penuh di browser apa pun.
 • Serta perbaikan kecil lainnya.
