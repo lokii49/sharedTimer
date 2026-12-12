@@ -1,5 +1,4 @@
-• Share a timer with each person on their own terms. Invite someone and choose whether they can only watch it or also pause, add time and edit. You can change it for each person at any time.
-• Someone who opens a link that was already used can ask to join, and you choose what they can do.
-• See who has opened your invite, who removed the timer, and who is asking to join, all in People.
-• Timers you shared before keep working; you can switch them to invites whenever you like.
+• Show on Screen: put one timer full screen on an iPad, a TV or a browser, big enough for the whole room. People scan its QR code to follow it on their own phones, no app needed. Find it under Share.
+• TV with AirPlay: send the timer to an AirPlay TV without mirroring, then lock your phone or put it down. When a timer with its alarm on ends, the TV plays the alarm; if nobody stops it within a minute, your phone rings.
+• No AirPlay? Choose "A browser or billboard" for a link that opens the timer full screen in any browser.
 • Plus smaller fixes.

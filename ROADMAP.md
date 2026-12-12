@@ -42,7 +42,7 @@ No 1.0.13 plan existed before this; this list gathers every open item from ROADM
 
 **Not started:** B26 (waits until the fix PRs merge, since it rewrites the same files) and the lower Messages audit items of 2026-12-09, which were never written down item by item and need a fresh read before anything is built.
 
-**Owner's picks on the canvas (2026-12-11):** TV link **A** (a row under Start: Copy Link / Share), admin role **D** (not shipped; owner-only admission stays), What's New **A** (one page, Show on Screen).
+**Owner's picks on the canvas (2026-12-11):** TV link **A** (a row under Start: Copy Link / Share), admin role **D** (not shipped; owner-only admission stays), What's New **A** (one page, Show on Screen), later **B** (2026-12-12, after TV with AirPlay shipped: a second page, TV with AirPlay; canvas https://claude.ai/artifact/GdBo9LH7SN62rmdDsFyW97).
 
 **A TV without a browser (2026-12-11):** the Sony test worked through Google Cast (catt, someone else's receiver), and the owner wants both AirPlay and Cast. **AirPlay**: the plan was a separate screen while mirroring (#40); the Sony gave none, so it was removed (#44) — see the result below. **Cast decided later**, because both routes cost something: Google's Cast SDK sends a device ID, diagnostics and usage data to Google (the label would become "Data Not Linked to You"), and talking to a Chromecast without the SDK breaks Google's terms (apps have been blocked). Either route needs a receiver registered under the owner's Google account (one-time US$5), and a TV may close a non-media receiver after ~5 minutes idle. The TV link row is worded for browsers, since this Sony has none.
 

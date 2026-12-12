@@ -1,5 +1,4 @@
-• Compartilhe um timer com cada pessoa do jeito certo. Convide alguém e escolha se a pessoa só pode ver ou também pausar, adicionar tempo e editar. Você pode mudar isso para cada pessoa quando quiser.
-• Quem abrir um link que já foi usado pode pedir para participar, e você escolhe o que a pessoa pode fazer.
-• Em Pessoas, veja quem abriu seu convite, quem removeu o timer e quem está pedindo para participar.
-• Os timers que você já compartilhou continuam funcionando; você pode mudá-los para convites quando quiser.
+• Mostrar na tela: coloque um timer em tela cheia em um iPad, uma TV ou um navegador, grande o bastante para a sala toda. As pessoas escaneiam o código QR para acompanhar no próprio celular, sem precisar de app. Fica em Compartilhar.
+• TV com AirPlay: envie o timer para uma TV com AirPlay sem espelhar a tela e depois bloqueie o celular ou deixe-o de lado. Quando um timer com alarme termina, a TV toca o alarme; se ninguém parar em um minuto, seu celular toca.
+• Sem AirPlay? Escolha “Navegador ou painel digital” para ter um link que abre o timer em tela cheia em qualquer navegador.
 • E outras pequenas melhorias.

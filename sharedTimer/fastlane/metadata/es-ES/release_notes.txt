@@ -1,5 +1,4 @@
-• Comparte un temporizador con cada persona a su manera. Invita a alguien y elige si solo puede verlo o también pausarlo, añadir tiempo y editarlo. Puedes cambiarlo para cada persona cuando quieras.
-• Quien abra un enlace que ya se usó puede pedir unirse, y tú eliges qué puede hacer.
-• En Personas verás quién abrió tu invitación, quién quitó el temporizador y quién pide unirse.
-• Los temporizadores que ya compartiste siguen funcionando; puedes pasarlos a invitaciones cuando quieras.
+• Mostrar en pantalla: pon un temporizador a pantalla completa en un iPad, un televisor o un navegador, lo bastante grande para toda la sala. Los demás escanean su código QR para seguirlo en su propio teléfono, sin necesidad de app. Está en Compartir.
+• Televisor con AirPlay: envía el temporizador a un televisor con AirPlay sin duplicar la pantalla y luego bloquea o deja el teléfono. Cuando termina un temporizador con la alarma activada, el televisor hace sonar la alarma; si nadie la detiene en un minuto, suena tu teléfono.
+• ¿No tienes AirPlay? Elige «Navegador o pantalla publicitaria» para obtener un enlace que abre el temporizador a pantalla completa en cualquier navegador.
 • Y otras mejoras menores.

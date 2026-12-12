@@ -60,12 +60,16 @@ enum WhatsNew {
         let body: String
     }
 
-    /// 1.0.13: one page, Show on Screen (owner's pick A, 2026-12-11,
-    /// https://claude.ai/artifact/2bUJ2Ch5yfs3JAh2qC6bAJ). A scan gives people their
-    /// own copy, so the text says "their own countdown", never "follow it".
+    /// 1.0.13: Show on Screen (owner's pick A, 2026-12-11,
+    /// https://claude.ai/artifact/2bUJ2Ch5yfs3JAh2qC6bAJ), then TV with AirPlay (owner's
+    /// pick B, 2026-12-12, https://claude.ai/artifact/GdBo9LH7SN62rmdDsFyW97). A scan
+    /// gives people their own copy, so the text says "their own countdown", never
+    /// "follow it". The AirPlay page says what the release notes say.
     static let features: [Feature] = [
         Feature(id: 0, title: String(localized: "Show on Screen"),
-                body: String(localized: "Put one timer on an iPad, a TV or any browser, big enough for the room. People scan its code for their own countdown on their phones, no app needed. Find it under Share."))
+                body: String(localized: "Put one timer on an iPad, a TV or any browser, big enough for the room. People scan its code for their own countdown on their phones, no app needed. Find it under Share.")),
+        Feature(id: 1, title: String(localized: "TV with AirPlay"),
+                body: String(localized: "Send a timer to an AirPlay TV without mirroring, then lock your phone or put it down. When it ends, the TV plays the alarm. If nobody stops it within a minute, your phone rings."))
     ]
 }
 
@@ -80,8 +84,10 @@ struct WhatsNewView: View {
     /// Afternoon into evening: dusk's drained (day) end blending into a fresh ember sky,
     /// eased like a timer's own drain — the tour ends at sunset.
     private func skyColors(_ index: Int) -> [Color] {
-        // A one-page tour starts at the evening end, where the white text reads best.
-        let t = features.count == 1 ? 0.7 : Double(index) / Double(max(1, features.count - 1))
+        // A short tour (one or two pages) starts at the evening end, where the white text
+        // reads best: page 1 keeps the look it shipped with as a one-page tour.
+        let start = features.count <= 2 ? 0.7 : 0
+        let t = features.count == 1 ? start : start + (1 - start) * Double(index) / Double(features.count - 1)
         return zip(Sky.dusk.drained, Sky.ember.fresh).map { $0.mixed(toward: $1, by: t * t).color }
     }
 
@@ -190,15 +196,24 @@ private struct WhatsNewIllustration: View {
     let isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var period: Double { [8][index] }
-    private var restingT: Double { [0.9][index] }
+    private var period: Double { [8, 8][index] }
+    private var restingT: Double { [0.9, 0.9][index] }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !isActive)) { context in
             let seconds = context.date.timeIntervalSinceReferenceDate
             let t = reduceMotion ? restingT : (seconds.truncatingRemainder(dividingBy: period)) / period
-            ShowOnScreenScene(t: t, seconds: reduceMotion ? 0 : seconds)
-                .frame(width: 260, height: 210)
+            Group {
+                if index == 1 {
+                    TVAirPlayScene(t: t)
+                } else {
+                    ShowOnScreenScene(t: t, seconds: reduceMotion ? 0 : seconds)
+                }
+            }
+            .frame(width: 260, height: 210)
+            // A picture of a TV with English words on it: drawn left to right in every
+            // language, as the TV shows it (right-to-left flipped the waves into the TV).
+            .environment(\.layoutDirection, .leftToRight)
         }
     }
 }
@@ -282,6 +297,85 @@ private struct ShowOnScreenScene: View {
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.9), lineWidth: 2))
             .offset(x: -70, y: 140 - 90 * phone)
             .opacity(phone)
+        }
+        .frame(width: 260, height: 210)
+        .clipped()
+    }
+}
+
+/// A TV playing a timer over AirPlay counts its last seconds, then shows "Time's up",
+/// the overtime and "Alarm sounding" while sound waves pulse beside it; the phone in
+/// front stays locked, the timer on the TV.
+private struct TVAirPlayScene: View {
+    let t: Double
+
+    var body: some View {
+        let finished = t >= 0.25
+        let left = max(1, 3 - Int(t * 12))
+        let over = Int((t - 0.25) * 8)
+        let wave = finished ? (t * 4).truncatingRemainder(dividingBy: 1) : 0
+        ZStack {
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottomTrailing) {
+                    if finished {
+                        LinearGradient(colors: [Color(red: 0.14, green: 0.15, blue: 0.19), Color(red: 0.36, green: 0.37, blue: 0.43)],
+                                       startPoint: .top, endPoint: .bottom)
+                    } else {
+                        LinearGradient(colors: Sky.dusk.stops(drain: 0.97), startPoint: .top, endPoint: .bottom)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: finished ? "TIME'S UP" : "TIMER").skyLabel(6)
+                            .foregroundStyle(finished ? Sky.overtimeInk : .white.opacity(0.75))
+                        Text(verbatim: "Bake sale ends").font(.system(size: 9, weight: .semibold))
+                        Text(verbatim: finished ? String(format: "+00:%02d", over) : String(format: "0:%02d", left))
+                            .skyDigits(34, weight: .thin).monospacedDigit()
+                            .foregroundStyle(finished ? Sky.overtimeInk : .white)
+                        // Under the time here (the TV draws it bottom-left), so the phone
+                        // in front never covers it.
+                        Label { Text(verbatim: "Alarm sounding") } icon: { Image(systemName: "speaker.wave.2.fill") }
+                            .font(.system(size: 7, weight: .medium))
+                            .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.76))
+                            .opacity(finished ? 1 : 0)
+                            .padding(.top, 2)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    FauxQR()
+                        .frame(width: 34, height: 34)
+                        .padding(5)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .padding(10)
+                }
+                .frame(width: 216, height: 134)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.85), lineWidth: 3))
+                Capsule().fill(.white.opacity(0.85)).frame(width: 60, height: 4).padding(.top, 8)
+            }
+            .offset(x: -14, y: -18)
+
+            // Sound waves beside the TV, rippling outward while the alarm plays.
+            ForEach(0..<3) { ring in
+                let phase = (wave + Double(ring) / 3).truncatingRemainder(dividingBy: 1)
+                Circle()
+                    .trim(from: 0.38, to: 0.62)
+                    .stroke(Color(red: 1, green: 0.89, blue: 0.76), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(180))
+                    .frame(width: 10 + 24 * phase, height: 10 + 24 * phase)
+                    .opacity(finished ? (1 - phase) : 0)
+            }
+            .offset(x: 104, y: -24)
+
+            VStack(spacing: 5) {
+                Image(systemName: "lock.fill").font(.system(size: 11))
+                Image(systemName: "airplayvideo").font(.system(size: 8)).opacity(0.8)
+            }
+            .foregroundStyle(.white.opacity(0.85))
+            .frame(width: 46, height: 82)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.08, green: 0.09, blue: 0.16), Color(red: 0.13, green: 0.15, blue: 0.25)],
+                                     startPoint: .top, endPoint: .bottom)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.white.opacity(0.9), lineWidth: 2))
+            .offset(x: -88, y: 62)
         }
         .frame(width: 260, height: 210)
         .clipped()
