@@ -1,0 +1,5 @@
+No sign-in or account required. Sharing a timer uses the reviewer's own iCloud account via CloudKit; nothing to configure.
+
+New in 1.0.13, Show on Screen (open a timer, tap Share, then Show on Screen) puts one timer full screen. It needs no extra hardware: choose "This screen" to show it on this iPhone or iPad, or "A browser or billboard" for a link that opens it full screen in any browser.
+
+"TV with AirPlay" sends the timer as video to an AirPlay 2 TV or Apple TV on the same Wi-Fi, without screen mirroring. When a timer with its alarm on ends, the TV plays the alarm; if nobody stops it within a minute, the iPhone rings. The app uses background audio only while it is sending the timer to the TV, so the TV keeps showing it while the iPhone is locked. The Local Network text covers the TV fetching the video from the iPhone; nothing leaves the local network.
