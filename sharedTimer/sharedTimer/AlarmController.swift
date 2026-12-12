@@ -206,6 +206,7 @@ enum AlarmController {
             await performSequenceReschedule(for: payload)
             return
         }
+        if await armTVFinish(payload) { return }
         if payload.isPaused, payload.remaining > 0, ownsAlert(for: payload), await armPaused(payload, id: alarmID(for: payload.id)) {
             TimerStore.setAlarmKitArmed(id: payload.id, true)
             return
@@ -322,6 +323,118 @@ enum AlarmController {
         TimerStore.setAlarmKitArmed(id: current.id, !covered.isEmpty)
         await NotificationScheduler.scheduleAlertAwaiting(for: current, excludingAnnualDates: covered)
     }
+
+    // MARK: - The TV sounds the finish (option B, owner's picks 1A/2A, 2026-12-12)
+
+    /// While a timer shows on a TV through Timer's video stream, its end plays on the
+    /// TV ("Time's up" with the tone, `TVStream.soundsFinish`). An AlarmKit alarm at the
+    /// end would take the TV away (its sound moves the route to this phone's speaker and
+    /// the TV drops to its AirPlay screen; Sony, 2026-12-12), so a few seconds before the
+    /// end the live app hands off (`holdForTV`): an alert-only backup alarm at
+    /// end + `tvFinishWindow` is armed first, then the on-time alarm is cancelled, and a
+    /// buzz-only notification at the end gives the Lock Screen Stop/Repeat (iOS refused
+    /// to start a Lock Screen card from the background: "visibility"). Nobody stops it →
+    /// the backup rings full screen at +60 s (2A). Until the hand-off the on-time alarm
+    /// stays armed, so a closed app or a TV that's off rings on time as before.
+    static let tvFinishWindow: TimeInterval = 60
+
+    static func tvBackupID(for timerID: String) -> UUID { derivedUUID("\(timerID)#tv") }
+
+    /// Timers handed off to the TV in this process, by the end they were handed off for.
+    /// Process-local on purpose: a relaunch has no stream, so nothing is held.
+    private static let tvHeld = OSAllocatedUnfairLock<[String: Date]>(initialState: [:])
+
+    static func isHeldForTV(id: String) -> Bool { tvHeld.withLock { $0[id] != nil } }
+
+    /// TVStream, a few seconds before the end while the TV is fetching the stream.
+    /// False when the backup couldn't be armed (AlarmKit denied or refused): the
+    /// on-time alarm then stays, and the phone rings at the end as usual.
+    static func holdForTV(_ payload: TimerPayload) async -> Bool {
+        tvHeld.withLock { $0[payload.id] = payload.endDate }
+        await rescheduleAwaiting(for: payload)
+        return isHeldForTV(id: payload.id)
+    }
+
+    /// TVStream stopped showing this timer. With `ringNow` (the TV went away during the
+    /// minute it was sounding the finish) the backup moves to now, so the phone rings.
+    /// Then re-arms as usual: a timer that hasn't ended gets its on-time alarm back.
+    static func releaseTV(_ payload: TimerPayload, ringNow: Bool) async {
+        let held = tvHeld.withLock { $0.removeValue(forKey: payload.id) } != nil
+        if held, ringNow, tvFinishWindowOpen(payload, at: Date()) {
+            await Serializer.shared.runAndWait(payload.id) {
+                try? AlarmManager.shared.cancel(id: tvBackupID(for: payload.id))
+                let backup = tvBackupID(for: payload.id)
+                if await scheduleAlarm(for: payload, id: backup, fixedAt: Date().addingTimeInterval(2), tvBackup: true) == .scheduled {
+                    // Recorded as the window's backup, so a re-arm before it rings keeps it.
+                    recordScheduled(signature: signature(of: payload) + "|tv", end: payload.endDate.addingTimeInterval(tvFinishWindow), for: backup)
+                    TimerStore.setAlarmKitArmed(id: payload.id, true)
+                } else if await scheduleAlarm(for: payload, id: backup, fixedAt: payload.endDate.addingTimeInterval(tvFinishWindow), tvBackup: true) != .scheduled {
+                    // Neither took: never leave the finish with nothing to ring.
+                    print("AlarmController: TV backup could not be re-armed for \(payload.id)")
+                }
+            }
+            return
+        }
+        await rescheduleAwaiting(for: payload)
+    }
+
+    /// The finish is still the TV's to sound: alarm on, not stopped, within the minute.
+    static func tvFinishWindowOpen(_ payload: TimerPayload, at date: Date) -> Bool {
+        payload.sequence == nil && payload.recurrence == nil && payload.alarmEnabled && !payload.isPaused
+            && !TimerStore.isFinishAcknowledged(id: payload.id) && date < payload.endDate.addingTimeInterval(tvFinishWindow)
+    }
+
+    /// Part of `performReschedule` (plain timers): true when it armed or kept the TV
+    /// hand-off and nothing else should be scheduled. Otherwise drops a backup that no
+    /// longer applies (Stop, Repeat, extend, pause, delete) and returns false. A backup
+    /// that still applies is kept even without a hold in this process (a relaunch, a
+    /// pull or the foreground re-arm during the minute), since it's the 2A ring.
+    private static func armTVFinish(_ payload: TimerPayload) async -> Bool {
+        let backup = tvBackupID(for: payload.id)
+        let fireAt = payload.endDate.addingTimeInterval(tvFinishWindow)
+        let existing = ((try? AlarmManager.shared.alarms) ?? []).first { $0.id == backup }
+        let backupMatches = existing.map { alarm in
+            alarm.state == .alerting || (intendedEnd(for: backup).map { abs($0.timeIntervalSince(fireAt)) < 1 } ?? false)
+        } ?? false
+        let open = tvFinishWindowOpen(payload, at: Date()) && AlarmManager.shared.authorizationState == .authorized
+        let heldEnd = tvHeld.withLock { $0[payload.id] }
+        let held = open && heldEnd.map { abs($0.timeIntervalSince(payload.endDate)) < 1 } == true
+
+        if held || (open && backupMatches && payload.remaining <= 0) {
+            if !backupMatches {
+                if existing != nil { try? AlarmManager.shared.cancel(id: backup) }
+                // Backup first: if it can't be armed, keep the on-time alarm.
+                guard await scheduleAlarm(for: payload, id: backup, fixedAt: fireAt, tvBackup: true) == .scheduled else {
+                    tvHeld.withLock { $0[payload.id] = nil }
+                    return false
+                }
+            }
+            await cancelAlarm(id: payload.id)
+            TimerStore.setAlarmKitArmed(id: payload.id, true)
+            if payload.remaining > 0 {
+                // Stop and Repeat on the Lock Screen at the end: the buzz-only
+                // notification's actions (AppDelegate), with a silent tone so the TV keeps
+                // the sound. Its sound didn't take the TV (quiet timer, Sony, 2026-12-12).
+                var buzz = payload
+                buzz.alarmEnabled = false
+                buzz.vibrationEnabled = true
+                await NotificationScheduler.scheduleAlertAwaiting(for: buzz)
+            }
+            return true
+        }
+        // Dropped only for a real change (Stop, Repeat, extend, pause, alarm off): never
+        // because the window just closed, when it's about to ring or ringing (2A).
+        let stillTheFinish = backupMatches && payload.remaining <= 0 && !payload.isPaused && payload.alarmEnabled
+            && !TimerStore.isFinishAcknowledged(id: payload.id)
+        if existing != nil, !stillTheFinish {
+            try? AlarmManager.shared.cancel(id: backup)
+        }
+        if heldEnd != nil, !held { tvHeld.withLock { $0[payload.id] = nil } }
+        return stillTheFinish
+    }
+
+    /// The stream ended itself at the end of the minute: the backup rings next, as is.
+    static func dropTVHold(id: String) { tvHeld.withLock { $0[id] = nil } }
 
     // MARK: - Sequence pre-armed window
 
@@ -594,6 +707,9 @@ enum AlarmController {
               let alarms = try? AlarmManager.shared.alarms else { return [] }
         let listed = Set(alarms.map(\.id))
         return candidates.filter { payload in
+            // The TV sounds this finish and its backup is still waiting: the on-time
+            // alarm was handed off, not dismissed (acknowledging would silence the TV).
+            if listed.contains(tvBackupID(for: payload.id)) { return false }
             let id = alarmID(for: payload.id)
             return wasDismissed(armed: true, intendedEnd: intendedEnd(for: id), alarmListed: listed.contains(id), at: date)
         }.map(\.id)
@@ -674,7 +790,7 @@ enum AlarmController {
     private static func cancelEveryDerivedAlarm(id: String) async {
         let existing = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
         guard !existing.isEmpty else { return }
-        var candidates: Set<UUID> = [alarmID(for: id)]
+        var candidates: Set<UUID> = [alarmID(for: id), tvBackupID(for: id)]
         candidates.formUnion(annualIDs(timerID: id))
         candidates.formUnion((0..<TimerSequenceWire.maximumOccurrences).map { phaseAlarmID(timerID: id, globalIndex: $0) })
         for alarmID in candidates.intersection(existing) { try? AlarmManager.shared.cancel(id: alarmID) }
@@ -731,7 +847,7 @@ enum AlarmController {
     }
 
     private static func everyDerivedID(timerID: String) -> Set<UUID> {
-        var ids: Set<UUID> = [alarmID(for: timerID)]
+        var ids: Set<UUID> = [alarmID(for: timerID), tvBackupID(for: timerID)]
         ids.formUnion(annualIDs(timerID: timerID))
         ids.formUnion((0..<TimerSequenceWire.maximumOccurrences).map { phaseAlarmID(timerID: timerID, globalIndex: $0) })
         return ids
@@ -856,6 +972,7 @@ enum AlarmController {
             direct[AlarmController.alarmID(for: AlarmController.testAlarmTimerID)] = AlarmController.testAlarmTimerID
             for payload in stored {
                 direct[AlarmController.alarmID(for: payload.id)] = payload.id
+                direct[AlarmController.tvBackupID(for: payload.id)] = payload.id
                 if let sequence = payload.sequence {
                     for index in 0..<(sequence.phases.count * sequence.loopCount) {
                         direct[AlarmController.phaseAlarmID(timerID: payload.id, globalIndex: index)] = payload.id
@@ -950,7 +1067,7 @@ enum AlarmController {
     /// before it (`schedule: .fixed`) — used for a pending sequence's first phase and
     /// for every pre-armed future phase occurrence; nil is the plain "count down
     /// `remaining` from now" config every running timer uses.
-    private static func scheduleAlarm(for payload: TimerPayload, id: UUID, fixedAt: Date? = nil) async -> ScheduleResult {
+    private static func scheduleAlarm(for payload: TimerPayload, id: UUID, fixedAt: Date? = nil, tvBackup: Bool = false) async -> ScheduleResult {
         guard await ensureAuthorized() else { return .failed }
 
         // A sequence phase never gets AlarmKit's own built-in "Repeat": `.countdown`
@@ -984,6 +1101,12 @@ enum AlarmController {
             // View-only share: no button may change it (see OpenTimerAppIntent).
             alert = AlarmPresentation.Alert(title: LocalizedStringResource("\(label)"),
                 secondaryButton: AlarmButton(text: "Open", textColor: .white, systemImageName: "arrow.up.forward.app"),
+                secondaryButtonBehavior: .custom)
+        } else if tvBackup {
+            // Alert-only (no countdown), so AlarmKit's own `.countdown` Repeat isn't
+            // available: the same Repeat through our intent.
+            alert = AlarmPresentation.Alert(title: LocalizedStringResource("\(label)"),
+                secondaryButton: AlarmButton(text: "Repeat", textColor: .white, systemImageName: "repeat"),
                 secondaryButtonBehavior: .custom)
         } else if let recurrence = payload.recurrence {
             alert = AlarmPresentation.Alert(title: LocalizedStringResource("\(label)"),
@@ -1022,7 +1145,8 @@ enum AlarmController {
             title: LocalizedStringResource("\(label)"),
             resumeButton: AlarmButton(text: "Resume", textColor: .white, systemImageName: "play.fill")
         )
-        let presentation = payload.recurrence != nil ? AlarmPresentation(alert: alert) : AlarmPresentation(alert: alert, countdown: countdown, paused: paused)
+        let alertOnly = payload.recurrence != nil || tvBackup
+        let presentation = alertOnly ? AlarmPresentation(alert: alert) : AlarmPresentation(alert: alert, countdown: countdown, paused: paused)
 
         let attributes = AlarmAttributes<TimerAlarmMetadata>(
             presentation: presentation,
@@ -1056,7 +1180,7 @@ enum AlarmController {
         // `fixedAt` is the fire date; with a countdown, AlarmKit's fixed date may mean
         // the countdown's start instead (iOS 27 — see countdownScheduleDate).
         let scheduleOverride: Alarm.Schedule? = fixedAt.map {
-            .fixed(payload.recurrence == nil ? countdownScheduleDate(fireAt: $0, countdown: payload.duration) : $0)
+            .fixed(alertOnly ? $0 : countdownScheduleDate(fireAt: $0, countdown: payload.duration))
         }
         // Loud alarm.caf when the alarm toggle is on; otherwise (vibration-only)
         // vibration_silent.caf — a digitally-silent .caf of the same format/duration.
@@ -1085,6 +1209,8 @@ enum AlarmController {
         var secondaryIntent: (any LiveActivityIntent)?
         if readOnly {
             secondaryIntent = OpenTimerAppIntent(timerID: payload.id)
+        } else if tvBackup {
+            secondaryIntent = RepeatTimerIntent(timerID: payload.id)
         } else if payload.recurrence != nil {
             secondaryIntent = AdvanceAnnualCountdownIntent(timerID: payload.id, occurrenceEnd: payload.endDate.timeIntervalSince1970)
         } else if payload.sequence != nil {
@@ -1092,7 +1218,7 @@ enum AlarmController {
                 ? EndSequenceIntent(timerID: payload.id)
                 : AdvanceSequenceIntent(timerID: payload.id, phaseIndex: payload.sequenceGlobalIndex ?? -1)
         }
-        let config: AlarmManager.AlarmConfiguration<TimerAlarmMetadata> = payload.recurrence != nil
+        let config: AlarmManager.AlarmConfiguration<TimerAlarmMetadata> = alertOnly
             ? .alarm(schedule: scheduleOverride, attributes: attributes, stopIntent: nil, secondaryIntent: secondaryIntent,
                      sound: .named(payload.alarmEnabled ? AlarmTone.selected.fileName : "vibration_silent.caf"))
             : AlarmManager.AlarmConfiguration<TimerAlarmMetadata>(
@@ -1106,7 +1232,7 @@ enum AlarmController {
 
         do {
             _ = try await AlarmManager.shared.schedule(id: id, configuration: config)
-            recordScheduled(signature: signature(of: payload), end: fixedAt ?? payload.endDate, for: id)
+            recordScheduled(signature: signature(of: payload) + (tvBackup ? "|tv" : ""), end: fixedAt ?? payload.endDate, for: id)
             #if DEBUG
             scheduledAlarmCount += 1
             #endif
@@ -1163,7 +1289,7 @@ enum AlarmController {
     /// occurrence's alarm — filtered against one `alarms` read so a long sequence
     /// doesn't issue `phases × loops` blind cancels.
     private static func cancelAllAlarms(for payload: TimerPayload) async {
-        var ids: Set<UUID> = [alarmID(for: payload.id)]
+        var ids: Set<UUID> = [alarmID(for: payload.id), tvBackupID(for: payload.id)]
         if payload.recurrence != nil { ids.formUnion(annualIDs(timerID: payload.id)) }
         if let sequence = payload.sequence {
             let total = sequence.phases.count * sequence.loopCount

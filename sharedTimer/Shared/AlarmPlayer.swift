@@ -7,6 +7,15 @@ import AudioToolbox
 import AVFoundation
 import Combine
 
+/// While the main app streams a timer to a TV as AirPlay video (`TVStream`), the audio
+/// session carries that stream: changing its category or deactivating it drops the TV
+/// back to its AirPlay screen (seen on the owner's Sony, 2026-12-12). Every place that
+/// touches the session asks this first and, while it's true, plays through the session
+/// as it is. The main app installs the check; Messages and the Clip keep the default.
+nonisolated enum AudioSessionLease {
+    nonisolated(unsafe) static var heldByStream: @Sendable () -> Bool = { false }
+}
+
 /// Loops the bundled alarm.caf until stopped, like the native Clock app's
 /// foreground "Time is up" alert. `.playback` category makes it ignore the
 /// silent switch, same as system alarms/timers.
@@ -40,8 +49,10 @@ final class AlarmPlayer: ObservableObject {
         Self.sessionQueue.async {
             var activated = true
             do {
-                try AVAudioSession.sharedInstance().setCategory(.playback, options: [])
-                try AVAudioSession.sharedInstance().setActive(true)
+                if !AudioSessionLease.heldByStream() {
+                    try AVAudioSession.sharedInstance().setCategory(.playback, options: [])
+                    try AVAudioSession.sharedInstance().setActive(true)
+                }
             } catch {
                 print("SharedTimer alarm session failed: \(error)")
                 activated = false
@@ -70,6 +81,7 @@ final class AlarmPlayer: ObservableObject {
         player = nil
         isPlaying = false
         Self.sessionQueue.async {
+            guard !AudioSessionLease.heldByStream() else { return }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }

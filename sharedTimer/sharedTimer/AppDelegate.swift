@@ -235,7 +235,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             // foreground-only, same as AlarmPlayer. "Stop" means "don't auto-buzz the
             // next time the app is opened/foregrounded for this finish."
             TimerStore.acknowledgeFinish(id: id)
-            completionHandler()
+            // A finish the TV was sounding: drop the phone's backup alarm (+60 s) too.
+            // The TV goes quiet on its own, about 6 s later (its frames run ahead).
+            guard AlarmController.isHeldForTV(id: id) || payload.alarmEnabled else { return completionHandler() }
+            Task { @MainActor in
+                await AlarmController.rescheduleAwaiting(for: payload)
+                completionHandler()
+            }
         case "REPEAT_ACTION" where TimerStore.isReadOnly(id: id):
             // View-only share: Repeat would change it for everyone; just dismiss.
             completionHandler()
