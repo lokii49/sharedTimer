@@ -196,16 +196,24 @@ nonisolated final class TVStreamEncoder: NSObject, AVAssetWriterDelegate, @unche
 
     private func tick() {
         guard !stopped, let video, let adaptor, let pool = adaptor.pixelBufferPool else { return }
-        // Catch up frame by frame to the clock; never run ahead of it.
-        let at = startedAt.addingTimeInterval(Double(frameCount) / Double(Self.fps))
-        guard at <= Date().addingTimeInterval(0.05), video.isReadyForMoreMediaData else { return }
-        var shown = Frame(image: nil, sounding: false)
-        DispatchQueue.main.sync { shown = MainActor.assumeIsolated { frame(at) } }
-        guard let image = shown.image, let buffer = Self.buffer(pool: pool, image: image) else { return }
-        guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frameCount), timescale: Self.fps)) else { return }
-        frameCount += 1
-        if shown.sounding != sounding { sounding = shown.sounding; tonePosition = 0 }
-        appendAudio(upTo: Double(frameCount) / Double(Self.fps))
+        // Catch up to the clock, a few frames per tick at most (one per tick let any late
+        // or skipped tick become lag that never went away); never run ahead of it.
+        for _ in 0..<5 {
+            let at = startedAt.addingTimeInterval(Double(frameCount) / Double(Self.fps))
+            guard at <= Date().addingTimeInterval(0.05), video.isReadyForMoreMediaData else { return }
+            var shown = Frame(image: nil, sounding: false)
+            DispatchQueue.main.sync { shown = MainActor.assumeIsolated { frame(at) } }
+            guard let image = shown.image, let buffer = Self.buffer(pool: pool, image: image) else { return }
+            guard adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frameCount), timescale: Self.fps)) else { return }
+            frameCount += 1
+            if shown.sounding != sounding { sounding = shown.sounding; tonePosition = 0 }
+            appendAudio(upTo: Double(frameCount) / Double(Self.fps))
+            #if DEBUG
+            if frameCount % (Int(Self.fps) * 60) == 0 {
+                TVStream.log(String(format: "encoder lag %.2f s", Date().timeIntervalSince(at)))
+            }
+            #endif
+        }
     }
 
     /// Silence, or the looped tone while the finish sounds. iOS needs the audio track
@@ -530,7 +538,7 @@ final class TVStream: ObservableObject {
     }
 
     /// DEBUG: a short log in this app's defaults, read off the device in tests.
-    static func log(_ line: String) {
+    nonisolated static func log(_ line: String) {
         #if DEBUG
         let stamp = String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 10000))
         var lines = UserDefaults.standard.stringArray(forKey: "tvStreamLog") ?? []
@@ -549,6 +557,7 @@ final class TVStream: ObservableObject {
             wasExternal = true
             connectTimeout?.cancel()
             state = .showing(device: Self.airPlayName() ?? String(localized: "the TV"))
+            AlarmController.setShownOnTV(timerID)
             showingSince = Date()
             startWatchdog()
         } else if wasExternal {
@@ -691,6 +700,7 @@ final class TVStream: ObservableObject {
         server = nil
         cache = nil
         wasExternal = false
+        AlarmController.setShownOnTV(nil)
         interruptedAt = nil
         finishedSince = nil
         finishSounding = false
@@ -700,7 +710,13 @@ final class TVStream: ObservableObject {
             self.handedOff = nil
             if let stored = TimerStore.loadAll().first(where: { $0.id == handedOff.id }) {
                 Self.log("release hand-off remaining=\(stored.remaining)")
-                Task { await AlarmController.releaseTV(stored) }
+                // The session goes inactive below, and with it what kept a locked app
+                // running: hold the app up until the phone's alarm is armed.
+                let work = UIApplication.shared.beginBackgroundTask(withName: "tv-release")
+                Task {
+                    await AlarmController.releaseTV(stored)
+                    if work != .invalid { UIApplication.shared.endBackgroundTask(work) }
+                }
             } else {
                 AlarmController.dropTVHold(id: handedOff.id)
             }
@@ -729,8 +745,10 @@ final class TVStream: ObservableObject {
         }
         let showsQR = UserDefaults.standard.object(forKey: DisplayLayout.showsQRKey) as? Bool ?? true
         let content = DisplayContent.make(stored, at: shown)
-        trackFinish(content, at: date)
-        manageFinish(stored, at: date)
+        // The phone's own clock, not the frame's: the hand-off and Stop must not slip if
+        // the encoder runs late.
+        trackFinish(content, at: Date())
+        manageFinish(stored, at: Date())
         let view = DisplayFrame(payload: stored, showsQR: showsQR, acknowledgedEnd: nil,
                                 date: Date(timeIntervalSince1970: Double(second)), size: TVStreamEncoder.size)
             .foregroundStyle(.white)

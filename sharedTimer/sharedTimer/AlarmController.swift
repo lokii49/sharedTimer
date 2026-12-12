@@ -72,6 +72,9 @@ enum AlarmController {
     /// widget/Live Activity ✕, the in-app Stop) never sounds either.
     static func shouldSoundInAppAlarm(for payload: TimerPayload) -> Bool {
         guard payload.alarmEnabled, !TimerStore.isFinishAcknowledged(id: payload.id) else { return false }
+        // A TV showing this timer sounds its finish (TVStream); the loop here would play
+        // through the stream's session, on the TV, on top of it.
+        if payload.sequence == nil, payload.recurrence == nil, tvShowing.withLock({ $0 }) == payload.id { return false }
         return AlarmManager.shared.authorizationState != .authorized
     }
 
@@ -345,6 +348,10 @@ enum AlarmController {
     private static let tvHeld = OSAllocatedUnfairLock<[String: Date]>(initialState: [:])
 
     static func isHeldForTV(id: String) -> Bool { tvHeld.withLock { $0[id] != nil } }
+
+    /// The timer a TV shows now through TVStream, nil when none.
+    private static let tvShowing = OSAllocatedUnfairLock<String?>(initialState: nil)
+    static func setShownOnTV(_ id: String?) { tvShowing.withLock { $0 = id } }
 
     /// TVStream, a few seconds before the end while the TV is fetching the stream.
     /// False when the backup couldn't be armed (AlarmKit denied or refused): the

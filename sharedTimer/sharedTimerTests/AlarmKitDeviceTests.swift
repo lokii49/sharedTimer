@@ -1313,6 +1313,20 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// The TV went away after the hand-off but before the end: the on-time alarm comes
+    /// back and rings at the end (not at +60 s).
+    @Test func tvLostBeforeTheEndRingsAtTheEnd() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "TV lost before", endDate: Date().addingTimeInterval(4), duration: 60, kind: .timer)
+        created.append(payload)
+        let onTime = UUID(uuidString: payload.id)!
+        #expect(await AlarmController.holdForTV(payload))
+        #expect(alarmsByID()[onTime] == nil)
+        await AlarmController.releaseTV(payload)
+        #expect(backupFireDate(payload) == nil)
+        #expect(await waitForRinging([onTime], seconds: 10))
+        await tearDown()
+    }
+
     /// The TV went away during the minute: the phone rings now, not at +60 s.
     @Test func tvLostDuringTheMinuteRingsThePhoneNow() async {
         let payload = TimerPayload(id: UUID().uuidString, label: "TV lost", endDate: Date().addingTimeInterval(-3), duration: 60, kind: .timer)
