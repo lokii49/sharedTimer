@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import SwiftUI
 import Testing
 @testable import sharedTimer
 
@@ -97,5 +98,30 @@ struct TVStreamPlaylistTests {
     @Test func backupHasItsOwnStableID() {
         #expect(AlarmController.tvBackupID(for: "a") == AlarmController.tvBackupID(for: "a"))
         #expect(AlarmController.tvBackupID(for: "a") != AlarmController.tvBackupID(for: "b"))
+    }
+}
+
+/// The TV frame while the finish sounds carries "Alarm sounding" (the approved board);
+/// the same frame not sounding, and the phone's own screen, never do.
+@Suite @MainActor struct TVSoundingFrameTests {
+    private func render(sounding: Bool) throws -> Data {
+        let timer = TimerPayload(id: UUID().uuidString, label: "Pasta", endDate: Date().addingTimeInterval(-8), duration: 480)
+        let view = DisplayFrame(payload: timer, showsQR: true, acknowledgedEnd: nil, date: Date(),
+                                size: TVStreamEncoder.size, sounding: sounding)
+            .foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        let image = try #require(renderer.uiImage)
+        #expect(image.size == TVStreamEncoder.size)
+        return try #require(image.pngData())
+    }
+
+    @Test func soundingFrameDiffersAndIsAttached() throws {
+        let sounding = try render(sounding: true)
+        let quiet = try render(sounding: false)
+        #expect(sounding != quiet)
+        Attachment.record(sounding, named: "tv-sounding.png")
+        Attachment.record(quiet, named: "tv-quiet.png")
     }
 }

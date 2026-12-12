@@ -243,6 +243,9 @@ struct DisplayFrame: View {
     let acknowledgedEnd: Date?
     let date: Date
     let size: CGSize
+    /// The TV is sounding this finish (TVStream): "Alarm sounding" under the time, as on
+    /// the approved board (2026-12-12). Never on this phone's own screen.
+    var sounding = false
 
     var body: some View {
         let content = DisplayContent.make(payload, at: date, acknowledgedEnd: acknowledgedEnd)
@@ -255,7 +258,7 @@ struct DisplayFrame: View {
                 .ignoresSafeArea()
             DisplayCanvas(layout: layout, size: canvas, content: content,
                           qr: showsQR ? DisplayQR.url(for: current).flatMap(QRCode.image(for:)) : nil,
-                          u: scale)
+                          u: scale, sounding: sounding)
                 .frame(width: canvas.width * scale, height: canvas.height * scale)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("DisplayLayout-\(layout.rawValue)")
@@ -399,6 +402,7 @@ private struct DisplayCanvas: View {
     let content: DisplayContent
     let qr: UIImage?
     let u: CGFloat
+    var sounding = false
 
     var body: some View {
         switch layout {
@@ -430,6 +434,13 @@ private struct DisplayCanvas: View {
             .padding(.top, 52 * u)
             .padding(.trailing, 64 * u)
 
+            if sounding {
+                soundingLabel
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .padding(.leading, 64 * u)
+                    .padding(.bottom, 64 * u)
+            }
+
             if let elapsed = content.elapsed {
                 // Runs from the left margin to the QR card (or the right margin).
                 progressBar(elapsed, width: size.width - 128 - (qr == nil ? 0 : 392))
@@ -446,6 +457,14 @@ private struct DisplayCanvas: View {
         }
     }
 
+    /// Speaker and "Alarm sounding", in the warm tint of the board.
+    private var soundingLabel: some View {
+        Label("Alarm sounding", systemImage: "speaker.wave.2.fill")
+            .font(.system(size: 26 * u, weight: .medium))
+            .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.76))
+            .accessibilityIdentifier("DisplaySounding")
+    }
+
     // MARK: Portrait
 
     private var portrait: some View {
@@ -459,6 +478,7 @@ private struct DisplayCanvas: View {
             detailText(20)
                 .multilineTextAlignment(.center)
                 .padding(.top, 14 * u)
+            if sounding { soundingLabel.padding(.top, 28 * u) }
             Spacer(minLength: 0)
             if let qr {
                 HStack(spacing: 22 * u) {

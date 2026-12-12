@@ -749,13 +749,6 @@ final class TVStream: ObservableObject {
         // the encoder runs late.
         trackFinish(content, at: Date())
         manageFinish(stored, at: Date())
-        let view = DisplayFrame(payload: stored, showsQR: showsQR, acknowledgedEnd: nil,
-                                date: Date(timeIntervalSince1970: Double(second)), size: TVStreamEncoder.size)
-            .foregroundStyle(.white)
-            .environment(\.colorScheme, .dark)
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = 1
-        guard let image = renderer.cgImage else { return previous }
         var sounding = Self.soundsFinish(stored, at: shown, acknowledged: TimerStore.isFinishAcknowledged(id: stored.id))
         #if DEBUG
         // Device probe: sound a quiet timer's finish too, with no AlarmKit alarm involved.
@@ -765,6 +758,14 @@ final class TVStream: ObservableObject {
             sounding = Self.soundsFinish(loud, at: shown, acknowledged: TimerStore.isFinishAcknowledged(id: stored.id))
         }
         #endif
+        let view = DisplayFrame(payload: stored, showsQR: showsQR, acknowledgedEnd: nil,
+                                date: Date(timeIntervalSince1970: Double(second)), size: TVStreamEncoder.size,
+                                sounding: sounding)
+            .foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        guard let image = renderer.cgImage else { return previous }
         if sounding != (cache?.frame.sounding ?? false) { Self.log("sounding \(sounding) shown=\(shown.timeIntervalSince1970)") }
         let frame = TVStreamEncoder.Frame(image: image, sounding: sounding)
         cache = (second, frame)

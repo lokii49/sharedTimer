@@ -168,6 +168,17 @@ struct ShowOnScreenSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                 }
+                if AlarmController.alarmKitOwnsAlert(for: current),
+                   current.sequence != nil || current.recurrence != nil || !current.alarmEnabled {
+                    // Their alarm rings on this phone, which takes the TV (owner, 2026-12-12).
+                    Text("When it ends, this phone rings and the TV stops showing it.")
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityIdentifier("TVPhoneRingsNote")
+                }
                 if stream.finishSounding {
                     Button { stream.stopFinish() } label: {
                         Label("Stop the Alarm", systemImage: "stop.fill").frame(maxWidth: .infinity)
