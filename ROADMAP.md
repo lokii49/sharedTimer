@@ -1,9 +1,42 @@
 # Timer Roadmap
 
-Status as of 2026-12-11 (1.0.12 build 18 in review; 1.0.13 plan below). Goal: beat the real App Store competitors (ShareTimer, ShareMyTimer,
+Status as of 2026-12-13 (1.0.13 build 19 live; 1.0.14 plan below). Goal: beat the real App Store competitors (ShareTimer, ShareMyTimer,
 Synced Timer Plus, TimeTo) by closing the live-sync gap and leaning into the one thing none of
 them have — a real native iMessage extension — instead of routing sharing through a plain link
 or QR code.
+
+## 1.0.14 (plan written 2026-12-13)
+
+1.0.13 (19) went live on 2026-12-13. Every 1.0.13 "build now" item shipped except three nobody reproduced (B8, B14, B22), carried below.
+
+**Release rule from 1.0.14: approval is release.** 1.0.12 and 1.0.13 both went live the moment Apple approved them, while App Store Connect still read MANUAL. Every on-device check runs on the TestFlight build **before** `submit_beta`; never rely on the manual-release setting.
+
+**First (owner):** the TV with AirPlay check on build 19, the App Store binary: iPhone 13 and the Sony on the same Wi-Fi, a 2-minute timer with the alarm on, Show on Screen → TV with AirPlay, phone locked. Expected: "Time's up" and "Alarm sounding" with the tone on the TV at 0:00, the buzz notification on the phone, the phone ringing about a minute later. If it fails, 1.0.14 starts as a fix release.
+
+**Build now** (no decision needed; a failing test first; unreproduced items are reproduced first or closed as unreproduced):
+
+| # | Item | Source |
+|---|---|---|
+| C1 | `testCalendarImportLoadsEventsWithFullAccess`: the Settings "Calendars" row isn't found on iOS 27.2, and it fails unless calendar access was granted beforehand | 1.0.13 release test run |
+| C2 | B8: a request with an empty timer id | carried, unreproduced |
+| C3 | B14: the notification service reads requesters without the extended-share entitlement (device only) | carried, unreproduced |
+| C4 | B22: the Messages tap window right after a delete | carried, unreproduced |
+| C5 | The lower Messages audit items of 2026-12-09: read again, write each one down, then fix | 1.0.13 "not started" |
+| C6 | "1 day before" chip: judged against 24 h, so near a clock change it can show dimmed when it would fire, or pickable when it won't | 1.0.13 decision 2 (known edge) |
+| C7 | CLAUDE.md: test counts, the App Review note (`fastlane/metadata/review_information/notes.txt`, update it each release), and the approval-is-release rule | housekeeping |
+
+**Needs a pick** (mockups first):
+
+| # | Item | Notes |
+|---|---|---|
+| D1 | TV finish for sequences, yearly countdowns and vibrate-only timers | Today the phone rings and the TV drops; the Showing card says so. Sequences need a hand-off per phase. |
+| D2 | iOS 27 extra-large portrait widget (`systemExtraLargePortrait`) | Same `#if compiler(>=6.4)` + `#available` gate as the narrow island |
+| D3 | AlarmKit `appEntityIdentifier` (iOS 27) | Links each alarm to its timer; changes every alarm; device-only to check |
+| D4 | One headline feature: an administrator role for Ask to Join, a real design for scheduled sequences, or "Start later" for plain timers | Owner-only admission was kept on 2026-12-10; the scheduled look is a placeholder; "Start later" is sequence-only by product choice |
+
+**Owner's hands** (on screen, never checked): StandBy (day and night) and a tinted Home Screen; the Mac menu-bar Live Activity; Watch Control Center; the narrow Dynamic Island ring on an AlarmKit card on a device; a third Apple ID on a claimed invite link; request alerts reaching a closed app; native-speaker review of the translations.
+
+**Not doing** (decided): a time-sensitive entitlement so the buzz comes through Do Not Disturb (owner, 2026-12-12); refusing huge links (capped instead, 1.0.13 decision 4); Google Cast while it would change the "Data Not Collected" label (decided later, 2026-12-11).
 
 ## 1.0.13 (plan written 2026-12-11)
 
