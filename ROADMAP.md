@@ -26,7 +26,7 @@ or QR code.
 | C7 | CLAUDE.md: test counts, the App Review note (`fastlane/metadata/review_information/notes.txt`, update it each release), and the approval-is-release rule | housekeeping |
 
 **Build-now status (2026-12-15, branch `build-now-1014`):**
-- **C1 fixed:** the test resets Calendar permission before launch, so every run answers the real prompt; the Settings walk is gone. Denial and retry stay covered by the injected-source unit tests.
+- **C1 fixed:** the test resets Calendar permission before launch, so every run answers the real prompt; the Settings walk is gone. Denial and retry stay covered by the injected-source unit tests. **Cause, probed afterwards:** on the iOS 27.2 simulator "Open Settings" (`openSettingsURLString`) lands on Settings' root page, not Timer's, after a real denial and after `simctl revoke`; the switch is still at Apps › Timer › Calendars ("None", id `CALENDAR`). New owner check below; if a phone does the same, the denied message could name that path (copy + translations, not done).
 - **C2 closed:** PR #39 already fills in the id on both paths; the app's fill is now `AccessRequestNeeded.withTimerID(fallback:)`, pinned by `AccessRequestTimerIDTests`. Not reproduced otherwise.
 - **C3 back to the owner (entitlement decision):** the notification service lacks `icloud-extended-share-access`. One request alert came through it on 2026-12-09; three were missed on 2026-12-10, but a different cause (heard requests kept only in memory) was found and fixed for those. Adding the key changes its provisioning profile. Nothing changed in code.
 - **C4 closed, unreproduced:** no test host and XCUITest can't reach the extension. Of PR #37's two paths, a tap on the still-selected bubble is audit item 2.11 (left as is) and a `didSelect` inside the Undo window bringing the timer back is intended.
@@ -48,7 +48,16 @@ or QR code.
 
 Also unconfirmed by reading: with Messages in front the finish notification may sound on top of the in-view loop (no notification delegate there), and a refused change's revert may re-arm a notification beside the AlarmKit alarm.
 
-**Needs a pick** (mockups first):
+**Found while testing (2026-12-15):**
+- `testShareSheetPeopleAndFallbacks` fails at line 527: the "Switch to invites?" alert doesn't appear after Give People Different Rights… (3 of 3 runs on the branch, and the same on `main`). Pre-existing; not investigated yet.
+
+**Picks (2026-12-15).** The owner said "go with your recommendation", so these are **Claude's picks** (reversible). Canvas: https://claude.ai/artifact/AaVmr2Kadh1cPv3FCRkTUw
+- **D1 Keep:** the phone rings and the TV drops it, as today. A per-phase hand-off would cut through the pre-armed window, the sweep and the tick, and can only be checked with the owner at the TV; too risky now that approval is release. A single hand-off for yearly countdowns can come later if wanted.
+- **D2 B:** a board of timers in the extra-large portrait size, if the size is offered where it matters. The SDK declares it for iOS 27 and macOS 27; which devices offer it is checked first.
+- **D3 B:** wait until Apple documents `appEntityIdentifier`.
+- **D4 B:** a real look for a scheduled sequence (list card, detail, Messages and Clip pending views). Not the mock as drawn: keep Delete (the only cancel), Start Now disabled for view-only, the end computed from phases × loops, the start shown as a time with a relative day (never a ticking countdown), and the "armed now" line only when it's true.
+
+**Needs a pick** (mockups first; picked above):
 
 | # | Item | Notes |
 |---|---|---|
@@ -57,7 +66,7 @@ Also unconfirmed by reading: with Messages in front the finish notification may 
 | D3 | AlarmKit `appEntityIdentifier` (iOS 27) | Links each alarm to its timer; changes every alarm; device-only to check |
 | D4 | One headline feature: an administrator role for Ask to Join, a real design for scheduled sequences, or "Start later" for plain timers | Owner-only admission was kept on 2026-12-10; the scheduled look is a placeholder; "Start later" is sequence-only by product choice |
 
-**Owner's hands** (on screen, never checked): StandBy (day and night) and a tinted Home Screen; the Mac menu-bar Live Activity; Watch Control Center; the narrow Dynamic Island ring on an AlarmKit card on a device; a third Apple ID on a claimed invite link; request alerts reaching a closed app; native-speaker review of the translations.
+**Owner's hands** (on screen, never checked): Calendar import → Don't Allow → Open Settings on a phone: does it land on Timer's page or Settings' root (C1); StandBy (day and night) and a tinted Home Screen; the Mac menu-bar Live Activity; Watch Control Center; the narrow Dynamic Island ring on an AlarmKit card on a device; a third Apple ID on a claimed invite link; request alerts reaching a closed app; native-speaker review of the translations.
 
 **Not doing** (decided): a time-sensitive entitlement so the buzz comes through Do Not Disturb (owner, 2026-12-12); refusing huge links (capped instead, 1.0.13 decision 4); Google Cast while it would change the "Data Not Collected" label (decided later, 2026-12-11).
 
