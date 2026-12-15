@@ -44,6 +44,9 @@ struct TimerRunningView: View {
     @State private var showingCustomExtend = false
     @State private var isShared = false
     @State private var confirmingDeleteForEveryone = false
+    @State private var confirmingDeleteEverywhere = false
+    /// This person's own iCloud record (Sync with iCloud), not known here to be shared.
+    @State private var isOwnRecord = false
     @State private var showingEdit = false
     /// The finish "Done" was tapped for here, so the count and the pill go at once.
     @State private var acknowledgedEnd: Date?
@@ -205,6 +208,12 @@ struct TimerRunningView: View {
                         Button {
                             if isShared && !isParticipant {
                                 confirmingDeleteForEveryone = true
+                            } else if isOwnRecord {
+                                // Their own iCloud record: Delete reaches their other
+                                // devices, and anyone another device shared it with —
+                                // which Messages may not know yet (before the bubble's
+                                // check answers, or offline). Ask first.
+                                confirmingDeleteEverywhere = true
                             } else {
                                 onDelete(payload)
                             }
@@ -218,6 +227,11 @@ struct TimerRunningView: View {
                             Button(String(localized: "Delete for Everyone"), role: .destructive) { onDelete(payload) }
                         } message: {
                             Text("It stops for everyone you shared it with.")
+                        }
+                        .confirmationDialog(String(localized: "Delete everywhere?"), isPresented: $confirmingDeleteEverywhere, titleVisibility: .visible) {
+                            Button(String(localized: "Delete Everywhere"), role: .destructive) { onDelete(payload) }
+                        } message: {
+                            Text("It goes from your other devices too, and from anyone it was shared with.")
                         }
                     }
                     .padding(.top, 14)
@@ -379,6 +393,7 @@ struct TimerRunningView: View {
         let link = CloudLinkStore.get(timerID: payload.id)
         isShared = link?.isShared == true
         isParticipant = link?.isOwner == false
+        isOwnRecord = link?.isOwner == true && link?.isShared != true
     }
 
     private func togglePause() {

@@ -1563,14 +1563,22 @@ enum CloudSyncController {
     /// unlinked, Delete there was local only and a Pause couldn't upload) — and records a
     /// share another of the person's devices made on an owner link, so Messages offers
     /// "Delete for Everyone" with its confirmation instead of a plain Delete that deleted
-    /// it for everyone. The notification service's peek is unchanged.
-    static func pullChanges(peek: Bool = false, forMessages: Bool = false, completion: @escaping (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void) {
+    /// it for everyone.
+    ///
+    /// `linksOwnRecords` (the notification service's peek, 1.0.14): links the person's
+    /// own records another device synced as the app's pull would (owner link with its
+    /// share, only while Sync with iCloud is on), so the copy it stores isn't unlinked —
+    /// Delete in Messages or a widget then reaches the record, a Pause uploads, and the
+    /// app's pull finds the link already there. It still never saves a token or drops a
+    /// link.
+    static func pullChanges(peek: Bool = false, forMessages: Bool = false, linksOwnRecords: Bool = false, completion: @escaping (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void) {
         let group = DispatchGroup()
         var updated: [TimerPayload] = []
         var deletedIDs: [String] = []
         let lock = NSLock()
         let batch = PullBatch()
-        batch.learnsOwnerShares = peek && forMessages
+        batch.learnsOwnerShares = peek && (forMessages || linksOwnRecords)
+        batch.linksOwnRecords = peek && linksOwnRecords
 
         for scope in SyncScope.allCases {
             group.enter()
@@ -1630,6 +1638,9 @@ enum CloudSyncController {
         /// A Messages peek records a share another device made on an owner link
         /// (`pullChanges(forMessages:)`); other peeks never touch links.
         var learnsOwnerShares = false
+        /// A notification-service peek links own records synced from another device
+        /// (`pullChanges(linksOwnRecords:)`).
+        var linksOwnRecords = false
 
         func storeBase(_ record: CKRecord, timerID: String) {
             lock.withLock { bases[timerID] = record }
@@ -1811,7 +1822,7 @@ enum CloudSyncController {
                         // syncing (D12): only taken in while "Sync with iCloud" is on here,
                         // or a device with it off would still receive every timer.
                         guard syncOwnTimers || record.share != nil else { return }
-                        if !peek {
+                        if !peek || batch.linksOwnRecords {
                             CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: recordID.recordName, zoneName: recordID.zoneID.zoneName,
                                                          zoneOwnerName: recordID.zoneID.ownerName, isOwner: true,
                                                          shareRecordName: record.share?.recordID.recordName))

@@ -140,8 +140,11 @@ class MessagesViewController: MSMessagesAppViewController {
         // Another bubble of the timer just removed, inside its Undo window: that's Undo
         // (the removed copy, with its link, tags and alarms), not the bubble's older
         // snapshot (owner's call, #10).
+        // Then the bubble is opened as any other: a newer plain link than the restored
+        // copy is adopted by presentView's usual rule (a linked timer stays with sync).
         if let id = TimerPayload.from(url: message.url)?.id, pendingRemoval?.payload.id == id {
             undoRemoval()
+            presentView(for: conversation)
             return
         }
         finishPendingRemoval()
