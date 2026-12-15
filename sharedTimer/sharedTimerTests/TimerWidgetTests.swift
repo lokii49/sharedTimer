@@ -227,3 +227,21 @@ struct TimerWidgetTests {
         }
     }
 }
+
+/// 1.0.14 D2 B: the All Timers widget offers iOS 27's extra-large portrait size as a
+/// tall list; the other sizes keep their row counts.
+struct TimerListWidgetLayoutTests {
+    @Test func extraLargePortraitIsATallListAndOtherSizesKeepTheirRows() {
+        #expect(TimerListWidgetLayout.maxRows(for: .systemMedium) == 2)
+        #expect(TimerListWidgetLayout.maxRows(for: .systemLarge) == 5)
+        #expect(TimerListWidgetLayout.families.starts(with: [.systemMedium, .systemLarge, .systemExtraLarge]))
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) {
+            #expect(TimerListWidgetLayout.families.last == .systemExtraLargePortrait)
+            #expect(TimerListWidgetLayout.maxRows(for: .systemExtraLargePortrait) == 10)
+            #expect(TimerListWidgetLayout.isExtraLargePortrait(.systemExtraLargePortrait))
+        }
+        #endif
+        #expect(!TimerListWidgetLayout.isExtraLargePortrait(.systemExtraLarge))
+    }
+}

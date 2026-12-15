@@ -311,7 +311,7 @@ struct TimerListWidgetView: View {
     @Environment(\.widgetRenderingMode) private var widgetRenderingMode
     let entry: TimerListEntry
 
-    private var maxRows: Int { family == .systemLarge ? 5 : 2 }
+    private var maxRows: Int { TimerListWidgetLayout.maxRows(for: family) }
 
     /// Tinted / clear Home Screen (`.accented`) and StandBy night (`.vibrant`) draw by
     /// opacity or brightness only, so an opaque sky fill under white text became one
@@ -338,10 +338,14 @@ struct TimerListWidgetView: View {
                 } else {
                     // As many rows as fit with the "N more…" line: two rows plus that line
                     // overflowed a medium widget, five a large one on smaller phones.
+                    // The extra-large portrait page tries more steps down from its ten.
                     ViewThatFits(in: .vertical) {
                         rows(limit: maxRows)
-                        rows(limit: maxRows - 1)
+                        rows(limit: max(1, maxRows - 1))
                         rows(limit: max(1, maxRows - 2))
+                        rows(limit: max(1, maxRows - 3))
+                        rows(limit: max(1, maxRows - 4))
+                        rows(limit: max(1, maxRows - 5))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
@@ -508,6 +512,8 @@ struct SharedTimerWidget: Widget {
         .configurationDisplayName("All Timers")
         .description("Lists every active timer and countdown, soonest first.")
         // Extra large: iPad only (owner's pick A, a grid of up to six sky cards).
-        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+        // Extra-large portrait (iOS 27, a full iPhone page): the list, up to ten rows
+        // (1.0.14 D2 B, Claude's pick).
+        .supportedFamilies(TimerListWidgetLayout.families)
     }
 }
