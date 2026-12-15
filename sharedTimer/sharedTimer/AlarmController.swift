@@ -149,6 +149,20 @@ enum AlarmController {
         return ringing.contains { !armed.contains(phaseAlarmID(timerID: advanced.id, globalIndex: $0.globalIndex)) }
     }
 
+    /// For a scheduled sequence's detail screen (1.0.14 D4 B): true only when every
+    /// occurrence of the whole run fits the pre-armed window, the stored flag says
+    /// AlarmKit took it, and every ringing occurrence really has its alarm now. Anything
+    /// less (a longer run, quiet phases only, AlarmKit refused or full) says nothing,
+    /// rather than promise a ring that depends on Timer opening again.
+    static func coversWholeScheduledRun(_ payload: TimerPayload) -> Bool {
+        guard let sequence = payload.sequence, payload.isPending(),
+              sequence.phases.count * max(1, sequence.loopCount) <= sequenceWindow,
+              sequence.phases.contains(where: { $0.alarmEnabled || $0.vibrationEnabled }),
+              AlarmManager.shared.authorizationState == .authorized,
+              TimerStore.isAlarmKitArmed(id: payload.id) else { return false }
+        return !sequenceWindowRanOut(for: payload)
+    }
+
     @discardableResult
     private static func ensureAuthorized() async -> Bool {
         let manager = AlarmManager.shared

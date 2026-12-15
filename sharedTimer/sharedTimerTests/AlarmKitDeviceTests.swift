@@ -277,6 +277,33 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// 1.0.14 D4 B: the scheduled-sequence screen says "Its alarms are set" only when
+    /// every occurrence of the run has its alarm now. Eight occurrences armed: true; one
+    /// of them gone: false; nine occurrences (past the window): false; all quiet: false.
+    @Test func scheduledRunSaysItsAlarmsAreSetOnlyWhenTheyAre() async {
+        let start = Date().addingTimeInterval(600)
+        let phases = [SequencePhase(label: "Work", duration: 60), SequencePhase(label: "Rest", duration: 30)]
+        let eight = TimerPayload.composeSequence(phases: phases, loopCount: 4, startDate: start)
+        created.append(eight)
+        await AlarmController.rescheduleAwaiting(for: eight)
+        #expect(AlarmController.coversWholeScheduledRun(eight))
+        try? AlarmManager.shared.cancel(id: AlarmController.phaseAlarmID(timerID: eight.id, globalIndex: 5))
+        #expect(!AlarmController.coversWholeScheduledRun(eight))
+
+        let nine = TimerPayload.composeSequence(phases: phases + [SequencePhase(label: "Stretch", duration: 30)], loopCount: 3, startDate: start)
+        created.append(nine)
+        await AlarmController.rescheduleAwaiting(for: nine)
+        #expect(TimerStore.isAlarmKitArmed(id: nine.id))
+        #expect(!AlarmController.coversWholeScheduledRun(nine))
+
+        let quietPhases = phases.map { SequencePhase(label: $0.label, duration: $0.duration, alarmEnabled: false, vibrationEnabled: false) }
+        let quiet = TimerPayload.composeSequence(phases: quietPhases, loopCount: 2, startDate: start)
+        created.append(quiet)
+        await AlarmController.rescheduleAwaiting(for: quiet)
+        #expect(!AlarmController.coversWholeScheduledRun(quiet))
+        await tearDown()
+    }
+
     @Test func pendingSequencePinsPhaseZeroToFixedEndDate() async {
         let start = Date().addingTimeInterval(600)
         let payload = TimerPayload.composeSequence(

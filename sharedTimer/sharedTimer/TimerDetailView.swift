@@ -19,6 +19,9 @@ struct TimerDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var lowPower = SwayingSkyGradient.isLowPower
+    /// Whether every alarm of a scheduled run is set (AlarmController.coversWholeScheduledRun),
+    /// read once per change rather than every tick: it asks AlarmKit for its alarms.
+    @State private var scheduledRunArmed = false
     /// This phone's display name, cached for `statusLine` (read every tick).
     @State private var myName = DisplayNameStore.name
     @State private var keepAwake = false
@@ -129,6 +132,28 @@ struct TimerDetailView: View {
                         if let recurrence = payload.recurrence {
                             Text("\(String(localized: recurrence.frequency.repeatsCaption)) · \(recurrence.timeZoneID)")
                                 .font(.caption).foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
+                        }
+                        if pending, let sequence = payload.sequence {
+                            // 1.0.14 D4 B: the plan, when it ends, and (only when it's
+                            // true) that it rings without Timer opening again.
+                            if sequence.phases.count <= SequencePlanBar.maxPhases {
+                                SequencePlanBar(phases: sequence.phases)
+                                    .padding(.horizontal, 24)
+                                    .padding(.top, 4)
+                            }
+                            if let endText = TimerSubtitle.pendingRunEndText(of: payload, at: context.date) {
+                                Text(endText)
+                                    .font(.footnote)
+                                    .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
+                            }
+                            if scheduledRunArmed {
+                                Text("Its alarms are set, so they ring even if Timer isn’t opened again.")
+                                    .font(.footnote)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
+                                    .padding(.horizontal, 24)
+                            }
                         }
                         if let statusLine {
                             Text(statusLine)
@@ -441,6 +466,13 @@ struct TimerDetailView: View {
         }
         // Fallback for a delayed silent push: while someone it was shared with is
         // looking at it, re-check the permission every 30s.
+        .task(id: "\(payload.id)|\(payload.updatedAt?.timeIntervalSince1970 ?? 0)|\(payload.isPending())") {
+            scheduledRunArmed = AlarmController.coversWholeScheduledRun(payload)
+            // The app arms a new run just after saving it; look again once that's had time.
+            guard payload.isPending(), !scheduledRunArmed else { return }
+            try? await Task.sleep(for: .seconds(2))
+            scheduledRunArmed = AlarmController.coversWholeScheduledRun(payload)
+        }
         .task(id: isParticipant) {
             guard isParticipant else { return }
             while !Task.isCancelled {

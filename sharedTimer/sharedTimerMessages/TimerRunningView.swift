@@ -113,6 +113,12 @@ struct TimerRunningView: View {
                         Text(subtitle(done: done))
                             .font(.footnote)
                             .foregroundStyle(.white.opacity(0.75))
+                        // 1.0.14 D4 B: when a scheduled run ends (text only here).
+                        if let endText = TimerSubtitle.pendingRunEndText(of: payload, at: context.date) {
+                            Text(endText)
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
                         // Only a live share stays in step with the friend's copy.
                         if done || isShared {
                             Text(done ? "Timer finished" : "This matches what your friend sees")

@@ -66,6 +66,12 @@ struct TimerClipView: View {
                         Text(subtitle(payload: payload, done: done))
                             .font(.subheadline)
                             .foregroundStyle(.white.opacity(0.75))
+                        // 1.0.14 D4 B: when a scheduled run ends (text only here).
+                        if let endText = TimerSubtitle.pendingRunEndText(of: payload, at: context.date) {
+                            Text(endText)
+                                .font(.footnote)
+                                .foregroundStyle(.white.opacity(0.65))
+                        }
                     }
 
                     Spacer()
