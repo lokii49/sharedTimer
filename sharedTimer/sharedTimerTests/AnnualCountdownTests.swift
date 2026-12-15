@@ -170,6 +170,7 @@ struct AnnualCountdownTests {
         await importer.load()
         #expect(source.requested == 0 && source.reads == 0)
         #expect(importer.needsSettings && importer.message != nil && !importer.isLoading)
+        #expect(importer.message == String(localized: "Turn on Calendars in Settings › Apps › Timer to choose an event. You can also enter a date yourself."))
         source.authorizationStatus = .restricted
         await importer.load()
         #expect(!importer.needsSettings && source.reads == 0)

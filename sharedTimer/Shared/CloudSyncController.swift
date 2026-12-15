@@ -456,6 +456,13 @@ enum CloudSyncController {
         let label: String
         let ownerName: String?
         var id: String { timerID }
+
+        /// CloudKit may leave the share's root record out of the metadata, which leaves
+        /// `timerID` empty; the link's own timer id is used then (1.0.13 B8).
+        func withTimerID(fallback: String) -> AccessRequestNeeded {
+            guard timerID.isEmpty else { return self }
+            return AccessRequestNeeded(shareURL: shareURL, timerID: fallback, label: label, ownerName: ownerName)
+        }
     }
 
     /// `needsRequest` is called (before `completion(nil)`) when the share can't be joined
@@ -655,6 +662,29 @@ enum CloudSyncController {
             || abs((old.pausedRemaining ?? 0) - (new.pausedRemaining ?? 0)) >= 1
             || old.sequence?.phaseIndex != new.sequence?.phaseIndex || old.sequence?.loopIndex != new.sequence?.loopIndex
             || old.recurrence != new.recurrence || differs(old.scheduledStartDate, new.scheduledStartDate)
+    }
+
+    /// A copy a peek pulled that this phone must act on, and whether it may request a
+    /// Live Activity card.
+    struct PulledChange {
+        let payload: TimerPayload
+        /// New to this phone, or its finish moved (someone resumed, extended or repeated
+        /// it). A rename or toggle only updates an existing card, so a card the person
+        /// swiped away stays gone.
+        let requestsCard: Bool
+    }
+
+    /// The pulled copies that differ from what this phone stored before the pull
+    /// (`prior`, projected with `advancedSequence`), as the notification service filters
+    /// them. Messages re-armed and re-requested a card for every pulled copy, unchanged
+    /// ones too, which brought back cards people had swiped away, for timers other than
+    /// the open one too (1.0.14 C5 #1).
+    static func pulledChanges(_ updated: [TimerPayload], prior: [String: TimerPayload]) -> [PulledChange] {
+        updated.compactMap { payload in
+            guard let old = prior[payload.id] else { return PulledChange(payload: payload, requestsCard: true) }
+            guard pulledCopyDiffers(stored: old, pulled: payload) else { return nil }
+            return PulledChange(payload: payload, requestsCard: TimerStore.finishMoved(from: old, to: payload))
+        }
     }
 
     static func postStoreChangedAcrossProcesses() {

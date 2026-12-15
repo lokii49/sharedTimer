@@ -48,6 +48,7 @@ struct ContentView: View {
     /// The last removed timer, for the Undo toast (local timers and ones shared with
     /// this phone; "Delete for Everyone" has its own confirmation instead).
     @State private var undoableDeletion: TimerPayload?
+    @State private var undoableAcknowledged = false
     /// N5: this phone's tags and notes, and the list filter (view state only — a stale
     /// stored filter would hide a ringing timer on the next launch).
     @State private var organizer = TimerTagStore.load()
@@ -1151,6 +1152,8 @@ struct ContentView: View {
 
     private func delete(_ payload: TimerPayload) {
         let link = CloudLinkStore.get(timerID: payload.id)
+        // `TimerStore.delete` clears a Stop; Undo puts it back (1.0.14 C5 #8).
+        let acknowledged = TimerStore.isFinishAcknowledged(id: payload.id)
         removeLocally(payload)
         if let link, link.isOwner, link.isShared {
             // Already confirmed in a dialog, and it reaches everyone — no Undo.
@@ -1165,6 +1168,7 @@ struct ContentView: View {
             CloudLinkStore.setUndoPending(timerID: payload.id, true)
         }
         undoableDeletion = payload
+        undoableAcknowledged = acknowledged
         undoTask = Task {
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
@@ -1190,7 +1194,8 @@ struct ContentView: View {
         CloudLinkStore.setUndoPending(timerID: deleted.id, false)
         CloudLinkStore.clearLeft(timerID: deleted.id)
         let restored = deleted.advancedSequence()
-        TimerStore.save(restored)
+        // A Stop belongs to one finish: not to a later one the advance moved to.
+        TimerStore.restore(restored, finishAcknowledged: undoableAcknowledged && !TimerStore.finishMoved(from: deleted, to: restored))
         armAlerts(for: restored)
         timers.append(restored)
         if !restored.isExpired { armedIDs.insert(restored.id) }
@@ -1450,9 +1455,7 @@ struct ContentView: View {
     /// Replaces the Add sheet with Ask to Join: adding would only make a copy that never
     /// follows the owner's timer.
     private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, preview: TimerPayload, addedThisOpen: Bool) {
-        let request = request.timerID.isEmpty
-            ? CloudSyncController.AccessRequestNeeded(shareURL: request.shareURL, timerID: preview.id, label: request.label, ownerName: request.ownerName)
-            : request
+        let request = request.withTimerID(fallback: preview.id)
         // Not Now was already tapped on this offer: don't bring it back as Ask to Join.
         if incomingPayload?.id != preview.id, declinedShareIDs.contains(preview.id) { return }
         // Add was tapped before iCloud answered. Removed here, in the turn before the

@@ -338,9 +338,14 @@ struct TimerRunningView: View {
     private func reloadFromStore() {
         refreshPermissionState()
         if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }) {
+            let shown = payload
             payload = stored.advancedSequence()
             hasBuzzedFinish = payload.isExpired
-            if payload.isPaused || !payload.isExpired { alarm.stop(); vibration.stop() }
+            // A phase or occurrence that just ended is already advanced (not expired)
+            // while its alert rings: only a moved finish, a pause or a Stop silences it.
+            if TimerStore.shouldStopFinishLoop(shown: shown, stored: payload, acknowledged: TimerStore.isFinishAcknowledged(id: payload.id)) {
+                alarm.stop(); vibration.stop()
+            }
         } else if wasStored {
             // Deleted meanwhile (a remote delete, or elsewhere on this phone): leave it,
             // or its Pause/+1:00 saved the deleted timer back into the store.

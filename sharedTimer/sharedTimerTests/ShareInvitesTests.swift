@@ -470,3 +470,22 @@ struct ShareInviteStoreTests {
         #expect(wins == 1)
     }
 }
+
+/// 1.0.13 B8: a request whose metadata had no root record must still name a timer,
+/// or the app's PendingRequests would store it under "" and never add the timer.
+struct AccessRequestTimerIDTests {
+    private let url = URL(string: "https://www.icloud.com/share/0abcDEF#Timer")!
+
+    @Test func anEmptyTimerIDTakesTheLinksOwn() {
+        let request = CloudSyncController.AccessRequestNeeded(shareURL: url, timerID: "", label: "Pasta", ownerName: "Sam")
+        let filled = request.withTimerID(fallback: "LINK-ID")
+        #expect(filled.timerID == "LINK-ID")
+        #expect(filled.id == "LINK-ID")
+        #expect(filled.shareURL == url && filled.label == "Pasta" && filled.ownerName == "Sam")
+    }
+
+    @Test func aKnownTimerIDIsKept() {
+        let request = CloudSyncController.AccessRequestNeeded(shareURL: url, timerID: "ROOT-ID", label: "Pasta", ownerName: nil)
+        #expect(request.withTimerID(fallback: "LINK-ID") == request)
+    }
+}

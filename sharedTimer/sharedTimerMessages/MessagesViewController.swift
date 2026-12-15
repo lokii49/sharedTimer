@@ -155,6 +155,13 @@ class MessagesViewController: MSMessagesAppViewController {
             let adoptLink = existing.map { CloudLinkStore.get(timerID: payload.id) == nil && $0.shouldAdopt(payload) } ?? false
             let stored = (adoptLink ? payload : (existing ?? payload)).advancedSequence()
             TimerStore.save(stored)
+            // An adopted link that moves the finish: the app's AlarmKit alarm no longer
+            // covers it and the reminders were planned for the old one (persist's rule,
+            // 1.0.14 C5 #4).
+            if adoptLink, TimerStore.finishMoved(from: existing?.advancedSequence(), to: stored) {
+                TimerStore.setAlarmKitArmed(id: stored.id, false)
+                TimerReminders.sync(stored)
+            }
             // Opening the bubble only (re-)arms when the main app isn't already
             // handling this id through AlarmKit — otherwise this would stack a
             // notification + custom Live Activity on top of AlarmKit's own alert and
@@ -182,15 +189,27 @@ class MessagesViewController: MSMessagesAppViewController {
                 // (tokens, link drops) — the main app's own pull has to see them too, or a
                 // deletion/pause here left its alarm ringing (or paused on the Lock Screen)
                 // forever.
+                // Only copies that changed (projected, like the pulled ones), and a card is
+                // requested only for a timer new to this phone or whose finish moved: a peek
+                // returns every record
+                // changed since the app's last pull, so acting on all of them brought back
+                // cards people had swiped away (1.0.14 C5 #1).
+                let prior = Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first })
                 CloudSyncController.pullChanges(peek: true) { updated, deletedIDs in
-                    for payload in updated {
+                    let changes = CloudSyncController.pulledChanges(updated, prior: prior)
+                    for change in changes {
+                        let payload = change.payload
+                        // A paused or stopped timer's reminders must not fire (as in the
+                        // notification service).
+                        if payload.isPaused || payload.isExpired { NotificationScheduler.cancelReminders(id: payload.id) }
                         TimerStore.save(payload)
                         if !TimerStore.isAlarmKitArmed(id: payload.id) {
                             NotificationScheduler.scheduleAlert(for: payload)
-                            if payload.isPaused { LiveActivityController.update(for: payload) }
+                            if payload.isPaused || !change.requestsCard { LiveActivityController.update(for: payload) }
                             else { LiveActivityController.start(for: payload) }
                         }
                     }
+                    guard !changes.isEmpty || !deletedIDs.isEmpty else { return }
                     for id in deletedIDs {
                         TimerStore.delete(id: id)
                         NotificationScheduler.cancel(id: id)
@@ -285,7 +304,8 @@ class MessagesViewController: MSMessagesAppViewController {
         let snapshot = RemovalSnapshot(payload: TimerStore.loadAll().first { $0.id == deleted.id } ?? deleted,
                                        readOnly: TimerStore.isReadOnly(id: deleted.id),
                                        alarmKitArmed: TimerStore.isAlarmKitArmed(id: deleted.id),
-                                       reminders: TimerReminders.get(deleted.id))
+                                       reminders: TimerReminders.get(deleted.id),
+                                       finishAcknowledged: TimerStore.isFinishAcknowledged(id: deleted.id))
         deletedHere.insert(deleted.id)
         leftMessageURL = activeConversation?.selectedMessage?.url
         TimerStore.delete(id: deleted.id)
@@ -330,7 +350,9 @@ class MessagesViewController: MSMessagesAppViewController {
         CloudLinkStore.setUndoPending(timerID: removed.payload.id, false)
         let restored = removed.payload.advancedSequence()
         CloudLinkStore.clearLeft(timerID: restored.id)
-        TimerStore.save(restored)
+        // A Stop belongs to one finish: not to a later one the advance moved to.
+        TimerStore.restore(restored, finishAcknowledged: removed.finishAcknowledged
+                           && !TimerStore.finishMoved(from: removed.payload, to: restored))
         // `TimerStore.delete` cleared both flags: a view-only share must stay view only,
         // and a timer the app arms through AlarmKit (an alarm Messages never cancelled)
         // must not get a second alert from here.
@@ -768,4 +790,5 @@ private struct RemovalSnapshot {
     let readOnly: Bool
     let alarmKitArmed: Bool
     let reminders: Set<TimerReminder>
+    let finishAcknowledged: Bool
 }

@@ -33109,6 +33109,64 @@
         }
       }
     },
+    "Turn on Calendars in Settings › Apps › Timer to choose an event. You can also enter a date yourself." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شغّل التقويمات في الإعدادات › التطبيقات › Timer لاختيار حدث. يمكنك أيضًا إدخال تاريخ بنفسك."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি ইভেন্ট বেছে নিতে সেটিংস › অ্যাপ › Timer-এ ক্যালেন্ডার চালু করুন। আপনি নিজেও একটি তারিখ লিখতে পারেন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Calendarios en Ajustes › Apps › Timer para elegir un evento. También puedes escribir una fecha."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez Calendriers dans Réglages › Apps › Timer pour choisir un évènement. Vous pouvez aussi saisir une date vous-même."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई इवेंट चुनने के लिए सेटिंग्ज़ › ऐप्स › Timer में कैलेंडर चालू करें। आप ख़ुद भी तारीख़ डाल सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyalakan Kalender di Pengaturan › App › Timer untuk memilih acara. Anda juga bisa memasukkan tanggal sendiri."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative Calendários em Ajustes › Apps › Timer para escolher um evento. Você também pode digitar uma data."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включите «Календари» в Настройки › Приложения › Timer, чтобы выбрать событие. Можно также ввести дату самостоятельно."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“设置”›“App”›“Timer”中打开“日历”即可选择日程。你也可以自行输入日期。"
+          }
+        }
+      }
+    },
     "Turn on in Settings" : {
       "localizations" : {
         "ar" : {
