@@ -523,6 +523,16 @@ final class sharedTimerUITests: XCTestCase {
         let switchButton = app.buttons["Give People Different Rights…"]
         XCTAssertTrue(switchButton.exists)
         shot("Everyone on this link")
+        // Cut off at the sheet's bottom edge since Show on Screen joined it (1.0.13): the
+        // tap went to its centre, off screen, and nothing opened. isHittable says true for
+        // a half-visible button, so scroll until all of it is on screen.
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<4 where switchButton.frame.maxY > screen.maxY - 40 {
+            // A slow drag from the card up: swipeUp() never moved this sheet.
+            let card = app.staticTexts["Everyone on this link"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            card.press(forDuration: 0.1, thenDragTo: card.withOffset(CGVector(dx: 0, dy: -300)))
+        }
+        XCTAssertLessThan(switchButton.frame.maxY, screen.maxY - 40)
         switchButton.tap()
         XCTAssertTrue(app.alerts["Switch to invites?"].waitForExistence(timeout: 5))
         shot("Switch to invites?")
