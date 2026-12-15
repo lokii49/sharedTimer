@@ -123,16 +123,17 @@ enum Sky {
         String(localized: "Phases per loop: \(sequence.phases.count) · Loops: \(sequence.loopCount)")
     }
 
-    /// "FAST · 0D 16H" -- what phase 0 actually is, for the secondary slot next to the
+    /// "FAST · 16H" -- what phase 0 actually is, for the secondary slot next to the
     /// big start date/time. Picked over "ends ..." (start + every phase*loop) for
     /// space: the digit/secondary HStack has to fit "Tomorrow 10:21 PM" and this next
     /// to it, and this is the shorter of the two candidates.
     static func pendingFirstPhaseText(_ sequence: SequenceInfo) -> String? {
         guard let first = sequence.phases.first else { return nil }
-        // Under an hour "0d" said nothing (1.0.14): minutes and seconds instead, in the
-        // system's own narrow units ("10m", "1m 30s"), so no new catalog keys.
-        let length = first.duration < 3600
-            ? Duration.seconds(max(1, first.duration.rounded())).formatted(.units(allowed: [.minutes, .seconds], width: .narrow, maximumUnitCount: 2))
+        // Under a day "0d" said nothing (1.0.14, owner's call): hours, minutes and
+        // seconds instead, in the system's own narrow units ("10m", "1h 30m", "5h"), so no
+        // new catalog keys. A day or more keeps "1d 4h".
+        let length = first.duration < 86400
+            ? Duration.seconds(max(1, first.duration.rounded())).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
             : TimeFormat.daysHours(first.duration)
         return "\(first.label) · \(length)"
     }
@@ -439,7 +440,7 @@ extension Sky {
     /// and the home-screen widgets so every surface says (and translates) the same thing.
     static func endText(for payload: TimerPayload, at date: Date) -> String {
         // What phase 0 actually is, not the start time again (the big digits already
-        // show that) -- e.g. "Fast · 0d 16h".
+        // show that) -- e.g. "Fast · 16h".
         if payload.isPending(at: date), let sequence = payload.sequence, let phaseText = Sky.pendingFirstPhaseText(sequence) {
             return phaseText
         }

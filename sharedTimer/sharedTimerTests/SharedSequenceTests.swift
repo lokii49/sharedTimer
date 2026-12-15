@@ -190,10 +190,14 @@ struct ScheduledLookTests {
         #expect(tiny[0] == 10)
         #expect(abs(tiny.reduce(0, +) - 300) < 0.001)
         #expect(SequencePlanBar.widths(for: [], total: 300, spacing: 4, minimum: 10).isEmpty)
-        // A phase under an hour no longer reads "0d"; a fast keeps its days-and-hours form.
+        // A phase under a day no longer reads "0d"; a day or more keeps days and hours.
         let short = try #require(Sky.pendingFirstPhaseText(SequenceInfo(phases: [SequencePhase(label: "Warm-up", duration: 600)], loopCount: 1, phaseIndex: 0, loopIndex: 0)))
         #expect(!short.contains("0d") && short.hasPrefix("Warm-up · ") && short.contains("10"))
-        #expect(Sky.pendingFirstPhaseText(SequenceInfo(phases: [SequencePhase(label: "Fast", duration: 16 * 3600)], loopCount: 1, phaseIndex: 0, loopIndex: 0)) == "Fast · \(TimeFormat.daysHours(16 * 3600))")
+        let fast = try #require(Sky.pendingFirstPhaseText(SequenceInfo(phases: [SequencePhase(label: "Fast", duration: 16 * 3600)], loopCount: 1, phaseIndex: 0, loopIndex: 0)))
+        #expect(!fast.contains("0d") && fast.contains("16"))
+        let mixed = try #require(Sky.pendingFirstPhaseText(SequenceInfo(phases: [SequencePhase(label: "Walk", duration: 5400)], loopCount: 1, phaseIndex: 0, loopIndex: 0)))
+        #expect(mixed.contains("1") && mixed.contains("30"))
+        #expect(Sky.pendingFirstPhaseText(SequenceInfo(phases: [SequencePhase(label: "Trek", duration: 28 * 3600)], loopCount: 1, phaseIndex: 0, loopIndex: 0)) == "Trek · \(TimeFormat.daysHours(28 * 3600))")
         // Too narrow for every floor: equal shares rather than overflow.
         #expect(SequencePlanBar.widths(for: [1, 1, 1], total: 20, spacing: 4, minimum: 10).allSatisfy { abs($0 - 4) < 0.001 })
     }
