@@ -45,8 +45,6 @@ struct TimerRunningView: View {
     @State private var isShared = false
     @State private var confirmingDeleteForEveryone = false
     @State private var confirmingDeleteEverywhere = false
-    /// This person's own iCloud record (an owner link), shared or not.
-    @State private var isOwnRecord = false
     @State private var showingEdit = false
     /// The finish "Done" was tapped for here, so the count and the pill go at once.
     @State private var acknowledgedEnd: Date?
@@ -210,8 +208,11 @@ struct TimerRunningView: View {
                             // reaches anyone another of their devices shared it with,
                             // which Messages may not know yet (before the bubble's check
                             // answers, or offline). Ask first (#9).
-                            switch CloudSyncController.deletePrompt(isOwner: isOwnRecord, isShared: isShared,
-                                                                   linked: isOwnRecord || isParticipant,
+                            // Read fresh, as `remove` does: a share learned since the
+                            // view's last refresh must still get its confirmation.
+                            let link = CloudLinkStore.get(timerID: payload.id)
+                            switch CloudSyncController.deletePrompt(isOwner: link?.isOwner == true, isShared: link?.isShared == true,
+                                                                   linked: link != nil,
                                                                    sharingChecked: CloudSyncController.ownerSharingChecked) {
                             case .forEveryone: confirmingDeleteForEveryone = true
                             case .everywhere: confirmingDeleteEverywhere = true
@@ -394,7 +395,6 @@ struct TimerRunningView: View {
         let link = CloudLinkStore.get(timerID: payload.id)
         isShared = link?.isShared == true
         isParticipant = link?.isOwner == false
-        isOwnRecord = link?.isOwner == true
     }
 
     private func togglePause() {

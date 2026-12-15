@@ -1577,7 +1577,11 @@ enum CloudSyncController {
         var deletedIDs: [String] = []
         let lock = NSLock()
         let batch = PullBatch()
-        batch.learnsOwnerShares = peek && (forMessages || linksOwnRecords)
+        // Only Messages records shares on existing owner links (#9, wording). The
+        // notification service runs while Timer is in front: leave those to the app's
+        // pull, which posts permissionsChanged for them. A link it creates carries the
+        // record's share name anyway.
+        batch.learnsOwnerShares = peek && forMessages
         batch.linksOwnRecords = peek && linksOwnRecords
         batch.checksOwnerSharing = peek && forMessages
         if batch.checksOwnerSharing { ownerSharingChecked = false }

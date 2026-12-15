@@ -155,6 +155,8 @@ class MessagesViewController: MSMessagesAppViewController {
     }
 
     private func presentView(for conversation: MSConversation) {
+        // Known only for the bubble whose peek read it (#9); this one's peek sets it again.
+        CloudSyncController.ownerSharingChecked = false
         if let url = conversation.selectedMessage?.url, url == leftMessageURL {
             return presentComposeView()
         }
