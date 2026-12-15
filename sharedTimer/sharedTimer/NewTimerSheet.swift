@@ -140,7 +140,7 @@ struct NewTimerSheet: View {
                     kindLocked: true, yearlyCountdown: repeatFrequency != nil && kind == .countdown,
                     repeatFrequency: kind == .countdown ? repeatFrequency : nil,
                     fullScreenAlarmsOff: AlarmController.fullScreenAlarmsDenied,
-                    whenItEndsExtra: AnyView(ReminderChips(kind: kind, span: kind == .timer ? minutes * 60 : max(0, targetDate.timeIntervalSinceNow), repeating: repeatFrequency, selection: $reminders))
+                    whenItEndsExtra: AnyView(ReminderChips(kind: kind, span: kind == .timer ? minutes * 60 : max(0, targetDate.timeIntervalSinceNow), repeating: repeatFrequency, end: kind == .countdown ? targetDate : nil, selection: $reminders))
                 )
                 .environment(\.timeZone, countdownTimeZone)
 

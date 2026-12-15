@@ -77,26 +77,45 @@ enum TimerReminder: String, CaseIterable, Codable, Identifiable {
         fits(span: max(span, frequency?.shortestPeriod ?? 0))
     }
 
+    /// `fits(span:)` for a run ending at `end`. "1 day before" fires at the same clock
+    /// time the day before (`fireDate`), so it fits when that moment falls inside the
+    /// run, not when the run is over 24 hours: across a clock change those differ by an
+    /// hour, and a 23½-hour run could be refused a reminder that would fire while a
+    /// 24½-hour one was offered one that can't (1.0.14 C6).
     func fits(span: TimeInterval, endingAt end: Date, calendar: Calendar = .current) -> Bool {
-        fits(span: span)
+        guard self == .oneDay, let dayBefore = calendar.date(byAdding: .day, value: -1, to: end) else { return fits(span: span) }
+        return dayBefore > end.addingTimeInterval(-span)
     }
 
+    /// The repeating variant of `fits(span:endingAt:calendar:)`. Later occurrences are a
+    /// whole period apart, so the period decides, as in `fits(span:repeating:)`: a yearly
+    /// countdown keeps "1 day before" however close this occurrence is, a daily one never
+    /// gets it.
     func fits(span: TimeInterval, endingAt end: Date, repeating frequency: AnnualRecurrence.Frequency?, calendar: Calendar = .current) -> Bool {
-        fits(span: span, repeating: frequency)
+        guard let frequency else { return fits(span: span, endingAt: end, calendar: calendar) }
+        return fits(span: frequency.shortestPeriod)
+    }
+
+    /// The calendar a reminder's clock time is read in: a repeating countdown keeps the
+    /// wall clock of its own time zone.
+    static func calendar(_ calendar: Calendar, for recurrence: AnnualRecurrence?) -> Calendar {
+        var calendar = calendar
+        if let zone = recurrence.flatMap({ TimeZone(identifier: $0.timeZoneID) }) { calendar.timeZone = zone }
+        return calendar
     }
 
     /// When it fires for this run, or nil if it doesn't apply (a sequence, paused,
     /// scheduled, or a reminder that doesn't fit).
     func fireDate(for payload: TimerPayload, at date: Date = Date(), calendar: Calendar = .current) -> Date? {
+        let calendar = TimerReminder.calendar(calendar, for: payload.recurrence)
         guard payload.sequence == nil, !payload.isPaused, !payload.isPending(at: date),
-              TimerReminder.choices(for: payload.kind).contains(self), fits(span: payload.span) else { return nil }
+              TimerReminder.choices(for: payload.kind).contains(self),
+              fits(span: payload.span, endingAt: payload.endDate, calendar: calendar) else { return nil }
         let fire: Date
         if self == .oneDay {
             // The same time on the day before, not 24 hours: across a clock change that
             // is 23 or 25 hours (it fired an hour off). A repeating countdown keeps the
             // wall clock of its own time zone.
-            var calendar = calendar
-            if let zone = payload.recurrence.flatMap({ TimeZone(identifier: $0.timeZoneID) }) { calendar.timeZone = zone }
             fire = calendar.date(byAdding: .day, value: -1, to: payload.endDate) ?? payload.endDate.addingTimeInterval(-86_400)
         } else {
             fire = offset.map { payload.endDate.addingTimeInterval(-$0) } ?? payload.endDate.addingTimeInterval(-payload.span / 2)
@@ -133,8 +152,10 @@ enum TimerReminders {
     /// The chosen reminders a new timer keeps — the compose sheets (app and Messages)
     /// drop the ones that don't apply to it.
     static func kept(_ selection: Set<TimerReminder>, for payload: TimerPayload, calendar: Calendar = .current) -> Set<TimerReminder> {
-        selection.filter {
-            $0.fits(span: payload.span, repeating: payload.recurrence?.frequency) && TimerReminder.choices(for: payload.kind).contains($0)
+        let calendar = TimerReminder.calendar(calendar, for: payload.recurrence)
+        return selection.filter {
+            $0.fits(span: payload.span, endingAt: payload.endDate, repeating: payload.recurrence?.frequency, calendar: calendar)
+                && TimerReminder.choices(for: payload.kind).contains($0)
         }
     }
 
@@ -256,7 +277,19 @@ struct ReminderChips: View {
     let span: TimeInterval
     /// A repeating countdown's rule: its later occurrences decide what fits too.
     var repeating: AnnualRecurrence.Frequency? = nil
+    /// A countdown's end: "1 day before" is judged by the clock (`fits(span:endingAt:)`).
+    /// Nil judges by `span` alone.
+    var end: Date? = nil
+    /// A repeating countdown's own time zone (nil: this phone's).
+    var timeZoneID: String? = nil
     @Binding var selection: Set<TimerReminder>
+
+    private func fits(_ reminder: TimerReminder, repeating: AnnualRecurrence.Frequency?) -> Bool {
+        guard let end else { return reminder.fits(span: span, repeating: repeating) }
+        var calendar = Calendar.current
+        if let zone = timeZoneID.flatMap(TimeZone.init(identifier:)) { calendar.timeZone = zone }
+        return reminder.fits(span: span, endingAt: end, repeating: repeating, calendar: calendar)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -264,7 +297,7 @@ struct ReminderChips: View {
             ChipFlowLayout(spacing: 8) {
                 ForEach(TimerReminder.choices(for: kind)) { reminder in
                     let on = selection.contains(reminder)
-                    let fits = reminder.fits(span: span, repeating: kind == .countdown ? repeating : nil)
+                    let fits = fits(reminder, repeating: kind == .countdown ? repeating : nil)
                     Button {
                         if on { selection.remove(reminder) } else { selection.insert(reminder) }
                     } label: {
@@ -285,7 +318,7 @@ struct ReminderChips: View {
             // close for it (Claude's pick, delegated by the owner 2026-12-11): say so,
             // since a pickable chip otherwise means it will remind.
             if kind == .countdown, repeating != nil,
-               selection.contains(where: { !$0.fits(span: span) && $0.fits(span: span, repeating: repeating) }) {
+               selection.contains(where: { !fits($0, repeating: nil) && fits($0, repeating: repeating) }) {
                 Text("Too close to remind this time. It will from the next one on.")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.7))
