@@ -1230,6 +1230,10 @@ final class sharedTimerUITests: XCTestCase {
         }
         defer { removeUIInterruptionMonitor(monitor) }
         let app = XCUIApplication()
+        // Start from "not asked" so every run answers the real prompt. A denial
+        // left by an earlier run used to send the test into Settings, whose
+        // "Calendars" row iOS 27.2 no longer exposes (1.0.14 C1).
+        app.resetAuthorizationStatus(for: .calendar)
         app.launch()
         app.buttons["New"].tap()
         app.buttons["New Countdown"].tap()
@@ -1240,33 +1244,12 @@ final class sharedTimerUITests: XCTestCase {
         // firstMatch: the permission alert sometimes exposes the button twice
         // ("Multiple matching elements"), which failed this test intermittently.
         let allow = system.buttons["Allow Full Access"].firstMatch
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(allow.waitForExistence(timeout: 10), "the reset permission should prompt")
+        allow.tap()
         XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 10))
         let loading = app.staticTexts["Loading events…"]
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: loading)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 15), .completed)
-        if app.staticTexts["Allow Calendar access in Settings to choose an event. You can also enter a date yourself."].exists {
-            app.buttons["Open Settings"].tap()
-            let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-            let permission = settings.cells.containing(.staticText, identifier: "Calendars").firstMatch
-            XCTAssertTrue(permission.waitForExistence(timeout: 10))
-            permission.tap()
-            let full = settings.staticTexts["Full Access"]
-            XCTAssertTrue(full.waitForExistence(timeout: 5))
-            full.tap()
-            let confirmation = system.alerts.firstMatch
-            if confirmation.waitForExistence(timeout: 3) {
-                let grant = confirmation.buttons.allElementsBoundByIndex.first {
-                    $0.label.localizedCaseInsensitiveContains("allow") && !$0.label.localizedCaseInsensitiveContains("don't")
-                }
-                try XCTUnwrap(grant).tap()
-            }
-            app.activate()
-            let retry = app.buttons["Try Again"]
-            if retry.exists { retry.tap() }
-            let retryLoaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: loading)
-            XCTAssertEqual(XCTWaiter.wait(for: [retryLoaded], timeout: 15), .completed)
-        }
         XCTAssertFalse(app.staticTexts["Allow Calendar access in Settings to choose an event. You can also enter a date yourself."].exists)
         XCTAssertFalse(app.staticTexts["Calendar events couldn’t be loaded. Try again or enter a date yourself."].exists)
         XCTAssertTrue(app.staticTexts["Choose an event in the next year. Its title and start time become your countdown; Calendar stays unchanged."].exists)
