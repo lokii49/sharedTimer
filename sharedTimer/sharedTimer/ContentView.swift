@@ -1637,6 +1637,7 @@ struct ContentView: View {
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: parsed.id, true)
         let acceptStarted = Date()
+        let wasOnShare = CloudLinkStore.get(timerID: parsed.id)?.isShared == true
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { request in
             DispatchQueue.main.async { offerAccessRequest(request, preview: parsed, addedThisOpen: newThisOpen) }
         }) { authoritative in
@@ -1685,9 +1686,9 @@ struct ContentView: View {
                     // the sender re-opening their own link) — refresh in place instead of
                     // resurfacing a sheet that's already been dismissed. A change made here
                     // while the accept was in flight (it couldn't push: no CloudLink yet)
-                    // is newer than the record — keep it and push it now instead. One
-                    // from before the accept (a private copy) loses to the shared timer.
-                    if local.keepsChangeMadeDuringAccept(over: authoritative, acceptStarted: acceptStarted) {
+                    // is newer than the record — keep it and push it now instead. Joining,
+                    // one from before the accept (a private copy) loses to the shared timer.
+                    if local.keepsChangeMadeDuringAccept(over: authoritative, acceptStarted: acceptStarted, wasOnShare: wasOnShare) {
                         CloudSyncController.pushUp(local, action: "updated")
                         return
                     }

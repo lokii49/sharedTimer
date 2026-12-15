@@ -158,14 +158,27 @@ struct MessagesDecisions1014Tests {
         var before = shared.paused(at: now.addingTimeInterval(-60))
         before.updatedAt = now.addingTimeInterval(-60)
         #expect(before.hasChange(newerThan: shared))
-        #expect(!before.keepsChangeMadeDuringAccept(over: shared, acceptStarted: started))
+        #expect(!before.keepsChangeMadeDuringAccept(over: shared, acceptStarted: started, wasOnShare: false))
         var during = shared.paused(at: now)
         during.updatedAt = now
-        #expect(during.keepsChangeMadeDuringAccept(over: shared, acceptStarted: started))
+        #expect(during.keepsChangeMadeDuringAccept(over: shared, acceptStarted: started, wasOnShare: false))
+        // Already on the share (a re-tapped link): a newer change made earlier, e.g. a push
+        // still in flight, is kept as before.
+        #expect(before.keepsChangeMadeDuringAccept(over: shared, acceptStarted: started, wasOnShare: true))
         // Not newer than the record: never pushed, whenever it was made.
         var stale = shared
         stale.updatedAt = shared.updatedAt
-        #expect(!stale.keepsChangeMadeDuringAccept(over: shared, acceptStarted: .distantPast))
+        #expect(!stale.keepsChangeMadeDuringAccept(over: shared, acceptStarted: .distantPast, wasOnShare: false))
+        #expect(!stale.keepsChangeMadeDuringAccept(over: shared, acceptStarted: .distantPast, wasOnShare: true))
+    }
+
+    /// #6: a Messages peek hands over only timers linked here; the app's pull and the
+    /// notification service's peek take every copy, as before.
+    @Test func aMessagesPeekHandsOverOnlyLinkedTimers() {
+        #expect(CloudSyncController.handsOver(forMessages: true, linkedHere: true))
+        #expect(!CloudSyncController.handsOver(forMessages: true, linkedHere: false))
+        #expect(CloudSyncController.handsOver(forMessages: false, linkedHere: false))
+        #expect(CloudSyncController.handsOver(forMessages: false, linkedHere: true))
     }
 
     /// A refused Messages change that had moved the finish: the reverted copy is the one

@@ -218,13 +218,15 @@ struct TimerPayload: Codable, Identifiable {
         return stamp.timeIntervalSince(serverStamp) >= 1
     }
 
-    /// Accepting a share: this copy is pushed over the shared timer only for a change
-    /// made while the accept was in flight (a tap it couldn't upload yet). A change from
-    /// before the accept — a private copy paused days ago — loses to the shared timer
-    /// everyone sees (owner's call, 1.0.14 Messages #2).
-    func keepsChangeMadeDuringAccept(over authoritative: TimerPayload, acceptStarted: Date) -> Bool {
+    /// Accepting a share: whether this copy is pushed over the shared timer. Joining
+    /// (this phone wasn't on the share): only a change made while the accept was in
+    /// flight, a tap it couldn't upload yet — a private copy changed before it loses to
+    /// the shared timer everyone sees (owner's call, 1.0.14 Messages #2). Already on the
+    /// share (a re-tapped link, the owner opening their own): any newer change, as before
+    /// (a push still in flight or made offline).
+    func keepsChangeMadeDuringAccept(over authoritative: TimerPayload, acceptStarted: Date, wasOnShare: Bool) -> Bool {
         guard hasChange(newerThan: authoritative), let stamp = updatedAt else { return false }
-        return stamp >= acceptStarted
+        return wasOnShare || stamp >= acceptStarted
     }
 
     func shouldAdopt(_ incoming: TimerPayload) -> Bool {

@@ -1596,7 +1596,7 @@ enum CloudSyncController {
             // delete between that and now stored it again, unlinked — and with Sync with
             // iCloud on, its next push uploaded it again.
             let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !batch.lostLink($0.id)
-                && (!forMessages || CloudLinkStore.get(timerID: $0.id) != nil) }
+                && handsOver(forMessages: forMessages, linkedHere: CloudLinkStore.get(timerID: $0.id) != nil) }
             let kept = notLeft.filter { !pushQueue.isBusy($0.id) && !CloudLinkStore.isPushInFlight(timerID: $0.id) }
             // Bases and change tokens are written here, together with the stored copies
             // the caller saves synchronously in `completion` — not as records arrived.
@@ -1611,6 +1611,12 @@ enum CloudSyncController {
             batch.commit(basesFor: Set(kept.map(\.id)), tokens: kept.count == notLeft.count && !heldForUndo)
             completion(kept, deletedIDs)
         }
+    }
+
+    /// Whether a pulled copy goes to the caller: a Messages peek takes only timers
+    /// already linked here; the app's pull and the notification service take all.
+    static func handsOver(forMessages: Bool, linkedHere: Bool) -> Bool {
+        !forMessages || linkedHere
     }
 
     /// What a pull writes once its results are handed to the caller (see above).

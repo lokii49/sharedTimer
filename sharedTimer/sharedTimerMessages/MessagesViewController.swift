@@ -295,7 +295,7 @@ class MessagesViewController: MSMessagesAppViewController {
                 // A change from before the accept (a private copy) loses to the shared
                 // timer (owner's call, #2).
                 if let local = TimerStore.loadAll().first(where: { $0.id == authoritative.id }),
-                   local.keepsChangeMadeDuringAccept(over: authoritative, acceptStarted: acceptStarted) {
+                   local.keepsChangeMadeDuringAccept(over: authoritative, acceptStarted: acceptStarted, wasOnShare: false) {
                     CloudSyncController.pushUp(local, action: "updated")
                     return
                 }
@@ -537,7 +537,8 @@ class MessagesViewController: MSMessagesAppViewController {
         // A second tap while the share is being prepared (up to ~4s) created a second
         // timer, share and bubble.
         guard let conversation = activeConversation, !isSending else { return }
-        finishPendingRemoval()
+        // A removal still offering Undo is final now: its toast goes too (#5).
+        finishPendingRemoval(refreshingCompose: true)
         isSending = true
 
         let payload: TimerPayload
