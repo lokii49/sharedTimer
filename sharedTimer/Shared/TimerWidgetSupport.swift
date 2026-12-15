@@ -198,3 +198,30 @@ struct TimerWidgetSnapshot {
         return refresh
     }
 }
+
+/// The All Timers widget's sizes and how many rows each tries first (1.0.14 D2 B:
+/// iOS 27's extra-large portrait size, a full iPhone Home Screen page, as a tall list).
+enum TimerListWidgetLayout {
+    /// Medium and large as before; extra large (iPad) keeps its grid; extra-large
+    /// portrait where the SDK and OS have it (same gate as the narrow island).
+    static var families: [WidgetFamily] {
+        var families: [WidgetFamily] = [.systemMedium, .systemLarge, .systemExtraLarge]
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) { families.append(.systemExtraLargePortrait) }
+        #endif
+        return families
+    }
+
+    static func isExtraLargePortrait(_ family: WidgetFamily) -> Bool {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) { return family == .systemExtraLargePortrait }
+        #endif
+        return false
+    }
+
+    /// Rows tried first; the view drops rows until they and the "N more…" line fit.
+    static func maxRows(for family: WidgetFamily) -> Int {
+        if isExtraLargePortrait(family) { return 10 }
+        return family == .systemLarge ? 5 : 2
+    }
+}
