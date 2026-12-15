@@ -40,11 +40,11 @@ or QR code.
 | 3 | A reload (iMessage arriving, a pull) silenced the in-view alert of a sequence phase or yearly occurrence that just ended | low | **fixed** (`shouldStopFinishLoop`) |
 | 4 | Adopting a newer plain link that moved the finish kept the AlarmKit-armed flag and the old reminders | low | **fixed** |
 | 5 | An accept that lands inside the Undo window leaves the share at once; Undo then restores an unlinked, editable copy | low | **built, #54** (toast drops) |
-| 6 | With Sync with iCloud on, a peek stores the person's own private records without a link (Delete only local, Pause can't upload). Skipping them would also change what the notification service stores | medium | **built, #54** (Messages peek only) |
+| 6 | With Sync with iCloud on, a peek stores the person's own private records without a link (Delete only local, Pause can't upload). Skipping them would also change what the notification service stores | medium | **built, #54** (Messages hands over linked only; notification service links own records) |
 | 7 | Try Again / Send a Copy Anyway reuse the payload captured at Send, even if it changed or was deleted meanwhile | low | **built, #54** (newest copy) |
 | 8 | Undo (Messages and the app) dropped a Stop, so a stopped finish counted overtime again | low | **fixed** (`TimerStore.restore`) |
-| 9 | Sync with iCloud on and another of the person's devices shared the timer: Messages shows plain "Delete" (no confirmation) and deletes it for everyone | medium | **built, #54** (peek records the share); two-phone check |
-| 10 | Tapping another bubble of the timer inside its Undo window brings back that bubble's snapshot, not the removed copy | low | **built, #54** (tap = Undo) |
+| 9 | Sync with iCloud on and another of the person's devices shared the timer: Messages shows plain "Delete" (no confirmation) and deletes it for everyone | medium | **built, #54** (peek records the share; "Delete everywhere?" until it has); two-phone check |
+| 10 | Tapping another bubble of the timer inside its Undo window brings back that bubble's snapshot, not the removed copy | low | **built, #54** (tap = Undo, then the bubble opens) |
 
 Also found by reading: a refused change's revert re-armed a notification beside the AlarmKit alarm — **fixed in #54** (never reproduced). With Messages in front the finish notification may sound on top of the in-view loop — **not confirmed**, a device check.
 
