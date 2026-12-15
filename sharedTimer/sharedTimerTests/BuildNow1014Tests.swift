@@ -87,3 +87,58 @@ struct BuildNow1014Tests {
         #expect(!TimerReminder.fiveMinutes.fits(span: 300, endingAt: end, calendar: la))
     }
 }
+
+// MARK: C5 — Messages audit items with Shared logic
+
+@Suite(.serialized)
+struct MessagesAudit1014Tests {
+    private let now = Date()
+
+    private func timer(_ id: String, end: TimeInterval = 600, paused: Bool = false) -> TimerPayload {
+        let payload = TimerPayload(id: id, label: "Pasta", endDate: now.addingTimeInterval(end), duration: 900, kind: .timer)
+        return paused ? payload.paused(at: now) : payload
+    }
+
+    /// #1: an unchanged copy is left alone, a changed one only updates, a new one may
+    /// request a card.
+    @Test func aPeekActsOnlyOnChangedCopiesAndRequestsCardsOnlyForNewOnes() {
+        let same = timer("same"), moved = timer("moved"), fresh = timer("fresh")
+        let prior = ["same": same, "moved": moved]
+        let changes = CloudSyncController.pulledChanges([same, moved.extended(by: 60), fresh], prior: prior)
+        #expect(changes.map(\.payload.id) == ["moved", "fresh"])
+        #expect(changes.map(\.isNew) == [false, true])
+    }
+
+    /// #3: a sequence phase that just ended rings while the view already shows the next
+    /// phase (not expired). A reload with the same stored copy must not silence it; a
+    /// pause, a moved finish or a Stop must.
+    @Test func aReloadKeepsAPhaseAlertRingingUnlessTheFinishMovedOrWasStopped() {
+        let phases = [SequencePhase(label: "Focus", kind: .timer, duration: 600, alarmEnabled: true, vibrationEnabled: true),
+                      SequencePhase(label: "Break", kind: .timer, duration: 300, alarmEnabled: true, vibrationEnabled: true)]
+        let started = TimerPayload.composeSequence(phases: phases, loopCount: 1)
+        let next = started.advancedSequence(at: started.endDate.addingTimeInterval(1))
+        #expect(!next.isExpired && next.sequence?.phaseIndex == 1)
+        #expect(!TimerStore.shouldStopFinishLoop(shown: next, stored: next, acknowledged: false))
+        #expect(TimerStore.shouldStopFinishLoop(shown: next, stored: next, acknowledged: true))
+        #expect(TimerStore.shouldStopFinishLoop(shown: next, stored: next.paused(), acknowledged: false))
+        #expect(TimerStore.shouldStopFinishLoop(shown: next, stored: next.extended(by: 60), acknowledged: false))
+        // A plain timer extended elsewhere while ringing still stops, as before.
+        let rang = timer("plain", end: -5)
+        #expect(TimerStore.shouldStopFinishLoop(shown: rang, stored: rang.extended(by: 60), acknowledged: false))
+        #expect(!TimerStore.shouldStopFinishLoop(shown: rang, stored: rang, acknowledged: false))
+    }
+
+    /// #8: Undo of a stopped, finished timer keeps it stopped.
+    @Test func undoKeepsAFinishStopped() {
+        let id = "audit-1014-undo-\(UUID().uuidString)"
+        let done = timer(id, end: -30)
+        TimerStore.save(done)
+        TimerStore.acknowledgeFinish(id: id)
+        defer { TimerStore.delete(id: id) }
+        TimerStore.delete(id: id)
+        #expect(!TimerStore.isFinishAcknowledged(id: id))
+        TimerStore.restore(done, finishAcknowledged: true)
+        #expect(TimerStore.isFinishAcknowledged(id: id))
+        #expect(TimerStore.loadAll().contains { $0.id == id })
+    }
+}
