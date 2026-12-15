@@ -1,4 +1,5 @@
-• Mostrar en pantalla: pon un temporizador a pantalla completa en un iPad, una televisión o un navegador, lo bastante grande para todo el cuarto. Los demás escanean su código QR para seguirlo en su propio celular, sin necesidad de app. Está en Compartir.
-• Televisor con AirPlay: envía el temporizador a una televisión con AirPlay sin duplicar la pantalla y luego bloquea o deja el celular. Cuando termina un temporizador con la alarma activada, la televisión hace sonar la alarma; si nadie la detiene en un minuto, suena tu celular.
-• ¿No tienes AirPlay? Elige “Navegador o pantalla publicitaria” para obtener un enlace que abre el temporizador a pantalla completa en cualquier navegador.
-• Y otras mejoras menores.
+• Ve una secuencia antes de que empiece: una secuencia programada para más tarde ahora muestra cada fase de una vuelta, cuándo termina todo y, si sus alarmas ya están configuradas, que sonarán aunque no vuelvas a abrir Timer.
+• Un widget Todos los temporizadores alto: en iOS 27, el widget también tiene un tamaño extragrande vertical que muestra hasta diez temporizadores.
+• Compartir en Mensajes: eliminar, deshacer, aceptar y reenviar un temporizador compartido cuidan mejor lo que les llega a las personas con quienes lo compartes.
+• Importar del Calendario: si el acceso al Calendario está desactivado, indica dónde activarlo en Configuración.
+• Y otras pequeñas correcciones.

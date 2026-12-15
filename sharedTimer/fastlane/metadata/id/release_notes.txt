@@ -1,4 +1,5 @@
-• Tampilkan di Layar: tampilkan satu timer layar penuh di iPad, TV, atau browser, cukup besar untuk seisi ruangan. Orang lain memindai kode QR-nya untuk mengikutinya di ponsel mereka sendiri, tanpa app. Ada di Bagikan.
-• TV dengan AirPlay: kirim timer ke TV AirPlay tanpa pencerminan layar, lalu kunci atau letakkan ponsel Anda. Saat timer dengan alarm menyala berakhir, TV membunyikan alarm; jika tidak ada yang menghentikannya dalam satu menit, ponsel Anda berdering.
-• Tidak ada AirPlay? Pilih "Browser atau papan reklame" untuk mendapatkan tautan yang membuka timer layar penuh di browser apa pun.
-• Serta perbaikan kecil lainnya.
+• Lihat urutan sebelum dimulai: urutan yang dijadwalkan untuk nanti kini menampilkan setiap fase dalam satu putaran, kapan seluruhnya selesai, dan, jika alarmnya sudah diatur, bahwa alarm tetap berbunyi meski Anda tidak membuka Timer lagi.
+• Widget Semua Timer yang tinggi: di iOS 27, widget ini juga tersedia dalam ukuran tinggi ekstra besar yang menampilkan hingga sepuluh timer.
+• Berbagi di Pesan: menghapus, mengurungkan, menerima, dan mengirim ulang timer bersama kini lebih cermat soal apa yang sampai ke orang yang Anda ajak berbagi.
+• Impor Kalender: jika akses Kalender mati, aplikasi memberi tahu letak pengaturannya di Pengaturan.
+• Ditambah perbaikan kecil lainnya.

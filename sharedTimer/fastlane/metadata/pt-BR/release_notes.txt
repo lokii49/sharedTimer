@@ -1,4 +1,5 @@
-• Mostrar na tela: coloque um timer em tela cheia em um iPad, uma TV ou um navegador, grande o bastante para a sala toda. As pessoas escaneiam o código QR para acompanhar no próprio celular, sem precisar de app. Fica em Compartilhar.
-• TV com AirPlay: envie o timer para uma TV com AirPlay sem espelhar a tela e depois bloqueie o celular ou deixe-o de lado. Quando um timer com alarme termina, a TV toca o alarme; se ninguém parar em um minuto, seu celular toca.
-• Sem AirPlay? Escolha “Navegador ou painel digital” para ter um link que abre o timer em tela cheia em qualquer navegador.
-• E outras pequenas melhorias.
+• Veja uma sequência antes de começar: uma sequência agendada para depois agora mostra cada fase de uma volta, quando tudo termina e, se os alarmes já estiverem definidos, que eles tocam mesmo que você não abra o Timer de novo.
+• Um widget Todos os Timers alto: no iOS 27, o widget também vem em um tamanho extragrande vertical que mostra até dez timers.
+• Compartilhar no Mensagens: apagar, desfazer, aceitar e reenviar um timer compartilhado cuidam melhor do que chega às pessoas com quem você compartilha.
+• Importar do Calendário: se o acesso ao Calendário estiver desativado, o app diz onde ativá-lo nos Ajustes.
+• E outras pequenas correções.

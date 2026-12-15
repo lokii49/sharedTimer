@@ -1112,27 +1112,27 @@ final class sharedTimerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShowWhatsNew"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Show on Screen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["See a sequence before it starts"].waitForExistence(timeout: 10))
         // The label is drawn in capitals; match it case-insensitively.
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current) · 1 of 2")).firstMatch.exists)
-        sleep(5)  // the phone rises and "scans" the TV's code
+        sleep(8)  // the strip, end time and alarms line have all come in (8 s loop)
         let page = XCTAttachment(screenshot: app.screenshot())
         page.name = "What's New page 1"
         page.lifetime = .keepAlways
         add(page)
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["TV with AirPlay"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["A tall All Timers widget"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current) · 2 of 2")).firstMatch.exists)
         XCTAssertFalse(app.buttons["Continue"].exists)
-        sleep(7)  // the scene loops on the clock, so this may catch the count or "Time's up"
+        sleep(4)  // all ten rows come in within the first third of the 8 s loop
         let second = XCTAttachment(screenshot: app.screenshot())
         second.name = "What's New page 2"
         second.lifetime = .keepAlways
         add(second)
         app.buttons["Start"].tap()
         XCTAssertTrue(app.navigationBars["Timers"].waitForExistence(timeout: 5) || app.buttons["New"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Show on Screen"].exists)
-        XCTAssertFalse(app.staticTexts["TV with AirPlay"].exists)
+        XCTAssertFalse(app.staticTexts["See a sequence before it starts"].exists)
+        XCTAssertFalse(app.staticTexts["A tall All Timers widget"].exists)
     }
 
     @MainActor
@@ -1349,5 +1349,5 @@ private extension XCUIElement {
 
 /// The tour's version, kept beside the UI test so a new tour updates both.
 enum WhatsNewVersion {
-    static let current = "1.0.13"
+    static let current = "1.0.14"
 }

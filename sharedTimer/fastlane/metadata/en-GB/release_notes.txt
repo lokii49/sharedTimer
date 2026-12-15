@@ -1,4 +1,5 @@
-• Show on Screen: put one timer full screen on an iPad, a TV or a browser, big enough for the whole room. People scan its QR code to follow it on their own phones, no app needed. Find it under Share.
-• TV with AirPlay: send the timer to an AirPlay TV without mirroring, then lock your phone or put it down. When a timer with its alarm on ends, the TV plays the alarm; if nobody stops it within a minute, your phone rings.
-• No AirPlay? Choose "A browser or billboard" for a link that opens the timer full screen in any browser.
+• See a sequence before it starts: a sequence set to start later now shows each phase of a loop, when the whole run ends, and, when its alarms are already set, that they ring even if you don't open Timer again.
+• A tall All Timers widget: on iOS 27, the All Timers widget also comes in an extra-large tall size that lists up to ten timers.
+• Sharing in Messages: deleting, undoing, accepting and resending a shared timer are more careful about what reaches the people you share with.
+• Calendar import: when Calendar access is off, it says where in Settings to turn it on.
 • Plus smaller fixes.

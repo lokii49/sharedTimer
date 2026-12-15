@@ -1,4 +1,5 @@
-• Afficher à l’écran : affichez un minuteur en plein écran sur un iPad, un téléviseur ou un navigateur, assez grand pour toute la pièce. Chacun scanne son code QR pour le suivre sur son propre téléphone, sans app. Dans Partager.
-• Téléviseur avec AirPlay : envoyez le minuteur sur un téléviseur AirPlay sans recopie de l’écran, puis verrouillez ou posez votre téléphone. Quand un minuteur avec alarme se termine, le téléviseur fait sonner l’alarme ; si personne ne l’arrête dans la minute, votre téléphone sonne.
-• Pas d’AirPlay ? Choisissez « Navigateur ou panneau d’affichage » pour obtenir un lien qui ouvre le minuteur en plein écran dans n’importe quel navigateur.
-• Et d’autres améliorations.
+• Voyez une séquence avant qu’elle commence : une séquence prévue pour plus tard montre désormais chaque phase d’une boucle, l’heure de fin de l’ensemble et, si ses alarmes sont déjà réglées, qu’elles sonneront même si vous ne rouvrez pas Timer.
+• Un widget Tous les minuteurs en hauteur : sur iOS 27, le widget existe aussi en très grand format vertical, qui affiche jusqu’à dix minuteurs.
+• Partage dans Messages : supprimer, annuler, accepter et renvoyer un minuteur partagé font plus attention à ce qui parvient aux personnes avec qui vous le partagez.
+• Import depuis Calendrier : si l’accès à Calendrier est désactivé, l’app indique où l’activer dans Réglages.
+• Et d’autres petites corrections.

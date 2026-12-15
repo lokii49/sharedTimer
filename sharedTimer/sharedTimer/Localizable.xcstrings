@@ -4437,6 +4437,64 @@
         }
       }
     },
+    "A sequence set to start later now shows each phase of a loop, when the whole run ends, and, when its alarms are already set, that they ring even if you don't open Timer again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض التسلسل المجدول لوقت لاحق الآن كل مرحلة في الدورة، ووقت انتهاء التشغيل كله، وإذا كانت منبهاته مضبوطة بالفعل، فإنه يذكر أنها سترن حتى لو لم تفتح Timer مرة أخرى."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরে শুরু হওয়ার জন্য সেট করা সিকোয়েন্স এখন একটি লুপের প্রতিটি ধাপ, পুরো রান কখন শেষ হবে তা দেখায়, আর অ্যালার্ম আগেই সেট থাকলে জানায় যে Timer আবার না খুললেও সেগুলো বাজবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una secuencia programada para más tarde ahora muestra cada fase de una vuelta, cuándo termina todo y, si sus alarmas ya están configuradas, que sonarán aunque no vuelvas a abrir Timer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une séquence prévue pour plus tard montre désormais chaque phase d’une boucle, l’heure de fin de l’ensemble et, si ses alarmes sont déjà réglées, qu’elles sonneront même si vous ne rouvrez pas Timer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाद में शुरू होने वाला सीक्वेंस अब लूप का हर चरण, पूरा रन कब खत्म होगा, और अलार्म पहले से सेट हों तो यह दिखाता है कि Timer दोबारा खोले बिना भी वे बजेंगे।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Urutan yang dijadwalkan untuk nanti kini menampilkan setiap fase dalam satu putaran, kapan seluruhnya selesai, dan, jika alarmnya sudah diatur, bahwa alarm tetap berbunyi meski Anda tidak membuka Timer lagi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma sequência agendada para depois agora mostra cada fase de uma volta, quando tudo termina e, se os alarmes já estiverem definidos, que eles tocam mesmo que você não abra o Timer de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последовательность, запланированная на потом, теперь показывает каждую фазу цикла, время окончания всего прогона, а если будильники уже заведены — что они прозвенят, даже если вы больше не откроете Timer."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设为稍后开始的序列现在会显示每轮的各个阶段、整个过程的结束时间；如果闹钟已设好，还会说明即使不再打开 Timer 它们也会响。"
+          }
+        }
+      }
+    },
     "A shared timer changed." : {
       "localizations" : {
         "ar" : {
@@ -4549,6 +4607,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放在屏幕旁的一部闲置 iPhone 或 iPad"
+          }
+        }
+      }
+    },
+    "A tall All Timers widget" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أداة «كل المؤقتات» بحجم طويل"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লম্বা All Timers উইজেট"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un widget Todos los temporizadores alto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un widget Tous les minuteurs en hauteur"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लंबा All Timers विजेट"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widget Semua Timer yang tinggi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um widget Todos os Timers alto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Высокий виджет «Все таймеры»"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更高的“所有计时器”小组件"
           }
         }
       }
@@ -18405,6 +18521,64 @@
         }
       }
     },
+    "On iOS 27, the All Timers widget also comes in an extra-large tall size that lists up to ten timers." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في iOS 27، تتوفر أداة «كل المؤقتات» أيضًا بحجم طويل كبير جدًا يعرض حتى عشرة مؤقتات."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 27-এ All Timers উইজেট একটি অতিরিক্ত বড় লম্বা আকারেও আসে, যেখানে দশটি পর্যন্ত টাইমার দেখা যায়।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En iOS 27, el widget Todos los temporizadores también tiene un tamaño extragrande vertical que muestra hasta diez temporizadores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur iOS 27, le widget Tous les minuteurs existe aussi en très grand format vertical, qui affiche jusqu’à dix minuteurs."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 27 पर All Timers विजेट एक बहुत बड़े लंबे आकार में भी आता है, जिसमें दस तक टाइमर दिखते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di iOS 27, widget Semua Timer juga tersedia dalam ukuran tinggi ekstra besar yang menampilkan hingga sepuluh timer."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No iOS 27, o widget Todos os Timers também vem em um tamanho extragrande vertical que mostra até dez timers."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В iOS 27 виджет «Все таймеры» есть и в очень большом вертикальном размере — до десяти таймеров."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iOS 27 上，“所有计时器”小组件还提供超大竖向尺寸，最多可列出十个计时器。"
+          }
+        }
+      }
+    },
     "One minute left. Next: %@." : {
       "localizations" : {
         "ar" : {
@@ -21441,64 +21615,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐私政策"
-          }
-        }
-      }
-    },
-    "Put one timer on an iPad, a TV or any browser, big enough for the room. People scan its code for their own countdown on their phones, no app needed. Find it under Share." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اعرض مؤقتًا واحدًا على iPad أو تلفاز أو أي متصفح، بحجم يراه الجميع في الغرفة. يمسح الحاضرون رمزه ليحصلوا على عدّهم التنازلي الخاص على هواتفهم، دون الحاجة إلى تطبيق. تجده في المشاركة."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "একটি টাইমার iPad, টিভি বা যেকোনো ব্রাউজারে দেখান, পুরো ঘর যেন দেখতে পায়। সবাই এর কোড স্ক্যান করে নিজের ফোনে নিজের কাউন্টডাউন পান, কোনো অ্যাপ লাগে না। শেয়ার-এ পাবেন।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pon un temporizador en un iPad, un televisor o cualquier navegador, a un tamaño que vea toda la sala. Los demás escanean su código y tienen su propia cuenta atrás en el móvil, sin app. Está en Compartir."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Affichez un minuteur sur un iPad, un téléviseur ou n’importe quel navigateur, assez grand pour toute la pièce. Chacun scanne son code pour avoir son propre compte à rebours sur son téléphone, sans app. Dans Partager."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "एक टाइमर को iPad, टीवी या किसी भी ब्राउज़र पर इतना बड़ा दिखाएँ कि पूरा कमरा देख सके। लोग इसका कोड स्कैन करके अपने फ़ोन पर अपना काउंटडाउन पाते हैं, ऐप की ज़रूरत नहीं। यह शेयर में है।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tampilkan satu timer di iPad, TV, atau browser apa pun, cukup besar untuk seluruh ruangan. Orang memindai kodenya untuk hitung mundur sendiri di ponsel mereka, tanpa app. Ada di Bagikan."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coloque um timer em um iPad, uma TV ou qualquer navegador, grande o bastante para a sala toda. As pessoas escaneiam o código e têm a própria contagem no celular, sem app. Fica em Compartilhar."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выведите один таймер на iPad, телевизор или в любой браузер — крупно, на всю комнату. Люди сканируют его код и получают свой отсчёт на телефоне, без приложения. Ищите в «Поделиться»."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "把一个计时器放到 iPad、电视或任意浏览器上，大到全屋都能看见。大家扫描它的二维码，就能在自己的手机上倒计时，无需 App。在“共享”中可以找到。"
           }
         }
       }
@@ -25273,6 +25389,64 @@
         }
       }
     },
+    "See a sequence before it starts" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شاهد التسلسل قبل أن يبدأ"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শুরুর আগেই সিকোয়েন্স দেখুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ve una secuencia antes de que empiece"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voyez une séquence avant qu’elle commence"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शुरू होने से पहले सीक्वेंस देखें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lihat urutan sebelum dimulai"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veja uma sequência antes de começar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последовательность — ещё до начала"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始前就能看清序列"
+          }
+        }
+      }
+    },
     "Sees it count down. Can't pause, add time or edit." : {
       "localizations" : {
         "ar" : {
@@ -25559,64 +25733,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发送副本或二维码"
-          }
-        }
-      }
-    },
-    "Send a timer to an AirPlay TV without mirroring, then lock your phone or put it down. When it ends, the TV plays the alarm. If nobody stops it within a minute, your phone rings." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أرسل مؤقتًا إلى تلفزيون يدعم AirPlay دون نسخ الشاشة، ثم اقفل هاتفك أو ضعه جانبًا. عندما ينتهي، يشغّل التلفزيون المنبّه. وإن لم يوقفه أحد خلال دقيقة، يرنّ هاتفك."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "স্ক্রিন মিররিং ছাড়াই টাইমারটি AirPlay সহ টিভিতে পাঠান, তারপর ফোন লক করুন বা রেখে দিন। শেষ হলে টিভিতে অ্যালার্ম বাজবে। এক মিনিটের মধ্যে কেউ বন্ধ না করলে আপনার ফোন বাজবে।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Envía un temporizador a un televisor con AirPlay sin duplicar la pantalla y luego bloquea o deja el teléfono. Cuando termine, el televisor hará sonar la alarma. Si nadie la detiene en un minuto, sonará tu teléfono."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Envoyez un minuteur sur un téléviseur AirPlay sans recopie de l’écran, puis verrouillez ou posez votre téléphone. À la fin, le téléviseur fait sonner l’alarme. Si personne ne l’arrête dans la minute, votre téléphone sonne."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "स्क्रीन मिररिंग के बिना टाइमर को AirPlay वाले TV पर भेजें, फिर फ़ोन लॉक करें या रख दें। समय पूरा होने पर TV अलार्म बजाएगा। अगर एक मिनट में कोई उसे बंद न करे, तो आपका फ़ोन बजेगा।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kirim timer ke TV AirPlay tanpa pencerminan layar, lalu kunci atau letakkan ponsel Anda. Saat selesai, TV membunyikan alarm. Jika tidak ada yang menghentikannya dalam satu menit, ponsel Anda berdering."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Envie um timer para uma TV com AirPlay sem espelhar a tela e depois bloqueie o celular ou deixe-o de lado. Quando terminar, a TV toca o alarme. Se ninguém parar em um minuto, seu celular toca."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Отправьте таймер на телевизор с AirPlay без повтора экрана, затем заблокируйте телефон или отложите его. Когда время выйдет, сигнал прозвучит на телевизоре. Если никто не остановит его в течение минуты, зазвонит телефон."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无需屏幕镜像，即可将计时器发送到支持 AirPlay 的电视，然后锁定或放下手机。计时结束时，电视会响起闹钟。如果一分钟内无人停止，你的手机会响铃。"
           }
         }
       }

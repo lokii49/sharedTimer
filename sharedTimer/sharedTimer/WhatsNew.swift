@@ -13,7 +13,7 @@ import SwiftUI
 enum WhatsNew {
     /// The version whose features the pages below describe. Bump it (and the pages)
     /// when a later release gets its own tour; a release without one shows nothing.
-    static let contentVersion = "1.0.13"
+    static let contentVersion = "1.0.14"
     static let seenVersionKey = "whatsNewSeenVersion"
     /// UI tests and screenshots: present regardless of the stored version.
     static let forceShowArgument = "-ShowWhatsNew"
@@ -60,16 +60,16 @@ enum WhatsNew {
         let body: String
     }
 
-    /// 1.0.13: Show on Screen (owner's pick A, 2026-12-11,
-    /// https://claude.ai/artifact/2bUJ2Ch5yfs3JAh2qC6bAJ), then TV with AirPlay (owner's
-    /// pick B, 2026-12-12, https://claude.ai/artifact/GdBo9LH7SN62rmdDsFyW97). A scan
-    /// gives people their own copy, so the text says "their own countdown", never
-    /// "follow it". The AirPlay page says what the release notes say.
+    /// 1.0.14: the scheduled-sequence look (owner's pick D4 B, 2026-12-15), then the
+    /// All Timers widget's extra-large portrait size (D2 B, iOS 27). Not mocked up for
+    /// the owner (asked for with the release, 2026-12-15): the screenshots go to them
+    /// with the TestFlight build. Each page says what the release notes say.
+    /// 1.0.13's Show on Screen and TV with AirPlay scenes are in git history.
     static let features: [Feature] = [
-        Feature(id: 0, title: String(localized: "Show on Screen"),
-                body: String(localized: "Put one timer on an iPad, a TV or any browser, big enough for the room. People scan its code for their own countdown on their phones, no app needed. Find it under Share.")),
-        Feature(id: 1, title: String(localized: "TV with AirPlay"),
-                body: String(localized: "Send a timer to an AirPlay TV without mirroring, then lock your phone or put it down. When it ends, the TV plays the alarm. If nobody stops it within a minute, your phone rings."))
+        Feature(id: 0, title: String(localized: "See a sequence before it starts"),
+                body: String(localized: "A sequence set to start later now shows each phase of a loop, when the whole run ends, and, when its alarms are already set, that they ring even if you don't open Timer again.")),
+        Feature(id: 1, title: String(localized: "A tall All Timers widget"),
+                body: String(localized: "On iOS 27, the All Timers widget also comes in an extra-large tall size that lists up to ten timers."))
     ]
 }
 
@@ -205,9 +205,9 @@ private struct WhatsNewIllustration: View {
             let t = reduceMotion ? restingT : (seconds.truncatingRemainder(dividingBy: period)) / period
             Group {
                 if index == 1 {
-                    TVAirPlayScene(t: t)
+                    TallWidgetScene(t: t, seconds: reduceMotion ? 0 : seconds)
                 } else {
-                    ShowOnScreenScene(t: t, seconds: reduceMotion ? 0 : seconds)
+                    ScheduledPlanScene(t: t)
                 }
             }
             .frame(width: 260, height: 210)
@@ -245,163 +245,93 @@ private func pulse(_ t: Double, _ inStart: Double, _ inEnd: Double, _ outStart: 
     min(ramp(t, inStart, inEnd), 1 - ramp(t, outStart, outEnd))
 }
 
-/// A TV showing one timer in Corner, its QR card bottom-right; a phone rises in front,
-/// "scans" it, and shows its own copy counting down.
-private struct ShowOnScreenScene: View {
+/// A scheduled sequence's screen: "Scheduled" and the start time, the loop's phases
+/// drawn in one by one as a strip, the run's end time, then the "alarms are set" line.
+private struct ScheduledPlanScene: View {
+    let t: Double
+
+    private let phases: [(name: String, minutes: Double)] = [("Warm up", 5), ("Run", 20), ("Walk", 5), ("Run", 20), ("Cool down", 10)]
+
+    var body: some View {
+        let total = phases.reduce(0) { $0 + $1.minutes }
+        let ends = ramp(t, 0.45, 0.55)
+        let alarms = ramp(t, 0.6, 0.7)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: "SCHEDULED").skyLabel(7).opacity(0.75)
+            Text(verbatim: "Morning run").font(.system(size: 11, weight: .semibold))
+            Text(verbatim: "7:00").skyDigits(40, weight: .thin).monospacedDigit()
+            Text(verbatim: "EACH LOOP").skyLabel(6).opacity(0.7).padding(.top, 2)
+            HStack(spacing: 3) {
+                ForEach(Array(phases.enumerated()), id: \.offset) { index, phase in
+                    let shown = ramp(t, 0.08 + Double(index) * 0.06, 0.14 + Double(index) * 0.06)
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(Color(red: 1, green: 0.72, blue: 0.45).opacity(index % 2 == 0 ? 0.6 : 0.95))
+                        .overlay(alignment: .leading) {
+                            Text(verbatim: phase.name).font(.system(size: 6, weight: .semibold))
+                                .lineLimit(1).padding(.leading, 3).opacity(phase.minutes >= 10 ? 1 : 0)
+                        }
+                        .frame(width: max(10, 204 * phase.minutes / total), height: 18)
+                        .opacity(shown)
+                        .scaleEffect(x: 0.6 + 0.4 * shown, anchor: .leading)
+                }
+            }
+            Text(verbatim: "Ends 8:00").font(.system(size: 8, weight: .medium)).opacity(0.9 * ends)
+            Label { Text(verbatim: "Its alarms are set") } icon: { Image(systemName: "bell.fill") }
+                .font(.system(size: 8, weight: .medium))
+                .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.76))
+                .opacity(alarms)
+        }
+        .padding(14)
+        .frame(width: 236, height: 196, alignment: .topLeading)
+        .background(LinearGradient(colors: Sky.dusk.stops(drain: 0.05), startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(.white.opacity(0.85), lineWidth: 2))
+        .frame(width: 260, height: 210)
+    }
+}
+
+/// A phone standing upright, filled by the tall All Timers widget: its ten rows come
+/// in one by one in the first third of the loop, then count down.
+private struct TallWidgetScene: View {
     let t: Double
     let seconds: Double
 
-    var body: some View {
-        let left = 10_919 - Int(seconds.truncatingRemainder(dividingBy: 3600))
-        let clock = String(format: "%d:%02d:%02d", left / 3600, left / 60 % 60, left % 60)
-        let phone = ramp(t, 0.35, 0.5)
-        let scanned = ramp(t, 0.6, 0.7)
-        ZStack {
-            VStack(spacing: 0) {
-                ZStack(alignment: .bottomTrailing) {
-                    LinearGradient(colors: Sky.dusk.stops(drain: 0.3), startPoint: .top, endPoint: .bottom)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: "TIMER").skyLabel(6).opacity(0.75)
-                        Text(verbatim: "Bake sale ends").font(.system(size: 9, weight: .semibold))
-                        Text(verbatim: clock).skyDigits(34, weight: .thin).monospacedDigit()
-                        Capsule().fill(.white.opacity(0.25)).frame(width: 120, height: 2)
-                            .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: 54, height: 2) }
-                            .padding(.top, 8)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    FauxQR()
-                        .frame(width: 34, height: 34)
-                        .padding(5)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .scaleEffect(1 + 0.08 * pulse(t, 0.5, 0.56, 0.62, 0.68))
-                        .padding(10)
-                }
-                .frame(width: 236, height: 134)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.85), lineWidth: 3))
-                Capsule().fill(.white.opacity(0.85)).frame(width: 60, height: 4).padding(.top, 8)
-            }
-            .offset(y: -18)
+    private let rows: [(name: String, left: Int)] = [
+        ("Pasta", 412), ("Laundry", 2_710), ("Parking", 5_380), ("Bread proof", 3_605), ("Tea", 175),
+        ("Meeting", 1_520), ("Pomodoro", 1_190), ("Oven", 950), ("Plants", 7_200), ("Movie", 6_480)
+    ]
 
-            VStack(spacing: 3) {
-                Text(verbatim: "Bake sale ends").font(.system(size: 6, weight: .semibold)).opacity(scanned)
-                Text(verbatim: clock).skyDigits(13, weight: .light).monospacedDigit().opacity(scanned)
+    var body: some View {
+        let tick = Int(seconds) % 60
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: "TIMERS").skyLabel(6).opacity(0.75).padding(.bottom, 3)
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                let shown = ramp(t, 0.02 + Double(index) * 0.03, 0.06 + Double(index) * 0.03)
+                let left = max(0, row.left - tick)
+                HStack(spacing: 2) {
+                    Text(verbatim: row.name).font(.system(size: 7, weight: .semibold)).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text(verbatim: left >= 3600 ? String(format: "%d:%02d:%02d", left / 3600, left / 60 % 60, left % 60)
+                                                : String(format: "%d:%02d", left / 60, left % 60))
+                        .font(.system(size: 7.5, weight: .light)).monospacedDigit()
+                }
+                .frame(height: 15)
+                .opacity(shown)
+                .offset(y: 5 * (1 - shown))
+                if index < rows.count - 1 {
+                    Rectangle().fill(.white.opacity(0.18 * shown)).frame(height: 0.5)
+                }
             }
-            .frame(width: 58, height: 104)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(LinearGradient(colors: Sky.ember.stops(drain: 0.1), startPoint: .top, endPoint: .bottom).opacity(0.25 + 0.75 * scanned))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.55 * (1 - scanned))))
-            )
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.9), lineWidth: 2))
-            .offset(x: -70, y: 140 - 90 * phone)
-            .opacity(phone)
         }
+        .padding(8)
+        .frame(width: 104, height: 180, alignment: .topLeading)
+        .background(LinearGradient(colors: Sky.dusk.stops(drain: 0.2), startPoint: .top, endPoint: .bottom),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        // The phone around it: tall, so the widget reads as tall.
+        .frame(width: 116, height: 204)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.black.opacity(0.25)))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.9), lineWidth: 2))
         .frame(width: 260, height: 210)
-        .clipped()
     }
 }
 
-/// A TV playing a timer over AirPlay counts its last seconds, then shows "Time's up",
-/// the overtime and "Alarm sounding" while sound waves pulse beside it; the phone in
-/// front stays locked, the timer on the TV.
-private struct TVAirPlayScene: View {
-    let t: Double
-
-    var body: some View {
-        let finished = t >= 0.25
-        let left = max(1, 3 - Int(t * 12))
-        let over = Int((t - 0.25) * 8)
-        let wave = finished ? (t * 4).truncatingRemainder(dividingBy: 1) : 0
-        ZStack {
-            VStack(spacing: 0) {
-                ZStack(alignment: .bottomTrailing) {
-                    if finished {
-                        LinearGradient(colors: [Color(red: 0.14, green: 0.15, blue: 0.19), Color(red: 0.36, green: 0.37, blue: 0.43)],
-                                       startPoint: .top, endPoint: .bottom)
-                    } else {
-                        LinearGradient(colors: Sky.dusk.stops(drain: 0.97), startPoint: .top, endPoint: .bottom)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: finished ? "TIME'S UP" : "TIMER").skyLabel(6)
-                            .foregroundStyle(finished ? Sky.overtimeInk : .white.opacity(0.75))
-                        Text(verbatim: "Bake sale ends").font(.system(size: 9, weight: .semibold))
-                        Text(verbatim: finished ? String(format: "+00:%02d", over) : String(format: "0:%02d", left))
-                            .skyDigits(34, weight: .thin).monospacedDigit()
-                            .foregroundStyle(finished ? Sky.overtimeInk : .white)
-                        // Under the time here (the TV draws it bottom-left), so the phone
-                        // in front never covers it.
-                        Label { Text(verbatim: "Alarm sounding") } icon: { Image(systemName: "speaker.wave.2.fill") }
-                            .font(.system(size: 7, weight: .medium))
-                            .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.76))
-                            .opacity(finished ? 1 : 0)
-                            .padding(.top, 2)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    FauxQR()
-                        .frame(width: 34, height: 34)
-                        .padding(5)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .padding(10)
-                }
-                .frame(width: 216, height: 134)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.85), lineWidth: 3))
-                Capsule().fill(.white.opacity(0.85)).frame(width: 60, height: 4).padding(.top, 8)
-            }
-            .offset(x: -14, y: -18)
-
-            // Sound waves beside the TV, rippling outward while the alarm plays.
-            ForEach(0..<3) { ring in
-                let phase = (wave + Double(ring) / 3).truncatingRemainder(dividingBy: 1)
-                Circle()
-                    .trim(from: 0.38, to: 0.62)
-                    .stroke(Color(red: 1, green: 0.89, blue: 0.76), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .rotationEffect(.degrees(180))
-                    .frame(width: 10 + 24 * phase, height: 10 + 24 * phase)
-                    .opacity(finished ? (1 - phase) : 0)
-            }
-            .offset(x: 104, y: -24)
-
-            VStack(spacing: 5) {
-                Image(systemName: "lock.fill").font(.system(size: 11))
-                Image(systemName: "airplayvideo").font(.system(size: 8)).opacity(0.8)
-            }
-            .foregroundStyle(.white.opacity(0.85))
-            .frame(width: 46, height: 82)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.08, green: 0.09, blue: 0.16), Color(red: 0.13, green: 0.15, blue: 0.25)],
-                                     startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.white.opacity(0.9), lineWidth: 2))
-            .offset(x: -88, y: 62)
-        }
-        .frame(width: 260, height: 210)
-        .clipped()
-    }
-}
-
-/// A fixed, QR-looking pattern: three finder squares and a scatter of modules.
-private struct FauxQR: View {
-    var body: some View {
-        Canvas { context, size in
-            let n = 13
-            let m = size.width / CGFloat(n)
-            func cell(_ x: Int, _ y: Int) {
-                context.fill(Path(CGRect(x: CGFloat(x) * m, y: CGFloat(y) * m, width: m, height: m)), with: .color(Color(red: 0.07, green: 0.1, blue: 0.23)))
-            }
-            for (ox, oy) in [(0, 0), (n - 5, 0), (0, n - 5)] {
-                for i in 0..<5 { cell(ox + i, oy); cell(ox + i, oy + 4); cell(ox, oy + i); cell(ox + 4, oy + i) }
-                cell(ox + 2, oy + 2)
-            }
-            var bits: UInt64 = 0x9E37_79B9_7F4A_7C15
-            for y in 0..<n {
-                for x in 0..<n where !(x < 6 && y < 6) && !(x > n - 7 && y < 6) && !(x < 6 && y > n - 7) {
-                    bits = bits &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-                    if bits >> 61 & 1 == 1 { cell(x, y) }
-                }
-            }
-        }
-    }
-}
