@@ -129,7 +129,12 @@ enum Sky {
     /// to it, and this is the shorter of the two candidates.
     static func pendingFirstPhaseText(_ sequence: SequenceInfo) -> String? {
         guard let first = sequence.phases.first else { return nil }
-        return "\(first.label) · \(TimeFormat.daysHours(first.duration))"
+        // Under an hour "0d" said nothing (1.0.14): minutes and seconds instead, in the
+        // system's own narrow units ("10m", "1m 30s"), so no new catalog keys.
+        let length = first.duration < 3600
+            ? Duration.seconds(max(1, first.duration.rounded())).formatted(.units(allowed: [.minutes, .seconds], width: .narrow, maximumUnitCount: 2))
+            : TimeFormat.daysHours(first.duration)
+        return "\(first.label) · \(length)"
     }
 
     /// Live Activity variant: the activity state carries no original duration, so the

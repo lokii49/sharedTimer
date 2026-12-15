@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 import Testing
+import SwiftUI
 import UserNotifications
 @testable import sharedTimer
 
@@ -181,7 +182,7 @@ struct ScheduledLookTests {
         #expect(TimerSubtitle.pendingRunEnd(of: TimerPayload.composeSequence(phases: phases, loopCount: 2), at: now) == nil)
     }
 
-    @Test func planStripWidthsFollowDurationsWithAFloor() {
+    @Test func planStripWidthsFollowDurationsWithAFloor() throws {
         let even = SequencePlanBar.widths(for: [600, 1200, 600], total: 308, spacing: 4, minimum: 10)
         #expect(even == [75, 150, 75])
         // 5 s beside 16 h still gets the minimum, and the strip still fills the width.
@@ -189,7 +190,34 @@ struct ScheduledLookTests {
         #expect(tiny[0] == 10)
         #expect(abs(tiny.reduce(0, +) - 300) < 0.001)
         #expect(SequencePlanBar.widths(for: [], total: 300, spacing: 4, minimum: 10).isEmpty)
+        // A phase under an hour no longer reads "0d"; a fast keeps its days-and-hours form.
+        let short = try #require(Sky.pendingFirstPhaseText(SequenceInfo(phases: [SequencePhase(label: "Warm-up", duration: 600)], loopCount: 1, phaseIndex: 0, loopIndex: 0)))
+        #expect(!short.contains("0d") && short.hasPrefix("Warm-up · ") && short.contains("10"))
+        #expect(Sky.pendingFirstPhaseText(SequenceInfo(phases: [SequencePhase(label: "Fast", duration: 16 * 3600)], loopCount: 1, phaseIndex: 0, loopIndex: 0)) == "Fast · \(TimeFormat.daysHours(16 * 3600))")
         // Too narrow for every floor: equal shares rather than overflow.
         #expect(SequencePlanBar.widths(for: [1, 1, 1], total: 20, spacing: 4, minimum: 10).allSatisfy { abs($0 - 4) < 0.001 })
+    }
+}
+
+/// 1.0.14 D4 B: the plan strip drawn for review (3 phases, 10 phases, 5 s beside 16 h).
+@MainActor
+struct SequencePlanBarRenderTests {
+    @Test func renderPlanStripsForVisualReview() throws {
+        let cases: [(String, [SequencePhase])] = [
+            ("three", [SequencePhase(label: "Warm-up", duration: 600), SequencePhase(label: "Run", duration: 1200), SequencePhase(label: "Walk", duration: 300)]),
+            ("ten", (1...10).map { SequencePhase(label: $0.isMultiple(of: 2) ? "Rest" : "Work", duration: $0.isMultiple(of: 2) ? 300 : 1500) }),
+            ("tiny-beside-fast", [SequencePhase(label: "Sip", duration: 5), SequencePhase(label: "Fast", duration: 16 * 3600), SequencePhase(label: "Eat", duration: 8 * 3600)])
+        ]
+        for (name, phases) in cases {
+            let view = SequencePlanBar(phases: phases)
+                .frame(width: 345)
+                .padding(12)
+                .background(Color(red: 0.2, green: 0.1, blue: 0.2))
+                .environment(\.colorScheme, .dark)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 3
+            let data = try #require(renderer.uiImage?.pngData())
+            Attachment.record(data, named: "plan-strip-\(name).png")
+        }
     }
 }

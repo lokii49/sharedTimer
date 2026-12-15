@@ -3,7 +3,7 @@
 //  sharedTimer
 //
 //  One loop of a scheduled sequence as a strip of phases, each as wide as its share of
-//  the loop (1.0.14 D4 B, Claude's pick). Detail screen only: the list card is a fixed
+//  the loop, in its phase's sky family, every other one lighter (1.0.14 D4 B, Claude's pick). Detail screen only: the list card is a fixed
 //  104 pt, and Messages and the Clip show the end time as text instead.
 //
 
@@ -23,7 +23,7 @@ struct SequencePlanBar: View {
             let widths = Self.widths(for: phases.map(\.duration), total: geometry.size.width, spacing: 4, minimum: Self.minWidth)
             HStack(spacing: 4) {
                 ForEach(Array(zip(phases.indices, widths)), id: \.0) { index, width in
-                    segment(phases[index], width: width)
+                    segment(phases[index], at: index, width: width)
                 }
             }
         }
@@ -33,19 +33,33 @@ struct SequencePlanBar: View {
         .accessibilityValue(Text(verbatim: phases.map { "\($0.label), \(Self.spoken($0.duration))" }.joined(separator: "; ")))
     }
 
-    private func segment(_ phase: SequencePhase, width: CGFloat) -> some View {
+    private func segment(_ phase: SequencePhase, at index: Int, width: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Self.color(for: phase.duration))
+            // Neighbours in the same sky family (every phase under an hour is ember)
+            // would merge into one bar: every other segment is lighter.
+            .fill(Self.color(for: phase.duration).opacity(index.isMultiple(of: 2) ? 0.95 : 0.6))
             .overlay(alignment: .leading) {
-                Text(verbatim: "\(phase.label) \(RecentTimer.lengthText(phase.duration))")
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .padding(.horizontal, 6)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                // Name and length, else the name, else nothing: a clipped "Work…" hid
+                // the length anyway. The line under the start time and VoiceOver still
+                // name every phase.
+                ViewThatFits(in: .horizontal) {
+                    label("\(phase.label) \(RecentTimer.lengthText(phase.duration))")
+                    label(phase.label)
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .padding(.horizontal, 6)
             }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .frame(width: width)
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .fixedSize()
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// The phase's own sky, as it will look when it starts: ember under an hour, dusk

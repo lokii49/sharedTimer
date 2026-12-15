@@ -122,9 +122,6 @@ struct TimerDetailView: View {
                                                 : overtime != nil ? Text(verbatim: Sky.overtimeAccessibilityText(for: payload, at: context.date))
                                                 : Text("\(Duration.seconds(max(0, remaining.rounded())).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide, maximumUnitCount: 2))) left"))
                             .accessibilityAddTraits(.updatesFrequently)
-                        // A scheduled sequence's plan strip shows every phase's length, so the
-                        // first phase's line ("Warm-up · 0d") would only repeat it.
-                        if !(pending && (payload.sequence?.phases.count ?? .max) <= SequencePlanBar.maxPhases) {
                         Text(subtitle(done: done, pending: pending))
                             .font(.subheadline)
                             // Wraps centred at the largest sizes ("termina a las / 10:48 p.m."),
@@ -132,7 +129,6 @@ struct TimerDetailView: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
-                        }
                         if let recurrence = payload.recurrence {
                             Text("\(String(localized: recurrence.frequency.repeatsCaption)) · \(recurrence.timeZoneID)")
                                 .font(.caption).foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
