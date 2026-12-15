@@ -85,7 +85,11 @@ final class CalendarCountdownImporter {
             } else { granted = status == .fullAccess }
             guard granted else {
                 needsSettings = source.authorizationStatus != .restricted
-                message = String(localized: "Allow Calendar access in Settings to choose an event. You can also enter a date yourself.")
+                // Names the switch's place (owner, 2026-12-15): on the iOS 27.2 simulator
+                // "Open Settings" lands on Settings' first page, not Timer's (1.0.14 C1).
+                message = needsSettings
+                    ? String(localized: "Turn on Calendars in Settings › Apps › Timer to choose an event. You can also enter a date yourself.")
+                    : String(localized: "Allow Calendar access in Settings to choose an event. You can also enter a date yourself.")
                 return
             }
             let now = Date()
