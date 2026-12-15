@@ -25,6 +25,29 @@ or QR code.
 | C6 | "1 day before" chip: judged against 24 h, so near a clock change it can show dimmed when it would fire, or pickable when it won't | 1.0.13 decision 2 (known edge) |
 | C7 | CLAUDE.md: test counts, the App Review note (`fastlane/metadata/review_information/notes.txt`, update it each release), and the approval-is-release rule | housekeeping |
 
+**Build-now status (2026-12-15, branch `build-now-1014`):**
+- **C1 fixed:** the test resets Calendar permission before launch, so every run answers the real prompt; the Settings walk is gone. Denial and retry stay covered by the injected-source unit tests.
+- **C2 closed:** PR #39 already fills in the id on both paths; the app's fill is now `AccessRequestNeeded.withTimerID(fallback:)`, pinned by `AccessRequestTimerIDTests`. Not reproduced otherwise.
+- **C3 back to the owner (entitlement decision):** the notification service lacks `icloud-extended-share-access`. One request alert came through it on 2026-12-09; three were missed on 2026-12-10, but a different cause (heard requests kept only in memory) was found and fixed for those. Adding the key changes its provisioning profile. Nothing changed in code.
+- **C4 closed, unreproduced:** no test host and XCUITest can't reach the extension. Of PR #37's two paths, a tap on the still-selected bubble is audit item 2.11 (left as is) and a `didSelect` inside the Undo window bringing the timer back is intended.
+- **C6 fixed:** "1 day before" fits when the day before's clock time falls inside the run (`fits(span:endingAt:calendar:)`), in the chips, `kept` and `fireDate`; a repeating countdown also fits when its period holds it.
+- **C5:** the 2026-12-09 lower items were re-read from scratch (one read-only pass over `sharedTimerMessages/` and the `Shared/` code it calls); ten found, written down below. Fixed now only what was confirmed end to end, pinned by a `Shared/` test, and doesn't change sync semantics.
+
+| # | Messages audit item (2026-12-15) | Severity | Status |
+|---|---|---|---|
+| 1 | Opening a linked bubble re-armed and re-requested a card for every timer the peek returned (a peek returns everything since the app's last pull), bringing back swiped-away cards for other timers; a pulled pause didn't cancel reminders | medium | **fixed** (`pulledChanges`) |
+| 2 | Accepting a share pushes a local copy stamped newer than the record (e.g. a plain copy paused earlier) over everyone's timer; the app's accept has the same check. Whether a change stamped *before* the accept should win is an owner call, and `pushUp` must be read first to see if the missing `SyncBase` matters | medium | **owner call + two-phone check** |
+| 3 | A reload (iMessage arriving, a pull) silenced the in-view alert of a sequence phase or yearly occurrence that just ended | low | **fixed** (`shouldStopFinishLoop`) |
+| 4 | Adopting a newer plain link that moved the finish kept the AlarmKit-armed flag and the old reminders | low | **fixed** |
+| 5 | An accept that lands inside the Undo window leaves the share at once; Undo then restores an unlinked, editable copy | low | owner check |
+| 6 | With Sync with iCloud on, a peek stores the person's own private records without a link (Delete only local, Pause can't upload). Skipping them would also change what the notification service stores | medium | **held** (sync semantics) |
+| 7 | Try Again / Send a Copy Anyway reuse the payload captured at Send, even if it changed or was deleted meanwhile | low | owner check |
+| 8 | Undo (Messages and the app) dropped a Stop, so a stopped finish counted overtime again | low | **fixed** (`TimerStore.restore`) |
+| 9 | Sync with iCloud on and another of the person's devices shared the timer: Messages shows plain "Delete" (no confirmation) and deletes it for everyone | medium | owner check (deletes for everyone) |
+| 10 | Tapping another bubble of the timer inside its Undo window brings back that bubble's snapshot, not the removed copy | low | owner question (next to a decided item) |
+
+Also unconfirmed by reading: with Messages in front the finish notification may sound on top of the in-view loop (no notification delegate there), and a refused change's revert may re-arm a notification beside the AlarmKit alarm.
+
 **Needs a pick** (mockups first):
 
 | # | Item | Notes |
