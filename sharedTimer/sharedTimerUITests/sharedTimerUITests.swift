@@ -438,9 +438,13 @@ final class sharedTimerUITests: XCTestCase {
         for id in [countdown, short, paused, over] {
             app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
             let delete = app.buttons["Delete"]
-            if delete.waitForExistence(timeout: 5) {
+            // Cleanup only: under load the confirmation's button was found, then gone
+            // before the tap (failed the whole test once, 2026-12-15). Tap only what's
+            // still there and hittable.
+            if delete.waitForExistence(timeout: 5), delete.isHittable {
                 delete.tap()
-                if app.buttons["Delete"].waitForExistence(timeout: 2) { app.buttons["Delete"].firstMatch.tap() }
+                let confirm = app.buttons["Delete"].firstMatch
+                if confirm.waitForExistence(timeout: 2), confirm.isHittable { confirm.tap() }
             }
         }
     }
