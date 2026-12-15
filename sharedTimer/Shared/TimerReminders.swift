@@ -87,13 +87,13 @@ enum TimerReminder: String, CaseIterable, Codable, Identifiable {
         return dayBefore > end.addingTimeInterval(-span)
     }
 
-    /// The repeating variant of `fits(span:endingAt:calendar:)`. Later occurrences are a
-    /// whole period apart, so the period decides, as in `fits(span:repeating:)`: a yearly
-    /// countdown keeps "1 day before" however close this occurrence is, a daily one never
-    /// gets it.
+    /// The repeating variant of `fits(span:endingAt:calendar:)`: it fits when this
+    /// occurrence holds it by the clock, or when the period does (later occurrences are
+    /// a whole period apart, as in `fits(span:repeating:)`). A yearly countdown keeps
+    /// "1 day before" however close this occurrence is; a daily one gets it only for a
+    /// first occurrence far enough out.
     func fits(span: TimeInterval, endingAt end: Date, repeating frequency: AnnualRecurrence.Frequency?, calendar: Calendar = .current) -> Bool {
-        guard let frequency else { return fits(span: span, endingAt: end, calendar: calendar) }
-        return fits(span: frequency.shortestPeriod)
+        fits(span: span, endingAt: end, calendar: calendar) || frequency.map { fits(span: $0.shortestPeriod) } == true
     }
 
     /// The calendar a reminder's clock time is read in: a repeating countdown keeps the

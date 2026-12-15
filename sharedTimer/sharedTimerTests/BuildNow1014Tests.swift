@@ -64,6 +64,17 @@ struct BuildNow1014Tests {
         #expect(!TimerReminder.oneDay.fits(span: span, endingAt: end, repeating: .daily, calendar: la))
     }
 
+    /// A daily countdown whose first occurrence is days away still offers it for that
+    /// occurrence (it fires once): only this occurrence's clock and the period decide.
+    @Test func aDailyCountdownDaysAwayStillOffersOneDayBefore() {
+        let la = calendar("America/Los_Angeles")
+        let now = date(la, 2026, 6, 7, 9)
+        let end = date(la, 2026, 6, 10, 9)
+        let span = end.timeIntervalSince(now)
+        #expect(TimerReminder.oneDay.fits(span: span, endingAt: end, repeating: .daily, calendar: la))
+        #expect(!TimerReminder.oneDay.fits(span: 3_600, endingAt: end, repeating: .daily, calendar: la))
+    }
+
     /// Away from a clock change nothing moves: exactly 24 hours is still too close
     /// (the reminder would fire at the start), a second more fits.
     @Test func oneDayBeforeAwayFromAClockChangeIsStill24Hours() {
