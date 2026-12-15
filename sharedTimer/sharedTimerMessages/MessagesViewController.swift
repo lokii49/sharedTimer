@@ -143,9 +143,7 @@ class MessagesViewController: MSMessagesAppViewController {
         // Then the bubble is opened as any other: a newer plain link than the restored
         // copy is adopted by presentView's usual rule (a linked timer stays with sync).
         if let id = TimerPayload.from(url: message.url)?.id, pendingRemoval?.payload.id == id {
-            undoRemoval()
-            presentView(for: conversation)
-            return
+            undoRemoval(presenting: false)
         }
         finishPendingRemoval()
         leftMessageURL = nil
@@ -374,7 +372,8 @@ class MessagesViewController: MSMessagesAppViewController {
         if refreshingCompose && showingCompose { presentComposeView() }
     }
 
-    private func undoRemoval() {
+    /// `presenting: false`: a bubble tap presents the bubble itself afterwards (#10).
+    private func undoRemoval(presenting: Bool = true) {
         removalWork?.cancel()
         removalWork = nil
         guard let removed = pendingRemoval else { return }
@@ -408,7 +407,7 @@ class MessagesViewController: MSMessagesAppViewController {
                 DispatchQueue.main.async { NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil) }
             }
         }
-        presentRunningView(payload: restored)
+        if presenting { presentRunningView(payload: restored) }
     }
 
     private func presentRunningView(payload: TimerPayload) {

@@ -181,6 +181,19 @@ struct MessagesDecisions1014Tests {
         #expect(CloudSyncController.handsOver(forMessages: false, linkedHere: true))
     }
 
+    /// #9: Delete in Messages. A known share asks "Delete for everyone?"; the person's own
+    /// iCloud record asks "Delete everywhere?" only until the bubble's check has read
+    /// their records (or offline); a participant or a local timer deletes plainly.
+    @Test func messagesDeleteAsksOnlyWhileSharingIsUnknown() {
+        typealias P = CloudSyncController.DeletePrompt
+        #expect(CloudSyncController.deletePrompt(isOwner: true, isShared: true, linked: true, sharingChecked: false) == P.forEveryone)
+        #expect(CloudSyncController.deletePrompt(isOwner: true, isShared: true, linked: true, sharingChecked: true) == P.forEveryone)
+        #expect(CloudSyncController.deletePrompt(isOwner: true, isShared: false, linked: true, sharingChecked: false) == P.everywhere)
+        #expect(CloudSyncController.deletePrompt(isOwner: true, isShared: false, linked: true, sharingChecked: true) == P.none)
+        #expect(CloudSyncController.deletePrompt(isOwner: false, isShared: true, linked: true, sharingChecked: false) == P.none)
+        #expect(CloudSyncController.deletePrompt(isOwner: false, isShared: false, linked: false, sharingChecked: false) == P.none)
+    }
+
     /// A refused Messages change that had moved the finish: the reverted copy is the one
     /// the app's AlarmKit alarm was armed for, so that alarm covers it again.
     @Test func aRevertToTheArmedCopyGivesTheAlertBackToAlarmKit() {

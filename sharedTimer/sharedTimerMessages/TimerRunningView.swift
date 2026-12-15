@@ -45,7 +45,7 @@ struct TimerRunningView: View {
     @State private var isShared = false
     @State private var confirmingDeleteForEveryone = false
     @State private var confirmingDeleteEverywhere = false
-    /// This person's own iCloud record (Sync with iCloud), not known here to be shared.
+    /// This person's own iCloud record (an owner link), shared or not.
     @State private var isOwnRecord = false
     @State private var showingEdit = false
     /// The finish "Done" was tapped for here, so the count and the pill go at once.
@@ -206,15 +206,16 @@ struct TimerRunningView: View {
                         // Same words and confirmation as the app: the owner of a shared
                         // timer deletes it for everyone, anyone else removes their copy.
                         Button {
-                            if isShared && !isParticipant {
-                                confirmingDeleteForEveryone = true
-                            } else if isOwnRecord {
-                                // Their own iCloud record: Delete reaches their other
-                                // devices, and anyone another device shared it with —
-                                // which Messages may not know yet (before the bubble's
-                                // check answers, or offline). Ask first.
-                                confirmingDeleteEverywhere = true
-                            } else {
+                            // Their own iCloud record not known to be shared: Delete
+                            // reaches anyone another of their devices shared it with,
+                            // which Messages may not know yet (before the bubble's check
+                            // answers, or offline). Ask first (#9).
+                            switch CloudSyncController.deletePrompt(isOwner: isOwnRecord, isShared: isShared,
+                                                                   linked: isOwnRecord || isParticipant,
+                                                                   sharingChecked: CloudSyncController.ownerSharingChecked) {
+                            case .forEveryone: confirmingDeleteForEveryone = true
+                            case .everywhere: confirmingDeleteEverywhere = true
+                            case .none:
                                 onDelete(payload)
                             }
                         } label: {
@@ -393,7 +394,7 @@ struct TimerRunningView: View {
         let link = CloudLinkStore.get(timerID: payload.id)
         isShared = link?.isShared == true
         isParticipant = link?.isOwner == false
-        isOwnRecord = link?.isOwner == true && link?.isShared != true
+        isOwnRecord = link?.isOwner == true
     }
 
     private func togglePause() {

@@ -1579,6 +1579,8 @@ enum CloudSyncController {
         let batch = PullBatch()
         batch.learnsOwnerShares = peek && (forMessages || linksOwnRecords)
         batch.linksOwnRecords = peek && linksOwnRecords
+        batch.checksOwnerSharing = peek && forMessages
+        if batch.checksOwnerSharing { ownerSharingChecked = false }
 
         for scope in SyncScope.allCases {
             group.enter()
@@ -1621,6 +1623,22 @@ enum CloudSyncController {
         }
     }
 
+    /// Main thread, this process: the latest Messages peek read every change to this
+    /// person's own records (the owner scope, complete), so an owner link's share is
+    /// known here. False while that peek runs, when it failed (offline) and before any.
+    static var ownerSharingChecked = false
+
+    /// Delete in Messages on this person's own record: a known share gets "Delete for
+    /// Everyone"; an own iCloud record whose sharing isn't known yet (#9: before the
+    /// bubble's check answers, or offline) gets "Delete everywhere?" — another device may
+    /// have shared it. Known unshared, or a local timer: plain Delete, as in the app.
+    enum DeletePrompt: Equatable { case none, forEveryone, everywhere }
+    static func deletePrompt(isOwner: Bool, isShared: Bool, linked: Bool, sharingChecked: Bool) -> DeletePrompt {
+        guard linked, isOwner else { return .none }
+        if isShared { return .forEveryone }
+        return sharingChecked ? .none : .everywhere
+    }
+
     /// Whether a pulled copy goes to the caller: a Messages peek takes only timers
     /// already linked here; the app's pull and the notification service take all.
     static func handsOver(forMessages: Bool, linkedHere: Bool) -> Bool {
@@ -1641,6 +1659,8 @@ enum CloudSyncController {
         /// A notification-service peek links own records synced from another device
         /// (`pullChanges(linksOwnRecords:)`).
         var linksOwnRecords = false
+        /// A Messages peek: sets `ownerSharingChecked` once the owner scope read through.
+        var checksOwnerSharing = false
 
         func storeBase(_ record: CKRecord, timerID: String) {
             lock.withLock { bases[timerID] = record }
@@ -1734,8 +1754,13 @@ enum CloudSyncController {
                 }
             }
 
+            let markChecked = {
+                guard batch.checksOwnerSharing, scope == .owner else { return }
+                DispatchQueue.main.async { ownerSharingChecked = true }
+            }
             guard !changedZoneIDs.isEmpty else {
                 if !peek { batch.saveToken(databaseToken, key: tokenKey) }
+                markChecked()
                 completion([], deletedIDs)
                 return
             }
@@ -1743,6 +1768,7 @@ enum CloudSyncController {
                 if complete && !peek {
                     batch.saveToken(databaseToken, key: tokenKey)
                 }
+                if complete { markChecked() }
                 completion(updated, deletedIDs + deleted)
             }
         }
