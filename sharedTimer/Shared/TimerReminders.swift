@@ -77,6 +77,14 @@ enum TimerReminder: String, CaseIterable, Codable, Identifiable {
         fits(span: max(span, frequency?.shortestPeriod ?? 0))
     }
 
+    func fits(span: TimeInterval, endingAt end: Date, calendar: Calendar = .current) -> Bool {
+        fits(span: span)
+    }
+
+    func fits(span: TimeInterval, endingAt end: Date, repeating frequency: AnnualRecurrence.Frequency?, calendar: Calendar = .current) -> Bool {
+        fits(span: span, repeating: frequency)
+    }
+
     /// When it fires for this run, or nil if it doesn't apply (a sequence, paused,
     /// scheduled, or a reminder that doesn't fit).
     func fireDate(for payload: TimerPayload, at date: Date = Date(), calendar: Calendar = .current) -> Date? {
@@ -124,7 +132,7 @@ enum TimerReminders {
 
     /// The chosen reminders a new timer keeps — the compose sheets (app and Messages)
     /// drop the ones that don't apply to it.
-    static func kept(_ selection: Set<TimerReminder>, for payload: TimerPayload) -> Set<TimerReminder> {
+    static func kept(_ selection: Set<TimerReminder>, for payload: TimerPayload, calendar: Calendar = .current) -> Set<TimerReminder> {
         selection.filter {
             $0.fits(span: payload.span, repeating: payload.recurrence?.frequency) && TimerReminder.choices(for: payload.kind).contains($0)
         }
