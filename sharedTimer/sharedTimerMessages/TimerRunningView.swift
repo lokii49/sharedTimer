@@ -44,6 +44,7 @@ struct TimerRunningView: View {
     @State private var showingCustomExtend = false
     @State private var isShared = false
     @State private var confirmingDeleteForEveryone = false
+    @State private var confirmingDeleteEverywhere = false
     @State private var showingEdit = false
     /// The finish "Done" was tapped for here, so the count and the pill go at once.
     @State private var acknowledgedEnd: Date?
@@ -203,9 +204,19 @@ struct TimerRunningView: View {
                         // Same words and confirmation as the app: the owner of a shared
                         // timer deletes it for everyone, anyone else removes their copy.
                         Button {
-                            if isShared && !isParticipant {
-                                confirmingDeleteForEveryone = true
-                            } else {
+                            // Their own iCloud record not known to be shared: Delete
+                            // reaches anyone another of their devices shared it with,
+                            // which Messages may not know yet (before the bubble's check
+                            // answers, or offline). Ask first (#9).
+                            // Read fresh, as `remove` does: a share learned since the
+                            // view's last refresh must still get its confirmation.
+                            let link = CloudLinkStore.get(timerID: payload.id)
+                            switch CloudSyncController.deletePrompt(isOwner: link?.isOwner == true, isShared: link?.isShared == true,
+                                                                   linked: link != nil,
+                                                                   sharingChecked: CloudSyncController.ownerSharingChecked) {
+                            case .forEveryone: confirmingDeleteForEveryone = true
+                            case .everywhere: confirmingDeleteEverywhere = true
+                            case .none:
                                 onDelete(payload)
                             }
                         } label: {
@@ -218,6 +229,11 @@ struct TimerRunningView: View {
                             Button(String(localized: "Delete for Everyone"), role: .destructive) { onDelete(payload) }
                         } message: {
                             Text("It stops for everyone you shared it with.")
+                        }
+                        .confirmationDialog(String(localized: "Delete everywhere?"), isPresented: $confirmingDeleteEverywhere, titleVisibility: .visible) {
+                            Button(String(localized: "Delete Everywhere"), role: .destructive) { onDelete(payload) }
+                        } message: {
+                            Text("It goes from your other devices too, and from anyone it was shared with.")
                         }
                     }
                     .padding(.top, 14)

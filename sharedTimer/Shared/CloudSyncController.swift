@@ -1556,12 +1556,35 @@ enum CloudSyncController {
     /// the notification service extension, which only describes a change. The app's own
     /// pull (woken by the same push, or on opening) must still see it, or it would never
     /// re-arm the AlarmKit alarm for it.
-    static func pullChanges(peek: Bool = false, completion: @escaping (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void) {
+    ///
+    /// `forMessages` (a peek from the Messages extension, 1.0.14 owner's calls #6/#9):
+    /// hands over only timers that already have a CloudLink here — the person's own
+    /// records another device synced stay for the app's pull, which links them (stored
+    /// unlinked, Delete there was local only and a Pause couldn't upload) — and records a
+    /// share another of the person's devices made on an owner link, so Messages offers
+    /// "Delete for Everyone" with its confirmation instead of a plain Delete that deleted
+    /// it for everyone.
+    ///
+    /// `linksOwnRecords` (the notification service's peek, 1.0.14): links the person's
+    /// own records another device synced as the app's pull would (owner link with its
+    /// share, only while Sync with iCloud is on), so the copy it stores isn't unlinked —
+    /// Delete in Messages or a widget then reaches the record, a Pause uploads, and the
+    /// app's pull finds the link already there. It still never saves a token or drops a
+    /// link.
+    static func pullChanges(peek: Bool = false, forMessages: Bool = false, linksOwnRecords: Bool = false, completion: @escaping (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void) {
         let group = DispatchGroup()
         var updated: [TimerPayload] = []
         var deletedIDs: [String] = []
         let lock = NSLock()
         let batch = PullBatch()
+        // Only Messages records shares on existing owner links (#9, wording). The
+        // notification service runs while Timer is in front: leave those to the app's
+        // pull, which posts permissionsChanged for them. A link it creates carries the
+        // record's share name anyway.
+        batch.learnsOwnerShares = peek && forMessages
+        batch.linksOwnRecords = peek && linksOwnRecords
+        batch.checksOwnerSharing = peek && forMessages
+        if batch.checksOwnerSharing { ownerSharingChecked = false }
 
         for scope in SyncScope.allCases {
             group.enter()
@@ -1586,7 +1609,8 @@ enum CloudSyncController {
             // remote delete, an account change): checked when each record arrived, so a
             // delete between that and now stored it again, unlinked — and with Sync with
             // iCloud on, its next push uploaded it again.
-            let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !batch.lostLink($0.id) }
+            let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !batch.lostLink($0.id)
+                && handsOver(forMessages: forMessages, linkedHere: CloudLinkStore.get(timerID: $0.id) != nil) }
             let kept = notLeft.filter { !pushQueue.isBusy($0.id) && !CloudLinkStore.isPushInFlight(timerID: $0.id) }
             // Bases and change tokens are written here, together with the stored copies
             // the caller saves synchronously in `completion` — not as records arrived.
@@ -1603,6 +1627,28 @@ enum CloudSyncController {
         }
     }
 
+    /// Main thread, this process: the latest Messages peek read every change to this
+    /// person's own records (the owner scope, complete), so an owner link's share is
+    /// known here. False while that peek runs, when it failed (offline) and before any.
+    static var ownerSharingChecked = false
+
+    /// Delete in Messages on this person's own record: a known share gets "Delete for
+    /// Everyone"; an own iCloud record whose sharing isn't known yet (#9: before the
+    /// bubble's check answers, or offline) gets "Delete everywhere?" — another device may
+    /// have shared it. Known unshared, or a local timer: plain Delete, as in the app.
+    enum DeletePrompt: Equatable { case none, forEveryone, everywhere }
+    static func deletePrompt(isOwner: Bool, isShared: Bool, linked: Bool, sharingChecked: Bool) -> DeletePrompt {
+        guard linked, isOwner else { return .none }
+        if isShared { return .forEveryone }
+        return sharingChecked ? .none : .everywhere
+    }
+
+    /// Whether a pulled copy goes to the caller: a Messages peek takes only timers
+    /// already linked here; the app's pull and the notification service take all.
+    static func handsOver(forMessages: Bool, linkedHere: Bool) -> Bool {
+        !forMessages || linkedHere
+    }
+
     /// What a pull writes once its results are handed to the caller (see above).
     final class PullBatch: @unchecked Sendable {
         private let lock = NSLock()
@@ -1610,6 +1656,15 @@ enum CloudSyncController {
         private var tokens: [String: CKServerChangeToken] = [:]
 
         private var linked: Set<String> = []
+
+        /// A Messages peek records a share another device made on an owner link
+        /// (`pullChanges(forMessages:)`); other peeks never touch links.
+        var learnsOwnerShares = false
+        /// A notification-service peek links own records synced from another device
+        /// (`pullChanges(linksOwnRecords:)`).
+        var linksOwnRecords = false
+        /// A Messages peek: sets `ownerSharingChecked` once the owner scope read through.
+        var checksOwnerSharing = false
 
         func storeBase(_ record: CKRecord, timerID: String) {
             lock.withLock { bases[timerID] = record }
@@ -1703,8 +1758,13 @@ enum CloudSyncController {
                 }
             }
 
+            let markChecked = {
+                guard batch.checksOwnerSharing, scope == .owner else { return }
+                DispatchQueue.main.async { ownerSharingChecked = true }
+            }
             guard !changedZoneIDs.isEmpty else {
                 if !peek { batch.saveToken(databaseToken, key: tokenKey) }
+                markChecked()
                 completion([], deletedIDs)
                 return
             }
@@ -1712,6 +1772,7 @@ enum CloudSyncController {
                 if complete && !peek {
                     batch.saveToken(databaseToken, key: tokenKey)
                 }
+                if complete { markChecked() }
                 completion(updated, deletedIDs + deleted)
             }
         }
@@ -1771,7 +1832,7 @@ enum CloudSyncController {
                     // Also replaces an older share's name (stopped and re-shared there), or
                     // the foreground check would find the old share gone and downgrade a
                     // timer that is still shared.
-                    if database === container.privateCloudDatabase, !peek,
+                    if database === container.privateCloudDatabase, !peek || batch.learnsOwnerShares,
                        let updatedLink = ownerLink(CloudLinkStore.get(timerID: payload.id), afterPullingShare: record.share?.recordID.recordName) {
                         CloudLinkStore.set(updatedLink)
                         DispatchQueue.main.async { NotificationCenter.default.post(name: permissionsChanged, object: [updatedLink.timerID]) }
@@ -1791,7 +1852,7 @@ enum CloudSyncController {
                         // syncing (D12): only taken in while "Sync with iCloud" is on here,
                         // or a device with it off would still receive every timer.
                         guard syncOwnTimers || record.share != nil else { return }
-                        if !peek {
+                        if !peek || batch.linksOwnRecords {
                             CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: recordID.recordName, zoneName: recordID.zoneID.zoneName,
                                                          zoneOwnerName: recordID.zoneID.ownerName, isOwner: true,
                                                          shareRecordName: record.share?.recordID.recordName))

@@ -200,6 +200,17 @@ enum TimerStore {
     /// be ringing for `shown`. A sequence phase or yearly occurrence that just ended is
     /// already advanced to the next one, so "not expired" doesn't mean the finish went
     /// away: only a moved finish, a pause or a Stop does (1.0.14 C5 #3).
+    /// A change made in Messages moved the finish of a timer the app arms through
+    /// AlarmKit, so Messages took the alert over (armed flag cleared, its own
+    /// notification). iCloud refused the change and put back `reverted`: if that's the
+    /// copy the app's alarm was armed for (`armedFor`, the finish unmoved), that alarm
+    /// still covers it — the flag goes back and Messages' own alert goes, or both rang
+    /// (1.0.14, a Messages audit item confirmed by reading).
+    static func revertRestoresAlarmKitArmed(armedFor: TimerPayload?, reverted: TimerPayload) -> Bool {
+        guard let armedFor else { return false }
+        return !finishMoved(from: armedFor, to: reverted)
+    }
+
     static func shouldStopFinishLoop(shown: TimerPayload, stored: TimerPayload, acknowledged: Bool) -> Bool {
         acknowledged || stored.isPaused || finishMoved(from: shown, to: stored)
     }
