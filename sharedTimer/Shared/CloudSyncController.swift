@@ -677,7 +677,10 @@ enum CloudSyncController {
     /// back cards people had swiped away, for timers other than the open one too
     /// (1.0.14 C5 #1).
     static func pulledChanges(_ updated: [TimerPayload], prior: [String: TimerPayload]) -> [PulledChange] {
-        updated.map { PulledChange(payload: $0, isNew: true) }
+        updated.compactMap { payload in
+            guard let old = prior[payload.id] else { return PulledChange(payload: payload, isNew: true) }
+            return pulledCopyDiffers(stored: old, pulled: payload) ? PulledChange(payload: payload, isNew: false) : nil
+        }
     }
 
     static func postStoreChangedAcrossProcesses() {

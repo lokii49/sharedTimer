@@ -48,6 +48,7 @@ struct ContentView: View {
     /// The last removed timer, for the Undo toast (local timers and ones shared with
     /// this phone; "Delete for Everyone" has its own confirmation instead).
     @State private var undoableDeletion: TimerPayload?
+    @State private var undoableAcknowledged = false
     /// N5: this phone's tags and notes, and the list filter (view state only — a stale
     /// stored filter would hide a ringing timer on the next launch).
     @State private var organizer = TimerTagStore.load()
@@ -1151,6 +1152,8 @@ struct ContentView: View {
 
     private func delete(_ payload: TimerPayload) {
         let link = CloudLinkStore.get(timerID: payload.id)
+        // `TimerStore.delete` clears a Stop; Undo puts it back (1.0.14 C5 #8).
+        let acknowledged = TimerStore.isFinishAcknowledged(id: payload.id)
         removeLocally(payload)
         if let link, link.isOwner, link.isShared {
             // Already confirmed in a dialog, and it reaches everyone — no Undo.
@@ -1165,6 +1168,7 @@ struct ContentView: View {
             CloudLinkStore.setUndoPending(timerID: payload.id, true)
         }
         undoableDeletion = payload
+        undoableAcknowledged = acknowledged
         undoTask = Task {
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
@@ -1190,7 +1194,7 @@ struct ContentView: View {
         CloudLinkStore.setUndoPending(timerID: deleted.id, false)
         CloudLinkStore.clearLeft(timerID: deleted.id)
         let restored = deleted.advancedSequence()
-        TimerStore.save(restored)
+        TimerStore.restore(restored, finishAcknowledged: undoableAcknowledged)
         armAlerts(for: restored)
         timers.append(restored)
         if !restored.isExpired { armedIDs.insert(restored.id) }

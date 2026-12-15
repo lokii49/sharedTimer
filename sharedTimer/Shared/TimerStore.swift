@@ -201,7 +201,7 @@ enum TimerStore {
     /// already advanced to the next one, so "not expired" doesn't mean the finish went
     /// away: only a moved finish, a pause or a Stop does (1.0.14 C5 #3).
     static func shouldStopFinishLoop(shown: TimerPayload, stored: TimerPayload, acknowledged: Bool) -> Bool {
-        stored.isPaused || !stored.isExpired
+        acknowledged || stored.isPaused || finishMoved(from: shown, to: stored)
     }
 
     /// Puts back a timer an Undo restores. `delete` cleared its Stop acknowledgment, and
@@ -209,6 +209,7 @@ enum TimerStore {
     /// overtime or alert again after Undo (1.0.14 C5 #8).
     static func restore(_ payload: TimerPayload, finishAcknowledged: Bool) {
         save(payload)
+        if finishAcknowledged { acknowledgeFinish(id: payload.id) }
     }
 
     static func finishMoved(from prior: TimerPayload?, to payload: TimerPayload) -> Bool {
