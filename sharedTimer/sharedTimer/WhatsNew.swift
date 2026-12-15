@@ -69,7 +69,7 @@ enum WhatsNew {
         Feature(id: 0, title: String(localized: "See a sequence before it starts"),
                 body: String(localized: "A sequence set to start later now shows each phase of a loop, when the whole run ends, and, when its alarms are already set, that they ring even if you don't open Timer again.")),
         Feature(id: 1, title: String(localized: "A tall All Timers widget"),
-                body: String(localized: "On iOS 27, the All Timers widget also comes in an extra-large tall size that lists up to ten timers."))
+                body: String(localized: "On iOS 27, the All Timers widget also comes in an extra-large tall size that lists more of your timers at once."))
     ]
 }
 
@@ -290,7 +290,8 @@ private struct ScheduledPlanScene: View {
     }
 }
 
-/// A phone standing upright, filled by the tall All Timers widget: its ten rows come
+/// A phone standing upright, filled by the tall All Timers widget: its rows (eight, as the
+/// simulator showed; the real count depends on the screen) come
 /// in one by one in the first third of the loop, then count down.
 private struct TallWidgetScene: View {
     let t: Double
@@ -298,7 +299,7 @@ private struct TallWidgetScene: View {
 
     private let rows: [(name: String, left: Int)] = [
         ("Pasta", 412), ("Laundry", 2_710), ("Parking", 5_380), ("Bread proof", 3_605), ("Tea", 175),
-        ("Meeting", 1_520), ("Pomodoro", 1_190), ("Oven", 950), ("Plants", 7_200), ("Movie", 6_480)
+        ("Meeting", 1_520), ("Pomodoro", 1_190), ("Oven", 950)
     ]
 
     var body: some View {
@@ -315,7 +316,7 @@ private struct TallWidgetScene: View {
                                                 : String(format: "%d:%02d", left / 60, left % 60))
                         .font(.system(size: 7.5, weight: .light)).monospacedDigit()
                 }
-                .frame(height: 15)
+                .frame(height: 18)
                 .opacity(shown)
                 .offset(y: 5 * (1 - shown))
                 if index < rows.count - 1 {

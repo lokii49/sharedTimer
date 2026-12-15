@@ -1,5 +1,5 @@
 • Lihat urutan sebelum dimulai: urutan yang dijadwalkan untuk nanti kini menampilkan setiap fase dalam satu putaran, kapan seluruhnya selesai, dan, jika alarmnya sudah diatur, bahwa alarm tetap berbunyi meski Anda tidak membuka Timer lagi.
-• Widget Semua Timer yang tinggi: di iOS 27, widget ini juga tersedia dalam ukuran tinggi ekstra besar yang menampilkan hingga sepuluh timer.
+• Widget Semua Timer yang tinggi: di iOS 27, widget ini juga tersedia dalam ukuran tinggi ekstra besar yang menampilkan lebih banyak timer sekaligus.
 • Berbagi di Pesan: menghapus, mengurungkan, menerima, dan mengirim ulang timer bersama kini lebih cermat soal apa yang sampai ke orang yang Anda ajak berbagi.
 • Impor Kalender: jika akses Kalender mati, aplikasi memberi tahu letak pengaturannya di Pengaturan.
 • Ditambah perbaikan kecil lainnya.

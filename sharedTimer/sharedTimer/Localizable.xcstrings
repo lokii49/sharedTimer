@@ -18521,60 +18521,60 @@
         }
       }
     },
-    "On iOS 27, the All Timers widget also comes in an extra-large tall size that lists up to ten timers." : {
+    "On iOS 27, the All Timers widget also comes in an extra-large tall size that lists more of your timers at once." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "في iOS 27، تتوفر أداة «كل المؤقتات» أيضًا بحجم طويل كبير جدًا يعرض حتى عشرة مؤقتات."
+            "value" : "في iOS 27، تتوفر أداة «كل المؤقتات» أيضًا بحجم طويل كبير جدًا يعرض عددًا أكبر من مؤقتاتك في وقت واحد."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS 27-এ All Timers উইজেট একটি অতিরিক্ত বড় লম্বা আকারেও আসে, যেখানে দশটি পর্যন্ত টাইমার দেখা যায়।"
+            "value" : "iOS 27-এ All Timers উইজেট একটি অতিরিক্ত বড় লম্বা আকারেও আসে, যেখানে একসাথে আরও বেশি টাইমার দেখা যায়।"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En iOS 27, el widget Todos los temporizadores también tiene un tamaño extragrande vertical que muestra hasta diez temporizadores."
+            "value" : "En iOS 27, el widget Todos los temporizadores también tiene un tamaño extragrande vertical que muestra más temporizadores a la vez."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur iOS 27, le widget Tous les minuteurs existe aussi en très grand format vertical, qui affiche jusqu’à dix minuteurs."
+            "value" : "Sur iOS 27, le widget Tous les minuteurs existe aussi en très grand format vertical, qui affiche plus de minuteurs à la fois."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS 27 पर All Timers विजेट एक बहुत बड़े लंबे आकार में भी आता है, जिसमें दस तक टाइमर दिखते हैं।"
+            "value" : "iOS 27 पर All Timers विजेट एक बहुत बड़े लंबे आकार में भी आता है, जिसमें एक साथ ज़्यादा टाइमर दिखते हैं।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di iOS 27, widget Semua Timer juga tersedia dalam ukuran tinggi ekstra besar yang menampilkan hingga sepuluh timer."
+            "value" : "Di iOS 27, widget Semua Timer juga tersedia dalam ukuran tinggi ekstra besar yang menampilkan lebih banyak timer sekaligus."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No iOS 27, o widget Todos os Timers também vem em um tamanho extragrande vertical que mostra até dez timers."
+            "value" : "No iOS 27, o widget Todos os Timers também vem em um tamanho extragrande vertical que mostra mais timers de uma vez."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "В iOS 27 виджет «Все таймеры» есть и в очень большом вертикальном размере — до десяти таймеров."
+            "value" : "В iOS 27 виджет «Все таймеры» есть и в очень большом вертикальном размере — в нём видно больше таймеров сразу."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 iOS 27 上，“所有计时器”小组件还提供超大竖向尺寸，最多可列出十个计时器。"
+            "value" : "在 iOS 27 上，“所有计时器”小组件还提供超大竖向尺寸，可同时列出更多计时器。"
           }
         }
       }

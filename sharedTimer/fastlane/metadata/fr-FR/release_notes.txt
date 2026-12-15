@@ -1,5 +1,5 @@
 • Voyez une séquence avant qu’elle commence : une séquence prévue pour plus tard montre désormais chaque phase d’une boucle, l’heure de fin de l’ensemble et, si ses alarmes sont déjà réglées, qu’elles sonneront même si vous ne rouvrez pas Timer.
-• Un widget Tous les minuteurs en hauteur : sur iOS 27, le widget existe aussi en très grand format vertical, qui affiche jusqu’à dix minuteurs.
+• Un widget Tous les minuteurs en hauteur : sur iOS 27, le widget existe aussi en très grand format vertical, qui affiche plus de minuteurs à la fois.
 • Partage dans Messages : supprimer, annuler, accepter et renvoyer un minuteur partagé font plus attention à ce qui parvient aux personnes avec qui vous le partagez.
 • Import depuis Calendrier : si l’accès à Calendrier est désactivé, l’app indique où l’activer dans Réglages.
 • Et d’autres petites corrections.

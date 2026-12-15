@@ -1,5 +1,5 @@
 • Ve una secuencia antes de que empiece: una secuencia programada para más tarde ahora muestra cada fase de una vuelta, cuándo termina todo y, si sus alarmas ya están configuradas, que sonarán aunque no vuelvas a abrir Timer.
-• Un widget Todos los temporizadores alto: en iOS 27, el widget también tiene un tamaño extragrande vertical que muestra hasta diez temporizadores.
+• Un widget Todos los temporizadores alto: en iOS 27, el widget también tiene un tamaño extragrande vertical que muestra más temporizadores a la vez.
 • Compartir en Mensajes: eliminar, deshacer, aceptar y reenviar un temporizador compartido cuidan mejor lo que llega a las personas con quienes lo compartes.
 • Importar del Calendario: si el acceso al Calendario está desactivado, indica dónde activarlo en Ajustes.
 • Y otras pequeñas correcciones.
