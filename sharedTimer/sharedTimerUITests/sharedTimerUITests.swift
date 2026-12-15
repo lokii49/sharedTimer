@@ -1231,8 +1231,10 @@ final class sharedTimerUITests: XCTestCase {
         defer { removeUIInterruptionMonitor(monitor) }
         let app = XCUIApplication()
         // Start from "not asked" so every run answers the real prompt. A denial
-        // left by an earlier run used to send the test into Settings, whose
-        // "Calendars" row iOS 27.2 no longer exposes (1.0.14 C1).
+        // left by an earlier run used to send the test into Settings, looking for
+        // the "Calendars" row: on the iOS 27.2 simulator "Open Settings" lands on
+        // Settings' root page, not Timer's, so the row (Apps › Timer › Calendars,
+        // still there) wasn't on screen (1.0.14 C1, probed 2026-12-15).
         app.resetAuthorizationStatus(for: .calendar)
         app.launch()
         app.buttons["New"].tap()
