@@ -159,3 +159,37 @@ struct SharedSequenceTests {
         #expect(onScreen.hasOutsideChange(stored.extended(by: 60), at: start.addingTimeInterval(11)))
     }
 }
+
+/// 1.0.14 D4 B: the scheduled-sequence look's end time and plan strip.
+struct ScheduledLookTests {
+    @Test func aScheduledRunEndsAfterEveryPhaseOfEveryLoop() throws {
+        let now = Date()
+        let start = now.addingTimeInterval(3600)
+        let phases = [SequencePhase(label: "Warm-up", duration: 600), SequencePhase(label: "Run", duration: 1200), SequencePhase(label: "Cool", duration: 300)]
+        let one = TimerPayload.composeSequence(phases: phases, loopCount: 1, startDate: start)
+        #expect(TimerSubtitle.pendingRunEnd(of: one, at: now) == start.addingTimeInterval(2100))
+        let two = TimerPayload.composeSequence(phases: phases, loopCount: 2, startDate: start)
+        #expect(TimerSubtitle.pendingRunEnd(of: two, at: now) == start.addingTimeInterval(4200))
+        // A fast across days: the end is days after the start, so its text carries a day.
+        let fast = TimerPayload.composeSequence(phases: [SequencePhase(label: "Fast", duration: 16 * 3600), SequencePhase(label: "Eat", duration: 8 * 3600)], loopCount: 3, startDate: start)
+        let end = try #require(TimerSubtitle.pendingRunEnd(of: fast, at: now))
+        #expect(end == start.addingTimeInterval(3 * 86400))
+        #expect(TimerSubtitle.pendingRunEndText(of: fast, at: now) == String(localized: "Ends \(Sky.pendingStartText(for: end, at: now))"))
+        #expect(Sky.pendingStartText(for: end, at: now) != end.formatted(date: .omitted, time: .shortened))
+        // Started (or never scheduled): nothing to say.
+        #expect(TimerSubtitle.pendingRunEnd(of: two, at: start.addingTimeInterval(1)) == nil)
+        #expect(TimerSubtitle.pendingRunEnd(of: TimerPayload.composeSequence(phases: phases, loopCount: 2), at: now) == nil)
+    }
+
+    @Test func planStripWidthsFollowDurationsWithAFloor() {
+        let even = SequencePlanBar.widths(for: [600, 1200, 600], total: 308, spacing: 4, minimum: 10)
+        #expect(even == [75, 150, 75])
+        // 5 s beside 16 h still gets the minimum, and the strip still fills the width.
+        let tiny = SequencePlanBar.widths(for: [5, 57600], total: 304, spacing: 4, minimum: 10)
+        #expect(tiny[0] == 10)
+        #expect(abs(tiny.reduce(0, +) - 300) < 0.001)
+        #expect(SequencePlanBar.widths(for: [], total: 300, spacing: 4, minimum: 10).isEmpty)
+        // Too narrow for every floor: equal shares rather than overflow.
+        #expect(SequencePlanBar.widths(for: [1, 1, 1], total: 20, spacing: 4, minimum: 10).allSatisfy { abs($0 - 4) < 0.001 })
+    }
+}

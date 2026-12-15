@@ -10539,6 +10539,64 @@
         }
       }
     },
+    "Each loop" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل دورة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতিটি লুপ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada vuelta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque boucle"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर लूप"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setiap putaran"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada ciclo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каждый цикл"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每轮"
+          }
+        }
+      }
+    },
     "Each person has their own rights; they see a change at once. A copy is their own timer: changes don't reach it." : {
       "localizations" : {
         "ar" : {
@@ -14271,6 +14329,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这需要一台保存你计时器的服务器。Timer 不保存任何计时器，因此请使用上面的方法之一。"
+          }
+        }
+      }
+    },
+    "Its alarms are set, so they ring even if Timer isn’t opened again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم ضبط منبهاته، لذا سترن حتى لو لم يُفتح Timer مرة أخرى."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এর অ্যালার্মগুলো সেট করা আছে, তাই Timer আবার না খুললেও সেগুলো বাজবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus alarmas ya están puestas, así que sonarán aunque no vuelvas a abrir Timer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses alarmes sont réglées : elles sonneront même si Timer n’est pas rouvert."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसके अलार्म सेट हैं, इसलिए Timer दोबारा न खोलने पर भी वे बजेंगे।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarmnya sudah diatur, jadi tetap berbunyi meski Timer tidak dibuka lagi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os alarmes já estão definidos, então tocam mesmo que o Timer não seja aberto de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Его будильники уже заведены и зазвонят, даже если не открывать Timer снова."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的闹钟已设好，即使不再打开 Timer 也会响。"
           }
         }
       }

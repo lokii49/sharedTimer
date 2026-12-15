@@ -804,6 +804,11 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start Now"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Pause"].exists)
         XCTAssertTrue(app.buttons["Share"].exists)
+        // 1.0.14 D4 B: the plan strip and when the run ends; quiet phases, so no
+        // "alarms are set" line.
+        XCTAssertTrue(app.otherElements["Each loop"].exists || app.staticTexts["Each loop"].exists || app.images["Each loop"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Ends '")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Its alarms are set'")).firstMatch.exists)
         app.buttons["Start Now"].tap()
         XCTAssertTrue(app.staticTexts["Phase 1 of 2 · Loop 1 of 2"].waitForExistence(timeout: 5))
         app.buttons["Pause"].tap()
@@ -818,6 +823,60 @@ final class sharedTimerUITests: XCTestCase {
         add(attachment)
         app.buttons["Delete"].tap()
         widgetTestURL = nil
+    }
+
+    /// 1.0.14 D4 B: a scheduled sequence's detail screen (plan strip, end time) at the
+    /// default size, the largest text size and over a photo; Delete stays reachable.
+    @MainActor
+    func testScheduledSequenceLook() throws {
+        let id = UUID().uuidString
+        let phases: [[String: Any]] = [
+            ["label": "Warm-up", "kind": "timer", "duration": 600, "alarmEnabled": false, "vibrationEnabled": false],
+            ["label": "Run", "kind": "timer", "duration": 1200, "alarmEnabled": false, "vibrationEnabled": false],
+            ["label": "Walk", "kind": "timer", "duration": 300, "alarmEnabled": false, "vibrationEnabled": false]
+        ]
+        let envelope: [String: Any] = ["version": 1, "sequence": ["phases": phases, "loopCount": 2, "phaseIndex": 0, "loopIndex": 0]]
+        let json = try JSONSerialization.data(withJSONObject: envelope)
+        let start = Date().addingTimeInterval(2 * 86400).timeIntervalSince1970
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: "Warm-up"),
+            URLQueryItem(name: "end", value: String(start + 600)), URLQueryItem(name: "dur", value: "600"),
+            URLQueryItem(name: "kind", value: "timer"), URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0"),
+            URLQueryItem(name: "seq", value: String(data: json, encoding: .utf8)), URLQueryItem(name: "start", value: String(start))
+        ]
+        let detail = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        widgetTestURL = detail
+        for (name, arguments) in [("default", [String]()),
+                                  ("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]),
+                                  ("photo", ["-SeedPhoto", id])] {
+            let app = XCUIApplication()
+            app.launchArguments += arguments
+            app.launch()
+            if name == "default" {
+                app.open(try XCTUnwrap(share.url))
+                let addButton = app.buttons["Add to My Timers"]
+                XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+                addButton.tap()
+                if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+            }
+            app.open(detail)
+            XCTAssertTrue(app.buttons["Start Now"].waitForExistence(timeout: 10), name)
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Ends '")).firstMatch.exists, name)
+            // A fresh simulator asks for notifications over the screen being shot.
+            let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+            if allow.waitForExistence(timeout: 2) { allow.tap() }
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Scheduled sequence · \(name)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            if name == "largest text" {
+                let delete = app.buttons["Delete"]
+                for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
+                XCTAssertTrue(delete.isHittable)
+            }
+            app.terminate()
+        }
     }
 
     @MainActor
