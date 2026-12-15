@@ -57,6 +57,20 @@ Also unconfirmed by reading: with Messages in front the finish notification may 
 - **D3 B:** wait until Apple documents `appEntityIdentifier`.
 - **D4 B:** a real look for a scheduled sequence (list card, detail, Messages and Clip pending views). Not the mock as drawn: keep Delete (the only cancel), Start Now disabled for view-only, the end computed from phases × loops, the start shown as a time with a relative day (never a ticking countdown), and the "armed now" line only when it's true.
 
+**Owner's decisions (2026-12-15, all as recommended):**
+- **C3:** add `icloud-extended-share-access` to the notification service; check request alerts with Timer closed on two phones, on TestFlight before submitting.
+- **Messages #2:** on accept, the shared timer wins: the private copy is replaced, nothing pushed (app and Messages); two-phone check.
+- **Messages #5:** the Undo toast goes away once anything finishes the removal early (accept, send, another removal).
+- **Messages #6:** Messages' peek skips the person's own unlinked records (the app stores them with their link); the notification service is unchanged.
+- **Messages #7:** Try Again / Send a Copy Anyway send the newest stored copy; deleted meanwhile → cancel with a message.
+- **Messages #9:** "Delete for Everyone" with the app's confirmation.
+- **Messages #10:** a tap on another bubble of the removed timer inside the Undo window acts as Undo.
+- **Two unconfirmed Messages items:** prove (test or reproduce), fix only what's confirmed.
+- **C1 follow-up:** the denied Calendar message names Settings › Apps › Timer › Calendars now, without waiting for a phone.
+- **First-phase text 1 h–1 d:** "5h" / "1h 30m" instead of "0d 5h"; a day or more unchanged.
+- **`testShareSheetPeopleAndFallbacks`:** investigate and fix.
+- **1.0.14 extras:** none (no yearly TV hand-off, no Start later for plain timers, no administrator role).
+
 **Needs a pick** (mockups first; picked above):
 
 | # | Item | Notes |
