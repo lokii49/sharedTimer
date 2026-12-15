@@ -1450,9 +1450,7 @@ struct ContentView: View {
     /// Replaces the Add sheet with Ask to Join: adding would only make a copy that never
     /// follows the owner's timer.
     private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, preview: TimerPayload, addedThisOpen: Bool) {
-        let request = request.timerID.isEmpty
-            ? CloudSyncController.AccessRequestNeeded(shareURL: request.shareURL, timerID: preview.id, label: request.label, ownerName: request.ownerName)
-            : request
+        let request = request.withTimerID(fallback: preview.id)
         // Not Now was already tapped on this offer: don't bring it back as Ask to Join.
         if incomingPayload?.id != preview.id, declinedShareIDs.contains(preview.id) { return }
         // Add was tapped before iCloud answered. Removed here, in the turn before the

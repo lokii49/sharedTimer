@@ -456,6 +456,13 @@ enum CloudSyncController {
         let label: String
         let ownerName: String?
         var id: String { timerID }
+
+        /// CloudKit may leave the share's root record out of the metadata, which leaves
+        /// `timerID` empty; the link's own timer id is used then (1.0.13 B8).
+        func withTimerID(fallback: String) -> AccessRequestNeeded {
+            guard timerID.isEmpty else { return self }
+            return AccessRequestNeeded(shareURL: shareURL, timerID: fallback, label: label, ownerName: ownerName)
+        }
     }
 
     /// `needsRequest` is called (before `completion(nil)`) when the share can't be joined
