@@ -218,6 +218,15 @@ struct TimerPayload: Codable, Identifiable {
         return stamp.timeIntervalSince(serverStamp) >= 1
     }
 
+    /// Accepting a share: this copy is pushed over the shared timer only for a change
+    /// made while the accept was in flight (a tap it couldn't upload yet). A change from
+    /// before the accept — a private copy paused days ago — loses to the shared timer
+    /// everyone sees (owner's call, 1.0.14 Messages #2).
+    func keepsChangeMadeDuringAccept(over authoritative: TimerPayload, acceptStarted: Date) -> Bool {
+        guard hasChange(newerThan: authoritative), let stamp = updatedAt else { return false }
+        return stamp >= acceptStarted
+    }
+
     func shouldAdopt(_ incoming: TimerPayload) -> Bool {
         guard incoming.id == id, let incomingStamp = incoming.updatedAt else { return false }
         guard let stamp = updatedAt else { return true }

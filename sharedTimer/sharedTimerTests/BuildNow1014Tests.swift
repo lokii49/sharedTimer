@@ -145,3 +145,39 @@ struct MessagesAudit1014Tests {
         #expect(TimerStore.loadAll().contains { $0.id == id })
     }
 }
+
+/// Owner's calls of 2026-12-15 on the Messages audit.
+struct MessagesDecisions1014Tests {
+    /// #2: on accept, only a change made while the accept was in flight is pushed over the
+    /// shared timer; a private copy changed before it loses.
+    @Test func acceptKeepsOnlyAChangeMadeWhileItWasInFlight() {
+        let now = Date()
+        var shared = TimerPayload(id: "acc", label: "Shared", endDate: now.addingTimeInterval(600), duration: 900)
+        shared.updatedAt = now.addingTimeInterval(-3600)
+        let started = now.addingTimeInterval(-2)
+        var before = shared.paused(at: now.addingTimeInterval(-60))
+        before.updatedAt = now.addingTimeInterval(-60)
+        #expect(before.hasChange(newerThan: shared))
+        #expect(!before.keepsChangeMadeDuringAccept(over: shared, acceptStarted: started))
+        var during = shared.paused(at: now)
+        during.updatedAt = now
+        #expect(during.keepsChangeMadeDuringAccept(over: shared, acceptStarted: started))
+        // Not newer than the record: never pushed, whenever it was made.
+        var stale = shared
+        stale.updatedAt = shared.updatedAt
+        #expect(!stale.keepsChangeMadeDuringAccept(over: shared, acceptStarted: .distantPast))
+    }
+
+    /// A refused Messages change that had moved the finish: the reverted copy is the one
+    /// the app's AlarmKit alarm was armed for, so that alarm covers it again.
+    @Test func aRevertToTheArmedCopyGivesTheAlertBackToAlarmKit() {
+        let now = Date()
+        let armed = TimerPayload(id: "rev", label: "Pasta", endDate: now.addingTimeInterval(600), duration: 900)
+        #expect(TimerStore.revertRestoresAlarmKitArmed(armedFor: armed, reverted: armed))
+        // Server copy differs from what the alarm was armed for (changed elsewhere meanwhile).
+        #expect(!TimerStore.revertRestoresAlarmKitArmed(armedFor: armed, reverted: armed.extended(by: 300)))
+        #expect(!TimerStore.revertRestoresAlarmKitArmed(armedFor: armed, reverted: armed.paused(at: now)))
+        // Nothing remembered: Messages keeps its own alert.
+        #expect(!TimerStore.revertRestoresAlarmKitArmed(armedFor: nil, reverted: armed))
+    }
+}
