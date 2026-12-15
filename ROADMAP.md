@@ -28,7 +28,7 @@ or QR code.
 **Build-now status (2026-12-15, branch `build-now-1014`):**
 - **C1 fixed:** the test resets Calendar permission before launch, so every run answers the real prompt; the Settings walk is gone. Denial and retry stay covered by the injected-source unit tests. **Cause, probed afterwards:** on the iOS 27.2 simulator "Open Settings" (`openSettingsURLString`) lands on Settings' root page, not Timer's, after a real denial and after `simctl revoke`; the switch is still at Apps › Timer › Calendars ("None", id `CALENDAR`). New owner check below; if a phone does the same, the denied message could name that path (copy + translations, not done).
 - **C2 closed:** PR #39 already fills in the id on both paths; the app's fill is now `AccessRequestNeeded.withTimerID(fallback:)`, pinned by `AccessRequestTimerIDTests`. Not reproduced otherwise.
-- **C3 back to the owner (entitlement decision):** the notification service lacks `icloud-extended-share-access`. One request alert came through it on 2026-12-09; three were missed on 2026-12-10, but a different cause (heard requests kept only in memory) was found and fixed for those. Adding the key changes its provisioning profile. Nothing changed in code.
+- **C3 built, #52** (owner: add it; needs the App ID capability from a signed-in Xcode build): the notification service lacks `icloud-extended-share-access`. One request alert came through it on 2026-12-09; three were missed on 2026-12-10, but a different cause (heard requests kept only in memory) was found and fixed for those. Adding the key changes its provisioning profile. Nothing changed in code.
 - **C4 closed, unreproduced:** no test host and XCUITest can't reach the extension. Of PR #37's two paths, a tap on the still-selected bubble is audit item 2.11 (left as is) and a `didSelect` inside the Undo window bringing the timer back is intended.
 - **C6 fixed:** "1 day before" fits when the day before's clock time falls inside the run (`fits(span:endingAt:calendar:)`), in the chips, `kept` and `fireDate`; a repeating countdown also fits when its period holds it.
 - **C5:** the 2026-12-09 lower items were re-read from scratch (one read-only pass over `sharedTimerMessages/` and the `Shared/` code it calls); ten found, written down below. Fixed now only what was confirmed end to end, pinned by a `Shared/` test, and doesn't change sync semantics.
@@ -36,20 +36,20 @@ or QR code.
 | # | Messages audit item (2026-12-15) | Severity | Status |
 |---|---|---|---|
 | 1 | Opening a linked bubble re-armed and re-requested a card for every timer the peek returned (a peek returns everything since the app's last pull), bringing back swiped-away cards for other timers; a pulled pause didn't cancel reminders | medium | **fixed** (`pulledChanges`) |
-| 2 | Accepting a share pushes a local copy stamped newer than the record (e.g. a plain copy paused earlier) over everyone's timer; the app's accept has the same check. Whether a change stamped *before* the accept should win is an owner call, and `pushUp` must be read first to see if the missing `SyncBase` matters | medium | **owner call + two-phone check** |
+| 2 | Accepting a share pushes a local copy stamped newer than the record (e.g. a plain copy paused earlier) over everyone's timer; the app's accept has the same check. Whether a change stamped *before* the accept should win is an owner call, and `pushUp` must be read first to see if the missing `SyncBase` matters | medium | **built, #54** (joining only); two-phone check |
 | 3 | A reload (iMessage arriving, a pull) silenced the in-view alert of a sequence phase or yearly occurrence that just ended | low | **fixed** (`shouldStopFinishLoop`) |
 | 4 | Adopting a newer plain link that moved the finish kept the AlarmKit-armed flag and the old reminders | low | **fixed** |
-| 5 | An accept that lands inside the Undo window leaves the share at once; Undo then restores an unlinked, editable copy | low | owner check |
-| 6 | With Sync with iCloud on, a peek stores the person's own private records without a link (Delete only local, Pause can't upload). Skipping them would also change what the notification service stores | medium | **held** (sync semantics) |
-| 7 | Try Again / Send a Copy Anyway reuse the payload captured at Send, even if it changed or was deleted meanwhile | low | owner check |
+| 5 | An accept that lands inside the Undo window leaves the share at once; Undo then restores an unlinked, editable copy | low | **built, #54** (toast drops) |
+| 6 | With Sync with iCloud on, a peek stores the person's own private records without a link (Delete only local, Pause can't upload). Skipping them would also change what the notification service stores | medium | **built, #54** (Messages peek only) |
+| 7 | Try Again / Send a Copy Anyway reuse the payload captured at Send, even if it changed or was deleted meanwhile | low | **built, #54** (newest copy) |
 | 8 | Undo (Messages and the app) dropped a Stop, so a stopped finish counted overtime again | low | **fixed** (`TimerStore.restore`) |
-| 9 | Sync with iCloud on and another of the person's devices shared the timer: Messages shows plain "Delete" (no confirmation) and deletes it for everyone | medium | owner check (deletes for everyone) |
-| 10 | Tapping another bubble of the timer inside its Undo window brings back that bubble's snapshot, not the removed copy | low | owner question (next to a decided item) |
+| 9 | Sync with iCloud on and another of the person's devices shared the timer: Messages shows plain "Delete" (no confirmation) and deletes it for everyone | medium | **built, #54** (peek records the share); two-phone check |
+| 10 | Tapping another bubble of the timer inside its Undo window brings back that bubble's snapshot, not the removed copy | low | **built, #54** (tap = Undo) |
 
-Also unconfirmed by reading: with Messages in front the finish notification may sound on top of the in-view loop (no notification delegate there), and a refused change's revert may re-arm a notification beside the AlarmKit alarm.
+Also found by reading: a refused change's revert re-armed a notification beside the AlarmKit alarm — **fixed in #54** (never reproduced). With Messages in front the finish notification may sound on top of the in-view loop — **not confirmed**, a device check.
 
 **Found while testing (2026-12-15):**
-- `testShareSheetPeopleAndFallbacks` fails at line 527: the "Switch to invites?" alert doesn't appear after Give People Different Rights… (3 of 3 runs on the branch, and the same on `main`). Pre-existing; not investigated yet.
+- **Fixed in #53 (test only):** `testShareSheetPeopleAndFallbacks` fails at line 527: the "Switch to invites?" alert doesn't appear after Give People Different Rights… (3 of 3 runs on the branch, and the same on `main`). Pre-existing; not investigated yet.
 
 **Picks (2026-12-15).** The owner said "go with your recommendation", so these are **Claude's picks** (reversible). Canvas: https://claude.ai/artifact/AaVmr2Kadh1cPv3FCRkTUw
 - **D1 Keep:** the phone rings and the TV drops it, as today. A per-phase hand-off would cut through the pre-armed window, the sweep and the tick, and can only be checked with the owner at the TV; too risky now that approval is release. A single hand-off for yearly countdowns can come later if wanted.
