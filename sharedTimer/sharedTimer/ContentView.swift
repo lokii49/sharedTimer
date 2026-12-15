@@ -1194,7 +1194,8 @@ struct ContentView: View {
         CloudLinkStore.setUndoPending(timerID: deleted.id, false)
         CloudLinkStore.clearLeft(timerID: deleted.id)
         let restored = deleted.advancedSequence()
-        TimerStore.restore(restored, finishAcknowledged: undoableAcknowledged)
+        // A Stop belongs to one finish: not to a later one the advance moved to.
+        TimerStore.restore(restored, finishAcknowledged: undoableAcknowledged && !TimerStore.finishMoved(from: deleted, to: restored))
         armAlerts(for: restored)
         timers.append(restored)
         if !restored.isExpired { armedIDs.insert(restored.id) }

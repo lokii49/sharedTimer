@@ -99,14 +99,17 @@ struct MessagesAudit1014Tests {
         return paused ? payload.paused(at: now) : payload
     }
 
-    /// #1: an unchanged copy is left alone, a changed one only updates, a new one may
-    /// request a card.
-    @Test func aPeekActsOnlyOnChangedCopiesAndRequestsCardsOnlyForNewOnes() {
-        let same = timer("same"), moved = timer("moved"), fresh = timer("fresh")
-        let prior = ["same": same, "moved": moved]
-        let changes = CloudSyncController.pulledChanges([same, moved.extended(by: 60), fresh], prior: prior)
-        #expect(changes.map(\.payload.id) == ["moved", "fresh"])
-        #expect(changes.map(\.isNew) == [false, true])
+    /// #1: an unchanged copy is left alone; a rename only updates its card; a new timer
+    /// or a moved finish (extend, someone resuming a paused one) may request one.
+    @Test func aPeekActsOnlyOnChangedCopiesAndRequestsCardsOnlyWhenNewOrMoved() {
+        let same = timer("same"), moved = timer("moved"), renamed = timer("renamed"), fresh = timer("fresh")
+        let paused = timer("resumed", paused: true)
+        var renamedCopy = renamed
+        renamedCopy.label = "Rice"
+        let prior = ["same": same, "moved": moved, "renamed": renamed, "resumed": paused]
+        let changes = CloudSyncController.pulledChanges([same, moved.extended(by: 60), renamedCopy, paused.resumed(), fresh], prior: prior)
+        #expect(changes.map(\.payload.id) == ["moved", "renamed", "resumed", "fresh"])
+        #expect(changes.map(\.requestsCard) == [true, false, true, true])
     }
 
     /// #3: a sequence phase that just ended rings while the view already shows the next

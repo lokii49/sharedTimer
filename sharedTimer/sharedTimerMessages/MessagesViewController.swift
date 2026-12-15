@@ -190,7 +190,8 @@ class MessagesViewController: MSMessagesAppViewController {
                 // deletion/pause here left its alarm ringing (or paused on the Lock Screen)
                 // forever.
                 // Only copies that changed (projected, like the pulled ones), and a card is
-                // requested only for a timer new to this phone: a peek returns every record
+                // requested only for a timer new to this phone or whose finish moved: a peek
+                // returns every record
                 // changed since the app's last pull, so acting on all of them brought back
                 // cards people had swiped away (1.0.14 C5 #1).
                 let prior = Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first })
@@ -204,7 +205,7 @@ class MessagesViewController: MSMessagesAppViewController {
                         TimerStore.save(payload)
                         if !TimerStore.isAlarmKitArmed(id: payload.id) {
                             NotificationScheduler.scheduleAlert(for: payload)
-                            if payload.isPaused || !change.isNew { LiveActivityController.update(for: payload) }
+                            if payload.isPaused || !change.requestsCard { LiveActivityController.update(for: payload) }
                             else { LiveActivityController.start(for: payload) }
                         }
                     }
@@ -349,7 +350,9 @@ class MessagesViewController: MSMessagesAppViewController {
         CloudLinkStore.setUndoPending(timerID: removed.payload.id, false)
         let restored = removed.payload.advancedSequence()
         CloudLinkStore.clearLeft(timerID: restored.id)
-        TimerStore.restore(restored, finishAcknowledged: removed.finishAcknowledged)
+        // A Stop belongs to one finish: not to a later one the advance moved to.
+        TimerStore.restore(restored, finishAcknowledged: removed.finishAcknowledged
+                           && !TimerStore.finishMoved(from: removed.payload, to: restored))
         // `TimerStore.delete` cleared both flags: a view-only share must stay view only,
         // and a timer the app arms through AlarmKit (an alarm Messages never cancelled)
         // must not get a second alert from here.

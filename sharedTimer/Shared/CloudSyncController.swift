@@ -664,22 +664,26 @@ enum CloudSyncController {
             || old.recurrence != new.recurrence || differs(old.scheduledStartDate, new.scheduledStartDate)
     }
 
-    /// A copy a peek pulled that this phone must act on, and whether this phone had it.
+    /// A copy a peek pulled that this phone must act on, and whether it may request a
+    /// Live Activity card.
     struct PulledChange {
         let payload: TimerPayload
-        /// Not stored here before the pull: the only case that may request a card.
-        let isNew: Bool
+        /// New to this phone, or its finish moved (someone resumed, extended or repeated
+        /// it). A rename or toggle only updates an existing card, so a card the person
+        /// swiped away stays gone.
+        let requestsCard: Bool
     }
 
     /// The pulled copies that differ from what this phone stored before the pull
     /// (`prior`, projected with `advancedSequence`), as the notification service filters
-    /// them. Messages re-armed and re-requested a card for every pulled copy, which brought
-    /// back cards people had swiped away, for timers other than the open one too
-    /// (1.0.14 C5 #1).
+    /// them. Messages re-armed and re-requested a card for every pulled copy, unchanged
+    /// ones too, which brought back cards people had swiped away, for timers other than
+    /// the open one too (1.0.14 C5 #1).
     static func pulledChanges(_ updated: [TimerPayload], prior: [String: TimerPayload]) -> [PulledChange] {
         updated.compactMap { payload in
-            guard let old = prior[payload.id] else { return PulledChange(payload: payload, isNew: true) }
-            return pulledCopyDiffers(stored: old, pulled: payload) ? PulledChange(payload: payload, isNew: false) : nil
+            guard let old = prior[payload.id] else { return PulledChange(payload: payload, requestsCard: true) }
+            guard pulledCopyDiffers(stored: old, pulled: payload) else { return nil }
+            return PulledChange(payload: payload, requestsCard: TimerStore.finishMoved(from: old, to: payload))
         }
     }
 
