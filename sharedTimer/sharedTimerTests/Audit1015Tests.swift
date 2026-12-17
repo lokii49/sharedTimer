@@ -209,4 +209,11 @@ struct Audit1015Tests {
         // A base for this person's own private copy of the same id, not the share's record.
         #expect(CloudSyncController.acceptWritesBase(existing: record("t", owner: CKCurrentUserDefaultName), accepted: record("t")))
     }
+
+    /// M2: a change to a timer deleted meanwhile is dropped, not saved back.
+    @Test func aChangeToADeletedTimerIsDropped() {
+        let kept = TimerPayload(id: "kept", label: "Pasta", duration: 60)
+        #expect(ContentView.isStillStored("kept", in: [kept]))
+        #expect(!ContentView.isStillStored("gone", in: [kept]))
+    }
 }

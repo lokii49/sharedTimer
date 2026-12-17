@@ -312,7 +312,7 @@ struct ContentView: View {
 
     @ViewBuilder private func detailDestination(_ timerID: String) -> some View {
         if let payload = timers.first(where: { $0.id == timerID }) {
-            TimerDetailView(payload: payload, onUpdate: applyMutation, onSequenceAdvance: { apply($0, action: "sequenceAdvanced", rearm: $1) }, onDelete: delete, onShare: { payload in withDisplayName { sharingPayload = payload } })
+            TimerDetailView(payload: payload, onUpdate: applyMutation, onSequenceAdvance: { if Self.isStillStored($0.id, in: TimerStore.loadAll()) { apply($0, action: "sequenceAdvanced", rearm: $1) } }, onDelete: delete, onShare: { payload in withDisplayName { sharingPayload = payload } })
         } else {
             ContentUnavailableView("Timer unavailable", systemImage: "timer", description: Text("This timer has been deleted or has expired."))
         }
@@ -1307,9 +1307,18 @@ struct ContentView: View {
     /// not in front of it: if no name is set yet, this push writes "Someone"
     /// (DisplayNameStore's documented fallback) and the next one picks up whatever the
     /// person enters.
+    /// A change to an existing timer applies only while it is stored.
+    static func isStillStored(_ id: String, in stored: [TimerPayload]) -> Bool {
+        stored.contains(where: { $0.id == id })
+    }
+
     private func applyMutation(_ updated: TimerPayload, action: String) {
         // View-only share: the controls are hidden, and CloudKit would refuse the write.
         guard !TimerStore.isReadOnly(id: updated.id) else { return }
+        // Deleted meanwhile (a pull removed it while its detail or Add Time sheet stayed
+        // open): saving brought it back here, and with Sync with iCloud on uploaded it
+        // to every device again (audit 2026-12-17, M2).
+        guard Self.isStillStored(updated.id, in: TimerStore.loadAll()) else { return }
         // A person's change: an earlier occurrence's alert still ringing is over.
         AlarmController.endRingingForChange(timerID: updated.id)
         apply(updated, action: action)
