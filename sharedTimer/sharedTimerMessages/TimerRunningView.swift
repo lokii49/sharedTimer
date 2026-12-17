@@ -93,6 +93,10 @@ struct TimerRunningView: View {
                         Text(payload.label)
                             .skyLabel(12)
                             .foregroundStyle(.white.opacity(0.85))
+                            // A link label can be 512 bytes; this screen doesn't scroll,
+                            // and a long one pushed Stop / Done off it (ext F10).
+                            .lineLimit(3)
+                            .multilineTextAlignment(.center)
                         if let recurrence = payload.recurrence { Text(recurrence.frequency.repeatsCaption).font(.caption).foregroundStyle(.white.opacity(0.6)) }
                         if let caption = payload.sequenceCaption {
                             Text(pending ? Sky.pendingSequenceCaption(payload.sequence!) : caption)
