@@ -253,7 +253,11 @@ struct TimerDetailView: View {
                     }
 
                     Button(role: .destructive) {
-                        if removal == .deleteForEveryone {
+                        // Read the link at the tap: the timer may have been shared since
+                        // this screen last looked (sent with an invite from Messages), and
+                        // a plain Delete then removed it for everyone with no confirmation.
+                        refreshSharingState()
+                        if Self.removal(for: CloudLinkStore.get(timerID: payload.id)) == .deleteForEveryone {
                             confirmingDeleteForEveryone = true
                         } else {
                             onDelete(payload)
@@ -489,7 +493,7 @@ struct TimerDetailView: View {
             // open would otherwise sit invisible until the user backs out and re-enters —
             // ContentView's own reload (TimerStore.loadAll() into its `timers` array)
             // doesn't touch this already-pushed view's local copy at all.
-            readOnly = TimerStore.isReadOnly(id: payload.id)
+            refreshSharingState()
             guard let fresh = TimerStore.loadAll().first(where: { $0.id == payload.id }) else { return }
             payload = fresh
             // Revived elsewhere (a remote Repeat/Extend/Resume): its next finish must
@@ -501,7 +505,7 @@ struct TimerDetailView: View {
     /// What the remove button does, which depends on who's looking: the owner of a
     /// shared timer deletes it for everyone (CloudSyncController.pushDelete), someone
     /// it was shared with only removes their own copy, a local timer is just deleted.
-    private enum Removal {
+    enum Removal {
         case delete, removeMine, deleteForEveryone
         var title: String {
             switch self {
@@ -517,6 +521,12 @@ struct TimerDetailView: View {
     private var removal: Removal {
         guard isShared else { return .delete }
         return isParticipant ? .removeMine : .deleteForEveryone
+    }
+
+    /// The same decision from a freshly read link (ContentView.delete reads it fresh too).
+    static func removal(for link: CloudLink?) -> Removal {
+        guard let link, link.isShared else { return .delete }
+        return link.isOwner ? .deleteForEveryone : .removeMine
     }
 
     /// Re-checks the stored permission at the moment of a change: the on-screen

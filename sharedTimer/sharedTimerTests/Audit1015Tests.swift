@@ -126,4 +126,15 @@ struct Audit1015Tests {
         #expect(AlarmController.authorizationChanged(last: "denied", current: "authorized"))
         #expect(AlarmController.authorizationChanged(last: "authorized", current: "denied"))
     }
+
+    /// H2: the detail screen's remove button decides from the link read at the tap.
+    @Test func removalFollowsTheLinkReadAtTheTap() {
+        func link(owner: Bool, share: String?) -> CloudLink {
+            CloudLink(timerID: "t", recordName: "t", zoneName: "SharedTimers", zoneOwnerName: "_defaultOwner", isOwner: owner, shareRecordName: share)
+        }
+        #expect(TimerDetailView.removal(for: nil) == .delete)
+        #expect(TimerDetailView.removal(for: link(owner: true, share: nil)) == .delete)       // synced, not shared
+        #expect(TimerDetailView.removal(for: link(owner: true, share: "s")) == .deleteForEveryone)
+        #expect(TimerDetailView.removal(for: link(owner: false, share: "s")) == .removeMine)
+    }
 }
