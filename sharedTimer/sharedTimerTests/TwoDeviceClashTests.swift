@@ -110,6 +110,7 @@ struct TwoDeviceClashTests {
         case "subs-age": subsAge()
         case "subs-check": try await subsCheck()
         case "s1-gap": try await s1Gap()
+        case "actor-read": try await actorRead()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -1203,6 +1204,15 @@ struct TwoDeviceClashTests {
         CloudLinkStore.setUndoPending(timerID: id, false)
         CloudLinkStore.remove(timerID: id)
         print("CLASH_LOCKS linkSet1000=\(Int(setMs))ms mark1000=\(Int(markMs))ms tagLoad1000=\(Int(tagMs))ms")
+    }
+
+    /// Sync F12, owner side: who CloudKit says last changed CLASH_TIMER_ID's record.
+    private func actorRead() async throws {
+        let id = try #require(env["CLASH_TIMER_ID"])
+        let link = try #require(CloudLinkStore.get(timerID: id))
+        let record = try #require(await record(link))
+        let me = try await Self.container.userRecordID()
+        print("CLASH_ACTOR scope=owner-reads me=\(me.recordName) modifier=\(record.lastModifiedUserRecordID?.recordName ?? "nil") creator=\(record.creatorUserRecordID?.recordName ?? "nil") actorName=\(CloudSyncController.lastActor(from: record)?.name ?? "nil")")
     }
 
     /// Sync F12: what CloudKit reports as a record's last modifier for this person's

@@ -474,6 +474,17 @@ struct Audit1015Tests {
             try? FileManager.default.removeItem(at: dir.appendingPathComponent("\(name).lock"))
         }
     }
+
+    /// Sync F12: "mine" is CloudKit's modifier, not the display name. Read back on two
+    /// phones: this account's change reads `__defaultOwner__` (own zone and a joined
+    /// share), anyone else's their user record name.
+    @Test func ownChangeIsTheModifierNotTheName() {
+        let id = CKRecord.ID(recordName: "x", zoneID: CKRecordZone.ID(zoneName: "SharedTimers", ownerName: CKCurrentUserDefaultName))
+        let record = CKRecord(recordType: "Timer", recordID: id)
+        #expect(CloudSyncController.changedByThisAccount(record) == nil)
+        #expect(CloudSyncController.attributionPhrase(name: "Sam", action: "paused").contains("Sam"))
+        #expect(!CloudSyncController.attributionPhrase(name: "Someone", action: "paused").isEmpty)
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

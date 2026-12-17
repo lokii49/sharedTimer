@@ -2582,7 +2582,10 @@ enum CloudSyncController {
     /// phrase is translated, not the verb on its own. An unknown verb (a newer app)
     /// shows the name alone. Shared by the detail screen and the notification service
     /// extension's rewritten banner.
-    static func attributionPhrase(name: String, action: String) -> String {
+    static func attributionPhrase(name rawName: String, action: String) -> String {
+        // A phone with no display name writes the English "Someone" on the record:
+        // shown in this phone's language (audit sync F12).
+        let name = rawName == "Someone" ? String(localized: "Someone") : rawName
         switch action {
         case "created": return String(localized: "\(name) created")
         case "paused": return String(localized: "\(name) paused")
@@ -2605,6 +2608,25 @@ enum CloudSyncController {
     static func fetchAttribution(for payload: TimerPayload, completion: @escaping ((name: String, action: String)?) -> Void) {
         fetchRecord(for: payload) { record, _ in
             completion(record.flatMap(lastActor(from:)))
+        }
+    }
+
+    /// Whether this iCloud account made the record's last change. CloudKit reports the
+    /// current user as `__defaultOwner__` (CKCurrentUserDefaultName) in both the owner's
+    /// zone and a share it joined, and anyone else by their user record name — read
+    /// back on two phones (2026-12-17). nil when the record carries no modifier.
+    static func changedByThisAccount(_ record: CKRecord) -> Bool? {
+        record.lastModifiedUserRecordID.map { $0.recordName == CKCurrentUserDefaultName }
+    }
+
+    /// The notification service's read: who last changed the timer, and whether it was
+    /// this account. A same display name no longer makes someone else's change quiet,
+    /// and this account's own change is quiet even with no name set (audit sync F12).
+    static func fetchLastChange(for payload: TimerPayload, completion: @escaping (_ actor: (name: String, action: String)?, _ byThisAccount: Bool) -> Void) {
+        fetchRecord(for: payload) { record, _ in
+            let actor = record.flatMap(lastActor(from:))
+            let own = record.flatMap(changedByThisAccount) ?? (actor != nil && actor?.name == DisplayNameStore.name)
+            completion(actor, own)
         }
     }
 

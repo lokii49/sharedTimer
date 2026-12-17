@@ -98,9 +98,9 @@ final class NotificationService: UNNotificationServiceExtension {
     /// extension can't drop a notification without an Apple-granted entitlement.
     private func describe(_ payload: TimerPayload?, more: Int) {
         guard let payload else { return quiet() }
-        CloudSyncController.fetchAttribution(for: payload) { [weak self] attribution in
+        CloudSyncController.fetchLastChange(for: payload) { [weak self] attribution, byThisAccount in
             guard let self else { return }
-            if let attribution, attribution.name == DisplayNameStore.name { return self.quiet() }
+            if byThisAccount { return self.quiet() }
             self.lock.withLock {
                 guard let content = self.content else { return }
                 content.title = payload.label
