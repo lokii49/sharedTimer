@@ -16,10 +16,10 @@ struct ContentView: View {
     @State private var pendingNewTimerKind: TimerKind?
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
-    /// A link or Quick Action that would present a sheet while another is open: iOS
-    /// closed the open one (New Timer, losing what was typed) to show it. It waits for
-    /// that sheet to close instead (UI audit B5; owner, 2026-12-17). One slot: a later
-    /// one replaces it.
+    /// A link or Quick Action that would present a sheet while another is open waits for
+    /// it to close (UI audit B5; owner, 2026-12-17). Seen on iOS 27.2 with the system
+    /// opening the link: Settings (a sheet on another view) was closed for the offer;
+    /// New Timer happened to hold it until closed. One slot: a later one replaces it.
     @State private var waitingOpen: WaitingOpen?
     @State private var waitingDrain: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

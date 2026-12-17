@@ -1087,13 +1087,15 @@ final class sharedTimerUITests: XCTestCase {
     @MainActor
     /// B5 (owner, 2026-12-17): a link opened while a sheet is up (New Timer, then
     /// Settings, attached to another view) waits for it to close, then is offered; what
-    /// was typed in New Timer stays. (iOS 27.2 used to close the open sheet for it.)
+    /// was typed in New Timer stays. Without the wait, Settings was closed for the offer.
+    /// Opened by the system with the app's scheme: XCUITest's `app.open` closes the open
+    /// sheet itself before the app sees the link.
     func testLinkArrivingUnderAnOpenSheetIsOffered() throws {
         let app = XCUIApplication()
         app.launch()
         func shot(_ name: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
         func link(_ id: String) throws -> URL {
-            var share = URLComponents(string: "https://mirrornotes.org/timer")!
+            var share = URLComponents(string: "sharedtimer://share")!
             share.queryItems = [
                 URLQueryItem(name: "id", value: id),
                 URLQueryItem(name: "label", value: "Under A Sheet"),
@@ -1116,7 +1118,7 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         let field = app.textFields["Label"].firstMatch
         if field.waitForExistence(timeout: 3) { field.tap(); field.typeText("Typed") }
-        app.open(try link(id))
+        XCUIDevice.shared.system.open(try link(id))
         XCTAssertFalse(addButton.waitForExistence(timeout: 3), "the link closed New Timer")
         XCTAssertTrue(cancel.exists, "New Timer was closed")
         if field.exists { XCTAssertEqual(field.value as? String, "Typed") }
@@ -1129,7 +1131,7 @@ final class sharedTimerUITests: XCTestCase {
 
         app.buttons["settingsButton"].tap()
         sleep(1)
-        app.open(try link(id + "-2"))
+        XCUIDevice.shared.system.open(try link(id + "-2"))
         XCTAssertFalse(addButton.waitForExistence(timeout: 3), "the link closed Settings")
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.exists)
