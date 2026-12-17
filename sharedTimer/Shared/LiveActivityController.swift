@@ -244,15 +244,22 @@ enum LiveActivityController {
         return 2_000_000_000 - min(max(0, finishMinute), 999_999_999) - Self.belowAlarmKit
     }
 
-    /// The run of quiet phases right after the current one — the only ones this card
-    /// shows. A phase with either toggle on gets AlarmKit's own Live Activity, so the
-    /// list stops there (past it the card reads Finished and AlarmKit's takes over).
+    /// Whether a sequence phase with either toggle on shows AlarmKit's own Live
+    /// Activity instead of this card. The app installs its AlarmKit answer (false once
+    /// AlarmKit is denied: this card is then the only one); false in Messages, which
+    /// never reaches AlarmKit and starts no card for a timer the app armed there.
+    nonisolated(unsafe) static var ringingPhasesHaveAlarmKitCard: () -> Bool = { false }
+
+    /// The run of phases right after the current one that this card shows. A phase
+    /// with either toggle on gets AlarmKit's own Live Activity when AlarmKit runs, so
+    /// the list then stops there (past it the card reads Finished and AlarmKit's takes
+    /// over); without AlarmKit every phase stays on this card (alerts F7).
     /// Capped at 4 with short labels: ActivityKit content must stay under 4 KB, and a
     /// wire label can be 512 bytes.
-    static func upcomingQuietPhases(of payload: TimerPayload) -> [TimerActivityAttributes.Phase]? {
+    static func upcomingQuietPhases(of payload: TimerPayload, ringingHaveAlarmKitCard: Bool = ringingPhasesHaveAlarmKitCard()) -> [TimerActivityAttributes.Phase]? {
         guard payload.sequence != nil else { return nil }
         let quiet = payload.upcomingSequencePhases(limit: 5).dropFirst()
-            .prefix { !$0.phase.alarmEnabled && !$0.phase.vibrationEnabled }
+            .prefix { !ringingHaveAlarmKitCard || (!$0.phase.alarmEnabled && !$0.phase.vibrationEnabled) }
         return quiet.map { TimerActivityAttributes.Phase(label: TimerPayload.clampedLabel($0.phase.label, maxBytes: 120), kind: $0.phase.kind, endDate: $0.endDate) }
     }
 }

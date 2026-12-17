@@ -200,6 +200,13 @@ enum AlarmController {
         !ownsAlert || authorization == .denied
     }
 
+    /// A sequence phase with a toggle on gets AlarmKit's card, so the custom card of a
+    /// quiet phase before it stops there — except once AlarmKit is denied, when the
+    /// custom card is the only one (`usesCustomCard`, alerts F7).
+    static var ringingPhasesGetAlarmKitCard: Bool {
+        AlarmManager.shared.authorizationState != .denied
+    }
+
     /// For the foreground ticks that advance a sequence without re-arming while AlarmKit
     /// owns its alert: true when any occurrence a fresh reschedule would arm (the next
     /// `sequenceWindow` that should ring) has no alarm. Without this a longer sequence
