@@ -529,6 +529,9 @@ struct InviteSheet: View {
     /// An invite still on its way after a timeout: Try Again waits for it, never makes a
     /// second one.
     @State private var pending: ShareInvites.InviteAttempt?
+    /// The last try timed out (the invite may still land), rather than failed. A failed
+    /// try is kept in `pending` too, so Try Again looks it up first (holes L3).
+    @State private var slow = false
     @State private var activity: ActivityItems?
 
     init(payload: TimerPayload, current: @escaping () -> TimerPayload, draft: InviteDraft, onSent: @escaping () -> Void) {
@@ -565,7 +568,7 @@ struct InviteSheet: View {
                     Label("This link is for one person: the first to open it joins. Send it to them directly.", systemImage: "person")
                         .font(.footnote)
                     if failed {
-                        Label(pending != nil ? "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives."
+                        Label(slow ? "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives."
                                                : "Couldn't make the invite. iCloud didn't answer.",
                               systemImage: "icloud.slash")
                             .font(.footnote)
@@ -627,6 +630,7 @@ struct InviteSheet: View {
             lookup: { id in await ShareInvites.withTimeout(8) { await ShareInvites.inviteURL(for: copy, participantID: id) } ?? nil },
             start: { ShareInvites.startInvite(for: copy, access: access, label: label) })
         pending = stillPending
+        if case .timedOut = outcome { slow = true } else { slow = false }
         if case .link(let url, _) = outcome {
             deliver(url, copy)
         } else {
@@ -637,6 +641,7 @@ struct InviteSheet: View {
     private func deliver(_ url: URL, _ copy: TimerPayload) {
         failed = false
         pending = nil
+        slow = false
         activity = ActivityItems(items: [copy.shareMessage, copy.url(liveShare: url)])
     }
 }

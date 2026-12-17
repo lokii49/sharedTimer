@@ -316,6 +316,19 @@ struct ShareInvitesTests {
         let landed = await ShareInvites.sendInvite(retrying: failing, timeout: 5, lookup: { id in id == "f" ? url : nil }, start: start)
         #expect(landed.outcome == .link(url, participantID: "f"))
         #expect(made.count == 2)
+
+        // L3: a fresh attempt that fails is kept, so Try Again finds it if its save
+        // landed after all, instead of making a second invite.
+        func failingStart() -> ShareInvites.InviteAttempt {
+            _ = made.next()
+            return ShareInvites.InviteAttempt(participantID: "late") { .failed }
+        }
+        let failed = await ShareInvites.sendInvite(retrying: nil, timeout: 5, lookup: { _ in nil }, start: failingStart)
+        #expect(failed.outcome == .failed)
+        #expect(failed.pending?.participantID == "late")
+        let found = await ShareInvites.sendInvite(retrying: failed.pending, timeout: 5, lookup: { id in id == "late" ? url : nil }, start: failingStart)
+        #expect(found.outcome == .link(url, participantID: "late"))
+        #expect(made.count == 3)
     }
 
     /// B7: answering from the alert says "iCloud didn't respond" only when it didn't.

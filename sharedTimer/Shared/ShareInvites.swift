@@ -472,8 +472,12 @@ enum ShareInvites {
         }
         let attempt = start()
         let outcome = await attempt.outcome(timeout: timeout)
-        if case .timedOut = outcome { return (outcome, attempt) }
-        return (outcome, nil)
+        switch outcome {
+        // A failure too: its save may have reached iCloud after all, so Try Again looks
+        // the invite up by its id before making another (holes L3).
+        case .timedOut, .failed: return (outcome, attempt)
+        case .link, .everyoneShare, .notOwner: return (outcome, nil)
+        }
     }
 
     /// Whether an invite may be made for this timer now: it is still stored, no delete of
