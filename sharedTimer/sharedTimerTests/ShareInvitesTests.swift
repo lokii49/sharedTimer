@@ -370,6 +370,16 @@ struct ShareInvitesTests {
         #expect(ShareInvites.PendingRequests.beginRetry(timerID: id))
         ShareInvites.PendingRequests.endRetry(timerID: id)
     }
+
+    /// Owner's pick (2026-12-17): the two refusals that no retry can fix say only why;
+    /// Try Again stays where trying again can work (iCloud down, slow).
+    @Test func theInviteSheetOffersTryAgainOnlyWhereItCanWork() {
+        #expect(!InviteSheet.offersRetry(after: .notOwner))
+        #expect(!InviteSheet.offersRetry(after: .everyoneShare))
+        #expect(InviteSheet.offersRetry(after: .failed))
+        #expect(InviteSheet.offersRetry(after: .timedOut(participantID: "p")))
+        #expect(InviteSheet.offersRetry(after: nil))
+    }
 }
 
 /// Tests that swap the App Group stores (`ShareInviteMemoryStore.defaults`, which also

@@ -581,17 +581,20 @@ struct InviteSheet: View {
                             .font(.footnote)
                             .foregroundStyle(.orange)
                     }
-                    Button {
-                        Task { await send() }
-                    } label: {
-                        HStack {
-                            Spacer()
-                            if sending { ProgressView() } else { Text(failed ? "Try Again" : "Send Invite…").bold() }
-                            Spacer()
+                    // A refusal no retry can fix says only why (owner's pick, 2026-12-17).
+                    if !failed || Self.offersRetry(after: failure) {
+                        Button {
+                            Task { await send() }
+                        } label: {
+                            HStack {
+                                Spacer()
+                                if sending { ProgressView() } else { Text(failed ? "Try Again" : "Send Invite…").bold() }
+                                Spacer()
+                            }
                         }
+                        .disabled(sending)
+                        .accessibilityIdentifier("SendInvite")
                     }
-                    .disabled(sending)
-                    .accessibilityIdentifier("SendInvite")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -626,6 +629,15 @@ struct InviteSheet: View {
             }
         }
         .accessibilityAddTraits(access == value ? .isSelected : [])
+    }
+
+    /// Whether Try Again can help after `outcome`: not when this phone isn't the owner or
+    /// the timer has an older "everyone" share, which no retry changes.
+    static func offersRetry(after outcome: ShareInvites.InviteOutcome?) -> Bool {
+        switch outcome {
+        case .notOwner, .everyoneShare: false
+        default: true
+        }
     }
 
     private func send() async {
