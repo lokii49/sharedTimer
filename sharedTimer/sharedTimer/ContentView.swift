@@ -28,6 +28,8 @@ struct ContentView: View {
     @State private var newCountdownFromCalendar = false
     /// G2: the glass New panel above the tab bar (iPhone).
     @State private var showingNewMenu = false
+    /// iPhone: a Mine card zooms into its timer screen, as Photos and the App Store do.
+    @Namespace private var cardZoom
     /// iPad: all three columns when the window is wide (G13); list + detail when it's
     /// narrow (portrait, Split View), with the sidebar behind Show Sidebar and closed
     /// again by a pick. Chosen by width, never left to `.automatic`.
@@ -424,6 +426,7 @@ struct ContentView: View {
             timerList
             .navigationDestination(for: String.self) { timerID in
                 detailDestination(timerID)
+                    .modifier(CardZoomDestination(id: timerID, namespace: cardZoom, enabled: !isRegular && !reduceMotion))
             }
             // The tab's own name, on iPhone and in iPad's middle column (G13).
             .navigationTitle(Text("Mine"))
@@ -1400,7 +1403,9 @@ struct ContentView: View {
                     }
                 }
         } else {
-            card.background(NavigationLink("", value: payload.id).opacity(0))
+            card
+                .matchedTransitionSource(id: payload.id, in: cardZoom) { $0.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)) }
+                .background(NavigationLink("", value: payload.id).opacity(0))
         }
     }
 
@@ -2552,4 +2557,20 @@ private struct GlassSidebar<NewMenu: View>: View {
 
 enum AppTab: Hashable {
     case mine, shared, history
+}
+
+/// The zoom from a Mine card into its timer screen (iPhone). iPad selects into the
+/// detail column instead, and Reduce Motion keeps the plain push.
+private struct CardZoomDestination: ViewModifier {
+    let id: String
+    let namespace: Namespace.ID
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.navigationTransition(.zoom(sourceID: id, in: namespace))
+        } else {
+            content
+        }
+    }
 }
