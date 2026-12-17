@@ -350,7 +350,7 @@ enum ShareInvites {
         do {
             let (saved, _) = try await database.modifyRecords(saving: extra + [share], deleting: [],
                                                               savePolicy: extra.isEmpty ? .ifServerRecordUnchanged : .changedKeys)
-            for record in extra { if case .success(let savedRecord)? = saved[record.recordID] { CloudSyncController.SyncBase.store(savedRecord, timerID: record.recordID.recordName) } }
+            for record in extra { if case .success(let savedRecord)? = saved[record.recordID] { CloudSyncController.SyncBase.storeIfDescribesStored(savedRecord, timerID: record.recordID.recordName) } }
             switch saved[share.recordID] {
             case .success(let record)?: return record as? CKShare
             case .failure(let error)?: CloudSyncController.log("ShareInvites.save share failed: \(error)"); return nil

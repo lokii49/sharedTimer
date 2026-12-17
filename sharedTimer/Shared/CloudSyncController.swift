@@ -386,7 +386,7 @@ enum CloudSyncController {
             var shareRecordError: Error?
             operation.perRecordSaveBlock = { recordID, result in
                 if recordID == record.recordID, case .success(let saved) = result {
-                    SyncBase.store(saved, timerID: payload.id)
+                    SyncBase.storeIfDescribesStored(saved, timerID: payload.id)
                 }
                 guard recordID == share.recordID else { return }
                 switch result {
@@ -535,6 +535,11 @@ enum CloudSyncController {
                 case .success:
                     // Opening the link again is an explicit re-join.
                     CloudLinkStore.clearLeft(timerID: payload.id)
+                    // The accepted record is the copy every caller stores (or, for a change
+                    // made during the accept, pushes on top of). Without it the first push
+                    // had no base and copied every field over the server's record, undoing
+                    // a change someone else made since (audit 2026-12-17, sync F4).
+                    SyncBase.store(rootRecord, timerID: payload.id)
                     CloudLinkStore.set(link)
                         TimerStore.setReadOnly(id: payload.id, readOnly)
                     completion(payload)
@@ -876,7 +881,7 @@ enum CloudSyncController {
                         }
                         return
                     }
-                    SyncBase.store(saved, timerID: payload.id)
+                    SyncBase.storeIfDescribesStored(saved, timerID: payload.id)
                     CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: payload.id, zoneName: zoneName,
                                                  zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil))
                 case .failure(let error):
@@ -931,7 +936,7 @@ enum CloudSyncController {
         operation.perRecordSaveBlock = { _, result in
             // Read the URL from the saved instance (see createShare).
             if case .success(let saved) = result, !(saved is CKShare) {
-                SyncBase.store(saved, timerID: payload.id)
+                SyncBase.storeIfDescribesStored(saved, timerID: payload.id)
             }
             if case .success(let saved) = result, let saved = saved as? CKShare {
                 url = saved.url
@@ -1208,6 +1213,20 @@ enum CloudSyncController {
         static func remove(timerID: String) {
             guard let url = url(timerID) else { return }
             try? FileManager.default.removeItem(at: url)
+        }
+
+        /// For a record this device saved itself (an upload, a share added to a record):
+        /// the base only when it describes the stored copy (audit 2026-12-17, sync F5). A
+        /// record saved from a copy that has since changed here, or an existing server
+        /// record newer than the stored copy, made the next tap push the difference as
+        /// this phone's own edit, undoing the newer change. Otherwise the old base stays.
+        @discardableResult
+        static func storeIfDescribesStored(_ record: CKRecord, timerID: String, at date: Date = Date()) -> Bool {
+            guard let stored = TimerStore.loadAll().first(where: { $0.id == timerID }),
+                  let saved = makePayload(from: record),
+                  changedFields(from: saved, to: stored.advancedSequence(at: date), at: date).isEmpty else { return false }
+            store(record, timerID: timerID)
+            return true
         }
     }
 

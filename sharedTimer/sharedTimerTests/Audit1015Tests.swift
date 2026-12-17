@@ -6,6 +6,7 @@
 //  code before its fix.
 //
 
+import CloudKit
 import Foundation
 import Testing
 import UserNotifications
@@ -165,5 +166,22 @@ struct Audit1015Tests {
         #expect(!ShareInvites.mayInvite(stored: false, pendingDelete: false, acceptInFlight: false))
         #expect(!ShareInvites.mayInvite(stored: true, pendingDelete: true, acceptInFlight: false))
         #expect(!ShareInvites.mayInvite(stored: true, pendingDelete: false, acceptInFlight: true))
+    }
+
+    /// Sync F5: a record this phone saved becomes the base only when it describes the
+    /// stored copy.
+    @Test func aSavedRecordIsTheBaseOnlyWhenItMatchesTheStoredCopy() {
+        let id = "audit-1015-base-\(UUID().uuidString)"
+        defer { TimerStore.delete(id: id); CloudSyncController.SyncBase.remove(timerID: id) }
+        let running = TimerPayload(id: id, label: "Pasta", endDate: Date().addingTimeInterval(600), duration: 600)
+        let record = CKRecord(recordType: CloudSyncController.recordType,
+                              recordID: CKRecord.ID(recordName: id, zoneID: CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName)))
+        CloudSyncController.applyFields(from: running, to: record)
+        TimerStore.save(running.paused())  // paused here while the upload was on its way
+        #expect(!CloudSyncController.SyncBase.storeIfDescribesStored(record, timerID: id))
+        #expect(CloudSyncController.SyncBase.load(timerID: id) == nil)
+        TimerStore.save(running)
+        #expect(CloudSyncController.SyncBase.storeIfDescribesStored(record, timerID: id))
+        #expect(CloudSyncController.SyncBase.load(timerID: id) != nil)
     }
 }
