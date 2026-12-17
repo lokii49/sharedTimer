@@ -1389,7 +1389,9 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Add to My Timers"].tap()
         if app.alerts.buttons["Not Now"].exists { app.alerts.buttons["Not Now"].tap() }
         app.open(detail)
-        XCTAssertTrue(app.staticTexts["Repeats yearly · GMT"].waitForExistence(timeout: 10))
+        // The zone in words, as the app shows it (UI audit B21), not its id.
+        let zoneName = TimeZone(identifier: "GMT")!.localizedName(for: .generic, locale: .current) ?? "GMT"
+        XCTAssertTrue(app.staticTexts["Repeats yearly · \(zoneName)"].waitForExistence(timeout: 10))
         app.buttons["Next Year"].tap()
         let formatter = DateFormatter(); formatter.calendar = calendar; formatter.dateFormat = "yyyy-MM-dd"
         let next = try XCTUnwrap(calendar.date(byAdding: .year, value: 1, to: target))
@@ -1411,7 +1413,9 @@ final class sharedTimerUITests: XCTestCase {
     func testNewCountdownOffersCalendarImportAndYearlyRepeat() throws {
         let app = XCUIApplication()
         app.launch()
+        // The menu sometimes misses the first tap right after launch.
         app.buttons["New"].tap()
+        if !app.buttons["New Countdown"].waitForExistence(timeout: 3) { app.buttons["New"].tap() }
         app.buttons["New Countdown"].tap()
         // D8 · A: a Repeat menu (Never / Daily / Weekly / Monthly / Yearly).
         let repeatMenu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Repeat")).firstMatch
