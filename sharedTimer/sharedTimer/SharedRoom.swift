@@ -11,6 +11,9 @@ import CloudKit
 /// with), who is on it from the summary People keeps (`ShareInviteMemory.summary`), and
 /// the owner's name from the accept (`ownerName`). Nothing here reaches iCloud.
 enum SharedRoom {
+    /// A timer you share shows in Mine and in Shared: each tab zooms from its own card.
+    static func zoomID(_ timerID: String) -> String { "shared-" + timerID }
+
     enum Side: Equatable { case youShare, withYou }
 
     /// `CloudLink.isShared` decides: a participant always, an owner once a share exists.
@@ -150,6 +153,8 @@ struct SharedRoomView: View {
     /// iPad (G13): a tap selects the timer for the detail column instead of pushing it.
     var onOpen: ((String) -> Void)? = nil
     var selectedID: String? = nil
+    /// iPhone: the namespace a pushed row zooms from, as Mine's cards do.
+    var zoom: Namespace.ID? = nil
 
     var body: some View {
         let sections = SharedRoom.sections(timers, links: snapshot.links)
@@ -205,7 +210,7 @@ struct SharedRoomView: View {
                 .background(GlassRoom.peach.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
-        .modifier(SharedRowOpen(id: payload.id, onOpen: onOpen, selected: selectedID == payload.id))
+        .modifier(SharedRowOpen(id: payload.id, onOpen: onOpen, selected: selectedID == payload.id, zoom: zoom))
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
@@ -361,6 +366,7 @@ private struct SharedRowOpen: ViewModifier {
     let id: String
     let onOpen: ((String) -> Void)?
     let selected: Bool
+    let zoom: Namespace.ID?
 
     func body(content: Content) -> some View {
         if let onOpen {
@@ -375,6 +381,10 @@ private struct SharedRowOpen: ViewModifier {
                             .allowsHitTesting(false)
                     }
                 }
+        } else if let zoom {
+            content
+                .matchedTransitionSource(id: SharedRoom.zoomID(id), in: zoom) { $0.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)) }
+                .background(NavigationLink("", value: id).opacity(0))
         } else {
             content.background(NavigationLink("", value: id).opacity(0))
         }

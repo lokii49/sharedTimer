@@ -682,9 +682,11 @@ struct ContentView: View {
                     SharedRoomView(timers: timers, snapshot: sharedSnapshot, loaded: sharedLoaded,
                                    onReview: { openPeople($0.id) },
                                    onShareATimer: { showingPickToShare = true },
-                                   onHowInvitesWork: { showingHowInvites = true })
+                                   onHowInvitesWork: { showingHowInvites = true },
+                                   zoom: reduceMotion ? nil : cardZoom)
                         .navigationDestination(for: String.self) { timerID in
                             detailDestination(timerID)
+                                .modifier(CardZoomDestination(id: SharedRoom.zoomID(timerID), namespace: cardZoom, enabled: !reduceMotion))
                         }
                         .navigationTitle(Text("Shared"))
                         .toolbar {
