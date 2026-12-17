@@ -408,7 +408,8 @@ enum ShareInviteMemoryStore {
     }
 
     static func get(_ timerID: String) -> ShareInviteMemory {
-        lock.withLock { all()[timerID] ?? ShareInviteMemory() }
+        // Unlocked, like the other reads: one key is read whole.
+        all()[timerID] ?? ShareInviteMemory()
     }
 
     static func update(_ timerID: String, _ change: (inout ShareInviteMemory) -> Void) {

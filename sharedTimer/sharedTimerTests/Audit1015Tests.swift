@@ -411,6 +411,7 @@ struct Audit1015Tests {
         let stuck = try #require(stuckGate.begin({ _, _ in }, now: t0))
         #expect(stuckGate.begin({ _, _ in }, now: t0 + 30) == nil)
         let fresh = try #require(stuckGate.begin({ _, _ in }, now: t0 + 61))
+        #expect(!stuckGate.isCurrent(stuck) && stuckGate.isCurrent(fresh))
         #expect(stuckGate.finish(stuck, now: t0 + 90) == nil)
         let waited = try #require(stuckGate.finish(fresh, now: t0 + 91))
         #expect(waited.completions.count == 1)

@@ -170,9 +170,10 @@ enum TimerTagStore {
     private static let lock = AppGroupLock("TimerOrganizer")
     nonisolated(unsafe) static var defaults: UserDefaults? = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
 
+    /// Unlocked: one key's value is read whole (UserDefaults sets are atomic), and
+    /// views call this from `@State` initial values, evaluated on every view init.
     static func load() -> TimerOrganizer {
-        lock.lock(); defer { lock.unlock() }
-        return read()
+        read()
     }
 
     /// Read-modify-write under one lock. A stored blob this build can't decode at all is

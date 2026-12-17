@@ -962,7 +962,26 @@ enum CloudSyncController {
     }
 
     /// Uploads a timer that has no CloudLink as an owner record without a share.
-    private static let adoptRefetched = OSAllocatedUnfairLock<Set<String>>(initialState: [])
+    /// `adoptOwnTimer` found this person's own record already in iCloud: link the
+    /// timer to it and store the server's copy, then let open screens reload and re-arm
+    /// (`revertedToServer`). Skipped when a link appeared meanwhile (an accept, a pull)
+    /// or the timer is no longer stored.
+    private static func linkExistingOwnRecord(_ timerID: String, recordID: CKRecord.ID) {
+        let fetch = CKFetchRecordsOperation(recordIDs: [recordID])
+        fetch.perRecordResultBlock = { _, result in
+            guard case .success(let record) = result, let server = makePayload(from: record) else { return }
+            guard CloudLinkStore.get(timerID: timerID) == nil, !CloudLinkStore.hasLeft(timerID: timerID), !CloudLinkStore.isAcceptInFlight(timerID: timerID),
+                  TimerStore.loadAll().contains(where: { $0.id == timerID }) else { return }
+            CloudLinkStore.set(CloudLink(timerID: timerID, recordName: recordID.recordName, zoneName: recordID.zoneID.zoneName,
+                                         zoneOwnerName: recordID.zoneID.ownerName, isOwner: true,
+                                         shareRecordName: record.share?.recordID.recordName))
+            TimerStore.save(server)
+            SyncBase.store(record, timerID: timerID)
+            log("adoptOwnTimer(\(timerID)): linked the record already in iCloud")
+            DispatchQueue.main.async { NotificationCenter.default.post(name: revertedToServer, object: server) }
+        }
+        container.privateCloudDatabase.add(fetch)
+    }
 
     static func adoptOwnTimer(_ payload: TimerPayload, completion: @escaping () -> Void = {}) {
         // Never from the unit/device test host: with "Sync with iCloud" on, test
@@ -1006,12 +1025,12 @@ enum CloudSyncController {
                     log("adoptOwnTimer(\(payload.id)) failed: \(error)")
                     // The record is already there (this person's other device uploaded it,
                     // or its link was lost here): saving a new one can never succeed, and
-                    // the timer stayed unlinked for good. A from-scratch pull of the
-                    // person's own records links it the usual way, with the server's copy.
-                    // Once per timer per launch, so it can't loop (audit sync F10).
-                    if (error as? CKError)?.code == .serverRecordChanged,
-                       adoptRefetched.withLock({ $0.insert(payload.id).inserted }) {
-                        refetchOwnRecords()
+                    // the timer stayed unlinked for good. Link it to that record and take
+                    // the server's copy, as a pull would have (audit sync F10). Fetched
+                    // here, not by clearing tokens for a pull: a pull already running
+                    // saved its tokens over the cleared ones, so nothing was refetched.
+                    if (error as? CKError)?.code == .serverRecordChanged {
+                        linkExistingOwnRecord(payload.id, recordID: record.recordID)
                     }
                 }
             }
@@ -1915,7 +1934,10 @@ enum CloudSyncController {
         if !peek {
             guard let generation = appPulls.begin(completion) else { return }
             runPull(peek: false, forMessages: false, linksOwnRecords: false) { updated, deletedIDs in
-                completion(updated, deletedIDs)
+                // A pull that outlived `stuckAfter` was overtaken: what it fetched is older
+                // than what the newer pull stored, so it hands over nothing.
+                let current = appPulls.isCurrent(generation)
+                completion(current ? updated : [], current ? deletedIDs : [])
                 drainWaitingPulls(after: generation)
             }
             return
@@ -1949,6 +1971,11 @@ enum CloudSyncController {
             }
         }
 
+        /// The pull of `generation` still holds the gate (wasn't overtaken as stuck).
+        func isCurrent(_ checked: Int) -> Bool {
+            lock.withLock { running?.generation == checked }
+        }
+
         /// The pull of `generation` finished. Returns those who asked meanwhile and the
         /// generation of their one follow-up pull (which holds the gate), or nothing and
         /// the gate is free. A stuck pull finishing late gets nothing and changes nothing.
@@ -1971,7 +1998,8 @@ enum CloudSyncController {
         guard let next = appPulls.finish(finished) else { return }
         runPull(peek: false, forMessages: false, linksOwnRecords: false) { updated, deletedIDs in
             // Each waiting caller saves what it's handed (same copies, same turn on main).
-            for completion in next.completions { completion(updated, deletedIDs) }
+            let current = appPulls.isCurrent(next.generation)
+            for completion in next.completions { completion(current ? updated : [], current ? deletedIDs : []) }
             drainWaitingPulls(after: next.generation)
         }
     }
@@ -2344,10 +2372,15 @@ enum CloudSyncController {
                     complete = false
                 }
             }
-            // A peek never deletes; the app's own pull does this check.
+            // A peek never deletes; the app's own pull does this check. Not in the test
+            // host unless the role that tests it asks: on the owner's phone it shares
+            // the App Group with the real app and may use the other iCloud environment,
+            // where every real link's record reads as missing.
             let isPrivate = database === container.privateCloudDatabase
             let links = Array(CloudLinkStore.all().values)
-            let checks = peek ? [] : fetchedWhole.map { zoneID in
+            let env = ProcessInfo.processInfo.environment
+            let checksDeletions = !peek && (env["XCTestConfigurationFilePath"] == nil || env["CLASH_ROLE"] == "refetch-gone")
+            let checks = !checksDeletions ? [] : fetchedWhole.map { zoneID in
                 (zoneID, linksMissingAfterRefetch(links, zoneID: zoneID, isPrivate: isPrivate, seen: seen[zoneID] ?? [])
                     .filter { !pullSkipsForPush(timerID: $0.timerID) && !CloudLinkStore.isAcceptInFlight(timerID: $0.timerID) })
             }.filter { !$0.1.isEmpty }
