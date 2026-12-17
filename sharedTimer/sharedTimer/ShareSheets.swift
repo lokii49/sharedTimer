@@ -78,6 +78,10 @@ struct ShareTimerSheet: View {
                             PeopleShareSection(payload: payload, current: newest, previewImage: previewImage)
                         } else {
                             TooLongToShareNote()
+                            // Shared before this check existed: People and Stop Sharing stay.
+                            if CloudLinkStore.get(timerID: payload.id)?.shareRecordName != nil {
+                                PeopleShareSection(payload: payload, current: newest, previewImage: previewImage)
+                            }
                         }
                     } else {
                         participantSection

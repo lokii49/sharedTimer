@@ -775,6 +775,13 @@ struct Audit1015Tests {
         #expect(!tooLong.linkCarriesWholeSequence)
         #expect(TimerPayload.from(url: tooLong.url())?.sequence == nil)
         #expect(TimerPayload(label: "Tea", duration: 240).linkCarriesWholeSequence)
+        // Paused, pending or finished sequences that fit are never "too long".
+        var paused = fits; paused.pausedRemaining = 30
+        #expect(paused.linkCarriesWholeSequence)
+        var finished = fits; finished.sequence?.loopIndex = 1
+        #expect(finished.linkCarriesWholeSequence)
+        let pending = TimerPayload.composeSequence(phases: [phase], loopCount: 1, startDate: Date().addingTimeInterval(86400))
+        #expect(pending.linkCarriesWholeSequence)
     }
 
     /// Core F7 (owner: the builder stops it): 64 phases within every per-field cap can
@@ -800,6 +807,31 @@ struct Audit1015Tests {
         #expect(TimeZone.displayName(forID: "Not/AZone", locale: english) == "Not/AZone")
         let footer = AnnualRecurrence.Frequency.daily.composeFooter(targetDate: Date(), timeZone: TimeZone(identifier: "Asia/Kolkata")!)
         #expect(!footer.contains("Asia/Kolkata"))
+    }
+
+    /// Open risk from F7: a sequence past the envelope goes to iCloud without its phases
+    /// (`sequenceData` uses the same encoder). The server's copy must never replace the
+    /// stored sequence, after a push or in a pull, and such a timer is never uploaded.
+    @Test func anUnsendableSequenceIsNeverReplacedByItsFlattenedServerCopy() throws {
+        let long = SequencePhase(label: String(repeating: "/", count: 512), duration: 600, alarmEnabled: true, vibrationEnabled: false)
+        let local = TimerPayload.composeSequence(phases: Array(repeating: long, count: 64), loopCount: 1)
+        let record = CKRecord(recordType: CloudSyncController.recordType, recordID: CKRecord.ID(recordName: local.id))
+        CloudSyncController.applyFields(from: local, to: record)
+        let server = try #require(CloudSyncController.makePayload(from: record))
+        #expect(server.sequence == nil)
+        // After this phone's own push: keep the stored copy and its base.
+        let plan = CloudSyncController.settlement(pushed: local, stored: local, serverNow: server)
+        #expect(!plan.replaceStored)
+        #expect(!plan.storeBase)
+        // In a pull (this phone's echo, or another device's change to the flat copy).
+        #expect(CloudSyncController.pulledCopyLosesSequence(stored: local, pulled: server))
+        #expect(!CloudSyncController.canTravel(local))
+        // Sequences that fit, and plain timers, are untouched.
+        let fits = TimerPayload.composeSequence(phases: [SequencePhase(label: "Focus", duration: 600, alarmEnabled: true, vibrationEnabled: false)], loopCount: 2)
+        #expect(CloudSyncController.canTravel(fits))
+        #expect(!CloudSyncController.pulledCopyLosesSequence(stored: fits, pulled: server))
+        let plain = TimerPayload(label: "Tea", duration: 240)
+        #expect(!CloudSyncController.pulledCopyLosesSequence(stored: plain, pulled: plain))
     }
 }
 

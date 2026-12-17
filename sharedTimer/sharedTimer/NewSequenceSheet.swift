@@ -121,7 +121,7 @@ struct NewSequenceSheet: View {
     /// pick 2026-12-17).
     private var fitsToShare: Bool {
         draftPhases.isEmpty || TimerSequenceWire.fitsInEnvelope(
-            SequenceInfo(phases: draftPhases.map(\.phase), loopCount: loopCount, phaseIndex: 0, loopIndex: 0))
+            SequenceInfo(phases: normalizedPhases(), loopCount: loopCount, phaseIndex: 0, loopIndex: 0))
     }
 
     private var canSave: Bool {

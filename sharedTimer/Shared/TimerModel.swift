@@ -803,8 +803,10 @@ extension TimerPayload {
     /// a copy then arrives as one plain timer (core F7). Messages asks the same of a
     /// saved template (`SavedSequence.shareablePayload`).
     var linkCarriesWholeSequence: Bool {
+        // The encoder's own verdict, not a round trip through `from(url:)`: a paused,
+        // pending or finished sequence can fail that decode for other reasons.
         guard let sequence else { return true }
-        return TimerPayload.from(url: url())?.sequence?.phases.count == sequence.phases.count
+        return TimerSequenceWire.encode(sequence) != nil
     }
 
     var shareMessage: String {

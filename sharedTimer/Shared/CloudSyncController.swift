@@ -1010,6 +1010,23 @@ enum CloudSyncController {
         container.privateCloudDatabase.add(fetch)
     }
 
+    /// Whether iCloud can carry the timer whole. A sequence past the wire limits (only
+    /// the 64 KiB envelope since the builder checks it; older ones may exist) is written
+    /// without `sequenceData`, so every other device and person got one plain timer, and
+    /// the server's copy came back over this phone's sequence (core F7 follow-up).
+    static func canTravel(_ payload: TimerPayload) -> Bool {
+        payload.linkCarriesWholeSequence
+    }
+
+    /// A server copy without the sequence this phone holds and can't send: never stored
+    /// over it (pull, post-push settlement, refused-write revert). Nothing else turns a
+    /// sequence into a plain timer remotely: Edit refuses sequences, Cancel keeps the
+    /// sequence (exhausted), and older apps leave `sequenceData` as it is on the server.
+    static func pulledCopyLosesSequence(stored: TimerPayload?, pulled: TimerPayload) -> Bool {
+        guard let stored, pulled.sequence == nil, stored.sequence != nil else { return false }
+        return !canTravel(stored)
+    }
+
     static func adoptOwnTimer(_ payload: TimerPayload, completion: @escaping () -> Void = {}) {
         // Never from the unit/device test host: with "Sync with iCloud" on, test
         // fixtures pushed through the real action paths were uploaded and synced to the
@@ -1020,7 +1037,9 @@ enum CloudSyncController {
               // A push queued before a delete (here, or a remote one a pull applied) found
               // the link gone and re-created the deleted record for every device.
               !CloudLinkStore.pendingDeletes().contains(where: { $0.timerID == payload.id }),
-              TimerStore.loadAll().contains(where: { $0.id == payload.id }) else { return completion() }
+              TimerStore.loadAll().contains(where: { $0.id == payload.id }),
+              // Never uploaded flattened (see `canTravel`).
+              canTravel(payload) else { return completion() }
         ensureZoneExists { ok in
             guard ok else { return completion() }
             let zoneID = CKRecordZone.ID(zoneName: zoneName, ownerName: CKCurrentUserDefaultName)
@@ -1328,6 +1347,7 @@ enum CloudSyncController {
 
     static func settlement(pushed: TimerPayload, stored: TimerPayload?, serverNow: TimerPayload?, at date: Date = Date()) -> Settlement {
         guard let stored, !pushed.hasOutsideChange(stored, at: date) else { return Settlement(storeBase: false, replaceStored: false) }
+        if let serverNow, pulledCopyLosesSequence(stored: stored, pulled: serverNow) { return Settlement(storeBase: false, replaceStored: false) }
         guard let serverNow else { return Settlement(storeBase: true, replaceStored: false) }
         return Settlement(storeBase: true, replaceStored: !changedFields(from: stored, to: serverNow, at: date).isEmpty)
     }
@@ -1491,6 +1511,9 @@ enum CloudSyncController {
                 clearToken(key: zoneTokenKey(recordID.zoneID))
                 clearToken(key: "dbChangeToken.\(link.isOwner ? SyncScope.owner.rawValue : SyncScope.participant.rawValue)")
                 DispatchQueue.main.async { NotificationCenter.default.post(name: permissionsChanged, object: [link.timerID]) }
+                return completion()
+            }
+            if pulledCopyLosesSequence(stored: TimerStore.loadAll().first(where: { $0.id == link.timerID }), pulled: payload) {
                 return completion()
             }
             SyncBase.store(record, timerID: link.timerID)
@@ -2361,6 +2384,12 @@ enum CloudSyncController {
                         CloudLinkStore.set(participantLink(timerID: payload.id, recordID: recordID,
                                                            shareRecordName: record.share?.recordID.recordName))
                         refreshPermissions(for: [payload.id])
+                    }
+                    // A flattened copy of a sequence this phone can't send (its own echo,
+                    // or another device's change to that flat copy) never replaces it.
+                    if pulledCopyLosesSequence(stored: TimerStore.loadAll().first(where: { $0.id == payload.id }), pulled: payload) {
+                        log("fetchZoneChanges: kept the stored sequence of \(payload.id) over a copy without it")
+                        return
                     }
                     // Every caller stores what this returns (peeks too), so the base moves
                     // with the stored copy — written with it, when the pull completes.
