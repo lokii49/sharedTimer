@@ -8,6 +8,7 @@
 
 import Foundation
 import Testing
+import UserNotifications
 @testable import sharedTimer
 
 @Suite(.serialized)
@@ -88,5 +89,41 @@ struct Audit1015Tests {
         await second.send()
         #expect(second.isFinished)
         #expect(!CloudLinkStore.isPushInFlight(timerID: id))
+    }
+
+    /// A2: a finish notification says how loud its occurrence is, so the app in front can
+    /// sound one that fell back from AlarmKit (at capacity, failed) while AlarmKit reads
+    /// authorized and the in-app loop stays off. A quiet one and reminders carry nothing.
+    @Test func finishNotificationsCarryTheirLoudness() {
+        let now = Date()
+        func kind(alarm: Bool, vibrate: Bool) -> String? {
+            let p = TimerPayload(id: UUID().uuidString, label: "Pasta", endDate: now.addingTimeInterval(60), duration: 60,
+                                 alarmEnabled: alarm, vibrationEnabled: vibrate)
+            return NotificationScheduler.requests(for: p, at: now).first?.content.userInfo[NotificationScheduler.finishLoudnessKey] as? String
+        }
+        #expect(kind(alarm: true, vibrate: false) == "alarm")
+        #expect(kind(alarm: true, vibrate: true) == "alarm")
+        #expect(kind(alarm: false, vibrate: true) == "vibrate")
+        #expect(kind(alarm: false, vibrate: false) == nil)
+    }
+
+    @Test func aFallbackFinishSoundsInFrontOnlyWhenNothingElseDoes() {
+        func shows(loud: String? = "alarm", authorized: Bool = true, acknowledged: Bool = false, onTV: Bool = false, alarmKitHasIt: Bool = false) -> Bool {
+            AlarmController.presentsFallbackFinishInFront(loudness: loud, authorized: authorized, acknowledged: acknowledged, onTV: onTV, alarmKitHasIt: alarmKitHasIt)
+        }
+        #expect(shows())
+        #expect(shows(loud: "vibrate"))
+        #expect(!shows(loud: nil))                 // quiet timer, reminder, older build's notification
+        #expect(!shows(authorized: false))         // the in-app loop sounds it
+        #expect(!shows(acknowledged: true))
+        #expect(!shows(onTV: true))                // the TV sounds it
+        #expect(!shows(alarmKitHasIt: true))       // AlarmKit rings it
+    }
+
+    @Test func alarmPermissionChangeRearmsOnlyAfterAKnownDifferentState() {
+        #expect(!AlarmController.authorizationChanged(last: nil, current: "authorized"))
+        #expect(!AlarmController.authorizationChanged(last: "authorized", current: "authorized"))
+        #expect(AlarmController.authorizationChanged(last: "denied", current: "authorized"))
+        #expect(AlarmController.authorizationChanged(last: "authorized", current: "denied"))
     }
 }

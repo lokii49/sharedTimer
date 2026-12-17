@@ -588,6 +588,8 @@ struct ContentView: View {
             for payload in timers where !payload.isExpired || payload.sequence != nil {
                 armAlerts(for: payload)
             }
+            // Every timer was just armed for the current permission: remember it.
+            _ = AlarmController.authorizationChangedSinceLastCheck()
             // After arming: cancels AlarmKit alarms no stored timer explains (e.g. a paused
             // one left by a timer deleted in Messages, which can't reach AlarmKit).
             AlarmController.sweepStrayAlarms()
@@ -612,6 +614,7 @@ struct ContentView: View {
                 openQuickAction(type)
             }
         }
+        .task { await AlarmController.watchAuthorization { rearmAfterPermissionChange() } }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 // The Undo window ends when the app leaves the screen.
@@ -662,6 +665,8 @@ struct ContentView: View {
                 WatchSyncController.pushCurrentState()
             }
             for payload in timers where payload.recurrence != nil { armAlerts(for: payload) }
+            // Full-screen alarms allowed or turned off in Settings meanwhile.
+            if AlarmController.authorizationChangedSinceLastCheck() { rearmAfterPermissionChange() }
             // A change made while backgrounded by something that can't move AlarmKit (an
             // extend/pause in Messages, a timer composed there) left AlarmKit at its old
             // time or unarmed. Re-arm only new or changed payloads that aren't finished — re-arming an unchanged or
@@ -1101,6 +1106,15 @@ struct ContentView: View {
     /// starting ours too would double it up (the "too many Live Activities" bug). See
     /// AlarmController.ownsAlert. Paused/expired payloads are handled inside
     /// `reschedule`.
+    /// The AlarmKit permission changed: every timer was armed for the old answer (alarms
+    /// or fallback notifications). Unfinished ones only — re-arming a finished timer
+    /// cancels an alert that may be ringing (sequences keep a ringing occurrence anyway).
+    private func rearmAfterPermissionChange() {
+        for payload in timers.map({ $0.advancedSequence() }) where !payload.isExpired {
+            armAlerts(for: payload)
+        }
+    }
+
     private func armAlerts(for payload: TimerPayload) {
         TimerArming.arm(payload)
     }

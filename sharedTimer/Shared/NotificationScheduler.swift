@@ -133,6 +133,12 @@ enum NotificationScheduler {
         }
     }
 
+    /// On a finish notification whose occurrence wanted a loud alert: "alarm" or "vibrate"
+    /// (absent for a quiet one, and on anything an older build scheduled). The app in
+    /// front reads it to sound a finish that fell back from AlarmKit (AppDelegate
+    /// `willPresent`).
+    static let finishLoudnessKey = "finishLoudness"
+
     /// Fixed slots keep cancellation bounded even when the current phase changes.
     /// These requests work in Messages/Clip and as the main app's AlarmKit fallback.
     static func requests(for payload: TimerPayload, at date: Date = Date(), excludingSequenceIndices: Set<Int> = [], excludingAnnualDates: Set<Date> = []) -> [UNNotificationRequest] {
@@ -161,6 +167,9 @@ enum NotificationScheduler {
             content.body = current.recurrence?.frequency == .yearly ? String(localized: "Anniversary reached!") : current.recurrence != nil ? String(localized: "Countdown complete!") : index == nil ? (phase.kind == .countdown ? String(localized: "Countdown complete!") : String(localized: "Timer finished!")) : String(localized: "Sequence phase finished!")
             content.userInfo["timerID"] = current.id
             if let index { content.userInfo[current.recurrence != nil ? "annualYear" : "sequenceGlobalIndex"] = index }
+            if phase.alarmEnabled || phase.vibrationEnabled {
+                content.userInfo[finishLoudnessKey] = phase.alarmEnabled ? "alarm" : "vibrate"
+            }
             if phase.alarmEnabled {
                 content.sound = UNNotificationSound(named: UNNotificationSoundName(AlarmTone.selected.fileName))
             } else if phase.vibrationEnabled {

@@ -95,6 +95,79 @@ enum AlarmController {
         return AlarmManager.shared.authorizationState != .authorized
     }
 
+    /// A finish notification arriving while the app is in front. The app keeps those
+    /// silent (the in-app loop or AlarmKit sounds the finish), but with AlarmKit
+    /// authorized the in-app loop is off, so an occurrence that fell back to a
+    /// notification (AlarmKit at capacity or refusing it) finished in silence (audit
+    /// 2026-12-17, A2). Shown with its sound only when it wanted a loud alert, nothing
+    /// else sounds it (the in-app loop, a TV, an AlarmKit alarm of the same occurrence)
+    /// and it wasn't stopped.
+    static func presentsFallbackFinishInFront(loudness: String?, authorized: Bool, acknowledged: Bool, onTV: Bool, alarmKitHasIt: Bool) -> Bool {
+        loudness != nil && authorized && !acknowledged && !onTV && !alarmKitHasIt
+    }
+
+    /// Reads `presentsFallbackFinishInFront`'s inputs for a delivered notification.
+    static func presentsFallbackFinishInFront(userInfo: [AnyHashable: Any], at date: Date = Date()) -> Bool {
+        guard let timerID = userInfo["timerID"] as? String else { return false }
+        let ids: [UUID]
+        if let index = userInfo["sequenceGlobalIndex"] as? Int {
+            ids = phaseAlarmIDs(timerID: timerID, globalIndex: index)
+        } else if userInfo["annualYear"] != nil {
+            ids = annualAlarmIDs(timerID: timerID, around: date)
+        } else {
+            ids = [alarmID(for: timerID), tvBackupID(for: timerID)]
+        }
+        // An alarm of this occurrence: ringing, counting down to it, or set for about now
+        // (alert-only yearly and pre-armed phase alarms can still read `.scheduled` at
+        // the instant they fire).
+        let listed = ((try? AlarmManager.shared.alarms) ?? []).filter { alarm in
+            guard ids.contains(alarm.id) else { return false }
+            if alarm.state == .alerting || alarm.state == .countdown { return true }
+            guard let end = intendedEnd(for: alarm.id) else { return false }
+            return abs(end.timeIntervalSince(date)) < 60
+        }
+        let onTV = isHeldForTV(id: timerID) || tvShowing.withLock({ $0 }) == timerID
+        return presentsFallbackFinishInFront(loudness: userInfo[NotificationScheduler.finishLoudnessKey] as? String,
+                                             authorized: AlarmManager.shared.authorizationState == .authorized,
+                                             acknowledged: TimerStore.isFinishAcknowledged(id: timerID),
+                                             onTV: onTV, alarmKitHasIt: !listed.isEmpty)
+    }
+
+    // MARK: - Permission changes
+
+    /// The AlarmKit permission seen at the last check (App Group). A change in Settings
+    /// left every timer armed for the old answer: denied → allowed kept plain
+    /// notifications (and the in-app loop went quiet), allowed → denied left timers with
+    /// no notification at all if the system dropped their alarms (A2).
+    private static let lastAuthorizationKey = "alarmKitLastAuthorization"
+
+    static func authorizationChanged(last: String?, current: String) -> Bool {
+        last != nil && last != current
+    }
+
+    /// Records the current permission and says whether it differs from the last one seen.
+    /// Never under XCTest (the suites share the App Group with the real app on a device).
+    static func authorizationChangedSinceLastCheck() -> Bool {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return false }
+        let current: String
+        switch AlarmManager.shared.authorizationState {
+        case .authorized: current = "authorized"
+        case .denied: current = "denied"
+        default: current = "notDetermined"
+        }
+        let last = appGroup?.string(forKey: lastAuthorizationKey)
+        appGroup?.set(current, forKey: lastAuthorizationKey)
+        return authorizationChanged(last: last, current: current)
+    }
+
+    /// Runs `onChange` whenever the permission changes while the app runs (the system may
+    /// instead suspend or relaunch it; the foreground check covers that).
+    static func watchAuthorization(_ onChange: @escaping @MainActor () -> Void) async {
+        for await _ in AlarmManager.shared.authorizationUpdates {
+            if authorizationChangedSinceLastCheck() { await onChange() }
+        }
+    }
+
     /// True only when AlarmKit is actually presenting its own interactive alert for
     /// this payload right now — `ownsAlert` alone isn't enough, since it stays true
     /// even when AlarmKit is denied/unavailable and `reschedule` fell back to

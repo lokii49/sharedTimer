@@ -187,7 +187,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     /// Without this, a notification delivered while the app is foregrounded shows
     /// nothing at all (the system default). That silence is right for a finish
     /// notification and for CloudKit's change alert — the in-app UI already shows both —
-    /// so only the Control Center start confirmation gets a foreground banner.
+    /// so only the Control Center start confirmation, join requests and a loud finish
+    /// that fell back from AlarmKit (`presentsFallbackFinishInFront`) get a banner.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
@@ -195,6 +196,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     ) {
         if notification.request.content.categoryIdentifier == LiveActivityActions.startedCategoryID
             || notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID {
+            completionHandler([.banner, .list, .sound])
+        } else if AlarmController.presentsFallbackFinishInFront(userInfo: notification.request.content.userInfo) {
+            // A loud finish that fell back from AlarmKit: nothing else sounds it here.
             completionHandler([.banner, .list, .sound])
         } else {
             completionHandler([])
