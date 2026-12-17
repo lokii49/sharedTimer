@@ -43,8 +43,8 @@ struct SequencePlanBar: View {
                 // the length anyway. The line under the start time and VoiceOver still
                 // name every phase.
                 ViewThatFits(in: .horizontal) {
-                    label("\(phase.label) \(RecentTimer.lengthText(phase.duration))")
-                    label(phase.label)
+                    segmentText("\(phase.label) \(RecentTimer.lengthText(phase.duration))")
+                    segmentText(phase.label)
                     Color.clear.frame(width: 0, height: 0)
                 }
                 .padding(.horizontal, 6)
@@ -53,7 +53,7 @@ struct SequencePlanBar: View {
             .frame(width: width)
     }
 
-    private func label(_ text: String) -> some View {
+    private func segmentText(_ text: String) -> some View {
         Text(verbatim: text)
             .font(.caption2.weight(.medium))
             .foregroundStyle(.white)
