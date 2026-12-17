@@ -49,7 +49,7 @@ enum WatchSyncController {
     static func pushCurrentState() {
         guard WCSession.isSupported(), session.activationState == .activated,
               session.isPaired, session.isWatchAppInstalled else { return }
-        guard let data = try? JSONEncoder().encode(watchSnapshot(TimerStore.loadAll())) else { return }
+        guard let data = fittedContext(watchSnapshot(TimerStore.loadAll())) else { return }
         do {
             try session.updateApplicationContext(["timers": data])
         } catch {
@@ -69,10 +69,38 @@ enum WatchSyncController {
             .map(WatchTimer.init)
     }
 
+    /// WatchConnectivity refuses an application context past a limit it doesn't publish
+    /// (`payloadTooLarge`), and a refused context leaves the watch on its last one for
+    /// good. Kept well under the 64 KB usually quoted.
+    static let contextBudget = 48_000
+
+    /// The snapshot encoded within `contextBudget`: past it, finished timers go first
+    /// (longest finished first), then the ones that could ring furthest away (a paused
+    /// one counts at its time left). Labels are cut to 200 characters (the watch shows
+    /// one line).
+    static func fittedContext(_ timers: [WatchTimer], at date: Date = Date(), budget: Int = contextBudget) -> Data? {
+        let encoder = JSONEncoder()
+        var kept = timers.map { $0.trimmedLabel(200) }
+        // Larger goes first: finished (the longest finished first), then by how soon it
+        // could ring — a paused one at its time left, the earliest it could.
+        func priority(_ t: WatchTimer) -> (Int, TimeInterval) {
+            if t.pausedRemaining == nil, t.endDate <= date { return (1, -t.endDate.timeIntervalSince1970) }
+            return (0, t.pausedRemaining ?? t.endDate.timeIntervalSince(date))
+        }
+        guard var data = try? encoder.encode(kept) else { return nil }
+        while data.count > budget, !kept.isEmpty {
+            guard let worst = kept.indices.max(by: { priority(kept[$0]) < priority(kept[$1]) }) else { break }
+            kept.remove(at: worst)
+            guard let smaller = try? encoder.encode(kept) else { return nil }
+            data = smaller
+        }
+        return data
+    }
+
     /// The watch's `TimerPayload` coding keys, nothing else (WatchShared/TimerModel.swift).
     struct WatchTimer: Encodable {
         let id: String
-        let label: String
+        var label: String
         let endDate: Date
         let duration: TimeInterval
         let pausedRemaining: TimeInterval?
@@ -82,6 +110,13 @@ enum WatchSyncController {
         let kind: TimerKind
         let alarmEnabled: Bool
         let vibrationEnabled: Bool
+
+        func trimmedLabel(_ limit: Int) -> WatchTimer {
+            guard label.count > limit else { return self }
+            var copy = self
+            copy.label = String(label.prefix(limit))
+            return copy
+        }
 
         init(_ payload: TimerPayload) {
             id = payload.id; label = payload.label; endDate = payload.endDate

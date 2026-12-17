@@ -1155,13 +1155,15 @@ enum CloudSyncController {
                 noteOwnSave(saved, pushed: payload)
                 return finish(adopted: settle(pushed: payload, serverNow: saved), completion)
             }
-            if isPermissionFailure(error, for: outgoing.recordID) {
+            if isPermissionFailure(error, for: outgoing.recordID),
+               refusedWriteMeansViewOnly(isOwner: CloudLinkStore.get(timerID: payload.id)?.isOwner) {
                 // The owner made this share view-only since we last checked: CloudKit
                 // refused the write. Stop offering changes here and put the server's
-                // state back over the local edit.
+                // state back over the local edit — before `completion`, so an awaiting
+                // caller (an intent) returns with the server's copy stored.
                 notePushOutcome(payload.id, action: action, failure: nil)
-                revertToServer(outgoing.recordID, in: database)
-                return completion()
+                revertToServer(outgoing.recordID, in: database, then: completion)
+                return
             }
             guard retryOnConflict,
                   let conflict = serverRecordChangedError(from: error, for: outgoing.recordID),
@@ -1452,8 +1454,16 @@ enum CloudSyncController {
     /// server (N15). The visible list/detail reload and re-arm from it.
     static let revertedToServer = Notification.Name("SharedTimerRevertedToServer")
 
-    private static func revertToServer(_ recordID: CKRecord.ID, in database: CKDatabase) {
-        guard let link = CloudLinkStore.all().values.first(where: { $0.recordName == recordID.recordName }) else { return }
+    /// A write refused for permission makes a timer view-only only for someone it was
+    /// shared with. The owner can always write their own record, and nothing would ever
+    /// clear the mark for them (`refreshPermissions` reads participants only): such a
+    /// refusal is kept as an owed push, like any other failure.
+    static func refusedWriteMeansViewOnly(isOwner: Bool?) -> Bool {
+        isOwner == false
+    }
+
+    private static func revertToServer(_ recordID: CKRecord.ID, in database: CKDatabase, then completion: @escaping () -> Void = {}) {
+        guard let link = CloudLinkStore.all().values.first(where: { $0.recordName == recordID.recordName }) else { return completion() }
         TimerStore.setReadOnly(id: link.timerID, true)
         database.fetch(withRecordID: recordID) { record, _ in
             guard let record, let payload = makePayload(from: record) else {
@@ -1463,7 +1473,7 @@ enum CloudSyncController {
                 clearToken(key: zoneTokenKey(recordID.zoneID))
                 clearToken(key: "dbChangeToken.\(link.isOwner ? SyncScope.owner.rawValue : SyncScope.participant.rawValue)")
                 DispatchQueue.main.async { NotificationCenter.default.post(name: permissionsChanged, object: [link.timerID]) }
-                return
+                return completion()
             }
             SyncBase.store(record, timerID: link.timerID)
             DispatchQueue.main.async {
@@ -1472,6 +1482,8 @@ enum CloudSyncController {
                 TimerStore.save(payload)
                 NotificationCenter.default.post(name: revertedToServer, object: payload)
                 NotificationCenter.default.post(name: permissionsChanged, object: [link.timerID])
+                // After the server copy is stored: an awaiting caller returns with it.
+                completion()
             }
         }
     }

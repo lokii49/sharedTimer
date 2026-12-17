@@ -519,6 +519,39 @@ struct Audit1015Tests {
         #expect(!CloudLinkStore.undoFindsShareGone(leftShare: true, linkNow: link))
         #expect(!CloudLinkStore.undoFindsShareGone(leftShare: false, linkNow: nil))
     }
+
+    /// Sync F14: a write refused for permission marks only a participant view-only —
+    /// an owner marked so had nothing that would ever clear it.
+    @Test func aRefusedOwnerWriteNeverMakesTheirTimerViewOnly() {
+        #expect(CloudSyncController.refusedWriteMeansViewOnly(isOwner: false))
+        #expect(!CloudSyncController.refusedWriteMeansViewOnly(isOwner: true))
+        #expect(!CloudSyncController.refusedWriteMeansViewOnly(isOwner: nil))
+    }
+
+    /// Sync F13: the Watch context stays within its budget, keeping what rings soonest.
+    @Test func theWatchContextFitsAndKeepsTheSoonest() throws {
+        let now = Date()
+        func timer(_ i: Int, end: TimeInterval, paused: TimeInterval? = nil) -> TimerPayload {
+            var p = TimerPayload(id: "w\(i)", label: String(repeating: "L", count: 400), endDate: now.addingTimeInterval(end), duration: max(end, 60), kind: .timer)
+            if let paused { p.pausedRemaining = paused }
+            return p
+        }
+        var payloads = (0..<400).map { timer($0, end: Double(100 + $0 * 60)) }
+        payloads.append(timer(900, end: -3600))            // finished an hour ago
+        payloads.append(timer(901, end: 9_999_999, paused: 30)) // paused, 30 s left
+        let snapshot = WatchSyncController.watchSnapshot(payloads, at: now)
+        let unfitted = try JSONEncoder().encode(snapshot)
+        #expect(unfitted.count > WatchSyncController.contextBudget)
+        let data = try #require(WatchSyncController.fittedContext(snapshot, at: now))
+        #expect(data.count <= WatchSyncController.contextBudget)
+        let ids = try JSONSerialization.jsonObject(with: data) as! [[String: Any]]
+        let kept = Set(ids.compactMap { $0["id"] as? String })
+        #expect(kept.contains("w0"))          // rings soonest
+        #expect(kept.contains("w901"))        // paused, kept over far-off running ones
+        #expect(!kept.contains("w900"))       // finished goes first
+        #expect(!kept.contains("w399"))       // furthest away goes
+        #expect(ids.allSatisfy { ($0["label"] as? String)?.count ?? 0 <= 200 })
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
