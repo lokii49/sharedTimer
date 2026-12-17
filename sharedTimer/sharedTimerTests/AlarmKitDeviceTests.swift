@@ -1233,11 +1233,17 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
-    /// A3 follow-up: quiet repeats now plan eight notifications each, and iOS keeps 64
-    /// pending per app. Nine quiet daily repeats want 72; a 5-minute quiet timer added
-    /// after them must still have its notification.
+    /// A3 follow-up: quiet repeats plan up to eight notifications each, and iOS keeps 64
+    /// pending per app, dropping the OLDEST added (seen: the 5-minute timer added first
+    /// lost its notification to nine daily repeats). With the pending budget the timer
+    /// keeps it, every repeat keeps at least two, and room is left for the next timer.
     @Test func aShortTimerKeepsItsNotificationPastSixtyFourPending() async {
         let center = UNUserNotificationCenter.current()
+        // The timer goes first, so "keeps the soonest" and "drops the oldest request"
+        // give different answers.
+        let timer = TimerPayload(label: "Quiet five", duration: 300, alarmEnabled: false, vibrationEnabled: false)
+        created.append(timer)
+        await NotificationScheduler.scheduleAlertAwaiting(for: timer)
         var dailies: [TimerPayload] = []
         for i in 0..<9 {
             let daily = TimerPayload.composeAnnual(label: "Quiet daily \(i)", targetDate: Date().addingTimeInterval(7200 + Double(i) * 60),
@@ -1245,15 +1251,15 @@ final class AlarmKitDeviceTests {
             dailies.append(daily); created.append(daily)
             await NotificationScheduler.scheduleAlertAwaiting(for: daily)
         }
-        let timer = TimerPayload(label: "Quiet five", duration: 300, alarmEnabled: false, vibrationEnabled: false)
-        created.append(timer)
-        await NotificationScheduler.scheduleAlertAwaiting(for: timer)
         let pending = await center.pendingNotificationRequests()
-        let ours = Set(dailies.map(\.id) + [timer.id])
-        let mine = pending.filter { request in ours.contains { request.identifier.hasPrefix($0) } }
         let timerKept = pending.contains { $0.identifier == timer.id }
-        print("NOTIF_CAP pending=\(pending.count) ours=\(mine.count) timerKept=\(timerKept)")
+        let dates = pending.compactMap { ($0.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate() ?? ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }
+        let latestKept = dates.max().map { Int($0.timeIntervalSinceNow / 86_400) } ?? -1
+        let perDaily = dailies.map { d in pending.filter { $0.identifier.hasPrefix(d.id) }.count }
+        print("NOTIF_CAP pending=\(pending.count) timerKept=\(timerKept) perDaily=\(perDaily) latestKeptDays=\(latestKept)")
         #expect(timerKept, "the 5-minute timer's notification was dropped")
+        #expect(pending.count < 64, "nothing left free for a timer started next")
+        #expect(perDaily.allSatisfy { $0 >= 2 })
         await tearDown()
     }
 

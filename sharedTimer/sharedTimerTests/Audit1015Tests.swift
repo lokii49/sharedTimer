@@ -499,6 +499,17 @@ struct Audit1015Tests {
         #expect(CloudSyncController.existingRecordChoice(local: unstamped, server: running) == .takeServer)
         #expect(CloudSyncController.existingRecordChoice(local: running, server: running) == .pushLocal)
     }
+
+    /// iOS drops the oldest pending requests past 64, so a timer's later occurrences
+    /// only fill space up to the budget; its first two always go in.
+    @Test func laterOccurrencesFitThePendingBudget() {
+        #expect(NotificationScheduler.budgetedCount(wanted: 1, others: 63) == 1)
+        #expect(NotificationScheduler.budgetedCount(wanted: 2, others: 63) == 2)
+        #expect(NotificationScheduler.budgetedCount(wanted: 8, others: 0) == 8)
+        #expect(NotificationScheduler.budgetedCount(wanted: 8, others: 41) == 7)
+        #expect(NotificationScheduler.budgetedCount(wanted: 8, others: 48) == 2)
+        #expect(NotificationScheduler.budgetedCount(wanted: 8, others: 60) == 2)
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

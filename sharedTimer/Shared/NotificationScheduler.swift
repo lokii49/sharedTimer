@@ -187,9 +187,35 @@ enum NotificationScheduler {
         }
     }
 
+    /// iOS keeps 64 pending requests per app and drops the OLDEST added past that, not
+    /// the latest to fire (iPhone 14 Pro, iOS 27.2, 2026-12-17: a 5-minute timer added
+    /// before nine quiet daily repeats lost its notification). So beyond its first two,
+    /// a timer's later occurrences or phases go in only while the app's total stays at
+    /// `pendingBudget`, keeping room for timers started later.
+    static let pendingBudget = 48
+
+    /// How many of a timer's `wanted` requests to add when `others` are pending.
+    static func budgetedCount(wanted: Int, others: Int) -> Int {
+        guard wanted > 2 else { return wanted }
+        return max(2, min(wanted, pendingBudget - others))
+    }
+
     private static func schedule(_ payload: TimerPayload, generation: UUID, excludingSequenceIndices: Set<Int>, excludingAnnualDates: Set<Date>,
                                  center: UNUserNotificationCenter, completion: @escaping @Sendable () -> Void) {
-        let pending = requests(for: payload, excludingSequenceIndices: excludingSequenceIndices, excludingAnnualDates: excludingAnnualDates)
+        let wanted = requests(for: payload, excludingSequenceIndices: excludingSequenceIndices, excludingAnnualDates: excludingAnnualDates)
+        guard wanted.count > 2 else {
+            return add(wanted, payload: payload, generation: generation, center: center, completion: completion)
+        }
+        center.getPendingNotificationRequests { existing in
+            let ownIDs = Set(requestIDs(id: payload.id))
+            let others = existing.filter { !ownIDs.contains($0.identifier) }.count
+            add(Array(wanted.prefix(budgetedCount(wanted: wanted.count, others: others))),
+                payload: payload, generation: generation, center: center, completion: completion)
+        }
+    }
+
+    private static func add(_ pending: [UNNotificationRequest], payload: TimerPayload, generation: UUID,
+                            center: UNUserNotificationCenter, completion: @escaping @Sendable () -> Void) {
         schedulingLock.lock()
         guard generations[payload.id] == generation else {
             schedulingLock.unlock()
