@@ -107,6 +107,9 @@ struct TwoDeviceClashTests {
         case "actor-id": try await actorID()
         case "pull-gate": try await pullGate()
         case "lock-timing": lockTiming()
+        case "subs-age": subsAge()
+        case "subs-check": try await subsCheck()
+        case "s1-gap": try await s1Gap()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -1072,6 +1075,69 @@ struct TwoDeviceClashTests {
 
     /// S2 (one phone): a pause whose push failed is owed; a pull meanwhile leaves the
     /// paused copy alone, and the re-send keeps another phone's Vibrate change.
+    /// S1 on real iCloud: a push reserved at save (arming still running) keeps a pull
+    /// off the timer; when it's sent, both its pause and another phone's Vibrate stand.
+    private func s1Gap() async throws {
+        await diagnose()
+        let payload = TimerPayload(label: "S1 test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
+        let zoneID = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName)
+        let recordID = CKRecord.ID(recordName: payload.id, zoneID: zoneID)
+        let fresh = CKRecord(recordType: "Timer", recordID: recordID)
+        CloudSyncController.applyFields(from: payload, to: fresh)
+        let (saved, _) = try await Self.container.privateCloudDatabase.modifyRecords(saving: [fresh], deleting: [])
+        let base = try #require(try saved[recordID]?.get())
+        CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: payload.id, zoneName: zoneID.zoneName,
+                                     zoneOwnerName: zoneID.ownerName, isOwner: true, shareRecordName: nil))
+        CloudSyncController.SyncBase.store(base, timerID: payload.id)
+        TimerStore.save(payload)
+        try await Task.sleep(for: .seconds(1))
+        // Paused here: saved, push reserved, arming not done yet.
+        let paused = payload.paused()
+        TimerStore.save(paused)
+        let reserved = CloudSyncController.reservePush(paused, action: "paused")
+        // The other phone turns Vibrate on meanwhile, and a pull lands in the gap.
+        let server = try await Self.container.privateCloudDatabase.record(for: recordID)
+        server["vibrationEnabled"] = true as CKRecordValue
+        server["updatedAt"] = Date() as CKRecordValue
+        _ = try await Self.container.privateCloudDatabase.modifyRecords(saving: [server], deleting: [], savePolicy: .changedKeys)
+        let pulled: [TimerPayload] = await withCheckedContinuation { continuation in
+            CloudSyncController.pullChanges { updated, _ in continuation.resume(returning: updated) }
+        }
+        TimerStore.save(contentsOf: pulled)
+        let storedPaused = TimerStore.loadAll().first { $0.id == payload.id }?.isPaused == true
+        await reserved.send()
+        let after = try #require(CloudSyncController.makePayload(from: try await Self.container.privateCloudDatabase.record(for: recordID)))
+        print("CLASH_S1 pullSkipped=\(!pulled.contains { $0.id == payload.id }) storedPaused=\(storedPaused) serverPaused=\(after.isPaused) serverVib=\(after.vibrationEnabled)")
+        #expect(!pulled.contains { $0.id == payload.id }, "the pull stored over the reserved push")
+        #expect(after.isPaused)
+        #expect(after.vibrationEnabled, "the reserved push undid the other phone's Vibrate")
+        _ = try? await Self.container.privateCloudDatabase.modifyRecords(saving: [], deleting: [recordID])
+        TimerStore.delete(id: payload.id)
+        CloudLinkStore.remove(timerID: payload.id)
+    }
+
+    /// Sync F8, step 1: make the stored registration a week and a day old, so the real
+    /// app's next launch saves the subscriptions again (the host never registers).
+    private func subsAge() {
+        let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+        let before = defaults?.object(forKey: "cloudSubscriptionsRegistered.v3")
+        defaults?.set(Date().timeIntervalSince1970 - 8 * 86_400, forKey: "cloudSubscriptionsRegistered.v3")
+        print("CLASH_SUBS aged before=\(String(describing: before))")
+    }
+
+    /// Sync F8, step 2 (after launching the real app): the stamp is fresh and both
+    /// database subscriptions exist in iCloud with the alert text.
+    private func subsCheck() async throws {
+        let stamp = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.double(forKey: "cloudSubscriptionsRegistered.v3") ?? 0
+        let age = Date().timeIntervalSince1970 - stamp
+        let privateSubs = try await Self.container.privateCloudDatabase.allSubscriptions()
+        let sharedSubs = try await Self.container.sharedCloudDatabase.allSubscriptions()
+        let ids = (privateSubs + sharedSubs).map { "\($0.subscriptionID):\($0.notificationInfo?.alertLocalizationKey ?? "nil")" }
+        print("CLASH_SUBS stampAge=\(Int(age))s subs=\(ids)")
+        #expect(age < 3600, "the app didn't re-register")
+        #expect(privateSubs.count >= 1 && sharedSubs.count >= 1)
+    }
+
     /// Pull gate on real iCloud: three pulls started at once all complete, the gate is
     /// free afterwards, and the stored copy matches the server's change.
     private func pullGate() async throws {
