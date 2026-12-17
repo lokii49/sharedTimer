@@ -196,4 +196,16 @@ struct Audit1015Tests {
         // A pull that began after it settled takes its copy as usual.
         #expect(!CloudSyncController.pullSkipsForPush(timerID: id, pullStarted: Date().addingTimeInterval(1)))
     }
+
+    /// Sync F4 follow-up: a re-tapped link keeps the base the phone already has.
+    @Test func acceptSetsTheBaseOnlyOnAFirstJoin() {
+        func record(_ name: String, owner: String = "sam") -> CKRecord {
+            CKRecord(recordType: CloudSyncController.recordType,
+                     recordID: CKRecord.ID(recordName: name, zoneID: CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: owner)))
+        }
+        #expect(CloudSyncController.acceptWritesBase(existing: nil, accepted: record("t")))
+        #expect(!CloudSyncController.acceptWritesBase(existing: record("t"), accepted: record("t")))
+        // A base for this person's own private copy of the same id, not the share's record.
+        #expect(CloudSyncController.acceptWritesBase(existing: record("t", owner: CKCurrentUserDefaultName), accepted: record("t")))
+    }
 }

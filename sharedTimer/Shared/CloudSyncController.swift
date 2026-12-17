@@ -539,7 +539,12 @@ enum CloudSyncController {
                     // made during the accept, pushes on top of). Without it the first push
                     // had no base and copied every field over the server's record, undoing
                     // a change someone else made since (audit 2026-12-17, sync F4).
-                    SyncBase.store(rootRecord, timerID: payload.id)
+                    // Only a first join: a phone already on the share (a re-tapped link)
+                    // keeps its own base, since its stored copy may be older than this
+                    // record and a change it pushes must not carry that difference.
+                    if acceptWritesBase(existing: SyncBase.load(timerID: payload.id), accepted: rootRecord) {
+                        SyncBase.store(rootRecord, timerID: payload.id)
+                    }
                     CloudLinkStore.set(link)
                         TimerStore.setReadOnly(id: payload.id, readOnly)
                     completion(payload)
@@ -612,6 +617,11 @@ enum CloudSyncController {
     /// A pull leaves this timer's pulled copy unstored: a push of it is running, queued
     /// or reserved (this process), or in flight in another process (App Group mark).
     /// Or one settled after the pull began (`since`): the pull's copy predates its save.
+    /// A participant's accept sets the base only when there is none for that record yet.
+    static func acceptWritesBase(existing: CKRecord?, accepted: CKRecord) -> Bool {
+        existing?.recordID != accepted.recordID
+    }
+
     static func pullSkipsForPush(timerID: String, pullStarted since: Date? = nil) -> Bool {
         pushQueue.isBusy(timerID) || CloudLinkStore.isPushInFlight(timerID: timerID)
             || since.map { CloudLinkStore.pushSettled(timerID: timerID, since: $0) } == true
