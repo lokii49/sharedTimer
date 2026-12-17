@@ -111,6 +111,7 @@ struct TwoDeviceClashTests {
         case "subs-check": try await subsCheck()
         case "s1-gap": try await s1Gap()
         case "actor-read": try await actorRead()
+        case "m1-invite": try await m1Invite()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -1204,6 +1205,40 @@ struct TwoDeviceClashTests {
         CloudLinkStore.setUndoPending(timerID: id, false)
         CloudLinkStore.remove(timerID: id)
         print("CLASH_LOCKS linkSet1000=\(Int(setMs))ms mark1000=\(Int(markMs))ms tagLoad1000=\(Int(tagMs))ms")
+    }
+
+    /// M1 / F5 on real iCloud: a pause made while an invite is being created reaches
+    /// iCloud, and the sync base left behind describes the stored copy.
+    private func m1Invite() async throws {
+        await diagnose()
+        let payload = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
+        TimerStore.save(payload)
+        let started = Date()
+        async let outcome = ShareInvites.createInvite(for: payload, access: .viewOnly, label: "M1", timeout: 30)
+        try await Task.sleep(for: .milliseconds(300))
+        TimerStore.save(payload.paused())
+        let pausedAt = Date().timeIntervalSince(started)
+        let result = await outcome
+        let doneAt = Date().timeIntervalSince(started)
+        var linked = false
+        if case .link = result { linked = true }
+        let link = try #require(CloudLinkStore.get(timerID: payload.id))
+        var server: CKRecord?
+        for _ in 0..<50 {
+            server = await record(link)
+            if server.flatMap(CloudSyncController.makePayload(from:))?.isPaused == true { break }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        let serverPayload = server.flatMap(CloudSyncController.makePayload(from:))
+        let base = CloudSyncController.SyncBase.load(timerID: payload.id).flatMap(CloudSyncController.makePayload(from:))
+        print("CLASH_M1 linked=\(linked) pausedAt=\(String(format: "%.2f", pausedAt)) inviteDone=\(String(format: "%.2f", doneAt)) serverPaused=\(serverPayload?.isPaused == true) lastAction=\(server.flatMap(CloudSyncController.lastActor(from:))?.action ?? "nil") basePaused=\(base.map { "\($0.isPaused)" } ?? "none")")
+        #expect(linked)
+        #expect(serverPayload?.isPaused == true, "the pause made during the invite never reached iCloud")
+        #expect(base == nil || base?.isPaused == true, "a base describing the running copy was left behind")
+        if let server { _ = try? await Self.container.privateCloudDatabase.modifyRecords(saving: [], deleting: [server.recordID]) }
+        TimerStore.delete(id: payload.id)
+        CloudLinkStore.remove(timerID: payload.id)
+        CloudSyncController.SyncBase.remove(timerID: payload.id)
     }
 
     /// Sync F12, owner side: who CloudKit says last changed CLASH_TIMER_ID's record.
