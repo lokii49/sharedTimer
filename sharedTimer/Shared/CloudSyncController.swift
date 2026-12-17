@@ -1724,7 +1724,9 @@ enum CloudSyncController {
             CloudLinkStore.markLeft(timerID: id)
             if leavingShare {
                 CloudLinkStore.addPendingLeave(link)
-                // After the defer drops the link, so `leaveStillWanted` sees it gone.
+                // The link goes first: `leaveShare` reads a link still there as a re-join
+                // and would drop its own leave.
+                CloudLinkStore.remove(timerID: id)
                 DispatchQueue.global(qos: .utility).async { leaveShare(link) }
             }
             return
@@ -1747,14 +1749,25 @@ enum CloudSyncController {
         currentLink == nil && hasLeft && !acceptInFlight
     }
 
+    /// A queued leave that can't go now but may later: an accept of it is running. If
+    /// that accept lands, its re-join drops the leave (`clearLeft`); if not, the next
+    /// retry sends it.
+    static func leaveWaits(currentLink: CloudLink?, hasLeft: Bool, acceptInFlight: Bool) -> Bool {
+        currentLink == nil && hasLeft && acceptInFlight
+    }
+
     /// Leaves a share as Remove Me does: deletes the CKShare from this account's shared
     /// database (the owner's record stays). An older participant link without the
     /// share's name reads it from the root record first.
     private static func leaveShare(_ link: CloudLink) {
-        guard leaveStillWanted(currentLink: CloudLinkStore.get(timerID: link.timerID),
-                               hasLeft: CloudLinkStore.hasLeft(timerID: link.timerID),
-                               acceptInFlight: CloudLinkStore.isAcceptInFlight(timerID: link.timerID)) else {
-            return CloudLinkStore.removePendingLeave(timerID: link.timerID)
+        let current = CloudLinkStore.get(timerID: link.timerID)
+        let hasLeft = CloudLinkStore.hasLeft(timerID: link.timerID)
+        let accepting = CloudLinkStore.isAcceptInFlight(timerID: link.timerID)
+        guard leaveStillWanted(currentLink: current, hasLeft: hasLeft, acceptInFlight: accepting) else {
+            if !leaveWaits(currentLink: current, hasLeft: hasLeft, acceptInFlight: accepting) {
+                CloudLinkStore.removePendingLeave(timerID: link.timerID)
+            }
+            return
         }
         let zoneID = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
         let database = container.sharedCloudDatabase

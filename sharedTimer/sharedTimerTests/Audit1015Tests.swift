@@ -351,6 +351,18 @@ struct Audit1015Tests {
         #expect(!CloudSyncController.leaveStillWanted(currentLink: link, hasLeft: true, acceptInFlight: false))
         #expect(!CloudSyncController.leaveStillWanted(currentLink: nil, hasLeft: false, acceptInFlight: false))
         #expect(!CloudSyncController.leaveStillWanted(currentLink: nil, hasLeft: true, acceptInFlight: true))
+        // An accept running: the leave stays queued (sent later unless that accept re-joins).
+        #expect(CloudSyncController.leaveWaits(currentLink: nil, hasLeft: true, acceptInFlight: true))
+        #expect(!CloudSyncController.leaveWaits(currentLink: link, hasLeft: true, acceptInFlight: true))
+        // pushDelete drops the link before the leave can run.
+        let joined = "joined-\(UUID().uuidString)"
+        CloudLinkStore.set(CloudLink(timerID: joined, recordName: "r", zoneName: CloudSyncController.zoneName, zoneOwnerName: "_nobody",
+                                     isOwner: false, shareRecordName: "share-\(joined)"))
+        CloudSyncController.pushDelete(id: joined)
+        #expect(CloudLinkStore.get(timerID: joined) == nil)
+        #expect(CloudLinkStore.pendingLeaves().contains { $0.timerID == joined })
+        CloudLinkStore.removePendingLeave(timerID: joined)
+        CloudLinkStore.clearLeft(timerID: joined)
 
         CloudLinkStore.addPendingLeave(link)
         #expect(CloudLinkStore.pendingLeaves().contains { $0.timerID == id })
