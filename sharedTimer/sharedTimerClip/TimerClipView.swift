@@ -81,13 +81,16 @@ struct TimerClipView: View {
                     Spacer()
 
                     Label(
-                        done ? "Timer finished" : "Live countdown from a shared timer",
+                        // The Clip shows the link's snapshot; it never follows later changes
+                        // (audit ext F9; owner, 2026-12-17).
+                        done ? "Timer finished" : "Countdown from a shared link",
                         systemImage: done ? "checkmark.circle.fill" : "arrow.triangle.2.circlepath"
                     )
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.6))
 
-                    if !done && !pending {
+                    // Not while paused: a snapshot can't resume here (ext F9).
+                    if !done && !pending && !payload.isPaused {
                         KeepAwakeButton(isOn: $keepAwake)
                             .font(.title3)
                             .foregroundStyle(.white.opacity(0.8))

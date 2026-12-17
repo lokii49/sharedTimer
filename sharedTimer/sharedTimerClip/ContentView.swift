@@ -8,6 +8,9 @@ import StoreKit
 
 struct ContentView: View {
     @State private var payload: TimerPayload?
+    /// The link carried timer data this Clip can't read: say so, rather than showing
+    /// nothing or an older timer (audit ext F8; owner, 2026-12-17).
+    @State private var badLink = false
     /// The "get the full app" banner, until dismissed; held back while a timer rings
     /// (it sits over the Stop button).
     @State private var wantsAppOverlay = true
@@ -20,6 +23,11 @@ struct ContentView: View {
         Group {
             if let payload {
                 TimerClipView(payload: payload).id(payload.url().absoluteString)
+            } else if badLink {
+                ZStack {
+                    Sky.room.ignoresSafeArea()
+                    ContentUnavailableView("This link can't be opened.", systemImage: "exclamationmark.triangle")
+                }
             } else {
                 emptyState
             }
@@ -44,7 +52,7 @@ struct ContentView: View {
             // Launched without a link (a tapped notification, the App Library): show a
             // timer this Clip already holds rather than the empty state. A link arriving
             // just after still wins — `handle` replaces it.
-            if payload == nil {
+            if payload == nil, !badLink {
                 if let id = ClipNotificationDelegate.pendingTimerID { show(storedID: id) }
                 else { payload = Self.mostRelevant(TimerStore.loadAll()) }
             }
@@ -70,6 +78,7 @@ struct ContentView: View {
 
     private func show(storedID id: String) {
         ClipNotificationDelegate.pendingTimerID = nil
+        badLink = false
         if let stored = TimerStore.loadAll().first(where: { $0.id == id }) { payload = stored.advancedSequence() }
     }
 
@@ -84,6 +93,11 @@ struct ContentView: View {
         return current.max(by: { $0.endDate < $1.endDate })
     }
 
+    static func carriesTimerData(_ url: URL?) -> Bool {
+        guard let url, let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return false }
+        return !items.isEmpty
+    }
+
     private var emptyState: some View {
         ZStack {
             Sky.room.ignoresSafeArea()
@@ -96,7 +110,16 @@ struct ContentView: View {
     }
 
     private func handle(url: URL?) {
-        guard let parsed = TimerPayload.from(url: url) else { return }
+        guard let parsed = TimerPayload.from(url: url) else {
+            // A bare invocation URL (the App Clip card's, no query) still shows the
+            // empty state; a link with data that doesn't parse says it can't be opened.
+            if Self.carriesTimerData(url) {
+                payload = nil
+                badLink = true
+            }
+            return
+        }
+        badLink = false
         let existing = TimerStore.loadAll().first { $0.id == parsed.id }
         // A newer re-shared link updates the copy we have (see TimerPayload.shouldAdopt).
         let adoptLink = existing?.shouldAdopt(parsed) ?? false
