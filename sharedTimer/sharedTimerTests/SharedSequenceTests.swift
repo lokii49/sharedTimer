@@ -122,7 +122,8 @@ struct SharedSequenceTests {
         // Vibrate-only: a digitally silent named tone, since iOS only buzzes alongside a sound.
         // (UNNotificationSound exposes no name, so only presence and "not the default" are checkable.)
         #expect(requests[1].content.sound != nil && requests[1].content.sound != .default)
-        #expect(requests[1].content.categoryIdentifier == NotificationScheduler.vibrationFinishCategoryID)
+        // A phase before the run's last: Stop only (Repeat restarts only a finished run, F11).
+        #expect(requests[1].content.categoryIdentifier == NotificationScheduler.vibrationFinishStopOnlyCategoryID)
         #expect(Set(requests.map(\.identifier)).isSubset(of: Set(NotificationScheduler.requestIDs(id: source.id))))
     }
     @Test func notificationsExcludePhasesAlreadyCoveredByAlarmKit() {

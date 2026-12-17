@@ -14,6 +14,19 @@ enum NotificationScheduler {
     /// it in every target that compiles this is harmless — an unregistered category just renders with
     /// no action buttons, so Messages/Clip notifications degrade silently.
     static let vibrationFinishCategoryID = "SHAREDTIMER_VIBRATION_FINISH"
+    /// The same finish with Stop only: a sequence phase before the run's last, or an
+    /// occurrence of a repeating countdown. Repeat restarts only a finished run, so on
+    /// those it did nothing (alerts F11).
+    static let vibrationFinishStopOnlyCategoryID = "SHAREDTIMER_VIBRATION_FINISH_STOP"
+
+    /// Whether the finish of occurrence `index` (nil for a plain timer) ends the run, so
+    /// Repeat on its notification can restart it.
+    static func finishEndsRun(_ payload: TimerPayload, occurrence index: Int?) -> Bool {
+        guard payload.recurrence == nil else { return false }
+        guard let sequence = payload.sequence else { return true }
+        guard let index else { return false }
+        return index == sequence.phases.count * sequence.loopCount - 1
+    }
     /// Someone asked to join the owner's per-person share (ShareInvites): Let Them View /
     /// Let Them Change / Don't Allow, handled by the app.
     static let accessRequestCategoryID = "SHAREDTIMER_ACCESS_REQUEST"
@@ -177,7 +190,7 @@ enum NotificationScheduler {
                 // silent, buzz-less banner. A digitally silent tone (bundled in every
                 // target that schedules these) keeps the buzz without an audible tone.
                 content.sound = UNNotificationSound(named: UNNotificationSoundName("vibration_silent.caf"))
-                content.categoryIdentifier = vibrationFinishCategoryID
+                content.categoryIdentifier = finishEndsRun(current, occurrence: index) ? vibrationFinishCategoryID : vibrationFinishStopOnlyCategoryID
             } else {
                 content.sound = .default
             }

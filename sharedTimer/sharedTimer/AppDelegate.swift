@@ -185,6 +185,12 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             intentIdentifiers: [],
             options: []
         )
+        let vibrationFinishStopOnlyCategory = UNNotificationCategory(
+            identifier: NotificationScheduler.vibrationFinishStopOnlyCategoryID,
+            actions: [stopAction],
+            intentIdentifiers: [],
+            options: []
+        )
         // Someone asked to join a per-person share: answer from the alert. Approving
         // opens nothing; Don't Allow is destructive.
         let accessRequestCategory = UNNotificationCategory(
@@ -197,7 +203,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             intentIdentifiers: [],
             options: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory, accessRequestCategory])
+        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory, vibrationFinishStopOnlyCategory, accessRequestCategory])
     }
 
     /// Without this, a notification delivered while the app is foregrounded shows
@@ -246,7 +252,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             }
             return
         }
-        guard response.notification.request.content.categoryIdentifier == NotificationScheduler.vibrationFinishCategoryID,
+        guard [NotificationScheduler.vibrationFinishCategoryID, NotificationScheduler.vibrationFinishStopOnlyCategoryID]
+                .contains(response.notification.request.content.categoryIdentifier),
               let payload = TimerStore.loadAll().first(where: { $0.id == id }) else { return completionHandler() }
 
         switch response.actionIdentifier {

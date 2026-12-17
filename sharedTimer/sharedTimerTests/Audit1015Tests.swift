@@ -569,6 +569,27 @@ struct Audit1015Tests {
         let quietOnly: (TimerPayload) -> Bool = { !$0.alarmEnabled && !$0.vibrationEnabled }
         #expect(ContentView.needingScheduledCard([within, far, loud], at: now, usesCustomCard: quietOnly).map(\.label) == ["within"])
     }
+
+    /// Alerts F11: Repeat is offered only on the notification of a finish that ends the
+    /// run — a plain timer, or a sequence's last occurrence; never a repeating countdown.
+    @Test func repeatIsOfferedOnlyWhereItCanRestartTheRun() throws {
+        let now = Date()
+        let plain = TimerPayload(id: "p", label: "p", endDate: now.addingTimeInterval(60), duration: 60, alarmEnabled: false, vibrationEnabled: true)
+        let plainRequest = try #require(NotificationScheduler.requests(for: plain, at: now).first)
+        #expect(plainRequest.content.categoryIdentifier == NotificationScheduler.vibrationFinishCategoryID)
+
+        let buzz = SequencePhase(label: "b", duration: 60, alarmEnabled: false, vibrationEnabled: true)
+        let sequence = TimerPayload.composeSequence(phases: [buzz, buzz], loopCount: 2)
+        let requests = NotificationScheduler.requests(for: sequence, at: now)
+        #expect(requests.count == 4)
+        #expect(requests.dropLast().allSatisfy { $0.content.categoryIdentifier == NotificationScheduler.vibrationFinishStopOnlyCategoryID })
+        #expect(requests.last?.content.categoryIdentifier == NotificationScheduler.vibrationFinishCategoryID)
+
+        var daily = plain
+        daily.recurrence = AnnualRecurrence(date: now.addingTimeInterval(60), frequency: .daily)
+        #expect(!NotificationScheduler.finishEndsRun(daily, occurrence: nil))
+        #expect(!NotificationScheduler.finishEndsRun(daily, occurrence: 0))
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
