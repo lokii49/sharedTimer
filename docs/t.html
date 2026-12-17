@@ -570,7 +570,7 @@
     invalidSequence = true;
   }
   if (sequence && startParam !== null && (!Number.isFinite(startSeconds) || Math.abs(startSeconds) > 253402300799 ||
-      (startSeconds > Date.now() / 1000 && (sequence.phaseIndex !== 0 || sequence.loopIndex !== 0 || Number.isFinite(pausedSeconds))))) {
+      (startSeconds > Date.now() / 1000 && (sequence.phaseIndex !== 0 || sequence.loopIndex !== 0 || Number.isFinite(pausedSeconds) || endSeconds <= startSeconds)))) {
     invalidSequence = true;
   }
   let timer = null;

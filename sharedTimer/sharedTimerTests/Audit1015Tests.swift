@@ -704,6 +704,16 @@ struct Audit1015Tests {
         #expect(decoded.isExpired)
         #expect(decoded.endDate <= Date())
     }
+
+    /// Core F3: a link with a future start must end after it.
+    @Test func aScheduledLinkEndingBeforeItsStartIsRejected() {
+        var bad = TimerPayload.composeSequence(phases: [SequencePhase(label: "A", duration: 60)], loopCount: 1)
+        bad.scheduledStartDate = Date().addingTimeInterval(3600)
+        bad.endDate = Date().addingTimeInterval(60)
+        #expect(TimerPayload.from(url: bad.url()) == nil)
+        bad.endDate = Date().addingTimeInterval(3660)
+        #expect(TimerPayload.from(url: bad.url()) != nil)
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

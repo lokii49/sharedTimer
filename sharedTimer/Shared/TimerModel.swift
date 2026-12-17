@@ -747,7 +747,9 @@ struct TimerPayload: Codable, Identifiable {
             guard let seconds = Double(value), seconds.isFinite, abs(seconds) <= 253_402_300_799 else { return nil }
             start = Date(timeIntervalSince1970: seconds)
             // A scheduled sequence starts at phase zero, running (not paused).
-            if start! > Date(), (sequence!.loopIndex != 0 || sequence!.phaseIndex != 0 || pausedRemaining != nil) { return nil }
+            // …and ends after it starts: an end before a future start armed phase 0's
+            // alarm before the sequence began (core F3; the page and the Worker agree).
+            if start! > Date(), (sequence!.loopIndex != 0 || sequence!.phaseIndex != 0 || pausedRemaining != nil || endDate <= start!) { return nil }
         }
         let extraTime = items.first(where: { $0.name == "ext" })?.value.flatMap(Double.init)
             .flatMap { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000_000 ? $0 : nil } ?? 0

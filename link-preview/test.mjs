@@ -49,7 +49,9 @@ test("sequence", () => {
 test("a sequence start is checked like the app checks it", () => {
   const seq = (o = {}) => JSON.stringify({ version: 1, sequence: { phases: [{ label: "Focus" }, { label: "Break" }], loopCount: 2, phaseIndex: 0, loopIndex: 0, ...o } });
   const base = { label: "Focus", end: String(now + 60), dur: "60", kind: "timer" };
-  assert.ok(describe(p({ ...base, seq: seq(), start: String(now + 3600) }), now));
+  assert.ok(describe(p({ ...base, seq: seq(), start: String(now + 3600), end: String(now + 3660) }), now));
+  // Core F3: a future start needs an end after it (the app rejects an end before it).
+  assert.equal(describe(p({ ...base, seq: seq(), start: String(now + 3600) }), now), null);
   assert.ok(describe(p({ ...base, seq: seq({ phaseIndex: 1 }), start: String(now - 60) }), now));
   for (const start of ["abc", "inf", "1e300", ""]) assert.equal(describe(p({ ...base, seq: seq(), start }), now), null, start);
   // A future start only for a running sequence still at phase 0, loop 0.

@@ -96,7 +96,7 @@ export function describe(search, now) {
     if (startText !== null) {
       const start = swiftDouble(startText);
       if (start === null || !Number.isFinite(start) || Math.abs(start) > 253402300799) return null;
-      if (start > now && ((sequence.phaseIndex ?? 0) !== 0 || (sequence.loopIndex ?? 0) !== 0 || isPaused)) return null;
+      if (start > now && ((sequence.phaseIndex ?? 0) !== 0 || (sequence.loopIndex ?? 0) !== 0 || isPaused || end <= start)) return null;
     }
   }
   // Yearly rides in `annual`, daily/weekly/monthly in `repeat` (never both, countdowns
