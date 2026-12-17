@@ -42,4 +42,16 @@ struct Audit1015Tests {
         #expect(AppDelegate.stopRearm(plain, heldForTV: false) == nil)
         #expect(AppDelegate.stopRearm(plain, heldForTV: true)?.id == plain.id)
     }
+
+    /// A5: Stop on a notification for a finish the timer has since moved past
+    /// (repeated, extended, resumed) must not mark the next finish stopped.
+    @Test func stopOnAStaleNotificationDoesNotStopTheNextFinish() {
+        var plain = TimerPayload(label: "Pasta", duration: 60)
+        plain.endDate = Date().addingTimeInterval(-5)
+        #expect(AppDelegate.stopAcknowledges(plain))
+        let repeated = plain.repeated()
+        #expect(!AppDelegate.stopAcknowledges(repeated))
+        #expect(!AppDelegate.stopAcknowledges(repeated.paused()))
+        #expect(!AppDelegate.stopAcknowledges(plain.extended(by: 300)))
+    }
 }

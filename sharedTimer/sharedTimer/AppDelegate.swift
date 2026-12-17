@@ -234,6 +234,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             // Nothing is actively buzzing to interrupt — VibrationPlayer is
             // foreground-only, same as AlarmPlayer. "Stop" means "don't auto-buzz the
             // next time the app is opened/foregrounded for this finish."
+            // A notification for a finish the timer has since moved past: nothing to stop.
+            guard Self.stopAcknowledges(payload) else { return completionHandler() }
             TimerStore.acknowledgeFinish(id: id)
             // A finish the TV was sounding: drop the phone's backup alarm (+60 s) too.
             // The TV goes quiet on its own, about 6 s later (its frames run ahead).
@@ -268,6 +270,16 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         default:
             completionHandler()
         }
+    }
+
+    /// Whether Stop on a buzz-only finish notification marks the finish stopped.
+    /// Today every Stop did: one tapped on an old notification after the timer was
+    /// repeated, extended or resumed marked the *next* finish stopped, so it never
+    /// sounded in the app or on a TV (audit 2026-12-17, A5).
+    /// A sequence phase or yearly occurrence that just ended is already advanced here;
+    /// its stop mark would be cleared by the app's next save of the advance anyway.
+    nonisolated static func stopAcknowledges(_ payload: TimerPayload, at date: Date = Date()) -> Bool {
+        payload.advancedSequence(at: date).isExpired
     }
 
     /// The copy Stop on a buzz-only finish notification re-arms, or nil for none.
