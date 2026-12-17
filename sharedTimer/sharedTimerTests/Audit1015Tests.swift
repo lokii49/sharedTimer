@@ -184,4 +184,16 @@ struct Audit1015Tests {
         #expect(CloudSyncController.SyncBase.storeIfDescribesStored(record, timerID: id))
         #expect(CloudSyncController.SyncBase.load(timerID: id) != nil)
     }
+
+    /// Sync F6: a push that settled after a pull began keeps that pull's copy out.
+    @Test func aPushSettledDuringAPullKeepsThatPullsCopyOut() async {
+        let id = UUID().uuidString
+        let payload = TimerPayload(id: id, label: "Pasta", duration: 60)
+        let pullStarted = Date()
+        await CloudSyncController.reservePush(payload, action: "paused").send()
+        #expect(!CloudSyncController.pullSkipsForPush(timerID: id))
+        #expect(CloudSyncController.pullSkipsForPush(timerID: id, pullStarted: pullStarted))
+        // A pull that began after it settled takes its copy as usual.
+        #expect(!CloudSyncController.pullSkipsForPush(timerID: id, pullStarted: Date().addingTimeInterval(1)))
+    }
 }

@@ -214,6 +214,20 @@ enum CloudLinkStore {
 
     static func setPushInFlight(timerID: String, _ inFlight: Bool, now: Date = Date()) {
         setMark(pushInFlightKey, timerID: timerID, inFlight, lifetime: pushInFlightLifetime, now: now)
+        if !inFlight { setMark(pushSettledKey, timerID: timerID, true, lifetime: pushSettledLifetime, now: now) }
+    }
+
+    /// When a push of this timer last settled (any process). A pull that began before it
+    /// fetched the record before that push's save, and storing it put the older copy over
+    /// the settled one (a pause undone here, ringing at the old time) until a later pull
+    /// (audit 2026-12-17, sync F6).
+    private static let pushSettledKey = "cloudPushSettled"
+    private static let pushSettledLifetime: TimeInterval = 600
+
+    static func pushSettled(timerID: String, since date: Date, now: Date = Date()) -> Bool {
+        guard hasMark(pushSettledKey, timerID: timerID, now: now),
+              let until = (defaults?.dictionary(forKey: pushSettledKey) as? [String: Double])?[timerID] else { return false }
+        return until - pushSettledLifetime >= date.timeIntervalSince1970
     }
 
     static func isPushInFlight(timerID: String, now: Date = Date()) -> Bool {

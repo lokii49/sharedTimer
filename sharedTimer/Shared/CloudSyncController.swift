@@ -611,8 +611,10 @@ enum CloudSyncController {
 
     /// A pull leaves this timer's pulled copy unstored: a push of it is running, queued
     /// or reserved (this process), or in flight in another process (App Group mark).
-    static func pullSkipsForPush(timerID: String) -> Bool {
+    /// Or one settled after the pull began (`since`): the pull's copy predates its save.
+    static func pullSkipsForPush(timerID: String, pullStarted since: Date? = nil) -> Bool {
         pushQueue.isBusy(timerID) || CloudLinkStore.isPushInFlight(timerID: timerID)
+            || since.map { CloudLinkStore.pushSettled(timerID: timerID, since: $0) } == true
     }
 
     final class ReservedPush: @unchecked Sendable {
@@ -1667,6 +1669,7 @@ enum CloudSyncController {
     /// app's pull finds the link already there. It still never saves a token or drops a
     /// link.
     static func pullChanges(peek: Bool = false, forMessages: Bool = false, linksOwnRecords: Bool = false, completion: @escaping (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void) {
+        let pullStarted = Date()
         let group = DispatchGroup()
         var updated: [TimerPayload] = []
         var deletedIDs: [String] = []
@@ -1706,7 +1709,7 @@ enum CloudSyncController {
             // iCloud on, its next push uploaded it again.
             let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !batch.lostLink($0.id)
                 && handsOver(forMessages: forMessages, linkedHere: CloudLinkStore.get(timerID: $0.id) != nil) }
-            let kept = notLeft.filter { !pullSkipsForPush(timerID: $0.id) }
+            let kept = notLeft.filter { !pullSkipsForPush(timerID: $0.id, pullStarted: pullStarted) }
             // Bases and change tokens are written here, together with the stored copies
             // the caller saves synchronously in `completion` — not as records arrived.
             // A base written early, before the stored copy, made a tap in that gap push
