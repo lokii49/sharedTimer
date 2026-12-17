@@ -97,7 +97,10 @@ enum Sky {
     }
 
     /// Day-aware "when" for the pending state: "Today 3:00 PM" / "Tomorrow 7:00 AM" /
-    /// "Sun 3:00 PM" within a week / "27 Sep, 3:00 PM" beyond that. Deliberately not a
+    /// "Sun 3:00 PM" within a week / "Sep 27 at 3:00 PM" beyond that, each in the
+    /// system's format for the person's language (glued together in code they took a
+    /// Latin comma in Arabic and an extra one in Chinese; UI audit B21, owner's pick
+    /// 2026-12-17). "Today"/"Tomorrow" keep their catalog keys. Deliberately not a
     /// relative "in 3 days" -- that's the ticking-countdown framing the pending state
     /// was built to avoid (see CLAUDE.md). Non-private (unlike most of this file's
     /// per-view helpers) so TimerDetailView can share it instead of re-deriving its own.
@@ -111,9 +114,9 @@ enum Sky {
             return String(localized: "Tomorrow \(time)")
         }
         if let sixDaysOut = calendar.date(byAdding: .day, value: 6, to: now), start < sixDaysOut {
-            return "\(start.formatted(.dateTime.weekday(.abbreviated))) \(time)"
+            return start.formatted(.dateTime.weekday(.abbreviated).hour().minute())
         }
-        return "\(start.formatted(.dateTime.day().month(.abbreviated))), \(time)"
+        return start.formatted(.dateTime.day().month(.abbreviated).hour().minute())
     }
 
     /// "2 phases · 7 loops" -- the pending-state caption for a sequence not yet
@@ -129,13 +132,7 @@ enum Sky {
     /// to it, and this is the shorter of the two candidates.
     static func pendingFirstPhaseText(_ sequence: SequenceInfo) -> String? {
         guard let first = sequence.phases.first else { return nil }
-        // Under a day "0d" said nothing (1.0.14, owner's call): hours, minutes and
-        // seconds instead, in the system's own narrow units ("10m", "1h 30m", "5h"), so no
-        // new catalog keys. A day or more keeps "1d 4h".
-        let length = first.duration < 86400
-            ? Duration.seconds(max(1, first.duration.rounded())).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
-            : TimeFormat.daysHours(first.duration)
-        return "\(first.label) · \(length)"
+        return "\(first.label) · \(TimeFormat.phaseLength(first.duration))"
     }
 
     /// Live Activity variant: the activity state carries no original duration, so the

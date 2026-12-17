@@ -721,6 +721,13 @@ struct Audit1015Tests {
         #expect(UndoWindow.voiceOverSeconds < CloudLinkStore.undoPendingLifetime)
         #expect(UndoWindow.seconds <= UndoWindow.voiceOverSeconds)
     }
+
+    /// UI audit B1: a phase under a day isn't "0d" in the sequence builder.
+    @Test func aPhaseUnderADayShowsItsLength() {
+        #expect(TimeFormat.phaseLength(25 * 60) != TimeFormat.daysHours(25 * 60))
+        #expect(TimeFormat.phaseLength(25 * 60).contains("25"))
+        #expect(TimeFormat.phaseLength(2 * 86400) == TimeFormat.daysHours(2 * 86400))
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

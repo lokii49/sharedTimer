@@ -855,6 +855,16 @@ enum TimeFormat {
         return h > 0 ? String(localized: "\(days)d \(h)h", comment: "Compact days and hours") : String(localized: "\(days)d", comment: "Compact days")
     }
 
+    /// A phase's length: under a day "0d" said nothing (1.0.14, owner's call), so hours,
+    /// minutes and seconds in the system's own narrow units ("10m", "1h 30m", "5h"; no new
+    /// catalog keys); a day or more keeps "1d 4h". The scheduled-plan line and the
+    /// sequence builder's phase rows (UI audit B1: every phase read "0d" there).
+    static func phaseLength(_ interval: TimeInterval) -> String {
+        interval < 86400
+            ? Duration.seconds(max(1, interval.rounded())).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
+            : daysHours(interval)
+    }
+
     /// "1y 2mo", "2mo 15d", "21d" — calendar-aware breakdown for far-out countdowns.
     static func calendarBreakdown(_ interval: TimeInterval, at now: Date = Date()) -> String {
         let comps = Calendar.current.dateComponents([.year, .month, .day], from: now, to: now.addingTimeInterval(max(0, interval)))

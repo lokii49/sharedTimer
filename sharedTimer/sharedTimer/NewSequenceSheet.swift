@@ -271,7 +271,7 @@ struct NewSequenceSheet: View {
                                     .foregroundStyle(draft.phase.kind.accentColor)
                                 VStack(alignment: .leading) {
                                     Text(draft.phase.label.isEmpty ? String(localized: "Untitled phase") : draft.phase.label)
-                                    Text(TimeFormat.daysHours(draft.phase.duration))
+                                    Text(TimeFormat.phaseLength(draft.phase.duration))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
