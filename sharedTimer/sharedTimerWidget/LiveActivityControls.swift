@@ -62,9 +62,10 @@ struct LiveActivityControls: View {
             switch secondary {
             case .stop:
                 // ✕ on a repeating countdown skips to its next occurrence and keeps
-                // the series (LiveActivityActions.stop) — say so, not "Stop".
+                // the series, and on a quiet sequence's card ends the whole sequence for
+                // everyone (LiveActivityActions.stop) — say so, not "Stop" (audit ext F4).
                 Button(intent: StopTimerIntent(timerID: timerID)) { symbol("xmark") }
-                    .accessibilityLabel(repeats ? Text("Skip to next") : Text("Stop"))
+                    .accessibilityLabel(stopLabel)
             case .next(let phaseIndex):
                 Button(intent: AdvanceSequenceIntent(timerID: timerID, phaseIndex: phaseIndex)) { symbol("forward.end.fill") }
                     .accessibilityLabel("Next phase")
@@ -76,8 +77,11 @@ struct LiveActivityControls: View {
         .buttonStyle(.plain)
     }
 
-    private var repeats: Bool {
-        TimerStore.loadAll().first { $0.id == timerID }?.recurrence != nil
+    private var stopLabel: Text {
+        let stored = TimerStore.loadAll().first { $0.id == timerID }
+        if stored?.recurrence != nil { return Text("Skip to next") }
+        if stored?.sequence != nil { return Text("End sequence") }
+        return Text("Stop")
     }
 
     private func symbol(_ name: String) -> some View {
