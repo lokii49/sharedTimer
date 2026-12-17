@@ -476,10 +476,12 @@ final class sharedTimerUITests: XCTestCase {
         let id = UUID().uuidString
         let label = "History UI \(id.prefix(4))"
         var share = URLComponents(string: "https://lokii49.github.io/sharedTimer/t.html")!
+        // A week long, so it leads Stats' "By name" (top names only), whatever runs
+        // other tests left in this week's History.
         share.queryItems = [
             URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
             URLQueryItem(name: "end", value: String(Date().addingTimeInterval(-30).timeIntervalSince1970)),
-            URLQueryItem(name: "dur", value: "120"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "dur", value: "604800"), URLQueryItem(name: "kind", value: "timer"),
             URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
         ]
         widgetTestURL = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
@@ -1492,6 +1494,8 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertFalse(save.isEnabled)
         let field = app.textFields["Label"]
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        // Typing before the keyboard is up was sometimes lost (Save stayed disabled).
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + "Edited UI")
         XCTAssertTrue(save.isEnabled)
         save.tap()
