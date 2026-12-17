@@ -680,6 +680,18 @@ struct Audit1015Tests {
         let two = TimerPayload.composeSequence(phases: [SequencePhase(label: "A", duration: 60), SequencePhase(label: "B", duration: 60)], loopCount: 3)
         #expect(two.shareSummary == "2 phases · 3 loops")
     }
+
+    /// Core F14: stepping a paused sequence to a phase starts that phase running.
+    @Test func materializingAPhaseOfAPausedSequenceRunsIt() {
+        let now = Date()
+        var paused = TimerPayload.composeSequence(phases: [SequencePhase(label: "A", duration: 600), SequencePhase(label: "B", duration: 300)], loopCount: 1)
+        paused = paused.paused(at: now)
+        #expect(paused.isPaused)
+        let stepped = paused.materializingPhase(globalIndex: 1, startingAt: now)
+        #expect(!stepped.isPaused)
+        #expect(stepped.label == "B")
+        #expect(abs(stepped.endDate.timeIntervalSince(now) - 300) < 1)
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

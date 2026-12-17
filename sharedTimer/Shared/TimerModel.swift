@@ -512,6 +512,9 @@ struct TimerPayload: Codable, Identifiable {
         seq.loopIndex = clamped / count
         let next = seq.phases[seq.phaseIndex]
         copy.endDate = date.addingTimeInterval(next.duration)
+        // The phase starts running at `date`: a paused copy kept the old phase's time
+        // left under the new phase's label (core F14; its one caller cleared it itself).
+        copy.pausedRemaining = nil
         copy.duration = next.duration
         copy.label = next.label
         copy.kind = next.kind
