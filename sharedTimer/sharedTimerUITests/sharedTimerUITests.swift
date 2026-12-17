@@ -356,7 +356,7 @@ final class sharedTimerUITests: XCTestCase {
         let plus = app.buttons["newButton"]
         XCTAssertTrue(plus.waitForExistence(timeout: 10))
         plus.tap()
-        for id in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar"] {
+        for id in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar", "New Celebration"] {
             XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 3), id)
         }
         XCTAssertEqual(plus.label, "Close")
@@ -382,6 +382,71 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["From Calendar"].tap()
         XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 8))
         app.terminate()
+    }
+
+    /// Glass Room stage 9 (G10 and the moment): New Celebration from "+", presets fill
+    /// the words; a seeded celebration reaching zero covers the app with its moment
+    /// (Play again, Done), and Done leaves it finished, not shown again.
+    @MainActor
+    func testCelebrationComposeAndMoment() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        app.launchArguments += ["-SeedCelebration", "25"]
+        app.launch()
+        let plus = app.buttons["newButton"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            if !plus.isHittable { revealSidebarIfNeeded(app) }
+            app.buttons["newButton"].firstMatch.tap()
+        } else {
+            sleep(2)   // let launch settle the list under the bar
+            let launched = XCTAttachment(screenshot: app.screenshot()); launched.name = "Launched"; launched.lifetime = .keepAlways; add(launched)
+            plus.tap()
+            if !app.buttons["New Celebration"].waitForExistence(timeout: 3) {
+                if app.buttons["BackButton"].exists { app.buttons["BackButton"].tap() }
+                XCTAssertTrue(plus.waitForExistence(timeout: 5))
+                plus.tap()
+            }
+        }
+        XCTAssertTrue(app.buttons["New Celebration"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["New Celebration"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["New Celebration"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["celebrationMessage"].value as? String, "Happy New Year \(Calendar.current.component(.year, from: Date()) + 1)!")
+        let compose = XCTAttachment(screenshot: app.screenshot()); compose.name = "G10 New Celebration"; compose.lifetime = .keepAlways; add(compose)
+        app.buttons["preset-birthday"].tap()
+        XCTAssertEqual(app.textFields["celebrationMessage"].value as? String, "Happy birthday!")
+        XCTAssertTrue(app.staticTexts["Every year"].exists)
+        app.navigationBars["New Celebration"].buttons["Cancel"].tap()
+
+        XCTAssertTrue(app.staticTexts["Happy New Year 2027!"].waitForExistence(timeout: 40))
+        sleep(1)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Celebration moment"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertTrue(app.buttons["celebrationDone"].exists)
+        XCTAssertTrue(app.buttons["celebrationNextYear"].exists)
+        app.buttons["celebrationPlayAgain"].tap()
+        app.buttons["celebrationDone"].tap()
+        XCTAssertTrue(app.buttons["celebrationDone"].waitForNonExistence(timeout: 5))
+
+        // Finished, it stays seen: reopening doesn't cover the app again.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.buttons["newButton"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["celebrationDone"].waitForExistence(timeout: 3))
+
+        // Remove the seeded timer.
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'New Year'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        let finish = XCTAttachment(screenshot: app.screenshot()); finish.name = "Celebration finished detail"; finish.lifetime = .keepAlways; add(finish)
+        delete.tap()
+        if app.buttons["Delete"].waitForExistence(timeout: 2), app.alerts.count + app.sheets.count > 0 { app.buttons["Delete"].firstMatch.tap() }
+        app.terminate()
+        #else
+        throw XCTSkip("Seeds are simulator-only")
+        #endif
     }
 
     /// Glass Room stage 1: the 1 s tick lives above the tabs, so a timer that ends while

@@ -94,6 +94,7 @@ struct ContentView: View {
     /// A celebration that just reached zero (or did while away, within the hour): its
     /// moment covers the app until Done or Back.
     @State private var celebrating: TimerPayload?
+    @State private var celebrationWait: Task<Void, Never>?
     @State private var openDaysSinceID: String?
     @State private var showingStopwatch = false
     @State private var taggingPayload: TimerPayload?
@@ -195,14 +196,6 @@ struct ContentView: View {
                 countUps = CountUpStore.load()
             }
             .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet() }
-            .sheet(isPresented: $showingNewCelebration) { NewCelebrationSheet { startNew($0) } }
-            .fullScreenCover(item: $celebrating) { payload in
-                CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
-                                      fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
-                                      onNextYear: Self.celebrationNextYear(payload).map { next in { finishCelebration(payload); apply(next, action: "edited") } },
-                                      onDone: { finishCelebration(payload) },
-                                      onBack: { celebrating = nil })
-            }
             .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView() }
             .fullScreenCover(isPresented: Binding(get: { openDaysSinceID != nil }, set: { if !$0 { openDaysSinceID = nil } })) {
                 if let id = openDaysSinceID { DaysSinceDetail(itemID: id) }
@@ -471,7 +464,7 @@ struct ContentView: View {
         Button {
             showingNewCelebration = true
         } label: {
-            Label("Celebration", systemImage: "party.popper")
+            Label("Celebration", systemImage: "rays")
         }
         .accessibilityIdentifier("New Celebration")
     }
@@ -488,15 +481,15 @@ struct ContentView: View {
                 .init(id: "New Countdown", title: "Countdown", detail: "To a date and time", symbol: "calendar", tint: GlassRoom.dusk,
                       action: pick { pendingNewTimerKind = .countdown }),
                 .init(id: "New Sequence", title: "Sequence", detail: "Phases in a loop: work, break", symbol: "arrow.triangle.2.circlepath",
-                      tint: GlassRoom.night, action: pick { showingNewSequence = true })
+                      tint: GlassRoom.night, action: pick { showingNewSequence = true }),
+                .init(id: "New Celebration", title: "Celebration", detail: "Counts to a moment, then celebrates", symbol: "rays",
+                      tint: Color(red: 1, green: 0.78, blue: 0.42), action: pick { showingNewCelebration = true })
             ],
             small: [
                 .init(id: "Days Since…", title: "Days Since", symbol: "flag", action: pick { showingNewDaysSince = true }),
                 .init(id: "Stopwatch", title: "Stopwatch", symbol: "stopwatch", action: pick { showingStopwatch = true }),
                 .init(id: "From Calendar", title: "From Calendar", symbol: "calendar",
-                      action: pick { newCountdownFromCalendar = true; pendingNewTimerKind = .countdown }),
-                .init(id: "New Celebration", title: "Celebration", symbol: "party.popper",
-                      action: pick { showingNewCelebration = true })
+                      action: pick { newCountdownFromCalendar = true; pendingNewTimerKind = .countdown })
             ])
     }
 
@@ -504,6 +497,16 @@ struct ContentView: View {
     /// inside a tab they'd only work while that tab is showing.
     private func withPresentations<V: View>(_ content: V) -> some View {
         content
+            // On the tabs, not the Mine list: a moment can come while History or
+            // Shared is in front, and a cover on a hidden tab's list never shows.
+            .sheet(isPresented: $showingNewCelebration) { NewCelebrationSheet { startNew($0) } }
+            .fullScreenCover(item: $celebrating) { payload in
+                CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
+                                      fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
+                                      onNextYear: Self.celebrationNextYear(payload).map { next in { finishCelebration(payload); apply(next, action: "edited") } },
+                                      onDone: { finishCelebration(payload) },
+                                      onBack: { celebrating = nil })
+            }
             .sheet(item: $pendingNewTimerKind, onDismiss: { newCountdownFromCalendar = false }) { kind in
                 NewTimerSheet(initialKind: kind, initialTagID: tagFilter,
                               startsWithCalendarImport: kind == .countdown && newCountdownFromCalendar) { payload in
@@ -1192,8 +1195,24 @@ struct ContentView: View {
     /// A one-off celebration that reached zero while the app was away, within the hour
     /// and not yet seen: its moment, once.
     private func presentMissedCelebration() {
-        guard celebrating == nil, let missed = Self.missedCelebration(in: timers, at: Date()) else { return }
-        celebrating = missed
+        guard let missed = Self.missedCelebration(in: timers, at: Date()) else { return }
+        showCelebration(missed)
+    }
+
+    /// A cover can't present over a sheet (it's dropped, never retried), so a moment
+    /// that comes while one is open waits for it to close.
+    private func showCelebration(_ moment: TimerPayload) {
+        guard celebrating == nil, celebrationWait == nil else { return }
+        guard presentsSomething() else { celebrating = moment; return }
+        celebrationWait = Task { @MainActor in
+            while !Task.isCancelled, presentsSomething() {
+                try? await Task.sleep(for: .milliseconds(400))
+            }
+            celebrationWait = nil
+            guard !Task.isCancelled, celebrating == nil,
+                  !TimerStore.isFinishAcknowledged(id: moment.id) else { return }
+            celebrating = moment
+        }
     }
 
     static func missedCelebration(in timers: [TimerPayload], at date: Date) -> TimerPayload? {
@@ -1286,8 +1305,8 @@ struct ContentView: View {
         // this reason).
         let finished = timers.filter { justFinished.contains($0.id) }
         // A celebration's moment: before anything advances a yearly one to next year.
-        if celebrating == nil, let moment = finished.first(where: { $0.celebration != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }) {
-            celebrating = moment
+        if let moment = finished.first(where: { $0.celebration != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }) {
+            showCelebration(moment)
         }
         // Plain timers only: a sequence's custom Live Activity carries on into the next
         // phase (armAlerts below updates it in place). Exhausted sequences are ended on

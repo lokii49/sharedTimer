@@ -49,6 +49,21 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                                          isOwner: false, shareRecordName: "seeded-share-\(id)"))
             ShareInviteMemoryStore.update(id) { $0.ownerName = "Sam" }
         }
+        // Celebration UI test: `-SeedCelebration <seconds>` stores a New Year celebration
+        // (made by "Sam") that reaches zero that many seconds after launch.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedCelebration"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            let seconds = Double(ProcessInfo.processInfo.arguments[i + 1]) ?? 8
+            var seeded = TimerPayload.composeCelebration(label: "New Year", target: Date().addingTimeInterval(seconds),
+                                                         message: "Happy New Year 2027!", emoji: ["🎆", "🥂", "✨"], effect: .confetti,
+                                                         floating: false, yearly: false, alarmEnabled: false, from: "Sam")
+            // A fresh id each launch: the previous test's process, still dying, can
+            // save its copy of an old seed id after this one is written.
+            for old in TimerStore.loadAll() where old.id.hasPrefix("celebration-seed") { TimerStore.delete(id: old.id) }
+            seeded = TimerPayload(id: "celebration-seed-\(UUID().uuidString)", label: seeded.label, endDate: seeded.endDate, duration: seeded.duration,
+                                  kind: .countdown, alarmEnabled: false, vibrationEnabled: false, updatedAt: Date())
+                .withCelebration(seeded.celebration)
+            TimerStore.save(seeded)
+        }
         // Detail screen (G8): `-SeedReadOnly <timer id>` makes a joined timer view only.
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedReadOnly"), i + 1 < ProcessInfo.processInfo.arguments.count {
             TimerStore.setReadOnly(id: ProcessInfo.processInfo.arguments[i + 1], true)

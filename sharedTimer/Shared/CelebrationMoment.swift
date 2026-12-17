@@ -50,6 +50,9 @@ struct CelebrationMomentView: View {
         .overlay(alignment: .bottom) { buttons }
         .preferredColorScheme(.dark)
         .onAppear { play() }
+        // Contain first: an identifier on a plain container is given to every
+        // child, which hid Done / Next year's own identifiers.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("CelebrationMoment")
     }
 

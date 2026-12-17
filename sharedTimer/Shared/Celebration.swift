@@ -107,6 +107,12 @@ extension TimerPayload {
         return copy
     }
 
+    func withCelebration(_ celebration: Celebration?) -> TimerPayload {
+        var copy = self
+        copy.celebration = kind == .countdown && sequence == nil ? celebration : nil
+        return copy
+    }
+
     /// A new celebration countdown to `target`.
     static func composeCelebration(label: String, target: Date, message: String, emoji: [String], effect: Celebration.Effect,
                                    floating: Bool, yearly: Bool, alarmEnabled: Bool, from: String?,
