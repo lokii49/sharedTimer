@@ -815,6 +815,12 @@ enum ShareInvites {
             lock.withLock { _ = retrying.remove(timerID) }
         }
 
+        /// Another Apple ID signed in: the old account's requests would be retried as
+        /// the new one, asking owners to let in someone who never asked.
+        static func removeAll() {
+            lock.withLock { defaults?.removeObject(forKey: key) }
+        }
+
         static func set(_ entry: Entry?, timerID: String) {
             lock.withLock {
                 var entries = (defaults?.data(forKey: key)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]

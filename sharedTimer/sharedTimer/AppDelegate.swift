@@ -22,6 +22,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Someone joined, left or asked to join one of this person's own shares.
         CloudSyncController.ownerShareChanged = { ShareInvites.ownerShareChanged($0) }
+        CloudSyncController.accountChanged = { ShareInvites.PendingRequests.removeAll() }
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-SeedHistory") { TimerHistory.seedForScreenshots() }
         // N13 UI test: a bright "beach" photo for one timer (the system picker can't be

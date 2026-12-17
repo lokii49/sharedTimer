@@ -141,6 +141,17 @@ enum CloudLinkStore {
 
     // MARK: - Pending owner deletes
 
+    /// Signed in to another Apple ID (`CloudSyncController.checkAccount`): deletes and
+    /// leaves queued for the old account's records, and its left marks, mean nothing
+    /// in the new one; retried there they only fail, every pull.
+    static func forgetQueuedWorkAfterAccountChange() {
+        lock.withLock {
+            defaults?.removeObject(forKey: pendingDeleteKey)
+            defaults?.removeObject(forKey: pendingLeaveKey)
+        }
+        marksLock.withLock { defaults?.removeObject(forKey: leftKey) }
+    }
+
     private static let pendingDeleteKey = "cloudPendingDeletes"
 
     /// Owner "Delete for Everyone" requests whose CloudKit delete hasn't succeeded yet

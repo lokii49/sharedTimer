@@ -119,6 +119,10 @@ enum CloudSyncController {
 
     private static let accountUserKey = "cloudAccountUserRecordName"
 
+    /// The app's extra account-change cleanup (Ask to Join requests, which live in
+    /// ShareInvites, not compiled into the notification service). Installed by AppDelegate.
+    nonisolated(unsafe) static var accountChanged: (() -> Void)?
+
     /// Signed in to a different Apple ID: everything this device kept for iCloud —
     /// subscriptions flag, change tokens, links, sync bases — belongs to the old account.
     /// Kept, it registered no subscription in the new account (no change alerts) and
@@ -142,6 +146,8 @@ enum CloudSyncController {
                     SyncBase.remove(timerID: id)
                 }
                 forgetHeardRequests(timerID: nil)
+                CloudLinkStore.forgetQueuedWorkAfterAccountChange()
+                accountChanged?()
                 DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: nil) }
             }
             completion()
@@ -956,6 +962,8 @@ enum CloudSyncController {
     }
 
     /// Uploads a timer that has no CloudLink as an owner record without a share.
+    private static let adoptRefetched = OSAllocatedUnfairLock<Set<String>>(initialState: [])
+
     static func adoptOwnTimer(_ payload: TimerPayload, completion: @escaping () -> Void = {}) {
         // Never from the unit/device test host: with "Sync with iCloud" on, test
         // fixtures pushed through the real action paths were uploaded and synced to the
@@ -996,6 +1004,15 @@ enum CloudSyncController {
                                                  zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil))
                 case .failure(let error):
                     log("adoptOwnTimer(\(payload.id)) failed: \(error)")
+                    // The record is already there (this person's other device uploaded it,
+                    // or its link was lost here): saving a new one can never succeed, and
+                    // the timer stayed unlinked for good. A from-scratch pull of the
+                    // person's own records links it the usual way, with the server's copy.
+                    // Once per timer per launch, so it can't loop (audit sync F10).
+                    if (error as? CKError)?.code == .serverRecordChanged,
+                       adoptRefetched.withLock({ $0.insert(payload.id).inserted }) {
+                        refetchOwnRecords()
+                    }
                 }
             }
             operation.modifyRecordsResultBlock = { _ in completion() }
