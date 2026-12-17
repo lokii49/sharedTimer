@@ -18753,6 +18753,64 @@
         }
       }
     },
+    "Only the timer's owner can invite people. People who get its link ask the owner to join." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لمالك المؤقت فقط دعوة الأشخاص. من يحصل على رابطه يطلب من المالك الانضمام."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শুধু টাইমারের মালিক লোকজনকে আমন্ত্রণ জানাতে পারেন। যারা এর লিংক পান, তারা মালিকের কাছে যোগ দেওয়ার অনুরোধ করেন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el propietario del temporizador puede invitar a otras personas. Quien reciba su enlace pide al propietario unirse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul le propriétaire du minuteur peut inviter des personnes. Ceux qui reçoivent son lien demandent au propriétaire à le rejoindre."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिर्फ़ टाइमर का मालिक लोगों को आमंत्रित कर सकता है। जिन्हें इसका लिंक मिलता है, वे मालिक से जुड़ने का अनुरोध करते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya pemilik timer yang dapat mengundang orang. Orang yang mendapat tautannya meminta izin bergabung kepada pemilik."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só o dono do timer pode convidar pessoas. Quem recebe o link pede ao dono para participar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приглашать людей может только владелец таймера. Получившие ссылку просят владельца их впустить."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有计时器的所有者可以邀请他人。收到链接的人会请求所有者让他们加入。"
+          }
+        }
+      }
+    },
     "Only when a timer ends" : {
       "localizations" : {
         "ar" : {
@@ -31945,6 +32003,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此计时器已被删除或已过期。"
+          }
+        }
+      }
+    },
+    "This timer is shared the older way, with the same rights for everyone. Tap Give People Different Rights… first." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت مشاركة هذا المؤقت بالطريقة القديمة، بالصلاحيات نفسها للجميع. اضغط على «منح الأشخاص صلاحيات مختلفة…» أولًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই টাইমারটি পুরোনো পদ্ধতিতে শেয়ার করা, সবার একই অধিকার। আগে «প্রত্যেককে আলাদা অনুমতি দিন…» ট্যাপ করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este temporizador se compartió de la forma anterior, con los mismos permisos para todos. Toca primero «Dar permisos distintos a cada persona…»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce minuteur est partagé à l’ancienne, avec les mêmes droits pour tous. Touchez d’abord « Donner des droits différents à chacun… »."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह टाइमर पुराने तरीके से शेयर किया गया है, सबके लिए एक जैसे अधिकार। पहले «लोगों को अलग-अलग अधिकार दें…» पर टैप करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer ini dibagikan dengan cara lama, dengan hak yang sama untuk semua orang. Ketuk «Beri Hak Akses Berbeda…» terlebih dahulu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este timer foi compartilhado do jeito antigo, com os mesmos direitos para todos. Toque primeiro em «Dar Permissões Diferentes a Cada Pessoa…»."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот таймер открыт по-старому: у всех одинаковые права. Сначала нажмите «Дать разным людям разные права…»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此计时器以旧方式共享，所有人的权限相同。请先轻点“为不同的人设置不同权限…”。"
           }
         }
       }

@@ -532,6 +532,8 @@ struct InviteSheet: View {
     /// The last try timed out (the invite may still land), rather than failed. A failed
     /// try is kept in `pending` too, so Try Again looks it up first (holes L3).
     @State private var slow = false
+    /// Why the last try didn't give a link (a wrong reason was shown for all, holes L2).
+    @State private var failure: ShareInvites.InviteOutcome?
     @State private var activity: ActivityItems?
 
     init(payload: TimerPayload, current: @escaping () -> TimerPayload, draft: InviteDraft, onSent: @escaping () -> Void) {
@@ -568,9 +570,12 @@ struct InviteSheet: View {
                     Label("This link is for one person: the first to open it joins. Send it to them directly.", systemImage: "person")
                         .font(.footnote)
                     if failed {
-                        Label(slow ? "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives."
-                                               : "Couldn't make the invite. iCloud didn't answer.",
-                              systemImage: "icloud.slash")
+                        // Its own reason, not "iCloud didn't answer" for all of them (holes L2).
+                        Label(failure == .notOwner ? "Only the timer's owner can invite people. People who get its link ask the owner to join."
+                              : failure == .everyoneShare ? "This timer is shared the older way, with the same rights for everyone. Tap Give People Different Rights… first."
+                              : slow ? "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives."
+                              : "Couldn't make the invite. iCloud didn't answer.",
+                              systemImage: failure == .notOwner || failure == .everyoneShare ? "person.crop.circle.badge.exclamationmark" : "icloud.slash")
                             .font(.footnote)
                             .foregroundStyle(.orange)
                     }
@@ -631,6 +636,7 @@ struct InviteSheet: View {
             start: { ShareInvites.startInvite(for: copy, access: access, label: label) })
         pending = stillPending
         if case .timedOut = outcome { slow = true } else { slow = false }
+        failure = outcome
         if case .link(let url, _) = outcome {
             deliver(url, copy)
         } else {
@@ -640,6 +646,7 @@ struct InviteSheet: View {
 
     private func deliver(_ url: URL, _ copy: TimerPayload) {
         failed = false
+        failure = nil
         pending = nil
         slow = false
         activity = ActivityItems(items: [copy.shareMessage, copy.url(liveShare: url)])

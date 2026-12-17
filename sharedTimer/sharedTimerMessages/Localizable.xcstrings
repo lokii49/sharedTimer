@@ -7050,6 +7050,64 @@
         }
       }
     },
+    "Only the timer's owner can invite people. People who get its link ask the owner to join.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يمكن لمالك المؤقت فقط دعوة الأشخاص. من يحصل على رابطه يطلب من المالك الانضمام."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "শুধু টাইমারের মালিক লোকজনকে আমন্ত্রণ জানাতে পারেন। যারা এর লিংক পান, তারা মালিকের কাছে যোগ দেওয়ার অনুরোধ করেন।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el propietario del temporizador puede invitar a otras personas. Quien reciba su enlace pide al propietario unirse."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seul le propriétaire du minuteur peut inviter des personnes. Ceux qui reçoivent son lien demandent au propriétaire à le rejoindre."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सिर्फ़ टाइमर का मालिक लोगों को आमंत्रित कर सकता है। जिन्हें इसका लिंक मिलता है, वे मालिक से जुड़ने का अनुरोध करते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hanya pemilik timer yang dapat mengundang orang. Orang yang mendapat tautannya meminta izin bergabung kepada pemilik."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só o dono do timer pode convidar pessoas. Quem recebe o link pede ao dono para participar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Приглашать людей может только владелец таймера. Получившие ссылку просят владельца их впустить."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有计时器的所有者可以邀请他人。收到链接的人会请求所有者让他们加入。"
+          }
+        }
+      }
+    },
     "Open Timer to apply. Until then, its alarm rings as it was set.": {
       "localizations": {
         "zh-Hans": {
@@ -8914,6 +8972,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "从这里只会发送通知。打开 Timer 后会全屏响铃。"
+          }
+        }
+      }
+    },
+    "Sent as a copy (iCloud didn't answer).": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُرسل كنسخة (لم يستجب iCloud)."
+          }
+        },
+        "bn": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "কপি হিসেবে পাঠানো হয়েছে (iCloud সাড়া দেয়নি)।"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado como copia (iCloud no respondió)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyé sous forme de copie (iCloud n’a pas répondu)."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कॉपी के रूप में भेजा गया (iCloud ने जवाब नहीं दिया)।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dikirim sebagai salinan (iCloud tidak merespons)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado como cópia (o iCloud não respondeu)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправлено как копия (iCloud не ответил)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已作为副本发送（iCloud 未响应）。"
           }
         }
       }

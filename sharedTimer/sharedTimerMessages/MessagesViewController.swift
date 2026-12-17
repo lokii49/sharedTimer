@@ -598,11 +598,15 @@ class MessagesViewController: MSMessagesAppViewController {
                 self?.sendInvite(payload: payload, mode: mode, access: access, conversation: conversation)
                 return
             }
+            // A shared timer whose link iCloud didn't give goes as a copy; say so once it's
+            // sent (holes L4; owner, 2026-12-17). A timer never shared is a copy anyway.
+            let wasShared = CloudLinkStore.get(timerID: payload.id)?.isShared == true
             CloudSyncController.createShare(for: payload) { [weak self] shareURL in
                 DispatchQueue.main.async {
                     // `isSending` stays set until the staging finishes (`deliver`): a tap
                     // while the message was being inserted started a second timer.
-                    self?.deliver(payload: payload, mode: mode, shareURL: shareURL, conversation: conversation)
+                    self?.deliver(payload: payload, mode: mode, shareURL: shareURL, conversation: conversation,
+                                  saysSentAsCopy: wasShared && shareURL == nil)
                 }
             }
         }
@@ -644,6 +648,30 @@ class MessagesViewController: MSMessagesAppViewController {
                 )
                 alert.addAction(UIAlertAction(title: String(localized: "Send Its Link"), style: .default) { [weak self] _ in
                     self?.sendEveryoneLink(payload: payload, mode: mode, conversation: conversation)
+                })
+                alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
+                    self?.endSendWithoutSending()
+                })
+                self.present(alert, animated: true)
+                return
+            case .notOwner:
+                // Someone else's timer (it changed hands meanwhile): its own link, as for
+                // any timer this person doesn't own; never a copy offered as a fix (L2).
+                guard let self else { return }
+                guard self.presentedViewController == nil, self.view.window != nil else { return self.endSendWithoutSending() }
+                let alert = UIAlertController(
+                    title: String(localized: "Couldn't make the invite"),
+                    message: String(localized: "Only the timer's owner can invite people. People who get its link ask the owner to join."),
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: String(localized: "Send Its Link"), style: .default) { [weak self] _ in
+                    guard let newest = self?.newestForRetry(payload) else { return }
+                    CloudSyncController.createShare(for: newest) { [weak self] shareURL in
+                        DispatchQueue.main.async {
+                            self?.deliver(payload: newest, mode: mode, shareURL: shareURL, conversation: conversation,
+                                          saysSentAsCopy: shareURL == nil)
+                        }
+                    }
                 })
                 alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
                     self?.endSendWithoutSending()
@@ -788,7 +816,8 @@ class MessagesViewController: MSMessagesAppViewController {
         present(alert, animated: true)
     }
 
-    private func deliver(payload: TimerPayload, mode: TimerShareMode, shareURL: URL?, conversation: MSConversation) {
+    private func deliver(payload: TimerPayload, mode: TimerShareMode, shareURL: URL?, conversation: MSConversation,
+                         saysSentAsCopy: Bool = false) {
         let link = payload.url(liveShare: shareURL)
         // A share sent: the person is done with the compose form, so a later tap on the
         // bubble they left shows its timer again.
@@ -813,6 +842,13 @@ class MessagesViewController: MSMessagesAppViewController {
                 self.isSending = false
                 self.composeGeneration = UUID()
                 if self.showingCompose { self.presentComposeView() }
+                if saysSentAsCopy, self.presentedViewController == nil, self.view.window != nil {
+                    let alert = UIAlertController(title: String(localized: "Sent as a copy (iCloud didn't answer)."),
+                                                  message: nil, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel) { [weak self] _ in self?.dismiss() })
+                    self.present(alert, animated: true)
+                    return
+                }
                 self.dismiss()
             }
         }
