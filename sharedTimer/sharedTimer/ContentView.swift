@@ -14,6 +14,8 @@ struct ContentView: View {
     @State private var showingNewSequence = false
     @State private var showingHistory = false
     @State private var pendingNewTimerKind: TimerKind?
+    @State private var launchRoutineRan = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sharingPayload: TimerPayload?
     /// A People sheet about to open (`openPeople`, after the previous one closes): a
     /// second tap for it meanwhile (foreground plus the posted notification) is a no-op.
@@ -552,11 +554,11 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 if let deleted = undoableDeletion {
                     undoToast(for: deleted)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
                 if let label = ownerDeletedLabel {
                     ownerDeletedToast(label)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
                 if alarm.isPlaying || vibration.isVibrating {
                     alarmBanner
@@ -571,6 +573,11 @@ struct ContentView: View {
             TimerSpotlightIndex.shared.requestRefresh()
         }
         .onAppear {
+            // Once per launch: on iPad a regular ↔ compact resize (Split View, Stage
+            // Manager) swaps the Group's child and ran it all again — re-arm, sweep, pull
+            // (UI audit B10). The move to the front still runs its own reload.
+            guard !launchRoutineRan else { return }
+            launchRoutineRan = true
             checkPendingAccessRequests()
             if let id = ShareInvites.openPeopleFor { openPeople(id) }
             TimerShortcuts.updateAppShortcutParameters()
@@ -1208,8 +1215,9 @@ struct ContentView: View {
         undoableDeletion = payload
         undoableLeavesShare = link.map { !$0.isOwner } ?? false
         undoableAcknowledged = acknowledged
+        UndoWindow.announce(String(localized: "Removed “\(payload.label)”"))
         undoTask = Task {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(UndoWindow.seconds))
             guard !Task.isCancelled else { return }
             finishUndoableDeletion()
         }
