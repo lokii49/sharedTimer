@@ -1535,7 +1535,10 @@ final class sharedTimerUITests: XCTestCase {
         // Typing before the keyboard is up was sometimes lost (Save stayed disabled).
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + "Edited UI")
-        XCTAssertTrue(save.isEnabled)
+        // Save enables a moment after the last keystroke lands (seen in a recording:
+        // read at once, it was still disabled under a full suite's load).
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
         save.tap()
 
         XCTAssertTrue(app.staticTexts["Edited UI"].firstMatch.waitForExistence(timeout: 5))
