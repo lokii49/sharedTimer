@@ -12,19 +12,25 @@ final class sharedTimerUITests: XCTestCase {
     /// History: a tab on iPhone (Glass Room), a toolbar button on iPad.
     @MainActor
     func openHistory(_ app: XCUIApplication) -> Bool {
+        revealSidebarIfNeeded(app)
         let tab = app.buttons["tab-history"]
-        if tab.waitForExistence(timeout: 10) { tab.tap(); return true }
-        let button = app.buttons["historyButton"]
-        guard button.waitForExistence(timeout: 5) else { return false }
-        button.tap()
+        guard tab.waitForExistence(timeout: 10) else { return false }
+        tab.tap()
         return true
     }
 
-    /// Back to the list: the Mine tab on iPhone, Done on iPad's History sheet.
+    /// iPad in portrait folds the sidebar (tabs, +, Settings) away behind Show Sidebar.
+    @MainActor
+    func revealSidebarIfNeeded(_ app: XCUIApplication) {
+        let show = app.buttons["Show Sidebar"]
+        if !app.buttons["tab-mine"].waitForExistence(timeout: 3), show.exists { show.tap() }
+    }
+
+    /// Back to the list: the Mine tab (iPhone tab bar, iPad sidebar).
     @MainActor
     func closeHistory(_ app: XCUIApplication) {
-        let mine = app.buttons["tab-mine"]
-        if mine.exists { mine.tap() } else { app.buttons["Done"].tap() }
+        revealSidebarIfNeeded(app)
+        app.buttons["tab-mine"].tap()
     }
     private var widgetTestURL: URL?
 
@@ -91,14 +97,14 @@ final class sharedTimerUITests: XCTestCase {
         // First share asks for a display name unless one is already stored.
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
-        // Not shared yet: People, with a copy one tap further.
-        let sendCopy = app.buttons["SendCopy"]
-        XCTAssertTrue(sendCopy.waitForExistence(timeout: 10))
-        sendCopy.tap()
-        let shareLink = app.buttons["Send a Copy"]
-        XCTAssertTrue(shareLink.waitForExistence(timeout: 5))
+        // Not shared yet: People, with Copy in its Copy / QR / Screen row (G9).
+        let shareLink = app.buttons["SendCopy"]
+        XCTAssertTrue(shareLink.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["QRCodeButton"].exists)
+        XCTAssertTrue(app.buttons["ShowOnScreen"].exists)
         shareLink.tap()
-        let copy = app.staticTexts["Copy"]
+        // The system sheet's Copy action, not our own row's "Copy" label.
+        let copy = app.collectionViews.staticTexts["Copy"].firstMatch
         // Apple's share sheet can take a while to fill in; 10s failed now and then.
         XCTAssertTrue(copy.waitForExistence(timeout: 30))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -670,7 +676,9 @@ final class sharedTimerUITests: XCTestCase {
                 guide.tap()
                 XCTAssertTrue(app.otherElements["BigScreenGuide"].waitForExistence(timeout: 5) || app.navigationBars["Which Screen?"].waitForExistence(timeout: 2))
                 shot("Show on Screen · which screen guide")
-                app.navigationBars.buttons.element(boundBy: 0).tap()
+                // The guide's Back, not the first bar button (iPad's Show Sidebar).
+                let back = app.buttons["BackButton"].firstMatch
+                if back.exists { back.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
                 if !start.waitForExistence(timeout: 3) || !start.isHittable { app.swipeDown() }
                 sheetShot = true
             }
@@ -1280,8 +1288,11 @@ final class sharedTimerUITests: XCTestCase {
 
         // The list, filtered by the tag: A shows, B is counted under "other tags".
         // iPhone: back to the list. iPad: the list is already beside the detail.
-        let chip = app.scrollViews["tagFilterBar"].buttons[tagName]
-        if !chip.waitForExistence(timeout: 2) { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        // iPad (G13): the tags are in the sidebar.
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad { revealSidebarIfNeeded(app) }
+        let chip = isPad ? app.buttons["sidebarTag-" + tagName] : app.scrollViews["tagFilterBar"].buttons[tagName]
+        if !isPad, !chip.waitForExistence(timeout: 2) { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.tap()
         let otherRow = app.buttons["otherTagsRow"]
@@ -1293,7 +1304,8 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Tag test B'")).firstMatch.waitForExistence(timeout: 5))
 
         // Clean up: the tag, then the second timer.
-        app.scrollViews["tagFilterBar"].buttons[tagName].press(forDuration: 1.0)
+        if isPad { revealSidebarIfNeeded(app) }
+        chip.press(forDuration: 1.0)
         app.buttons["Delete Tag"].firstMatch.tap()
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete Tag'")).firstMatch
         if confirm.waitForExistence(timeout: 3) { confirm.tap() }

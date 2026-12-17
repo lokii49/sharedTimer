@@ -757,6 +757,15 @@ struct Audit1015Tests {
         #expect(ContentView.shownDetailID(tab: .history, path: ["a"], sharedPath: ["b"]) == nil)
     }
 
+    /// Glass Room stage 7: iPad's detail column shows `path.last` whatever the sidebar
+    /// picked, so on Shared or History that timer is still the one in front.
+    @Test func iPadsDetailColumnCountsOnEveryTab() {
+        for tab in [AppTab.mine, .shared, .history] {
+            #expect(ContentView.shownDetailID(tab: tab, path: ["done"], regular: true) == "done")
+        }
+        #expect(ContentView.shownDetailID(tab: .shared, path: [], regular: true) == nil)
+    }
+
     /// Owner, 2026-12-17: typed names stop at 60; a longer existing name is kept and can
     /// only get shorter.
     @Test func typedNamesStopAtSixtyCharacters() {

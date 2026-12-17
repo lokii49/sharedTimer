@@ -12,7 +12,6 @@ struct ContentView: View {
     @State private var navigationPath: [String] = []
     @State private var timers: [TimerPayload] = TimerStore.loadAll()
     @State private var showingNewSequence = false
-    @State private var showingHistory = false
     /// Glass Room (stage 1): the iPhone's tabs. iPad keeps its split view for now.
     @State private var selectedTab: AppTab = .mine
     /// The Shared tab's own stack: Back from a timer opened there returns to Shared.
@@ -29,6 +28,11 @@ struct ContentView: View {
     @State private var newCountdownFromCalendar = false
     /// G2: the glass New panel above the tab bar (iPhone).
     @State private var showingNewMenu = false
+    /// iPad: all three columns when the window is wide (G13); list + detail when it's
+    /// narrow (portrait, Split View), with the sidebar behind Show Sidebar and closed
+    /// again by a pick. Chosen by width, never left to `.automatic`.
+    @State private var columnVisibility = NavigationSplitViewVisibility.all
+    @State private var wideSplit = true
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
     /// A link or Quick Action that would present a sheet while another is open waits for
@@ -126,7 +130,8 @@ struct ContentView: View {
                         // sorted by start date, soonest first.
                         let split = organizer.filter(timers, tagID: tagFilter)
                         let listed = split.shown
-                        if !organizer.tags.isEmpty {
+                        // iPad's sidebar lists the tags (G13).
+                        if !organizer.tags.isEmpty && !isRegular {
                             TagFilterBar(tags: organizer.tags, selection: $tagFilter, onRename: renameTag, onDelete: deleteTag)
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
@@ -328,6 +333,27 @@ struct ContentView: View {
     /// landscape is regular width too, and keeps the iPhone layout.
     private var isRegular: Bool { UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular }
 
+    /// Wide enough for G13's three columns (an 11-inch iPad in landscape is 1180).
+    static let wideSplitWidth: CGFloat = 1000
+
+    /// G13's middle column: the list the sidebar picked.
+    @ViewBuilder private var regularContent: some View {
+        switch selectedTab {
+        case .mine:
+            columnContent
+        case .shared:
+            SharedRoomView(timers: timers, snapshot: sharedSnapshot, loaded: sharedLoaded,
+                           onReview: { openPeople($0.id) },
+                           onShareATimer: { showingPickToShare = true },
+                           onHowInvitesWork: { showingHowInvites = true },
+                           onOpen: { navigationPath = [$0] }, selectedID: navigationPath.last)
+                .navigationTitle(Text("Shared"))
+        case .history:
+            TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) },
+                             onOpen: { openTimerDetails($0) })
+        }
+    }
+
     /// The detail column on iPad: the selected timer, or a prompt to pick one.
     @ViewBuilder private var splitDetail: some View {
         if let timerID = navigationPath.last {
@@ -336,16 +362,20 @@ struct ContentView: View {
                 .id(timerID)
         } else {
             ContentUnavailableView("Choose a timer", systemImage: "timer", description: Text("Pick a timer on the left, or start a new one with +."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(GlassRoomBackground())
         }
     }
 
-    /// The timer detail in front, if any: Mine's or Shared's own stack, whichever tab is
-    /// in front (iPad never changes tab).
-    static func shownDetailID(tab: AppTab, path: [String], sharedPath: [String] = []) -> String? {
+    /// The timer detail in front, if any: on iPhone Mine's or Shared's own stack,
+    /// whichever tab is in front; on iPad the detail column.
+    static func shownDetailID(tab: AppTab, path: [String], sharedPath: [String] = [], regular: Bool = false) -> String? {
+        // iPad: the detail column shows `path.last` whichever list the sidebar picked.
+        if regular { return path.last }
         switch tab {
-        case .mine: path.last
-        case .shared: sharedPath.last
-        case .history: nil
+        case .mine: return path.last
+        case .shared: return sharedPath.last
+        case .history: return nil
         }
     }
 
@@ -374,36 +404,21 @@ struct ContentView: View {
             .navigationDestination(for: String.self) { timerID in
                 detailDestination(timerID)
             }
-            // iPhone: the tab's own name; iPad keeps "Timers" until its sidebar (stage 7).
-            .navigationTitle(isRegular ? Text("Timers") : Text("Mine"))
+            // The tab's own name, on iPhone and in iPad's middle column (G13).
+            .navigationTitle(Text("Mine"))
             .toolbar {
                 // D9 · A: History on the leading side, so the trailing side keeps
                 // just Settings and +.
                 // iPhone: History is a tab.
-                if isRegular {
+                // G1: the gear alone on the left; "+" lives in the tab bar. On iPad
+                // (G13) History, Settings and + are in the sidebar.
+                if !isRegular {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { showingHistory = true } label: {
-                            Image(systemName: "clock.arrow.circlepath")
+                        Button { showingSettings = true } label: {
+                            Image(systemName: "gearshape")
                         }
-                        .accessibilityLabel("History")
-                        .accessibilityIdentifier("historyButton")
-                    }
-                }
-                // G1: the gear alone on the left; "+" lives in the tab bar. iPad keeps
-                // both on the right until its sidebar (stage 7).
-                ToolbarItem(placement: isRegular ? .topBarTrailing : .topBarLeading) {
-                    Button { showingSettings = true } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
-                    .accessibilityIdentifier("settingsButton")
-                }
-                if isRegular {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu { newMenuItems } label: {
-                            Image(systemName: "plus")
-                                .accessibilityLabel("New")
-                        }
+                        .accessibilityLabel("Settings")
+                        .accessibilityIdentifier("settingsButton")
                     }
                 }
             }
@@ -571,9 +586,6 @@ struct ContentView: View {
             } message: {
                 Text("Timers won't alert you while the app is in the background until notifications are allowed.")
             }
-            .sheet(isPresented: $showingHistory) {
-                TimerHistoryView(onRunAgain: { startNew($0) }, onOpen: { openTimerDetails($0) })
-            }
             .sheet(item: $incomingPayload, onDismiss: leaveDeclinedShares) { payload in
                 AddSharedTimerSheet(
                     payload: payload,
@@ -661,8 +673,10 @@ struct ContentView: View {
         }
         // Every deep link and Open sets the path: show it on Mine.
         .onChange(of: navigationPath) { _, path in
-            // One detail screen per timer: the other tab's is popped.
-            if !path.isEmpty { selectedTab = .mine; sharedPath = [] }
+            // One detail screen per timer: the other tab's is popped. iPad shows it in
+            // the detail column whatever the sidebar picked, so it stays where it is
+            // (a Shared row tap sets the path too).
+            if !path.isEmpty, !isRegular { selectedTab = .mine; sharedPath = [] }
         }
         .onChange(of: sharedPath) { _, path in
             if !path.isEmpty { navigationPath = [] }
@@ -679,13 +693,48 @@ struct ContentView: View {
                 // D10 · A (iPad): the list as a sidebar, the selected timer's sky on the
                 // right. Selection is `navigationPath.last`, so every deep link that sets
                 // the path (Spotlight, widget URL, Quick Action, History's Open) selects.
+                // G13: three columns — the glass sidebar (tabs, tags, Settings, +), the
+                // chosen tab's list, and the selected timer's sky.
                 withPresentations(
-                    NavigationSplitView {
-                        columnContent
+                    NavigationSplitView(columnVisibility: $columnVisibility) {
+                        GlassSidebar(selection: $selectedTab, tagFilter: $tagFilter, tags: organizer.tags,
+                                     mineCount: timers.count,
+                                     sharedCount: SharedRoom.sections(timers, links: sharedSnapshot.links).youShare.count
+                                        + SharedRoom.sections(timers, links: sharedSnapshot.links).withYou.count,
+                                     tagCount: { id in timers.filter { organizer.tags(for: $0.id).contains { $0.id == id } }.count },
+                                     onSettings: { showingSettings = true },
+                                     onPicked: { if !wideSplit { columnVisibility = .doubleColumn } },
+                                     onRename: renameTag, onDelete: deleteTag) { newMenuItems }
+                            .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 300)
+                            .toolbar(.hidden, for: .navigationBar)
+                    } content: {
+                        regularContent
+                            .toolbar {
+                                // Narrow: the sidebar is folded, so + and Settings stay one tap away.
+                                if !wideSplit {
+                                    // Same identifiers as the sidebar's, which isn't on screen then.
+                                    ToolbarItem(placement: .topBarLeading) {
+                                        Button { showingSettings = true } label: { Image(systemName: "gearshape") }
+                                            .accessibilityLabel("Settings")
+                                            .accessibilityIdentifier("settingsButton")
+                                    }
+                                    ToolbarItem(placement: .topBarTrailing) {
+                                        Menu { newMenuItems } label: {
+                                            Image(systemName: "plus").accessibilityLabel("New")
+                                        }
+                                        .accessibilityIdentifier("newButton")
+                                    }
+                                }
+                            }
+                            .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
                     } detail: {
                         NavigationStack { splitDetail }
                     }
                     .navigationSplitViewStyle(.balanced)
+                    .onGeometryChange(for: Bool.self) { $0.size.width >= Self.wideSplitWidth } action: { wide in
+                        wideSplit = wide
+                        columnVisibility = wide ? .all : .doubleColumn
+                    }
                 )
             } else {
                 withPresentations(timerTabs)
@@ -748,7 +797,7 @@ struct ContentView: View {
                     ownerDeletedToast(label)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath), timers: timers) {
+                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: isRegular), timers: timers) {
                     alarmBanner
                 }
             }
@@ -2266,6 +2315,115 @@ private struct TagFilterBar: View {
 }
 
 /// The iPhone's tabs (Glass Room). Mine is everything on this phone.
+/// G13: the iPad sidebar — the app's name and an orange +, the three tabs with
+/// counts, this phone's tags (a tap filters Mine; long-press to rename or delete),
+/// and Settings at the foot.
+private struct GlassSidebar<NewMenu: View>: View {
+    @Binding var selection: AppTab
+    @Binding var tagFilter: String?
+    let tags: [TimerTag]
+    let mineCount: Int
+    let sharedCount: Int
+    let tagCount: (String) -> Int
+    let onSettings: () -> Void
+    let onPicked: () -> Void
+    let onRename: (TimerTag, String) -> Void
+    let onDelete: (TimerTag) -> Void
+    @ViewBuilder var newMenu: () -> NewMenu
+    @State private var renaming: TimerTag?
+    @State private var renameText = ""
+    @State private var deleting: TimerTag?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Timer").font(.title2.weight(.bold))
+                Spacer()
+                Menu { newMenu() } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(GlassRoom.emberInk)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(GlassRoom.ember))
+                }
+                .accessibilityLabel("New")
+                .accessibilityIdentifier("newButton")
+            }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 14)
+            item(.mine, "Mine", "timer", count: mineCount, on: selection == .mine && tagFilter == nil) { tagFilter = nil }
+            item(.shared, "Shared", "person.2", count: sharedCount, on: selection == .shared) { tagFilter = nil }
+            item(.history, "History", "clock.arrow.circlepath", count: nil, on: selection == .history) { tagFilter = nil }
+            if !tags.isEmpty {
+                Text("Tags").glassSectionTitle().padding(.horizontal, 12).padding(.top, 18).padding(.bottom, 4)
+                    .accessibilityAddTraits(.isHeader)
+                ScrollView {
+                    VStack(spacing: 4) {
+                        ForEach(tags) { tag in
+                            row(title: Text(verbatim: tag.name), symbol: "tag", count: tagCount(tag.id),
+                                on: selection == .mine && tagFilter == tag.id) {
+                                selection = .mine
+                                tagFilter = tagFilter == tag.id ? nil : tag.id
+                                onPicked()
+                            }
+                            .accessibilityIdentifier("sidebarTag-" + tag.name)
+                            .contextMenu {
+                                Button { renameText = tag.name; renaming = tag } label: { Label("Rename…", systemImage: "pencil") }
+                                Button(role: .destructive) { deleting = tag } label: { Label("Delete Tag", systemImage: "trash") }
+                            }
+                        }
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            Spacer(minLength: 12)
+            row(title: Text("Settings"), symbol: "gearshape", count: nil, on: false, action: onSettings)
+                .accessibilityIdentifier("settingsButton")
+        }
+        .foregroundStyle(.white)
+        // Like a tab bar: at accessibility sizes "Mine" broke into "Min / e" in a
+        // 260-point column. Large Content Viewer still shows each row big.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(12)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .glassPane(radius: 24)
+        .padding(12)
+        .background(GlassRoomBackground())
+        .alert("Rename Tag", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $renameText)
+            Button("Save") { if let tag = renaming { onRename(tag, renameText) }; renaming = nil }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+        .confirmationDialog(String(localized: "Delete this tag?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("Delete Tag", role: .destructive) { if let tag = deleting { onDelete(tag) }; deleting = nil }
+        }
+    }
+
+    private func item(_ tab: AppTab, _ title: LocalizedStringKey, _ symbol: String, count: Int?, on: Bool, extra: @escaping () -> Void) -> some View {
+        row(title: Text(title), symbol: symbol, count: count, on: on) { selection = tab; extra(); onPicked() }
+            .accessibilityIdentifier("tab-\(tab)")
+    }
+
+    private func row(title: Text, symbol: String, count: Int?, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 24).accessibilityHidden(true)
+                title.font(.body.weight(.semibold)).lineLimit(2)
+                Spacer(minLength: 6)
+                if let count, count > 0 { Text("\(count)").font(.subheadline).monospacedDigit().foregroundStyle(GlassRoom.sub) }
+            }
+            .foregroundStyle(on ? GlassRoom.peach : .white)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background { if on { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.14)) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+        .accessibilityShowsLargeContentViewer { Label { title } icon: { Image(systemName: symbol) } }
+    }
+}
+
 enum AppTab: Hashable {
     case mine, shared, history
 }

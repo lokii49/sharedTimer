@@ -147,6 +147,9 @@ struct SharedRoomView: View {
     let onReview: (TimerPayload) -> Void
     let onShareATimer: () -> Void
     let onHowInvitesWork: () -> Void
+    /// iPad (G13): a tap selects the timer for the detail column instead of pushing it.
+    var onOpen: ((String) -> Void)? = nil
+    var selectedID: String? = nil
 
     var body: some View {
         let sections = SharedRoom.sections(timers, links: snapshot.links)
@@ -202,7 +205,7 @@ struct SharedRoomView: View {
                 .background(GlassRoom.peach.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
-        .background(NavigationLink("", value: payload.id).opacity(0))
+        .modifier(SharedRowOpen(id: payload.id, onOpen: onOpen, selected: selectedID == payload.id))
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
@@ -349,5 +352,31 @@ struct PickTimerToShareSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .preferredColorScheme(.dark)
+    }
+}
+
+/// How a Shared row opens: pushed on iPhone, selected for the detail column on iPad
+/// (outlined while shown, as Mine's cards are).
+private struct SharedRowOpen: ViewModifier {
+    let id: String
+    let onOpen: ((String) -> Void)?
+    let selected: Bool
+
+    func body(content: Content) -> some View {
+        if let onOpen {
+            content
+                .contentShape(Rectangle())
+                .onTapGesture { onOpen(id) }
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .overlay {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .strokeBorder(.white.opacity(0.85), lineWidth: 2)
+                            .allowsHitTesting(false)
+                    }
+                }
+        } else {
+            content.background(NavigationLink("", value: id).opacity(0))
+        }
     }
 }
