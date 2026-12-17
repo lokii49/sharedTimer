@@ -196,6 +196,12 @@
   // A query value the way the app's URLComponents.queryItems reads it: percent-decoded
   // but `+` kept literal (URLSearchParams turns it into a space), and null when the
   // item is absent or has no "=" at all.
+  // An item present with no "=" ("?…&seq"): the app reads it as present with no value
+  // and rejects the link; `rawParam` alone made it look absent here (core F1).
+  function valuelessParam(name) {
+    return String(window.location.search || "").replace(/^\?/, "").split("&")
+      .some(piece => piece.indexOf("=") < 0 && (() => { try { return decodeURIComponent(piece); } catch (_) { return null; } })() === name);
+  }
   function rawParam(name) {
     const decode = text => { try { return decodeURIComponent(text); } catch (_) { return null; } };
     for (const piece of String(window.location.search || "").replace(/^\?/, "").split("&")) {
@@ -551,7 +557,8 @@
   let recurrence = null;
   let sequence = null;
   let invalidSequence = false;
-  try { sequence = decodeSequence(rawParam("seq")); recurrence = decodeAnnual(rawParam("annual"));
+  try { if (["seq", "annual", "repeat"].some(valuelessParam)) throw new Error("Valueless item");
+    sequence = decodeSequence(rawParam("seq")); recurrence = decodeAnnual(rawParam("annual"));
     if (recurrence) recurrence.frequency = 'yearly';
     const repeating = decodeRepeat(rawParam("repeat"));
     if (repeating) { if (recurrence) throw new Error("Invalid anniversary"); recurrence = repeating; }

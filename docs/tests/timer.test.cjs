@@ -213,6 +213,12 @@ test('yearly leap day and daylight-saving match the native calendar rules', () =
   p.context.rule = { ...leap, month: 11, day: 1, hour: 1, minute: 30, timeZoneID: 'America/New_York' };
   assert.equal(evaluate(p, 'annualDate(rule, 2026)'), Date.parse('2026-11-01T05:30:00Z') / 1000);
 });
+test('a seq, annual or repeat item with no "=" is rejected like the app does (core F1)', () => {
+  for (const item of ['seq', 'annual', 'repeat']) {
+    const p = page({}, { search: `?id=a&label=T&end=${epoch + 60}&dur=60&kind=countdown&${item}` });
+    assert(p.elements.status.textContent.includes('invalid'), item);
+  }
+});
 test('invalid annual links and mixed sequences are rejected', () => {
   for (const annual of [annualRule({ month: 13 }), annualRule({ day: 30 }), annualRule({ hour: 24 }), annualRule({ timeZoneID: 'No/Such_Zone' }), '{}', 'x'.repeat(2049)]) {
     const p = page({ kind: 'countdown', annual });
