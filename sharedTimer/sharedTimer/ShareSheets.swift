@@ -74,7 +74,11 @@ struct ShareTimerSheet: View {
                     }
 
                     if isOwnerView {
-                        PeopleShareSection(payload: payload, current: newest, previewImage: previewImage)
+                        if newest().linkCarriesWholeSequence {
+                            PeopleShareSection(payload: payload, current: newest, previewImage: previewImage)
+                        } else {
+                            TooLongToShareNote()
+                        }
                     } else {
                         participantSection
                     }
@@ -116,15 +120,11 @@ struct ShareTimerSheet: View {
 
     @ViewBuilder
     private var participantSection: some View {
-        // A copy of a sequence too long for a link arrives as one plain timer: only the
-        // live link goes (core F7; owner, 2026-12-17).
+        // A sequence too long to encode arrives as one plain timer by link and by iCloud
+        // alike; the builder no longer makes one, this is the backstop (core F7).
         let fits = (prepared ?? payload).linkCarriesWholeSequence
-        if preparedURL != nil, !isLive, !fits {
-            Label("Too long for a link: share it live, or show it on a screen.", systemImage: "link.badge.plus")
-                .font(.footnote)
-                .foregroundStyle(Sky.roomInk)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
+        if preparedURL != nil, !fits {
+            TooLongToShareNote()
         } else if let preparedURL {
             Label(isLive ? (asksOwner ? "Live link · new people ask the owner to join"
                             : TimerStore.isReadOnly(id: payload.id) ? "Live link · view only" : "Live link · changes sync for everyone")
@@ -230,6 +230,18 @@ struct ShareTimerSheet: View {
         let renderer = ImageRenderer(content: SkyCard(payload: prepared ?? payload, date: Date()).frame(width: 340))
         renderer.scale = 3
         return renderer.uiImage.map(Image.init(uiImage:))
+    }
+}
+
+/// A sequence too long for links and iCloud (core F7): only this phone's screen or a
+/// TV with AirPlay show all its phases.
+struct TooLongToShareNote: View {
+    var body: some View {
+        Label("Too long to share: show it on this screen or a TV.", systemImage: "exclamationmark.triangle")
+            .font(.footnote)
+            .foregroundStyle(Sky.roomInk)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 28)
     }
 }
 

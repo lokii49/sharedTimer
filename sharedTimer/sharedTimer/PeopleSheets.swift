@@ -418,25 +418,18 @@ struct PeopleShareSection: View {
     private var copySection: some View {
         let copy = current()
         let snapshot = copy.url()
-        let fits = copy.linkCarriesWholeSequence
-        if fits {
-            Button {
-                withAnimation { showingCopy.toggle() }
-            } label: {
-                Label("Send a Copy or QR Code", systemImage: "doc.on.doc")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glassPill)
-            .accessibilityIdentifier("SendCopy")
-        } else {
-            // A copy would arrive as one plain timer (core F7; owner, 2026-12-17).
-            Label("Too long for a link: share it live, or show it on a screen.", systemImage: "link.badge.plus")
-                .font(.footnote)
-                .foregroundStyle(Sky.roomInk)
-                .multilineTextAlignment(.center)
+        // A sequence too long to share never reaches here: ShareTimerSheet shows
+        // TooLongToShareNote instead of this section (core F7).
+        Button {
+            withAnimation { showingCopy.toggle() }
+        } label: {
+            Label("Send a Copy or QR Code", systemImage: "doc.on.doc")
+                .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.glassPill)
+        .accessibilityIdentifier("SendCopy")
 
-        if showingCopy && fits {
+        if showingCopy {
             VStack(spacing: 10) {
                 ShareLink(item: snapshot, subject: Text(copy.label), message: Text(copy.shareMessage),
                           preview: SharePreview(copy.label, image: previewImage ?? Image(systemName: "timer"))) {

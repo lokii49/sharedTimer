@@ -33457,60 +33457,118 @@
         }
       }
     },
-    "Too long for a link: share it live, or show it on a screen." : {
+    "Too long to share. Shorten some phase names or remove a phase." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "طويل جدًا لرابط: شاركه مباشرةً أو اعرضه على شاشة."
+            "value" : "طويل جدًا للمشاركة. اختصر بعض أسماء المراحل أو احذف مرحلة."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "লিংকের জন্য খুব লম্বা: লাইভ শেয়ার করুন, বা কোনো স্ক্রিনে দেখান।"
+            "value" : "শেয়ার করার জন্য খুব লম্বা। কিছু ধাপের নাম ছোট করুন বা একটি ধাপ সরান।"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demasiado largo para un enlace: compártelo en directo o muéstralo en una pantalla."
+            "value" : "Demasiado largo para compartir. Acorta algunos nombres de fase o quita una fase."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trop long pour un lien : partagez-le en direct ou affichez-le sur un écran."
+            "value" : "Trop long pour être partagé. Raccourcissez certains noms de phase ou supprimez une phase."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "लिंक के लिए बहुत लंबा: इसे लाइव शेयर करें, या किसी स्क्रीन पर दिखाएँ।"
+            "value" : "शेयर करने के लिए बहुत लंबा। कुछ चरणों के नाम छोटे करें या कोई चरण हटाएँ।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Terlalu panjang untuk tautan: bagikan secara langsung, atau tampilkan di layar."
+            "value" : "Terlalu panjang untuk dibagikan. Persingkat beberapa nama fase atau hapus satu fase."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Longo demais para um link: compartilhe ao vivo ou mostre em uma tela."
+            "value" : "Longo demais para compartilhar. Encurte alguns nomes de fase ou remova uma fase."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Слишком длинно для ссылки: поделитесь вживую или покажите на экране."
+            "value" : "Слишком длинно, чтобы поделиться. Сократите названия некоторых этапов или удалите этап."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "太长，无法生成链接：请实时共享，或在屏幕上显示。"
+            "value" : "太长，无法共享。请缩短一些阶段名称或删除一个阶段。"
+          }
+        }
+      }
+    },
+    "Too long to share: show it on this screen or a TV." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طويل جدًا للمشاركة: اعرضه على هذه الشاشة أو على تلفاز."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেয়ার করার জন্য খুব লম্বা: এই স্ক্রিনে বা টিভিতে দেখান।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiado largo para compartir: muéstralo en esta pantalla o en un televisor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop long pour être partagé : affichez-le sur cet écran ou sur un téléviseur."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शेयर करने के लिए बहुत लंबा: इसे इसी स्क्रीन पर या किसी टीवी पर दिखाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terlalu panjang untuk dibagikan: tampilkan di layar ini atau di TV."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longo demais para compartilhar: mostre nesta tela ou em uma TV."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слишком длинно, чтобы поделиться: покажите на этом экране или на телевизоре."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太长，无法共享：请在此屏幕或电视上显示。"
           }
         }
       }

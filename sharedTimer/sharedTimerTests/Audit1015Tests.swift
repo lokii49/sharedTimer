@@ -777,6 +777,22 @@ struct Audit1015Tests {
         #expect(TimerPayload(label: "Tea", duration: 240).linkCarriesWholeSequence)
     }
 
+    /// Core F7 (owner: the builder stops it): 64 phases within every per-field cap can
+    /// still pass the 64 KiB envelope when names are long (JSON escapes `/`); the builder
+    /// checks the envelope, and a sequence it allows keeps its phases in a link.
+    @Test func theBuilderCatchesASequencePastTheEnvelope() {
+        let long = SequencePhase(label: String(repeating: "/", count: 512), duration: 60, alarmEnabled: false, vibrationEnabled: false)
+        let big = SequenceInfo(phases: Array(repeating: long, count: 64), loopCount: 1, phaseIndex: 0, loopIndex: 0)
+        #expect(TimerSequenceWire.isValid(big))
+        #expect(!TimerSequenceWire.fitsInEnvelope(big))
+        #expect(TimerSequenceWire.encode(big) == nil)
+        let short = SequencePhase(label: "Focus", duration: 60, alarmEnabled: false, vibrationEnabled: false)
+        let ok = SequenceInfo(phases: Array(repeating: short, count: 64), loopCount: 99, phaseIndex: 0, loopIndex: 0)
+        #expect(TimerSequenceWire.fitsInEnvelope(ok))
+        let payload = TimerPayload.composeSequence(phases: ok.phases, loopCount: 99)
+        #expect(TimerPayload.from(url: payload.url())?.sequence?.phases.count == 64)
+    }
+
     /// UI audit B21: a repeating countdown names its zone as people read it, not its id.
     @Test func repeatsNameTheirTimeZoneInWords() {
         let english = Locale(identifier: "en_US")
