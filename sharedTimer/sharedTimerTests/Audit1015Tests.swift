@@ -633,6 +633,19 @@ struct Audit1015Tests {
         #expect(reload == snapshots.last!.date.addingTimeInterval(1))
         #expect(reload.timeIntervalSince(now) > 86400)
     }
+
+    /// Ext F11: Messages re-checks a picked running timer at the Share tap.
+    @Test func aPickedTimerThatFinishedIsNotShared() {
+        let now = Date()
+        let running = TimerPayload(id: "r", label: "r", endDate: now.addingTimeInterval(60), duration: 120)
+        let finished = TimerPayload(id: "f", label: "f", endDate: now.addingTimeInterval(-1), duration: 120)
+        var paused = finished
+        paused.pausedRemaining = 30
+        #expect(ComposeRules.canReshare(running, at: now))
+        #expect(!ComposeRules.canReshare(finished, at: now))
+        #expect(ComposeRules.canReshare(paused, at: now))
+        #expect(!ComposeRules.canReshare(nil, at: now))
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

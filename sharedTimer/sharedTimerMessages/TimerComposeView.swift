@@ -226,6 +226,13 @@ struct TimerComposeView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Button {
                     guard canStart(at: Date()) else { return }
+                    // The list is refreshed only on appear and store changes: a picked
+                    // timer may have finished (or been deleted) since (ext F11).
+                    if let picked = pickedExisting, !ComposeRules.canReshare(TimerStore.loadAll().first { $0.id == picked.id }) {
+                        pickedExisting = nil
+                        activeTimers = TimerStore.loadAll().map { $0.advancedSequence() }.filter { !$0.isExpired }
+                        return
+                    }
                     labelFocused = false
                     let toShare = pickedExisting ?? composedPayload
                     if pickedExisting == nil {

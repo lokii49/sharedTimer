@@ -8,6 +8,13 @@ import SwiftUI
 /// What "Start" makes from the compose fields — the app's New Timer/Countdown sheet and
 /// Messages' compose sheet use the same rules (pure, unit-tested from the app target).
 enum ComposeRules {
+    /// Whether a running timer picked to share in Messages can still be sent: it must
+    /// still be stored and not over (projected through its sequence or repeat).
+    static func canReshare(_ stored: TimerPayload?, at date: Date = Date()) -> Bool {
+        guard let stored else { return false }
+        return !stored.advancedSequence(at: date).isExpired
+    }
+
     /// A 0:00:00 timer or a countdown target already in the past would ring at once
     /// (compose clamps both to one second). A repeating countdown rolls a past date to
     /// its next occurrence, so it's always fine.
