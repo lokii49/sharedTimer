@@ -859,7 +859,10 @@ enum CloudSyncController {
         /// mirrors it into the App Group for other processes.
         private let onBusyChange: ((String, Bool) -> Void)?
 
-        init(onBusyChange: ((String, Bool) -> Void)? = nil) {
+        private let refreshEvery: TimeInterval
+
+        init(refreshEvery: TimeInterval = 30, onBusyChange: ((String, Bool) -> Void)? = nil) {
+            self.refreshEvery = refreshEvery
             self.onBusyChange = onBusyChange
         }
 
@@ -880,8 +883,29 @@ enum CloudSyncController {
             // Under the lock, so a queue emptying on another thread can't write its
             // "false" after this "true".
             onBusyChange?(id, true)
+            if onBusyChange != nil { keepFresh(id) }
             lock.unlock()
             start(id, work)
+        }
+
+        /// The App Group mark lapses after `pushInFlightLifetime` (so a process that died
+        /// mid-push doesn't hold others' pulls back). A queue can stay busy longer — a
+        /// reserved push waits for arming, which can wait on the AlarmKit prompt — so the
+        /// mark is written again every `refreshEvery` while it is. Caller holds the lock.
+        private var refreshers: [String: DispatchSourceTimer] = [:]
+        private func keepFresh(_ id: String) {
+            let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+            timer.schedule(deadline: .now() + refreshEvery, repeating: refreshEvery)
+            timer.setEventHandler { [weak self] in
+                guard let self else { return }
+                self.lock.lock(); defer { self.lock.unlock() }
+                // Checked under the lock: an emptied queue has written its "false".
+                guard self.waiting[id] != nil, self.refreshers[id] === timer else { return }
+                self.onBusyChange?(id, true)
+            }
+            refreshers[id]?.cancel()
+            refreshers[id] = timer
+            timer.resume()
         }
 
         private func start(_ id: String, _ work: @escaping (@escaping () -> Void) -> Void) {
@@ -893,6 +917,7 @@ enum CloudSyncController {
                 finished = true
                 guard var queue = waiting[id], !queue.isEmpty else {
                     waiting[id] = nil
+                    refreshers.removeValue(forKey: id)?.cancel()
                     onBusyChange?(id, false)
                     lock.unlock()
                     return

@@ -415,4 +415,32 @@ struct Audit1015Tests {
         let waited = try #require(stuckGate.finish(fresh, now: t0 + 91))
         #expect(waited.completions.count == 1)
     }
+
+    /// The in-flight mark other processes read was written once, when a timer's push
+    /// queue started, and lapses after a minute. A push waiting longer (arming behind
+    /// the AlarmKit prompt) let it lapse, and a Messages or notification-service pull
+    /// stored over the tap. The queue now refreshes the mark while it's busy.
+    @Test func aLongPushKeepsItsInFlightMarkFresh() async throws {
+        let marks = Locked<[Bool]>([])
+        let queue = CloudSyncController.PushQueue(refreshEvery: 0.05) { _, busy in marks.withLock { $0.append(busy) } }
+        let release = Locked<(() -> Void)?>(nil)
+        queue.run("t") { done in release.withLock { $0 = done } }
+        try await Task.sleep(for: .milliseconds(300))
+        let whileBusy = marks.withLock { $0 }
+        #expect(whileBusy.count >= 3 && whileBusy.allSatisfy { $0 }, "marks while busy: \(whileBusy)")
+        release.withLock { $0 }?()
+        let atFinish = marks.withLock { $0.count }
+        try await Task.sleep(for: .milliseconds(200))
+        let after = marks.withLock { $0 }
+        #expect(after.last == false)
+        #expect(after.count == atFinish, "refreshed after the queue emptied: \(after)")
+    }
+}
+
+/// A value shared with callbacks on other threads (tests).
+final class Locked<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Value
+    init(_ value: Value) { self.value = value }
+    func withLock<R>(_ body: (inout Value) -> R) -> R { lock.lock(); defer { lock.unlock() }; return body(&value) }
 }
