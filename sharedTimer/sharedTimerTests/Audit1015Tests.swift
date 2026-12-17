@@ -54,4 +54,35 @@ struct Audit1015Tests {
         #expect(!AppDelegate.stopAcknowledges(repeated.paused()))
         #expect(!AppDelegate.stopAcknowledges(plain.extended(by: 300)))
     }
+
+    /// S1: a push reserved with its save marks the timer in flight at once — pulls skip
+    /// it — but doesn't start until opened (after arming), and settles after that.
+    @Test func aReservedPushHoldsTheTimerInFlightUntilSent() async {
+        let id = UUID().uuidString
+        let payload = TimerPayload(id: id, label: "Pasta", duration: 60)
+        defer { CloudLinkStore.setPushInFlight(timerID: id, false) }
+        let push = CloudSyncController.reservePush(payload, action: "paused")
+        #expect(CloudLinkStore.isPushInFlight(timerID: id))
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(!push.isFinished)
+        #expect(CloudLinkStore.isPushInFlight(timerID: id))
+        await push.send()
+        #expect(push.isFinished)
+        #expect(!CloudLinkStore.isPushInFlight(timerID: id))
+    }
+
+    @Test func aPushQueuedBehindAReservationWaitsForIt() async {
+        let id = UUID().uuidString
+        let payload = TimerPayload(id: id, label: "Pasta", duration: 60)
+        defer { CloudLinkStore.setPushInFlight(timerID: id, false) }
+        let first = CloudSyncController.reservePush(payload, action: "paused")
+        let second = CloudSyncController.reservePush(payload, action: "extended")
+        second.open()
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(!second.isFinished)
+        await first.send()
+        await second.send()
+        #expect(second.isFinished)
+        #expect(!CloudLinkStore.isPushInFlight(timerID: id))
+    }
 }

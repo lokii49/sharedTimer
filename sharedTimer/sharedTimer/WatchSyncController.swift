@@ -168,6 +168,7 @@ enum WatchSyncController {
                     return
                 }
                 TimerStore.save(updated)
+                let push = CloudSyncController.reservePush(updated, action: action)
                 // Same arming sequence as ContentView.armAlerts: AlarmKit alarm when
                 // either toggle is on (either kind), local notification only when both
                 // are off, custom Live Activity only for that both-off case (AlarmKit
@@ -182,7 +183,7 @@ enum WatchSyncController {
                     pushCurrentState()
                     NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
                     replyHandler(["ok": true])
-                    await CloudSyncController.pushUpAwaiting(updated, action: action)
+                    await push.send()
                 }
             }
         }

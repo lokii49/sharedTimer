@@ -260,11 +260,12 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             // push handler above.
             let updated = payload.repeated()
             TimerStore.save(updated)
+            let push = CloudSyncController.reservePush(updated, action: "repeated")
             Task { @MainActor in
                 await TimerArming.armAwaiting(updated)
                 WatchSyncController.pushCurrentState()
                 NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
-                await CloudSyncController.pushUpAwaiting(updated, action: "repeated")
+                await push.send()
                 completionHandler()
             }
         default:

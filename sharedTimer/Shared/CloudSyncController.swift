@@ -569,18 +569,88 @@ enum CloudSyncController {
     /// only what this device changed goes up, and a newer server change survives
     /// (`plannedPush`).
     static func pushUp(_ payload: TimerPayload, action: String, completion: @escaping () -> Void = {}) {
+        reservePush(payload, action: action, completion: completion).open()
+    }
+
+    /// A push held back until `open()`/`send()`, reserved straight after the save that
+    /// it carries. Paths that save, then await arming (seconds of AlarmKit work), then
+    /// pushed left a gap in which the timer wasn't marked in flight: a pull landing
+    /// there stored another phone's change over the save and moved the base to it,
+    /// so the late push read that change as undone here and overwrote it for everyone
+    /// (audit 2026-12-17, S1). Reserving takes the base and the in-flight mark at once,
+    /// so a pull skips the timer (keeping its tokens) until the push has settled; the
+    /// push itself still waits for the arming, so a conflict's re-arm to the server
+    /// copy (`rearmAdopted`) comes after it, never before.
+    ///
+    /// Every reservation must be opened — pushes of the same timer queue behind it.
+    /// Callers `defer { push.open() }` so a throw can't strand the queue.
+    static func reservePush(_ payload: TimerPayload, action: String, completion: @escaping () -> Void = {}) -> ReservedPush {
         // The base goes with the snapshot: read now, not after the fetch. A pull landing
         // in between moves the stored base to another phone's change, and planning
         // against that would hide it — the stale push would overwrite it.
         let calledAt = Date()
         let callBase = SyncBase.load(timerID: payload.id)
+        let reserved = ReservedPush()
         pushQueue.run(payload.id) { done in
-            let base = pushBase(callTimeBase: callBase, ownSave: ownSaves.withLock { $0[payload.id] }, calledAt: calledAt)
-            performPush(payload, action: action, base: base) {
-                done()
-                completion()
+            reserved.whenOpened {
+                let base = pushBase(callTimeBase: callBase, ownSave: ownSaves.withLock { $0[payload.id] }, calledAt: calledAt)
+                performPush(payload, action: action, base: base) {
+                    done()
+                    completion()
+                    reserved.finish()
+                }
             }
         }
+        return reserved
+    }
+
+    final class ReservedPush: @unchecked Sendable {
+        private let lock = NSLock()
+        private var opened = false
+        private var pending: (() -> Void)?
+        private var finished = false
+        private var waiters: [CheckedContinuation<Void, Never>] = []
+
+        fileprivate func whenOpened(_ work: @escaping () -> Void) {
+            lock.lock()
+            guard opened else { pending = work; lock.unlock(); return }
+            lock.unlock()
+            work()
+        }
+
+        /// Lets the push go (once; later calls do nothing).
+        func open() {
+            lock.lock()
+            guard !opened else { lock.unlock(); return }
+            opened = true
+            let work = pending
+            pending = nil
+            lock.unlock()
+            work?()
+        }
+
+        fileprivate func finish() {
+            lock.lock()
+            finished = true
+            let resumed = waiters
+            waiters = []
+            lock.unlock()
+            resumed.forEach { $0.resume() }
+        }
+
+        /// Lets the push go and waits until it has settled (best-effort, as `pushUpAwaiting`).
+        func send() async {
+            open()
+            await withCheckedContinuation { continuation in
+                lock.lock()
+                if finished { lock.unlock(); continuation.resume(); return }
+                waiters.append(continuation)
+                lock.unlock()
+            }
+        }
+
+        /// Settled (tests).
+        var isFinished: Bool { lock.lock(); defer { lock.unlock() }; return finished }
     }
 
     /// The last record this process's own push saved, per timer, and when. A push queued

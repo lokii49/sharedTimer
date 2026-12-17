@@ -80,6 +80,8 @@ enum LiveActivityActions {
         // set it after.)
         if payload.recurrence != nil { await AlarmController.cancelSequenceAlarms(for: payload) }
         TimerStore.save(updated)
+        let push = CloudSyncController.reservePush(updated, action: "stopped")
+        defer { push.open() }
         TimerStore.acknowledgeFinish(id: updated.id)
         await showChange()
         await AlarmController.rescheduleAwaiting(for: updated)
@@ -87,7 +89,7 @@ enum LiveActivityActions {
         // which otherwise still fired after a ✕ Stop.
         TimerReminders.cancel(id: updated.id)
         await LiveActivityController.endAwaiting(id: updated.id)
-        await CloudSyncController.pushUpAwaiting(updated, action: "stopped")
+        await push.send()
         WatchSyncController.pushCurrentState()
         await reindex()
     }
@@ -116,9 +118,11 @@ enum LiveActivityActions {
         advanced.scheduledStartDate = nil
         if advanced.sequence!.loopIndex >= advanced.sequence!.loopCount { advanced.endDate = Date() }
         TimerStore.save(advanced)
+        let push = CloudSyncController.reservePush(advanced, action: "advanced")
+        defer { push.open() }
         await showChange()
         await TimerArming.armAwaiting(advanced)
-        await CloudSyncController.pushUpAwaiting(advanced, action: "advanced")
+        await push.send()
         WatchSyncController.pushCurrentState()
         await reindex()
     }
@@ -142,13 +146,15 @@ enum LiveActivityActions {
         payload.alarmEnabled = false
         payload.vibrationEnabled = false
         TimerStore.save(payload)
+        let push = CloudSyncController.reservePush(payload, action: "cancelled")
+        defer { push.open() }
         TimerStore.acknowledgeFinish(id: timerID)
         await showChange()
         NotificationScheduler.cancel(id: timerID)
         TimerReminders.cancel(id: timerID)
         await AlarmController.cancelSequenceAlarms(for: payload)
         await LiveActivityController.endAwaiting(id: timerID)
-        await CloudSyncController.pushUpAwaiting(payload, action: "cancelled")
+        await push.send()
         WatchSyncController.pushCurrentState()
         await reindex()
     }
@@ -249,11 +255,13 @@ enum LiveActivityActions {
 
     private static func commit(_ updated: TimerPayload, action: String) async {
         TimerStore.save(updated)
+        let push = CloudSyncController.reservePush(updated, action: action)
+        defer { push.open() }
         await showChange()
         // A button tap is a person's change: end an earlier occurrence still ringing.
         await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
         await TimerArming.armAwaiting(updated)
-        await CloudSyncController.pushUpAwaiting(updated, action: action)
+        await push.send()
         WatchSyncController.pushCurrentState()
         await reindex()
     }
