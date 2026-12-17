@@ -1187,6 +1187,32 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// B2: Repeat → Never in Edit leaves one alarm for the occurrence shown; the next
+    /// occurrence's alarm goes. Never → Daily arms the next one too.
+    @Test func editingRepeatRearmsTheFollowingOccurrence() async {
+        let daily = TimerPayload.composeAnnual(label: "Repeat edit test", targetDate: Date().addingTimeInterval(600), frequency: .daily)
+        created.append(daily)
+        TimerStore.save(daily)
+        await AlarmController.rescheduleAwaiting(for: daily)
+        let plain = AlarmController.phaseAlarmIDs(timerID: daily.id, globalIndex: 0).last!
+        func annualArmed() -> Int {
+            let ids = Set(AlarmController.annualAlarmIDs(timerID: daily.id, around: Date()).filter { $0 != plain })
+            return alarmsByID().keys.filter { ids.contains($0) }.count
+        }
+        #expect(annualArmed() == 2)
+        let never = daily.edited(label: daily.label, alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .some(nil))
+        TimerStore.save(never)
+        await AlarmController.rescheduleAwaiting(for: never)
+        #expect(annualArmed() == 0, "the next day's alarm is still armed")
+        #expect(alarmsByID()[plain] != nil, "the shown occurrence lost its alarm")
+        let again = never.edited(label: never.label, alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .daily)
+        TimerStore.save(again)
+        await AlarmController.rescheduleAwaiting(for: again)
+        #expect(annualArmed() == 2)
+        #expect(alarmsByID()[plain] == nil, "the one-off alarm stayed beside the repeating ones")
+        await tearDown()
+    }
+
     /// Next on the ringing phase alert, the stored copy still on that phase: the alert
     /// ends, the next phase starts and keeps its own alarm.
     @Test func nextOnARingingPhaseEndsTheAlert() async {

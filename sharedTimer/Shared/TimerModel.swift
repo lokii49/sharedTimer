@@ -354,8 +354,11 @@ struct TimerPayload: Codable, Identifiable {
     /// The countdown keeps its original start (`endDate - duration`, never later than
     /// now) and only `duration` grows/shrinks, so the progress ring still means "elapsed
     /// since created".
+    /// `repeatFrequency`: nil leaves Repeat alone; `.some(nil)` makes a countdown one-off
+    /// (keeping the occurrence it shows); `.some(f)` makes it repeat at `f`.
     func edited(label newLabel: String, alarmEnabled: Bool, vibrationEnabled: Bool,
-                targetDate: Date? = nil, at date: Date = Date()) -> TimerPayload {
+                targetDate: Date? = nil, repeatFrequency: AnnualRecurrence.Frequency?? = nil,
+                at date: Date = Date()) -> TimerPayload {
         guard sequence == nil else { return self }
         var copy = self
         let trimmed = newLabel.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -372,6 +375,21 @@ struct TimerPayload: Codable, Identifiable {
             }
             copy.endDate = end
             copy.duration = max(1, end.timeIntervalSince(start))
+        }
+        if kind == .countdown, let change = repeatFrequency, change != copy.recurrence?.frequency {
+            if let frequency = change {
+                let rule = copy.recurrence?.changingFrequency(to: frequency, shown: copy.endDate)
+                    ?? AnnualRecurrence(date: copy.endDate, timeZone: .current, frequency: frequency)
+                copy.recurrence = rule
+                // Already over: the repeat starts at its next occurrence, as a new one would.
+                if !copy.isPaused, copy.endDate <= date, let next = rule.nextDate(after: date) {
+                    copy.endDate = next
+                    copy.duration = max(1, next.timeIntervalSince(date))
+                    copy.extraTime = 0
+                }
+            } else {
+                copy.recurrence = nil
+            }
         }
         copy.updatedAt = date
         return copy

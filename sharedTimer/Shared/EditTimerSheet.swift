@@ -41,6 +41,8 @@ struct EditTimerSheet: View {
     @State private var targetDate: Date
     @State private var alarmEnabled: Bool
     @State private var vibrationEnabled: Bool
+    /// A countdown's Repeat (nil = Never). Not for sequences or timers.
+    @State private var repeatFrequency: AnnualRecurrence.Frequency?
     @State private var reminders: Set<TimerReminder> = []
     @State private var originalReminders: Set<TimerReminder> = []
     @FocusState private var labelFocused: Bool
@@ -65,6 +67,7 @@ struct EditTimerSheet: View {
         _targetDate = State(initialValue: payload.endDate)
         _alarmEnabled = State(initialValue: payload.alarmEnabled)
         _vibrationEnabled = State(initialValue: payload.vibrationEnabled)
+        _repeatFrequency = State(initialValue: payload.recurrence?.frequency)
         let reminders = TimerReminders.get(payload.id)
         _reminders = State(initialValue: reminders)
         _originalReminders = State(initialValue: reminders)
@@ -72,13 +75,23 @@ struct EditTimerSheet: View {
 
     private var edited: TimerPayload {
         original.edited(label: label, alarmEnabled: alarmEnabled, vibrationEnabled: vibrationEnabled,
-                        targetDate: kind == .countdown ? targetDate : nil)
+                        targetDate: kind == .countdown ? targetDate : nil,
+                        repeatFrequency: repeatChanged ? .some(repeatFrequency) : nil)
     }
 
     /// A moved countdown target that has passed while the sheet was open would end the
     /// countdown on Save; a yearly one rolls to its next anniversary instead.
+    private var repeatChanged: Bool {
+        showsRepeat && repeatFrequency != original.recurrence?.frequency
+    }
+
+    /// Countdowns only; a sequence's fields are its phase's and never editable.
+    private var showsRepeat: Bool {
+        kind == .countdown && original.sequence == nil
+    }
+
     private func targetStillValid(at date: Date) -> Bool {
-        guard kind == .countdown, original.recurrence == nil,
+        guard kind == .countdown, original.recurrence == nil, repeatFrequency == nil,
               abs(targetDate.timeIntervalSince(original.endDate)) >= 1 else { return true }
         return targetDate > date
     }
@@ -95,7 +108,8 @@ struct EditTimerSheet: View {
             label: label != original.label ? label : latest.label,
             alarmEnabled: alarmEnabled != original.alarmEnabled ? alarmEnabled : latest.alarmEnabled,
             vibrationEnabled: vibrationEnabled != original.vibrationEnabled ? vibrationEnabled : latest.vibrationEnabled,
-            targetDate: movedTarget ? targetDate : nil)
+            targetDate: movedTarget ? targetDate : nil,
+            repeatFrequency: repeatChanged ? .some(repeatFrequency) : nil)
     }
 
     /// `edited` always restamps `updatedAt`, so compare the fields an edit can change.
@@ -114,6 +128,7 @@ struct EditTimerSheet: View {
             || next.alarmEnabled != original.alarmEnabled
             || next.vibrationEnabled != original.vibrationEnabled
             || next.endDate != original.endDate
+            || next.recurrence != original.recurrence
     }
 
     private var photoPreview: UIImage? {
@@ -146,20 +161,38 @@ struct EditTimerSheet: View {
                     vibrationEnabled: $vibrationEnabled,
                     labelFocused: $labelFocused,
                     kindLocked: true,
-                    yearlyCountdown: original.recurrence != nil,
-                    repeatFrequency: original.recurrence?.frequency,
+                    yearlyCountdown: repeatFrequency != nil,
+                    repeatFrequency: repeatFrequency,
                     showsTimerLength: false,
                     targetDateDisabled: original.isPaused,
                     fullScreenAlarmsOff: fullScreenAlarmsOff,
                     notificationOnlyHere: notificationOnlyHere,
                     whenItEndsNote: alarmChangeWaitsForApp
-                        && (alarmEnabled != original.alarmEnabled || vibrationEnabled != original.vibrationEnabled)
+                        && (alarmEnabled != original.alarmEnabled || vibrationEnabled != original.vibrationEnabled || repeatChanged)
                         ? Text("Open Timer to apply. Until then, its alarm rings as it was set.") : nil,
                     whenItEndsExtra: original.sequence == nil
-                        ? AnyView(ReminderChips(kind: kind, span: kind == .timer ? original.span : max(0, targetDate.timeIntervalSince(original.endDate.addingTimeInterval(-original.duration))), repeating: original.recurrence?.frequency, end: kind == .countdown ? targetDate : nil, timeZoneID: original.recurrence?.timeZoneID, selection: $reminders))
+                        ? AnyView(ReminderChips(kind: kind, span: kind == .timer ? original.span : max(0, targetDate.timeIntervalSince(original.endDate.addingTimeInterval(-original.duration))), repeating: repeatFrequency, end: kind == .countdown ? targetDate : nil, timeZoneID: original.recurrence?.timeZoneID, selection: $reminders))
                         : nil
                 )
                 .environment(\.timeZone, timeZone)
+
+                if showsRepeat {
+                    // The same control as New Countdown. Never is how a series ends in the
+                    // app (the Live Activity's Stop skips to the next one and keeps it).
+                    Section {
+                        Picker("Repeat", selection: $repeatFrequency) {
+                            Text("Never").tag(AnnualRecurrence.Frequency?.none)
+                            ForEach(AnnualRecurrence.Frequency.allCases) { frequency in
+                                Text(frequency.pickerTitle).tag(Optional(frequency))
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .tint(kind.accentColor)
+                        .accessibilityIdentifier("editRepeat")
+                    } footer: {
+                        if let repeatFrequency { Text(repeatFrequency.composeFooter(targetDate: targetDate, timeZone: timeZone)) }
+                    }
+                }
 
                 if showsTagsAndNote {
                     Section {

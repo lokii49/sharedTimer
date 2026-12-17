@@ -1757,6 +1757,9 @@ struct ContentView: View {
     private static func alertShape(_ payload: TimerPayload) -> String {
         "\(payload.endDate.timeIntervalSince1970)|\(payload.pausedRemaining ?? -1)|\(payload.alarmEnabled)|\(payload.vibrationEnabled)|\(payload.label)"
             + "|\(payload.sequence?.phaseIndex ?? -1)|\(payload.sequence?.loopIndex ?? -1)"
+            // Repeat changed in Messages' Edit (the finish unmoved): the next occurrence's
+            // alarm must go, or come.
+            + "|\(payload.recurrence.map { "\($0.frequency.rawValue)\($0.month)/\($0.day)/\($0.weekday ?? 0)" } ?? "-")"
     }
 
     /// Applies remote changes pulled from CloudKit through the same local mutation

@@ -216,4 +216,40 @@ struct Audit1015Tests {
         #expect(ContentView.isStillStored("kept", in: [kept]))
         #expect(!ContentView.isStillStored("gone", in: [kept]))
     }
+
+    /// B2: Edit can change a countdown's Repeat, including to Never (the only in-app way to
+    /// end a series, as the Live Activity's Stop keeps it).
+    @Test func editChangesACountdownsRepeat() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let tz = TimeZone(identifier: "America/Los_Angeles")!
+        let target = now.addingTimeInterval(3 * 86400)
+        let yearly = TimerPayload.composeAnnual(label: "Birthday", targetDate: target, timeZone: tz, frequency: .yearly, at: now)
+        let never = yearly.edited(label: "Birthday", alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .some(nil), at: now)
+        #expect(never.recurrence == nil)
+        #expect(never.endDate == yearly.endDate)
+        let monthly = yearly.edited(label: "Birthday", alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .monthly, at: now)
+        #expect(monthly.recurrence?.frequency == .monthly)
+        #expect(monthly.recurrence?.day == yearly.recurrence?.day)
+        #expect(monthly.endDate == yearly.endDate)
+        let unchanged = yearly.edited(label: "Birthday 2", alarmEnabled: true, vibrationEnabled: true, at: now)
+        #expect(unchanged.recurrence == yearly.recurrence)
+
+        let oneOff = TimerPayload(id: "c", label: "Trip", endDate: target, duration: 3 * 86400, kind: .countdown)
+        let weekly = oneOff.edited(label: "Trip", alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .weekly, at: now)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        #expect(weekly.recurrence?.frequency == .weekly)
+        #expect(weekly.recurrence?.weekday == calendar.component(.weekday, from: target))
+        #expect(weekly.endDate == target)
+
+        // Already over: a new repeat starts at its next occurrence.
+        let ended = TimerPayload(id: "d", label: "Standup", endDate: now.addingTimeInterval(-3600), duration: 3600, kind: .countdown)
+        let daily = ended.edited(label: "Standup", alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .daily, at: now)
+        #expect(daily.endDate > now)
+        #expect(daily.endDate.timeIntervalSince(now) <= 86400)
+
+        // Timers and sequences have no Repeat.
+        let timer = TimerPayload(id: "t", label: "Pasta", endDate: now.addingTimeInterval(60), duration: 60)
+        #expect(timer.edited(label: "Pasta", alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .daily, at: now).recurrence == nil)
+    }
 }
