@@ -1,0 +1,193 @@
+import CloudKit
+import UserNotifications
+import Foundation
+import Testing
+@testable import sharedTimer
+
+/// Glass Room stage 9 (G10): celebrations travel with the timer, and a floating one
+/// ends at the same wall-clock time on every person's own clock (owner's P1/P2).
+struct CelebrationTests {
+    private let london = TimeZone(identifier: "Europe/London")!
+    private let pune = TimeZone(identifier: "Asia/Kolkata")!
+    private let newYork = TimeZone(identifier: "America/New_York")!
+    private func date(_ value: String) -> Date { ISO8601DateFormatter().date(from: value)! }
+    private var now: Date { date("2026-12-17T12:00:00Z") }
+
+    private func newYear(floating: Bool = true, yearly: Bool = false, zone: TimeZone? = nil) -> TimerPayload {
+        TimerPayload.composeCelebration(label: "New Year", target: date("2027-01-01T00:00:00Z"), message: "Happy New Year 2027!",
+                                        emoji: ["🎆", "🥂", "✨"], effect: .fireworks, floating: floating, yearly: yearly,
+                                        alarmEnabled: false, from: "Lokesh", timeZone: zone ?? london, at: now)
+    }
+
+    @Test func floatingMidnightIsMidnightOnEachClock() {
+        let made = newYear()
+        #expect(made.endDate == date("2027-01-01T00:00:00Z"))
+        let inPune = made.advancedSequence(at: now, timeZone: pune)
+        #expect(inPune.endDate == date("2026-12-31T18:30:00Z"))
+        #expect(inPune.celebration?.zone == "Asia/Kolkata")
+        // The countdown keeps its start, so the ring still means "elapsed since made".
+        #expect(abs(inPune.endDate.addingTimeInterval(-inPune.duration).timeIntervalSince(now)) < 0.001)
+        // Idempotent, and back again.
+        #expect(inPune.projectedCelebration(in: pune).endDate == inPune.endDate)
+        #expect(inPune.projectedCelebration(in: london).endDate == made.endDate)
+    }
+
+    @Test func fixedMomentIsTheSameInstantEverywhere() {
+        let made = newYear(floating: false)
+        #expect(made.advancedSequence(at: now, timeZone: pune).endDate == made.endDate)
+    }
+
+    @Test func anExtendMadeInOneZoneSurvivesReadingInAnother() {
+        let extended = newYear().extended(by: 300)
+        #expect(extended.advancedSequence(at: now, timeZone: london).endDate == date("2027-01-01T00:05:00Z"))
+        // Read in Pune: 00:05 there, not snapped back to 00:00.
+        #expect(extended.advancedSequence(at: now, timeZone: pune).endDate == date("2026-12-31T18:35:00Z"))
+    }
+
+    @Test func aResumeIsNotUndoneByTheProjection() {
+        let paused = newYear().paused(at: now)
+        #expect(paused.advancedSequence(at: now, timeZone: pune).pausedRemaining == paused.pausedRemaining)
+        let resumed = paused.resumed(at: now.addingTimeInterval(600))
+        #expect(resumed.advancedSequence(at: now.addingTimeInterval(600), timeZone: london).endDate == resumed.endDate)
+    }
+
+    @Test func yearlyFloatingMovesItsRuleIntoTheReadersZone() {
+        let made = newYear(yearly: true)
+        let inPune = made.advancedSequence(at: now, timeZone: pune)
+        #expect(inPune.recurrence?.timeZoneID == "Asia/Kolkata")
+        #expect(inPune.endDate == date("2026-12-31T18:30:00Z"))
+        // After it passes, next year is midnight in Pune too.
+        let later = inPune.advancedSequence(at: date("2027-01-02T00:00:00Z"), timeZone: pune)
+        #expect(later.endDate == date("2027-12-31T18:30:00Z"))
+    }
+
+    @Test func aDSTGapTimeResolvesForward() {
+        // 02:30 on 14 March 2027 doesn't exist in New York.
+        var made = TimerPayload.composeCelebration(label: "Gap", target: date("2027-03-14T02:30:00Z"), message: "", emoji: [], effect: .calm,
+                                                   floating: true, yearly: false, alarmEnabled: false, from: nil, timeZone: .gmt, at: now)
+        made = made.advancedSequence(at: now, timeZone: newYork)
+        #expect(made.endDate == date("2027-03-14T07:30:00Z"))
+    }
+
+    @Test func linkRoundTripKeepsTheCelebration() throws {
+        let made = newYear()
+        let url = made.url()
+        #expect(url.absoluteString.contains("cel="))
+        let back = try #require(TimerPayload.from(url: url))
+        #expect(back.celebration?.message == "Happy New Year 2027!")
+        #expect(back.celebration?.emoji == ["🎆", "🥂", "✨"])
+        #expect(back.celebration?.effect == .fireworks)
+        #expect(back.celebration?.from == "Lokesh")
+        #expect(back.celebration?.floating == true)
+    }
+
+    @Test func aBrokenCelebrationLeavesAPlainCountdown() throws {
+        let made = newYear(floating: false)
+        var parts = URLComponents(url: made.url(), resolvingAgainstBaseURL: false)!
+        parts.queryItems = parts.queryItems!.map { $0.name == "cel" ? URLQueryItem(name: "cel", value: "{nope") : $0 }
+        let back = try #require(TimerPayload.from(url: parts.url!))
+        #expect(back.celebration == nil)
+        #expect(back.kind == .countdown)
+    }
+
+    @Test func aTimerNeverCarriesACelebration() {
+        var timer = TimerPayload(label: "Tea", duration: 60)
+        timer.celebration = Celebration(message: "Hi", emoji: [], effect: .calm, floating: false)
+        #expect(!timer.url().absoluteString.contains("cel="))
+    }
+
+    @Test func longTextIsClampedByBytesSoItStillTravels() throws {
+        let message = String(repeating: "新年快乐", count: 60)
+        let made = TimerPayload.composeCelebration(label: "春节", target: date("2027-02-06T00:00:00Z"), message: message,
+                                                   emoji: ["🧧"], effect: .confetti, floating: false, yearly: false,
+                                                   alarmEnabled: false, from: String(repeating: "龙", count: 80), timeZone: pune, at: now)
+        let celebration = try #require(made.celebration)
+        #expect(celebration.isValid)
+        #expect(celebration.message.utf8.count <= Celebration.maxMessageBytes)
+        #expect(Celebration.encode(celebration) != nil)
+        let back = try #require(TimerPayload.from(url: made.url()))
+        #expect(back.celebration == celebration)
+    }
+
+    @Test func emojiKeepsThreeSingleCharacters() {
+        #expect(Celebration.emoji(from: "🎆 🥂✨🎉") == ["🎆", "🥂", "✨"])
+        #expect(Celebration.emoji(from: "👨‍👩‍👧🇮🇳") == ["👨‍👩‍👧", "🇮🇳"])
+    }
+
+    @Test func jsonStoreKeepsItAndToleratesJunk() throws {
+        let made = newYear()
+        let data = try JSONEncoder().encode([made])
+        #expect(try JSONDecoder().decode([TimerPayload].self, from: data).first?.celebration == made.celebration)
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(made)) as? [String: Any])
+        object["celebration"] = ["effect": "laser", "floating": true]   // floating with no zone: invalid
+        let junk = try JSONDecoder().decode(TimerPayload.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(junk.celebration == nil)
+        #expect(junk.id == made.id)
+    }
+
+    @Test func cloudKitRoundTripAndTimingKey() throws {
+        let made = newYear(yearly: true)
+        let record = CKRecord(recordType: "Timer", recordID: CKRecord.ID(recordName: made.id))
+        CloudSyncController.applyFields(from: made, to: record)
+        #expect(record["celebrationData"] != nil)
+        #expect(CloudSyncController.timingKeys.contains("celebrationData"))
+        let back = try #require(CloudSyncController.makePayload(from: record))
+        #expect(back.celebration?.message == made.celebration?.message)
+        record["celebrationData"] = Data("{}".utf8) as CKRecordValue
+        #expect(CloudSyncController.makePayload(from: record)?.celebration == nil)
+    }
+
+    @Test func aCopyFromAnotherZoneIsNotAChange() {
+        let mine = newYear().advancedSequence(at: now, timeZone: .current)
+        // What a phone in Auckland pushes: the same celebration read on its clock.
+        let theirs = newYear().projectedCelebration(in: TimeZone(identifier: "Pacific/Auckland")!)
+        #expect(theirs.endDate != mine.endDate || TimeZone.current.identifier == "Pacific/Auckland")
+        #expect(!CloudSyncController.pulledCopyDiffers(stored: mine, pulled: theirs))
+        #expect(!TimerStore.finishMoved(from: mine, to: theirs))
+        #expect(CloudSyncController.changedFields(from: mine, to: theirs, at: now).isEmpty)
+    }
+
+    @Test func presetsFillTheBoardsValues() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = london
+        let values = NewCelebrationSheet.values(for: .newYear, at: now, calendar: calendar)
+        #expect(values.target == date("2027-01-01T00:00:00Z"))
+        #expect(values.message.contains("2027"))
+        #expect(values.emoji == "🎆🥂✨")
+        #expect(values.floating && !values.yearly)
+        #expect(NewCelebrationSheet.values(for: .birthday, at: now, calendar: calendar).yearly)
+        #expect(!NewCelebrationSheet.values(for: .launch, at: now, calendar: calendar).floating)
+    }
+
+    @MainActor @Test func nextYearMovesAOneOffOnAYearAndItsMessage() throws {
+        var made = newYear(zone: .current)
+        made.endDate = Date().addingTimeInterval(-60)
+        let next = try #require(ContentView.celebrationNextYear(made))
+        #expect(abs(next.endDate.timeIntervalSince(Calendar.current.date(byAdding: .year, value: 1, to: made.endDate)!)) < 1)
+        let year = Calendar.current.component(.year, from: made.endDate)
+        if made.celebration!.message.contains(String(year)) {
+            #expect(next.celebration?.message.contains(String(year + 1)) == true)
+        }
+        #expect(ContentView.celebrationNextYear(newYear(yearly: true)) == nil)
+    }
+
+    @MainActor @Test func theForegroundMovesAFloatingCelebrationToThisClock() {
+        let other = TimeZone.current.identifier == "Pacific/Auckland" ? london : TimeZone(identifier: "Pacific/Auckland")!
+        let made = TimerPayload.composeCelebration(label: "Party", target: Date().addingTimeInterval(86400 * 30), message: "Hi", emoji: [],
+                                                   effect: .calm, floating: true, yearly: false, alarmEnabled: false, from: nil, timeZone: other)
+        let result = ContentView.rederivedSequences([made])
+        #expect(result.moved.count == 1)
+        #expect(result.moved.first?.celebration?.zone == TimeZone.current.identifier)
+        #expect(ContentView.rederivedSequences(result.timers).moved.isEmpty)
+    }
+
+    @Test func aQuietCelebrationEndsWithItsWordsAndTheTone() throws {
+        let made = TimerPayload.composeCelebration(label: "New Year", target: now.addingTimeInterval(3600), message: "Happy New Year 2027!",
+                                                   emoji: ["🎆", "🥂"], effect: .fireworks, floating: false, yearly: false,
+                                                   alarmEnabled: false, from: nil, timeZone: london, at: now)
+        let request = try #require(NotificationScheduler.requests(for: made, at: now).first)
+        #expect(request.content.body == "Happy New Year 2027! 🎆 🥂")
+        #expect(request.content.sound != nil)
+        #expect(request.content.sound != .default)
+    }
+}

@@ -833,7 +833,9 @@ enum CloudSyncController {
     /// also wrote the copy's sync base. Both sides projected to the same moment by the
     /// caller. CloudKit keeps dates to the millisecond, hence the 1 s tolerances. Pure;
     /// tested through a record round trip so an echo never reads as a change.
-    static func pulledCopyDiffers(stored old: TimerPayload, pulled new: TimerPayload) -> Bool {
+    static func pulledCopyDiffers(stored: TimerPayload, pulled: TimerPayload) -> Bool {
+        // A floating celebration from another time zone is compared as read here.
+        let old = stored.projectedCelebration(), new = pulled.projectedCelebration()
         func differs(_ a: Date?, _ b: Date?) -> Bool {
             switch (a, b) {
             case let (a?, b?): return abs(a.timeIntervalSince(b)) >= 1
@@ -848,6 +850,7 @@ enum CloudSyncController {
             || abs((old.pausedRemaining ?? 0) - (new.pausedRemaining ?? 0)) >= 1
             || old.sequence?.phaseIndex != new.sequence?.phaseIndex || old.sequence?.loopIndex != new.sequence?.loopIndex
             || old.recurrence != new.recurrence || differs(old.scheduledStartDate, new.scheduledStartDate)
+            || old.celebration != new.celebration
     }
 
     /// A copy a peek pulled that this phone must act on, and whether it may request a
@@ -1288,7 +1291,7 @@ enum CloudSyncController {
         let timing = differs(a.endDate, b.endDate) || a.isPaused != b.isPaused
             || abs((a.pausedRemaining ?? 0) - (b.pausedRemaining ?? 0)) >= 1
             || durationDiffers(a, b) || differs(a.scheduledStartDate, b.scheduledStartDate)
-            || a.kind != b.kind || a.recurrence != b.recurrence
+            || a.kind != b.kind || a.recurrence != b.recurrence || a.celebration != b.celebration
             || a.sequence?.phases != b.sequence?.phases || a.sequence?.loopCount != b.sequence?.loopCount
             || a.sequence?.phaseIndex != b.sequence?.phaseIndex || a.sequence?.loopIndex != b.sequence?.loopIndex
         if timing { fields.insert(.timing) }
@@ -1447,7 +1450,7 @@ enum CloudSyncController {
     /// everyone, because only `endDate` differed from the pre-pause ancestor). And when
     /// the server's `updatedAt` is newer than this push's, the server's timing wins.
     static let timingKeys: Set<String> = ["endDate", "pausedRemaining", "duration", "scheduledStartDate",
-                                          "sequenceData", "recurrenceData", "repeatRuleData"]
+                                          "sequenceData", "recurrenceData", "repeatRuleData", "celebrationData"]
 
     static func merged(client: CKRecord, ancestor: CKRecord?, server: CKRecord) -> CKRecord {
         let keys = Set(client.allKeys()).union(client.changedKeys()).union(ancestor?.allKeys() ?? []).union(timingKeys)
@@ -2533,6 +2536,11 @@ enum CloudSyncController {
         record["sequenceData"] = payload.sequence.flatMap(TimerSequenceWire.encode) as CKRecordValue?
         record["scheduledStartDate"] = payload.scheduledStartDate as CKRecordValue?
         record["updatedAt"] = payload.updatedAt as CKRecordValue?
+        // Glass Room stage 9. A new field: must be deployed to the production schema
+        // before release. A timing key: a floating celebration's `zone` describes
+        // `endDate`, so the two always travel together.
+        record["celebrationData"] = (payload.kind == .countdown && payload.sequence == nil
+            ? payload.celebration.flatMap(Celebration.encode) : nil) as CKRecordValue?
     }
 
     static func makePayload(from record: CKRecord) -> TimerPayload? {
@@ -2560,7 +2568,7 @@ enum CloudSyncController {
               endDate.timeIntervalSince1970.isFinite, abs(endDate.timeIntervalSince1970) <= 253_402_300_799 else { return nil }
         let paused = record["pausedRemaining"] as? TimeInterval
         guard paused.map({ $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000_000 }) ?? true else { return nil }
-        return TimerPayload(
+        var payload = TimerPayload(
             id: record.recordID.recordName,
             label: label,
             endDate: endDate,
@@ -2576,7 +2584,12 @@ enum CloudSyncController {
             sequence: sequence,
             scheduledStartDate: sequence == nil ? nil : record["scheduledStartDate"] as? Date,
             updatedAt: record["updatedAt"] as? Date, recurrence: recurrence
-        ).alignedToCurrentPhase().advancedSequence()
+        )
+        // Lenient: an unreadable celebration leaves a plain countdown.
+        if kindRaw == "countdown", sequence == nil {
+            payload.celebration = (record["celebrationData"] as? Data).flatMap(Celebration.decode)
+        }
+        return payload.alignedToCurrentPhase().advancedSequence()
     }
 
     // MARK: - Attribution

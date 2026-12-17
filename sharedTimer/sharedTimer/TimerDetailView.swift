@@ -50,6 +50,7 @@ struct TimerDetailView: View {
     /// The finish "Done" was tapped for here, so the orange count and the pill go at
     /// once instead of on the next tick (the stored acknowledgment isn't observed).
     @State private var acknowledgedEnd: Date?
+    @State private var replayingCelebration = false
     /// G7/G8, from what's stored on this phone: who's on it and who changed it last.
     @State private var joinedNames: [String] = []
     @State private var ownerName: String?
@@ -456,6 +457,12 @@ struct TimerDetailView: View {
             }
             .ignoresSafeArea()
         }
+        .fullScreenCover(isPresented: $replayingCelebration) {
+            CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
+                                  fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
+                                  onDone: { replayingCelebration = false; if overtimeShowing { finishOvertime() } },
+                                  onBack: { replayingCelebration = false })
+        }
         .sheet(isPresented: $showingEdit) {
             EditTimerSheet(payload: payload, fullScreenAlarmsOff: AlarmController.fullScreenAlarmsDenied, showsTagsAndNote: true) { edited in
                 applyEdit(edited)
@@ -675,10 +682,22 @@ struct TimerDetailView: View {
             Text(payload.label)
                 .skyLabel(13)
                 .foregroundStyle(.white.opacity(0.9))
-            Text("Time's up")
-                .font(.largeTitle.weight(.bold))
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.6)
+            if let celebration = payload.celebration, !celebration.message.isEmpty {
+                // A celebration's card says its own words.
+                Text(celebration.message)
+                    .font(.largeTitle.weight(.light))
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
+                if !celebration.emoji.isEmpty {
+                    Text(celebration.emoji.joined(separator: " ")).font(.title)
+                        .accessibilityLabel(celebration.emoji.joined(separator: ", "))
+                }
+            } else {
+                Text("Time's up")
+                    .font(.largeTitle.weight(.bold))
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
+            }
             if let overtime {
                 Text(overtime)
                     .font(.title2)
@@ -706,6 +725,13 @@ struct TimerDetailView: View {
     }
 
     @ViewBuilder private func finishButtons(overtime: String?) -> some View {
+        if payload.celebration != nil {
+            Button { replayingCelebration = true } label: {
+                Label("Play again", systemImage: "sparkles")
+            }
+            .buttonStyle(GlassDarkPill())
+            .accessibilityIdentifier("celebrationReplay")
+        }
         if alarm.isPlaying || vibration.isVibrating {
             Button("Stop") {
                 alarm.stop()
@@ -751,6 +777,11 @@ struct TimerDetailView: View {
     /// writes, plus the finished card goes (it would otherwise keep counting for its
     /// last minutes) and an alarm still ringing for this finish ends — an explicit tap,
     /// like the alert's own buttons. Saves nothing and pushes nothing: this phone only.
+    private var overtimeShowing: Bool {
+        payload.isExpired && acknowledgedEnd != payload.endDate && !TimerStore.isFinishAcknowledged(id: payload.id)
+            && payload.overtime() != nil
+    }
+
     private func finishOvertime() {
         acknowledgedEnd = payload.endDate
         TimerStore.acknowledgeFinish(id: payload.id)

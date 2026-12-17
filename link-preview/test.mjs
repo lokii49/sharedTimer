@@ -166,3 +166,8 @@ test("status.json comes from KV, with a 503 until the first publish", async () =
   assert.equal(await res.text(), '{"version":1}');
   assert.match(res.headers.get("cache-control"), /max-age=300/);
 });
+
+test("a celebration link previews like its countdown (the Worker reads no `cel`)", () => {
+  const cel = encodeURIComponent(JSON.stringify({ version: 1, celebration: { message: "Happy New Year 2027!", emoji: ["🎆"], effect: "confetti", floating: true, zone: "Europe/London" } }));
+  assert.equal(describe(p(`label=New%20Year&end=${now + 3 * 86400}&dur=1&kind=countdown&cel=${cel}`), now).description, "3 days to go");
+});

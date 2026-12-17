@@ -17,6 +17,8 @@ struct TimerClipView: View {
     @State private var hasAlarmed = false
     /// The finish "Done" was tapped for here, so the count and the pill go at once.
     @State private var acknowledgedEnd: Date?
+    /// A celebration at zero (or opened within its hour): its moment.
+    @State private var celebrating: TimerPayload?
     @ObservedObject private var alarm = AlarmPlayer.shared
     @ObservedObject private var vibration = VibrationPlayer.shared
 
@@ -142,6 +144,10 @@ struct TimerClipView: View {
             .onChange(of: payload.endDate) { _, _ in
                 guard payload.recurrence != nil else { return }
                 let before = current ?? self.payload
+                // A yearly celebration has already moved on: its moment is the one that just passed.
+                if before.celebration != nil, !before.isPaused, before.endDate <= Date(), before.endDate > Date().addingTimeInterval(-5) {
+                    celebrating = before
+                }
                 // Only an occurrence that really finished rings here, never a paused one
                 // or one the app's AlarmKit alarm already rings for.
                 if !before.isPaused, before.endDate <= Date(), !TimerStore.isAlarmKitArmed(id: payload.id) {
@@ -154,6 +160,7 @@ struct TimerClipView: View {
             .onChange(of: done) { _, isExpired in
                 guard payload.sequence == nil, isExpired, !hasAlarmed else { return }
                 hasAlarmed = true
+                if payload.celebration != nil { celebrating = payload }
                 guard !TimerStore.isAlarmKitArmed(id: payload.id) else { return }
                 if payload.alarmEnabled { alarm.start() }
                 if payload.vibrationEnabled {
@@ -166,6 +173,24 @@ struct TimerClipView: View {
         .onAppear {
             current = payload.advancedSequence()
             hasAlarmed = current!.isExpired
+            // Opened after zero, within the hour and not yet seen: the moment.
+            if let shown = current, shown.celebration != nil, shown.isExpired, shown.overtime() != nil,
+               !TimerStore.isFinishAcknowledged(id: shown.id) {
+                celebrating = shown
+            }
+        }
+        .fullScreenCover(item: $celebrating) { moment in
+            CelebrationMomentView(payload: moment, fromName: moment.celebration?.from,
+                                  onDone: {
+                                      alarm.stop()
+                                      vibration.stop()
+                                      if (current ?? payload).isExpired {
+                                          acknowledgedEnd = moment.endDate
+                                          TimerStore.acknowledgeFinish(id: moment.id)
+                                      }
+                                      celebrating = nil
+                                  },
+                                  onBack: { celebrating = nil })
         }
         .onDisappear {
             alarm.stop()

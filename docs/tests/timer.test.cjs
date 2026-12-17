@@ -14,13 +14,15 @@ function page(extra = {}, env = {}) {
   let callback;
   let intervalCount = 0;
   const classList = set => ({ toggle(name, value) { value ? set.add(name) : set.delete(name); }, has: name => set.has(name) });
-  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open', 'qrcard', 'qr', 'dhint', 'awake', 'full', 'dcaption', 'dbar', 'dbarfill']
-    .map(id => [id, { textContent: '', hidden: true, style: {}, classList: classList(new Set()), addEventListener() {} }]));
+  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open', 'qrcard', 'qr', 'dhint', 'awake', 'full', 'dcaption', 'dbar', 'dbarfill',
+    'celebrate', 'cmsg', 'cemoji', 'cfrom', 'confetti']
+    .map(id => [id, { textContent: '', hidden: true, style: {}, children: [], classList: classList(new Set()), addEventListener() {},
+      appendChild(node) { this.children.push(node); } }]));
   const classes = new Set();
   const appended = [];
   const listeners = {};
   const document = { title: '', getElementById: id => elements[id], body: { dataset: {}, style: {}, classList: classList(classes) },
-    head: { appendChild(node) { appended.push(node); } }, createElement: tag => ({ tag }),
+    head: { appendChild(node) { appended.push(node); } }, createElement: tag => ({ tag, style: {} }),
     documentElement: {}, visibilityState: 'visible', addEventListener(type, fn) { listeners[type] = fn; } };
   const params = { id: 'test-id', label: 'Sequence', end: String(epoch + 60), dur: '60', kind: 'timer', ...extra };
   // Encoded the way the app's url() does (spaces %20, `+` %2B) — URLSearchParams'
@@ -550,4 +552,52 @@ test('the display QR link drops display and ckshare and keeps every other byte',
   const long = page({}, { search: '?id=a&end=1800000060&label=' + 'x'.repeat(1200) + '&display=1' });
   assert.equal(long.context.displayQRURL(long.context.window.location), null);
   assert.equal(long.appended.length, 0);
+});
+
+// Celebrations (Glass Room stage 9): `cel`, Celebration.swift's envelope.
+function cel(c) { return JSON.stringify({ version: 1, celebration: { message: 'Happy New Year 2027!', emoji: ['🎆', '🥂', '✨'], effect: 'confetti', floating: true, zone: 'Europe/London', from: 'Sam', ...c } }); }
+function inZone(zone, fn) {
+  const saved = process.env.TZ;
+  process.env.TZ = zone;
+  try { return fn(); } finally { if (saved === undefined) delete process.env.TZ; else process.env.TZ = saved; }
+}
+test('a floating celebration ends at the same wall-clock time on this browser’s clock', () => inZone('Asia/Kolkata', () => {
+  // 08:00 in London the next day (epoch is 2027-01-15 08:00 UTC) is 08:00 in Kolkata: 18:30 from now.
+  const p = page({ kind: 'countdown', end: String(epoch + 86400), dur: '86400', cel: cel() });
+  assert.equal(p.elements.clock.textContent, '18:30:00');
+  assert.equal(p.elements.celebrate.hidden, true);
+}));
+test('a fixed celebration is the same instant everywhere', () => inZone('Asia/Kolkata', () => {
+  const p = page({ kind: 'countdown', end: String(epoch + 86400), dur: '86400', cel: cel({ floating: false }) });
+  assert.equal(p.elements.clock.textContent, '1d 00:00:00');
+}));
+test('a paused floating celebration keeps its time left', () => inZone('Asia/Kolkata', () => {
+  const p = page({ kind: 'countdown', end: String(epoch + 86400), dur: '86400', paused: '600', cel: cel() });
+  assert.equal(p.elements.clock.textContent, '10:00');
+}));
+test('at zero the celebration shows its words and drops confetti once', () => inZone('Europe/London', () => {
+  const p = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', cel: cel() });
+  assert.equal(p.elements.celebrate.hidden, true);
+  p.advance(6);
+  assert.equal(p.elements.celebrate.hidden, false);
+  assert.equal(p.elements.cmsg.textContent, 'Happy New Year 2027!');
+  assert.equal(p.elements.cemoji.textContent, '🎆 🥂 ✨');
+  assert.equal(p.elements.cfrom.textContent, 'From Sam');
+  assert.equal(p.elements.confetti.children.length, 60);
+  p.advance(7);
+  assert.equal(p.elements.confetti.children.length, 60);
+}));
+test('an unreadable celebration leaves a plain countdown', () => {
+  for (const bad of ['{nope', cel({ floating: true, zone: null }), cel({ emoji: ['🎆', '🥂', '✨', '🎉'] }), cel({ zone: 'Mars/Base' })]) {
+    const p = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', cel: bad });
+    assert.equal(p.elements.status.textContent.includes('invalid'), false);
+    p.advance(6);
+    assert.equal(p.elements.celebrate.hidden, true);
+    assert.equal(p.elements.status.textContent, "Time's up");
+  }
+});
+test('a timer never shows a celebration', () => {
+  const p = page({ kind: 'timer', end: String(epoch + 5), dur: '60', cel: cel() });
+  p.advance(6);
+  assert.equal(p.elements.celebrate.hidden, true);
 });

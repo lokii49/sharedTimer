@@ -39,6 +39,19 @@
   /* Overtime (1.0.7): a finished plain timer counts up in the ember sky's orange. */
   body.done.overtime .clock { opacity: 1; color: rgb(255, 153, 82); }
   .sub { font-size: 14px; opacity: 0.75; margin: 0; }
+  /* A celebration's moment at zero (app: CelebrationMomentView): its words rise in once,
+     confetti falls once. The browser shows the sky, never the sender's photo. */
+  .celebrate { margin-top: 22px; text-align: center; max-width: 34em; animation: rise 0.9s cubic-bezier(.2,.9,.3,1.2) both; }
+  .celebrate[hidden] { display: none; }
+  .celebrate .cmsg { margin: 0; font-size: clamp(30px, 7vw, 64px); font-weight: 300; line-height: 1.1; overflow-wrap: anywhere; }
+  .celebrate .cemoji { margin: 12px 0 0; font-size: clamp(30px, 6vw, 52px); }
+  .celebrate .cfrom { margin: 12px 0 0; font-size: 15px; opacity: 0.85; }
+  .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .confetti span { position: absolute; top: -40px; width: 8px; height: 14px; border-radius: 2px; animation: fall 3.4s linear forwards; }
+  .confetti span.e { width: auto; height: auto; font-size: 26px; background: none; }
+  @keyframes fall { from { transform: translateY(-40px) rotate(0); opacity: 1; } to { transform: translateY(110vh) rotate(720deg); opacity: 0.2; } }
+  @keyframes rise { from { transform: translateY(24px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .celebrate { animation: none; } }
   .calendar { color: #fff; font-size: 14px; padding: 12px 18px; border: 1px solid #ffffff40; border-radius: 24px; text-decoration: none; margin-top: 18px; }
   .hint { position: fixed; bottom: 22px; font-size: 11px; opacity: 0.45; }
   /* "Open in Timer" (1.0.7, D6 · B): frosted like the app's glass pills. */
@@ -103,6 +116,8 @@
   <p class="clock" id="clock">--:--</p>
   <p class="sub" id="status">loading&hellip;</p>
   <p class="sub" id="phase" hidden></p>
+  <div class="celebrate" id="celebrate" hidden><p class="cmsg" id="cmsg"></p><p class="cemoji" id="cemoji"></p><p class="cfrom" id="cfrom" hidden></p></div>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
   <a class="calendar" id="calendar" hidden download="countdown.ics">Add to Calendar</a>
   <a class="open" id="open" hidden>Open in Timer</a>
   <p class="hint">Shared with Timer for iMessage</p>
@@ -292,6 +307,39 @@
     if (!['daily', 'weekly', 'monthly'].includes(r.frequency) ||
         (r.frequency === 'weekly' && !(Number.isInteger(r.weekday) && r.weekday >= 1 && r.weekday <= 7))) throw new Error('Invalid repeat');
     return r;
+  }
+  // Celebration.decode: version 1, message ≤280 UTF-8 bytes, ≤3 emoji of one character
+  // each, a known effect, a real zone (required when floating), "from" ≤120 bytes.
+  function decodeCelebration(json) {
+    if (json === null) return null;
+    if (new TextEncoder().encode(json).length > 2048) return null;
+    const e = JSON.parse(json), c = e && e.celebration;
+    if (!e || e.version !== 1 || !c || typeof c !== 'object') return null;
+    const bytes = text => new TextEncoder().encode(text).length;
+    const message = c.message === undefined || c.message === null ? '' : c.message;
+    const emoji = c.emoji === undefined || c.emoji === null ? [] : c.emoji;
+    if (typeof message !== 'string' || bytes(message) > 280 || !Array.isArray(emoji) || emoji.length > 3) return null;
+    const graphemes = text => typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter().segment(text)).length : 1;
+    if (!emoji.every(x => typeof x === 'string' && x.length > 0 && graphemes(x) === 1 && bytes(x) <= 32)) return null;
+    const effect = ['confetti', 'fireworks', 'emoji', 'calm'].includes(c.effect) ? c.effect : 'confetti';
+    const floating = c.floating === true;
+    const zone = typeof c.zone === 'string' ? c.zone : null;
+    if (c.zone !== undefined && c.zone !== null && (zone === null || bytes(zone) > 128)) return null;
+    if (zone !== null) zonedParts(Date.now(), zone); // Intl rejects unknown zones.
+    if (floating && zone === null) return null;
+    const from = typeof c.from === 'string' && bytes(c.from) <= 120 ? c.from : null;
+    if (c.from !== undefined && c.from !== null && from === null) return null;
+    return { message, emoji, effect, floating, zone, from };
+  }
+  function browserZone() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (_) { return 'UTC'; }
+  }
+  // The same wall-clock time as `end` in `fromZone`, on a clock in `toZone`; a time a
+  // spring-forward skips moves to the first one after it, like Calendar. null: same zone.
+  function projectedCelebrationEnd(end, fromZone, toZone) {
+    if (!fromZone || fromZone === toZone) return null;
+    const p = zonedParts(Math.floor(end) * 1000, fromZone);
+    return wallDate({ hour: p.hour, minute: p.minute, second: p.second, timeZoneID: toZone }, p.year, p.month, p.day) + (end - Math.floor(end));
   }
   function daysIn(year, month) { return new Date(Date.UTC(year, month, 0)).getUTCDate(); }
   function annualDate(r, year) { return wallDate(r, year, r.month, Math.min(r.day, daysIn(year, r.month))); }
@@ -532,11 +580,12 @@
   const missingData = idParam === null || idParam === "" || rawParam("label") === null || endValue === null;
   const badNumbers = (idParam !== null && new TextEncoder().encode(idParam).length > 512) ||
     (endValue !== null && !(Number.isFinite(endValue) && Math.abs(endValue) <= 253402300799));
-  const endSeconds = missingData ? NaN : endValue;
+  // `let`: a floating celebration moves the end onto this browser's clock (below).
+  let endSeconds = missingData ? NaN : endValue;
   const durValue = swiftDouble(rawParam("dur"));
   const pausedValue = swiftDouble(rawParam("paused"));
   const extValue = swiftDouble(rawParam("ext"));
-  const duration = durValue === null ? NaN : durValue;
+  let duration = durValue === null ? NaN : durValue;
   const pausedSeconds = pausedValue === null ? NaN : pausedValue;
   const extraSeconds = extValue !== null && Number.isFinite(extValue) && extValue >= 0 && extValue <= 1e12 ? extValue : 0;
   // "alarm=0" means the sender turned the finish alarm off. This page plays no sound
@@ -570,6 +619,24 @@
     if (repeating) { if (recurrence) throw new Error("Invalid anniversary"); recurrence = repeating; }
     if (recurrence && (sequence || kind !== "countdown")) throw new Error("Invalid anniversary");
   } catch (_) { invalidSequence = true; }
+  // A celebration (`cel`, Celebration.swift): countdowns only, never with a sequence.
+  // Unreadable or invalid leaves a plain countdown, as in the app.
+  let celebration = null;
+  if (kind === "countdown" && !sequence && !invalidSequence) {
+    try { celebration = decodeCelebration(rawParam("cel")); } catch (_) { celebration = null; }
+  }
+  // Each person's own clock: the end keeps its wall-clock time from the zone it was
+  // read in, on this browser's clock (TimerPayload.projectedCelebration). Paused: nothing to move.
+  if (celebration && celebration.floating && pausedValue === null && Number.isFinite(endSeconds)) {
+    try {
+      const moved = projectedCelebrationEnd(endSeconds, celebration.zone, browserZone());
+      if (moved !== null) {
+        if (Number.isFinite(duration)) duration = Math.max(1, duration + moved - endSeconds);
+        endSeconds = moved;
+        if (recurrence) recurrence.timeZoneID = browserZone();
+      }
+    } catch (_) { /* an unknown zone: keep the sender's instant */ }
+  }
   if (badNumbers || (pausedValue !== null && !(Number.isFinite(pausedValue) && pausedValue >= 0 && pausedValue <= 1e12)) ||
       (durValue !== null && !(Number.isFinite(durValue) && durValue > 0 && durValue <= 1e12))) {
     invalidSequence = true;
@@ -625,6 +692,7 @@
       }
     }
     document.body.classList.toggle("done", done);
+    if (celebration) showCelebration(done);
     // Overtime, like the app (TimerPayload.overtime): a finished plain timer or
     // countdown counts up for an hour. Not sequences or yearly countdowns, never paused.
     const over = done && !sequence && !recurrence && !Number.isFinite(pausedSeconds) ? now - endSeconds : -1;
@@ -654,6 +722,34 @@
       done || pending ? null : Number.isFinite(pausedSeconds) ? Math.min(1, Math.max(0, 1 - pausedSeconds / Math.max(1, span))) : drained);
     return (!done && !Number.isFinite(pausedSeconds)) || overtime;
   }
+  // A celebration's words at zero, and its effect once per page (confetti or emoji rain
+  // fall; fireworks and the calm glow are the sky alone here).
+  let celebrated = false;
+  function showCelebration(done) {
+    const el = document.getElementById("celebrate");
+    if (!el) return;
+    el.hidden = !done || (!celebration.message && !celebration.emoji.length);
+    if (!done || celebrated) return;
+    celebrated = true;
+    document.getElementById("cmsg").textContent = celebration.message;
+    document.getElementById("cemoji").textContent = celebration.emoji.join(" ");
+    const fromEl = document.getElementById("cfrom");
+    if (celebration.from) { fromEl.textContent = "From " + celebration.from; fromEl.hidden = false; }
+    const layer = document.getElementById("confetti");
+    if (!layer || (celebration.effect !== "confetti" && celebration.effect !== "emoji")) return;
+    const colors = ["#FFD166", "#FF8A4C", "#EF476F", "#8CE1FF", "#B69CFF", "#FFFFFF"];
+    const emojiRain = celebration.effect === "emoji" && celebration.emoji.length > 0;
+    for (let i = 0; i < (emojiRain ? 28 : 60); i++) {
+      const piece = document.createElement("span");
+      piece.style.left = ((i * 37) % 100) + "%";
+      piece.style.animationDelay = ((i * 0.29) % 1.6).toFixed(2) + "s";
+      piece.style.animationDuration = (2.8 + (i % 5) * 0.35).toFixed(2) + "s";
+      if (emojiRain) { piece.className = "e"; piece.textContent = celebration.emoji[i % celebration.emoji.length]; }
+      else piece.style.background = colors[i % colors.length];
+      layer.appendChild(piece);
+    }
+  }
+
   // The link the display's QR code carries: this page's own link without `display`
   // (phones get the normal page) and without `ckshare` (a code shown across a room must
   // never be a live share link, the app's rule of 2026-10-18). Cut from the raw query,

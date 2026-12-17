@@ -90,6 +90,10 @@ struct ContentView: View {
     /// N6 / N7: days-since counts and the stopwatch (CountUps.swift — not timers).
     @State private var countUps = CountUpStore.load()
     @State private var showingNewDaysSince = false
+    @State private var showingNewCelebration = false
+    /// A celebration that just reached zero (or did while away, within the hour): its
+    /// moment covers the app until Done or Back.
+    @State private var celebrating: TimerPayload?
     @State private var openDaysSinceID: String?
     @State private var showingStopwatch = false
     @State private var taggingPayload: TimerPayload?
@@ -191,6 +195,14 @@ struct ContentView: View {
                 countUps = CountUpStore.load()
             }
             .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet() }
+            .sheet(isPresented: $showingNewCelebration) { NewCelebrationSheet { startNew($0) } }
+            .fullScreenCover(item: $celebrating) { payload in
+                CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
+                                      fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
+                                      onNextYear: Self.celebrationNextYear(payload).map { next in { finishCelebration(payload); apply(next, action: "edited") } },
+                                      onDone: { finishCelebration(payload) },
+                                      onBack: { celebrating = nil })
+            }
             .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView() }
             .fullScreenCover(isPresented: Binding(get: { openDaysSinceID != nil }, set: { if !$0 { openDaysSinceID = nil } })) {
                 if let id = openDaysSinceID { DaysSinceDetail(itemID: id) }
@@ -456,6 +468,12 @@ struct ContentView: View {
         } label: {
             Label("From Calendar", systemImage: "calendar.badge.plus")
         }
+        Button {
+            showingNewCelebration = true
+        } label: {
+            Label("Celebration", systemImage: "party.popper")
+        }
+        .accessibilityIdentifier("New Celebration")
     }
 
     /// G2's panel: what "+" offers on iPhone. Each choice closes the panel first.
@@ -476,7 +494,9 @@ struct ContentView: View {
                 .init(id: "Days Since…", title: "Days Since", symbol: "flag", action: pick { showingNewDaysSince = true }),
                 .init(id: "Stopwatch", title: "Stopwatch", symbol: "stopwatch", action: pick { showingStopwatch = true }),
                 .init(id: "From Calendar", title: "From Calendar", symbol: "calendar",
-                      action: pick { newCountdownFromCalendar = true; pendingNewTimerKind = .countdown })
+                      action: pick { newCountdownFromCalendar = true; pendingNewTimerKind = .countdown }),
+                .init(id: "New Celebration", title: "Celebration", symbol: "party.popper",
+                      action: pick { showingNewCelebration = true })
             ])
     }
 
@@ -534,6 +554,21 @@ struct ContentView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .spotlightTimerOpened)) { notification in
                 if let identifier = notification.object as? String { afterWhatsNewYields { openSpotlightTimer(identifier) } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                // Each person's own midnight: a floating celebration moves to the new
+                // clock and its alert with it.
+                NSTimeZone.resetSystemTimeZone()
+                let rederived = Self.rederivedSequences(timers)
+                timers = rederived.timers
+                for moved in rederived.moved {
+                    TimerStore.save(moved)
+                    armAlerts(for: moved)
+                }
+                if !rederived.moved.isEmpty {
+                    WatchSyncController.pushCurrentState()
+                    NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in
                 // Watch-relayed mutation or CloudKit silent push landed while this view
@@ -860,6 +895,7 @@ struct ContentView: View {
                 deepLinkArrived = true
             }
             presentWhatsNewIfNeeded()
+            if !showingWhatsNew && !deepLinkArrived { presentMissedCelebration() }
             if let identifier = SceneDelegate.pendingSpotlightIdentifier {
                 SceneDelegate.pendingSpotlightIdentifier = nil
                 openSpotlightTimer(identifier)
@@ -951,6 +987,7 @@ struct ContentView: View {
             NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
             // Runs that ended while the app was away (TimerHistory.swift).
             TimerHistory.scan()
+            presentMissedCelebration()
             // A timer deleted in Messages while the app was away leaves its alarm behind.
             AlarmController.sweepStrayAlarms()
             pullCloudChanges()
@@ -1152,6 +1189,45 @@ struct ContentView: View {
         .padding(.bottom, 12)
     }
 
+    /// A one-off celebration that reached zero while the app was away, within the hour
+    /// and not yet seen: its moment, once.
+    private func presentMissedCelebration() {
+        guard celebrating == nil, let missed = Self.missedCelebration(in: timers, at: Date()) else { return }
+        celebrating = missed
+    }
+
+    static func missedCelebration(in timers: [TimerPayload], at date: Date) -> TimerPayload? {
+        timers.filter { $0.celebration != nil && $0.isExpired && $0.overtime(at: date) != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }
+            .max { $0.endDate < $1.endDate }
+    }
+
+    /// Done (or Next year) on a celebration's moment: the finish is seen. A yearly one
+    /// has already moved to next year, whose finish must still alert, so only a copy
+    /// that is still finished is acknowledged.
+    private func finishCelebration(_ payload: TimerPayload) {
+        celebrating = nil
+        guard TimerStore.loadAll().first(where: { $0.id == payload.id })?.isExpired ?? false else { return }
+        TimerStore.acknowledgeFinish(id: payload.id)
+        LiveActivityController.end(id: payload.id)
+        let id = payload.id
+        Task { await AlarmController.dismissRinging(timerID: id, reason: "done") }
+    }
+
+    /// "Next year" on a one-off celebration's moment: the same wall-clock time a year
+    /// later, with a year in the message moved on too ("Happy New Year 2027!" → 2028).
+    /// nil for a repeating one (it already counts to its next occurrence).
+    static func celebrationNextYear(_ payload: TimerPayload, calendar: Calendar = .current) -> TimerPayload? {
+        guard var celebration = payload.celebration, payload.recurrence == nil, payload.sequence == nil,
+              let target = calendar.date(byAdding: .year, value: 1, to: payload.endDate), target > Date() else { return nil }
+        var next = payload.edited(label: payload.label, alarmEnabled: payload.alarmEnabled, vibrationEnabled: payload.vibrationEnabled,
+                                  targetDate: target)
+        let year = String(calendar.component(.year, from: payload.endDate))
+        let nextYear = String(calendar.component(.year, from: target))
+        celebration.message = celebration.message.replacingOccurrences(of: year, with: nextYear)
+        next.celebration = celebration
+        return next
+    }
+
     /// The timer that's ringing, for the banner: the latest finished one not stopped.
     private var ringingTimer: TimerPayload? {
         timers.filter { $0.isExpired && $0.overtime() != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }
@@ -1209,6 +1285,10 @@ struct ContentView: View {
         // shouldVibrateInApp key on auth state, not alarm-dismissed state, for exactly
         // this reason).
         let finished = timers.filter { justFinished.contains($0.id) }
+        // A celebration's moment: before anything advances a yearly one to next year.
+        if celebrating == nil, let moment = finished.first(where: { $0.celebration != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }) {
+            celebrating = moment
+        }
         // Plain timers only: a sequence's custom Live Activity carries on into the next
         // phase (armAlerts below updates it in place). Exhausted sequences are ended on
         // the next launch/foreground pass.
@@ -2145,7 +2225,8 @@ struct ContentView: View {
     static func rederivedSequences(_ timers: [TimerPayload], at date: Date = Date()) -> (timers: [TimerPayload], moved: [TimerPayload]) {
         var timers = timers
         var moved: [TimerPayload] = []
-        for index in timers.indices where timers[index].sequence != nil || timers[index].recurrence != nil {
+        for index in timers.indices where timers[index].sequence != nil || timers[index].recurrence != nil
+            || timers[index].celebration?.floating == true {
             let advanced = timers[index].advancedSequence(at: date)
             if advanced.endDate != timers[index].endDate || advanced.sequence?.phaseIndex != timers[index].sequence?.phaseIndex {
                 timers[index] = advanced

@@ -191,6 +191,12 @@ enum NotificationScheduler {
                 // target that schedules these) keeps the buzz without an audible tone.
                 content.sound = UNNotificationSound(named: UNNotificationSoundName("vibration_silent.caf"))
                 content.categoryIdentifier = finishEndsRun(current, occurrence: index) ? vibrationFinishCategoryID : vibrationFinishStopOnlyCategoryID
+            } else if let celebration = current.celebration {
+                // A celebration ends with a notification and the person's tone, nothing
+                // full screen (owner's P3): its message is the banner.
+                content.sound = UNNotificationSound(named: UNNotificationSoundName(AlarmTone.selected.fileName))
+                let line = ([celebration.message] + [celebration.emoji.joined(separator: " ")]).filter { !$0.isEmpty }.joined(separator: " ")
+                if !line.isEmpty { content.body = line }
             } else {
                 content.sound = .default
             }

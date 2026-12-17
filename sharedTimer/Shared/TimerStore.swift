@@ -198,7 +198,9 @@ enum TimerStore {
     /// describes the same run as the stored copy (same length and end — this device's
     /// own change echoing back), keep the stored extends so the ring
     /// doesn't jump back to full.
-    static func keepingExtraTime(of prior: TimerPayload?, in payload: TimerPayload) -> TimerPayload {
+    static func keepingExtraTime(of stored: TimerPayload?, in payload: TimerPayload) -> TimerPayload {
+        // A floating celebration's copies are compared as read on this clock.
+        let prior = stored?.projectedCelebration()
         guard payload.extraTime == 0, let prior, prior.extraTime > 0, prior.duration == payload.duration,
               prior.isPaused == payload.isPaused else { return payload }
         let sameRun = payload.isPaused
@@ -237,8 +239,10 @@ enum TimerStore {
         if finishAcknowledged { acknowledgeFinish(id: payload.id) }
     }
 
-    static func finishMoved(from prior: TimerPayload?, to payload: TimerPayload) -> Bool {
-        guard let prior else { return true }
+    static func finishMoved(from stored: TimerPayload?, to saved: TimerPayload) -> Bool {
+        // A floating celebration read in another time zone hasn't moved its finish.
+        guard let prior = stored?.projectedCelebration() else { return true }
+        let payload = saved.projectedCelebration()
         return abs(prior.endDate.timeIntervalSince(payload.endDate)) >= 1 || prior.isPaused != payload.isPaused
     }
 

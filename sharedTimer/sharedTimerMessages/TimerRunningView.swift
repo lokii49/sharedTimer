@@ -22,6 +22,8 @@ struct TimerRunningView: View {
     let onSendUpdate: (TimerPayload) -> Void
     @State private var participantCount: Int?
     @State private var hasBuzzedFinish = false
+    /// A celebration at zero (or opened within its hour): its moment.
+    @State private var celebrating: TimerPayload?
     @ObservedObject private var alarm = AlarmPlayer.shared
     @ObservedObject private var vibration = VibrationPlayer.shared
 
@@ -257,6 +259,8 @@ struct TimerRunningView: View {
             .onChange(of: done) { _, isExpired in
                 guard isExpired, !hasBuzzedFinish else { return }
                 hasBuzzedFinish = true
+                // Before a yearly one advances: the moment is the one that just passed.
+                if payload.celebration != nil, !TimerStore.isFinishAcknowledged(id: payload.id) { celebrating = payload }
                 // The app arms this timer through AlarmKit: its full-screen alert already
                 // rings and buzzes. Our loop on top was a second alarm, and stopping one
                 // left the other going (the app checks the same: shouldSoundInAppAlarm).
@@ -281,6 +285,16 @@ struct TimerRunningView: View {
             if isParticipant {
                 CloudSyncController.refreshPermissions(for: [payload.id]) { refreshPermissionState() }
             }
+        }
+        .fullScreenCover(item: $celebrating) { moment in
+            CelebrationMomentView(payload: moment, fromName: moment.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
+                                  onDone: {
+                                      alarm.stop()
+                                      vibration.stop()
+                                      if payload.isExpired { TimerStore.acknowledgeFinish(id: moment.id) }
+                                      celebrating = nil
+                                  },
+                                  onBack: { celebrating = nil })
         }
         // Presented from here, outside the 1s TimelineView's running branch, so it stays
         // open if the timer ends mid-pick (the add is then skipped).
@@ -346,6 +360,11 @@ struct TimerRunningView: View {
             wasStored = TimerStore.loadAll().contains { $0.id == payload.id }
             payload = payload.advancedSequence()
             hasBuzzedFinish = payload.isExpired
+            // Opened after zero, within the hour and not yet seen: the moment.
+            if payload.celebration != nil, payload.isExpired, payload.overtime() != nil,
+               !TimerStore.isFinishAcknowledged(id: payload.id) {
+                celebrating = payload
+            }
             CloudSyncController.fetchParticipantCount(for: payload) { participantCount = $0 }
         }
         .onDisappear {

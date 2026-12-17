@@ -137,6 +137,9 @@ struct TimerPayload: Codable, Identifiable {
     var updatedAt: Date?
     /// Annual date/time anchor; absent on all older countdowns. Mutually exclusive with sequence.
     var recurrence: AnnualRecurrence?
+    /// A countdown that ends in a celebration (message, emoji, effect; maybe each
+    /// person's own clock). Countdowns only, never with a sequence. See Celebration.swift.
+    var celebration: Celebration?
 
     init(id: String = UUID().uuidString, label: String, duration: TimeInterval, kind: TimerKind = .timer, alarmEnabled: Bool = true, vibrationEnabled: Bool = true, sequence: SequenceInfo? = nil, scheduledStartDate: Date? = nil, recurrence: AnnualRecurrence? = nil) {
         self.id = id
@@ -172,7 +175,7 @@ struct TimerPayload: Codable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, label, endDate, duration, pausedRemaining, extraTime, kind, alarmEnabled, vibrationEnabled, sequence, scheduledStartDate, updatedAt, recurrence
+        case id, label, endDate, duration, pausedRemaining, extraTime, kind, alarmEnabled, vibrationEnabled, sequence, scheduledStartDate, updatedAt, recurrence, celebration
     }
 
     init(from decoder: Decoder) throws {
@@ -204,6 +207,10 @@ struct TimerPayload: Codable, Identifiable {
         if let recurrence, (!recurrence.isValid || kind != .countdown || sequence != nil) {
             throw DecodingError.dataCorruptedError(forKey: .recurrence, in: container, debugDescription: "Invalid annual countdown")
         }
+        // Lenient: an unreadable or invalid celebration leaves a plain countdown rather
+        // than dropping the timer.
+        let decoded = (try? container.decodeIfPresent(Celebration.self, forKey: .celebration)) ?? nil
+        celebration = decoded.flatMap { $0.isValid && kind == .countdown && sequence == nil ? $0 : nil }
     }
 
     /// Whether `incoming` (e.g. the snapshot in a re-opened share link) should replace
@@ -436,7 +443,9 @@ struct TimerPayload: Codable, Identifiable {
     /// is what makes correctness independent of how long the app was backgrounded:
     /// reopening after missing several whole phases still lands on the right one.
     /// No-op for a plain (non-sequence) payload, a paused one, or one not yet expired.
-    func advancedSequence(at date: Date = Date()) -> TimerPayload {
+    func advancedSequence(at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload {
+        // Each person's own clock: this device's reading of the moment first.
+        if celebration?.floating == true { return projectedCelebration(in: timeZone).advancedRecurrence(at: date) }
         guard var seq = sequence, !seq.phases.isEmpty else { return advancedRecurrence(at: date) }
         var copy = self
         // Bounded by index (phases.count * loopCount), not by the clock, so a
@@ -645,6 +654,9 @@ struct TimerPayload: Codable, Identifiable {
         if let recurrence, let data = AnnualRecurrence.encodeRepeat(recurrence), let json = String(data: data, encoding: .utf8) {
             items.append(URLQueryItem(name: "repeat", value: json))
         }
+        if kind == .countdown, sequence == nil, let celebration, let data = Celebration.encode(celebration), let json = String(data: data, encoding: .utf8) {
+            items.append(URLQueryItem(name: "cel", value: json))
+        }
         components.queryItems = items
         // URLComponents leaves "+" literal in query values, and the web page's
         // URLSearchParams reads a literal "+" as a space ("C++" showed as "C  ").
@@ -742,6 +754,9 @@ struct TimerPayload: Codable, Identifiable {
                   let value = AnnualRecurrence.decodeRepeat(Data(json.utf8)) else { return nil }
             recurrence = value
         }
+        // An unreadable celebration leaves a plain countdown (older apps ignore `cel`).
+        let celebration = kind == .countdown && sequence == nil
+            ? items.first(where: { $0.name == "cel" })?.value.flatMap { Celebration.decode(Data($0.utf8)) } : nil
         var start: Date?
         if sequence != nil, let value = items.first(where: { $0.name == "start" })?.value {
             guard let seconds = Double(value), seconds.isFinite, abs(seconds) <= 253_402_300_799 else { return nil }
@@ -754,8 +769,9 @@ struct TimerPayload: Codable, Identifiable {
         let extraTime = items.first(where: { $0.name == "ext" })?.value.flatMap(Double.init)
             .flatMap { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000_000 ? $0 : nil } ?? 0
         let updatedAt = items.first(where: { $0.name == "upd" })?.value.flatMap(Double.init).flatMap { $0.isFinite && abs($0) <= 253_402_300_799 ? Date(timeIntervalSince1970: $0) : nil }
-        return TimerPayload(id: id, label: label, endDate: endDate, duration: duration, pausedRemaining: pausedRemaining, kind: kind, alarmEnabled: alarmEnabled, vibrationEnabled: vibrationEnabled, sequence: sequence, scheduledStartDate: start, updatedAt: updatedAt, recurrence: recurrence)
-            .withExtraTime(extraTime).alignedToCurrentPhase().advancedSequence()
+        var payload = TimerPayload(id: id, label: label, endDate: endDate, duration: duration, pausedRemaining: pausedRemaining, kind: kind, alarmEnabled: alarmEnabled, vibrationEnabled: vibrationEnabled, sequence: sequence, scheduledStartDate: start, updatedAt: updatedAt, recurrence: recurrence)
+        payload.celebration = celebration
+        return payload.withExtraTime(extraTime).alignedToCurrentPhase().advancedSequence()
     }
 }
 
