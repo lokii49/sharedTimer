@@ -399,14 +399,7 @@ final class sharedTimerUITests: XCTestCase {
             if !plus.isHittable { revealSidebarIfNeeded(app) }
             app.buttons["newButton"].firstMatch.tap()
         } else {
-            sleep(2)   // let launch settle the list under the bar
-            let launched = XCTAttachment(screenshot: app.screenshot()); launched.name = "Launched"; launched.lifetime = .keepAlways; add(launched)
             plus.tap()
-            if !app.buttons["New Celebration"].waitForExistence(timeout: 3) {
-                if app.buttons["BackButton"].exists { app.buttons["BackButton"].tap() }
-                XCTAssertTrue(plus.waitForExistence(timeout: 5))
-                plus.tap()
-            }
         }
         XCTAssertTrue(app.buttons["New Celebration"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["New Celebration"].firstMatch.tap()

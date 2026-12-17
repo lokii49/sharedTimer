@@ -51,6 +51,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         }
         // Celebration UI test: `-SeedCelebration <seconds>` stores a New Year celebration
         // (made by "Sam") that reaches zero that many seconds after launch.
+        // Without the flag, a seed a failed test left behind is removed: unacknowledged,
+        // it would open every later test under its moment.
+        if !ProcessInfo.processInfo.arguments.contains("-SeedCelebration") {
+            for old in TimerStore.loadAll() where old.id.hasPrefix("celebration-seed") && !TimerStore.isFinishAcknowledged(id: old.id) {
+                TimerStore.delete(id: old.id)
+            }
+        }
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedCelebration"), i + 1 < ProcessInfo.processInfo.arguments.count {
             let seconds = Double(ProcessInfo.processInfo.arguments[i + 1]) ?? 8
             var seeded = TimerPayload.composeCelebration(label: "New Year", target: Date().addingTimeInterval(seconds),

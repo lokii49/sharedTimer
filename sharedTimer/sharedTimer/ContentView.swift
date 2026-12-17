@@ -195,11 +195,6 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: CountUpStore.changed)) { _ in
                 countUps = CountUpStore.load()
             }
-            .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet() }
-            .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView() }
-            .fullScreenCover(isPresented: Binding(get: { openDaysSinceID != nil }, set: { if !$0 { openDaysSinceID = nil } })) {
-                if let id = openDaysSinceID { DaysSinceDetail(itemID: id) }
-            }
             .alert("New Tag", isPresented: Binding(get: { taggingPayload != nil }, set: { if !$0 { taggingPayload = nil } })) {
                 TextField("Name", text: $newTagName)
                 Button("Add") {
@@ -497,8 +492,13 @@ struct ContentView: View {
     /// inside a tab they'd only work while that tab is showing.
     private func withPresentations<V: View>(_ content: V) -> some View {
         content
-            // On the tabs, not the Mine list: a moment can come while History or
-            // Shared is in front, and a cover on a hidden tab's list never shows.
+            // On the tabs, not the Mine list: + opens these from any tab, and a moment
+            // can come while History or Shared is in front.
+            .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet() }
+            .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView() }
+            .fullScreenCover(isPresented: Binding(get: { openDaysSinceID != nil }, set: { if !$0 { openDaysSinceID = nil } })) {
+                if let id = openDaysSinceID { DaysSinceDetail(itemID: id) }
+            }
             .sheet(isPresented: $showingNewCelebration) { NewCelebrationSheet { startNew($0) } }
             .fullScreenCover(item: $celebrating) { payload in
                 CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
@@ -1209,7 +1209,9 @@ struct ContentView: View {
                 try? await Task.sleep(for: .milliseconds(400))
             }
             celebrationWait = nil
+            // Deleting clears the acknowledgment, so check it's still here too.
             guard !Task.isCancelled, celebrating == nil,
+                  TimerStore.loadAll().contains(where: { $0.id == moment.id }),
                   !TimerStore.isFinishAcknowledged(id: moment.id) else { return }
             celebrating = moment
         }

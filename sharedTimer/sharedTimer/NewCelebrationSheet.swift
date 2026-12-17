@@ -292,7 +292,7 @@ struct NewCelebrationSheet: View {
                 onCreate(payload)
                 dismiss()
             } label: {
-                Label("Start", systemImage: "sparkles")
+                Label("Start", systemImage: "rays")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(GlassPrimaryPill())
