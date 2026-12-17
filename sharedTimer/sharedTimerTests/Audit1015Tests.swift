@@ -370,4 +370,18 @@ struct Audit1015Tests {
         CloudLinkStore.clearLeft(timerID: id)        // every re-join path clears "left"
         #expect(!CloudLinkStore.pendingLeaves().contains { $0.timerID == id })
     }
+
+    /// ext F1: All Timers listed a paused timer by the end it had when paused (long
+    /// past), so it sat above one about to ring and pushed it into "1 more". Running
+    /// (and scheduled) ones come first, soonest first; then paused, least time left first.
+    @Test func allTimersListsWhatRingsNextFirst() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let pausedLongAgo = TimerPayload(id: "p", label: "Laundry", endDate: now.addingTimeInterval(-7200), duration: 3600,
+                                         pausedRemaining: 1200)
+        let pausedShort = TimerPayload(id: "q", label: "Tea", endDate: now.addingTimeInterval(-60), duration: 300, pausedRemaining: 60)
+        let soon = TimerPayload(id: "s", label: "Pasta", endDate: now.addingTimeInterval(120), duration: 480)
+        let later = TimerPayload(id: "l", label: "Bread", endDate: now.addingTimeInterval(3600), duration: 3600)
+        let order = TimerWidgetSnapshot.listOrder([pausedLongAgo, later, pausedShort, soon], at: now).map(\.id)
+        #expect(order == ["s", "l", "q", "p"])
+    }
 }

@@ -71,6 +71,18 @@ struct TimerWidgetSnapshot {
         return running.first ?? paused.first
     }
 
+    /// The All Timers order (ext F1): unfinished timers projected to `date`; running and
+    /// scheduled ones first, soonest end first; then paused ones, least time left first.
+    /// A paused timer's stored end is where it was when paused, long past, so sorting
+    /// everything by end listed it above one about to ring.
+    static func listOrder(_ payloads: [TimerPayload], at date: Date) -> [TimerPayload] {
+        let active = payloads.map { $0.advancedSequence(at: date) }
+            .filter { TimerWidgetSnapshot(payload: $0, at: date).status != .finished }
+        let moving = active.filter { !$0.isPaused }.sorted { $0.endDate < $1.endDate }
+        let paused = active.filter(\.isPaused).sorted { ($0.pausedRemaining ?? 0) < ($1.pausedRemaining ?? 0) }
+        return moving + paused
+    }
+
     /// Supply explicit future entries for scheduled starts, phase changes and finish,
     /// rather than hoping WidgetKit requests a new timeline exactly at each boundary.
     static func timeline(payload: TimerPayload?, at date: Date, limit: Int = 8) -> [TimerWidgetSnapshot] {

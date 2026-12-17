@@ -294,14 +294,11 @@ struct TimerListProvider: TimelineProvider {
         completion(Timeline(entries: entries, policy: .after(reload)))
     }
 
-    /// Unfinished timers at `date`, soonest first. `advancedSequence(at:)` first (pure,
+    /// Unfinished timers at `date`, what rings next first (`listOrder`). `advancedSequence(at:)` first (pure,
     /// no-op for a plain payload): the raw stored endDate of a sequence on a stale phase,
     /// or a repeating countdown's passed occurrence, would read as expired.
     static func active(in stored: [TimerPayload], at date: Date) -> [TimerPayload] {
-        stored
-            .map { $0.advancedSequence(at: date) }
-            .filter { TimerWidgetSnapshot(payload: $0, at: date).status != .finished }
-            .sorted { $0.endDate < $1.endDate }
+        TimerWidgetSnapshot.listOrder(stored, at: date)
     }
 }
 
