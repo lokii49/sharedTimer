@@ -48,6 +48,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: "_seeded-owner",
                                          isOwner: false, shareRecordName: "seeded-share-\(id)"))
         }
+        // Screen checks: `-ForceInviteOutcome notOwner|everyoneShare|off` (see sendInvite).
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-ForceInviteOutcome"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.set(ProcessInfo.processInfo.arguments[i + 1], forKey: ShareInvites.forcedInviteOutcomeKey)
+        }
         // People UI test: `-SeedPeople <timer id> people|everyone` answers ShareInvites.load
         // with a fixed list (the simulator has no iCloud account). Changes still fail.
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedPeople"), i + 2 < ProcessInfo.processInfo.arguments.count {

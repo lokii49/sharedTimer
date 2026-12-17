@@ -56,6 +56,14 @@ struct ContentView: View {
                 if let id = ClipNotificationDelegate.pendingTimerID { show(storedID: id) }
                 else { payload = Self.mostRelevant(TimerStore.loadAll()) }
             }
+            #if DEBUG && targetEnvironment(simulator)
+            // Screen checks: `-ClipLink <url>` delivers a link after the stored timer
+            // shows (`_XCAppClipURL` reaches the Clip only when Xcode runs it).
+            let arguments = ProcessInfo.processInfo.arguments
+            if let i = arguments.firstIndex(of: "-ClipLink"), i + 1 < arguments.count {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { handle(url: URL(string: arguments[i + 1])) }
+            }
+            #endif
         }
         // The system's own overlay: it waits for the scene itself (the old manual
         // `SKOverlay.present`, run from `.task`, found no active scene on a cold launch

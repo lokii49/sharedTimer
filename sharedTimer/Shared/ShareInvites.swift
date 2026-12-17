@@ -277,6 +277,7 @@ enum ShareInvites {
     }
 
     #if DEBUG
+    static let forcedInviteOutcomeKey = "debugForceInviteOutcome"
     /// UI tests (`-SeedPeople`, simulator): a fixed answer for `load`.
     nonisolated(unsafe) static var seeded: [String: Mode] = [:]
     #endif
@@ -461,6 +462,16 @@ enum ShareInvites {
     static func sendInvite(retrying previous: InviteAttempt?, timeout: Double,
                            lookup: (String) async -> URL?,
                            start: () -> InviteAttempt) async -> (outcome: InviteOutcome, pending: InviteAttempt?) {
+        #if DEBUG && targetEnvironment(simulator)
+        // Screen checks only: the refusals below otherwise need a race to reach. Set by
+        // the app's `-ForceInviteOutcome notOwner|everyoneShare` (App Group, so Messages
+        // sees it too); any other value clears it.
+        switch UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.string(forKey: forcedInviteOutcomeKey) {
+        case "notOwner": return (.notOwner, nil)
+        case "everyoneShare": return (.everyoneShare, nil)
+        default: break
+        }
+        #endif
         if let previous {
             let outcome = await previous.outcome(timeout: timeout)
             switch outcome {
