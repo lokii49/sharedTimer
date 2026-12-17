@@ -186,6 +186,23 @@ test('an extended sequence phase drains against its whole run, a later phase doe
   assert.equal(p.elements.phase.textContent, 'Phase 2 of 2 · Loop 1 of 3');
   assert.equal(p.elements.dbarfill.style.width, '50.00%');
 });
+test('sky stops match Sky.swift, and a link paused at 0 is mist like the app (core F8)', () => {
+  const swift = fs.readFileSync(path.join(__dirname, '../../sharedTimer/Shared/Sky.swift'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../t.html'), 'utf8');
+  const stops = text => [...text.matchAll(/Stop\(r: ([\d.]+), g: ([\d.]+), b: ([\d.]+)\)/g)].map(m => m.slice(1).map(v => Math.round(Number(v) * 255)));
+  const block = (name, end) => { const i = swift.indexOf(`static let ${name} = `); return swift.slice(i, swift.indexOf(end, i)); };
+  const web = name => JSON.parse('[' + new RegExp(`${name}:\\s*\\{ fresh: (\\[\\[.*?\\]\\]),\\s*drained: (\\[\\[.*?\\]\\])`).exec(html).slice(1).join(',') + ']');
+  for (const name of ['ember', 'dusk', 'night']) {
+    const s = stops(block(name, '\n    )'));
+    assert.deepEqual(web(name), [s.slice(0, 3), s.slice(3)], name);
+  }
+  const mist = stops(block('mist', ']\n'));
+  assert.deepEqual(web('mist'), [mist, mist]);
+  const over = stops(block('overcast', ']\n'));
+  assert.deepEqual(web('over'), [over, over]);
+  const p = page({ end: String(epoch - 10), dur: '60', paused: '0' });
+  assert(p.document.body.style.background.includes(`rgb(${mist[0].join(',')})`));
+});
 test('an extended link drains against the whole run without throwing', () => {
   const p = page({ end: String(epoch + 240), dur: '300', ext: '300' });
   assert.equal(p.elements.clock.textContent, '04:00');
