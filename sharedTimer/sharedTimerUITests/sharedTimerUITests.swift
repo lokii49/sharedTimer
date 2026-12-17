@@ -340,6 +340,44 @@ final class sharedTimerUITests: XCTestCase {
         #endif
     }
 
+    /// Glass Room G2: "+" opens the glass New panel and turns into ×; a tap outside or ×
+    /// closes it; From Calendar opens New Countdown straight into Import from Calendar.
+    @MainActor
+    func testPlusMenuOffersEveryNewThing() throws {
+        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad keeps its toolbar menu until stage 7") }
+        let app = XCUIApplication()
+        app.launch()
+        let plus = app.buttons["newButton"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        plus.tap()
+        for id in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar"] {
+            XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 3), id)
+        }
+        XCTAssertEqual(plus.label, "Close")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Plus menu"; shot.lifetime = .keepAlways; add(shot)
+        plus.tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(plus.label, "New")
+
+        // A tap outside the panel closes it too.
+        plus.tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForExistence(timeout: 3))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForNonExistence(timeout: 3))
+
+        // The big choices open their sheets.
+        plus.tap()
+        app.buttons["New Timer"].tap()
+        XCTAssertTrue(app.navigationBars["New Timer"].waitForExistence(timeout: 5))
+        app.navigationBars["New Timer"].buttons["Cancel"].tap()
+        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+
+        plus.tap()
+        app.buttons["From Calendar"].tap()
+        XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 8))
+        app.terminate()
+    }
+
     /// Glass Room stage 1: the 1 s tick lives above the tabs, so a timer that ends while
     /// History is in front still rings in-app (AlarmKit is off on the simulator) and its
     /// banner's Stop shows there, over the tab bar.

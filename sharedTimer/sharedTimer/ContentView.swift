@@ -25,6 +25,10 @@ struct ContentView: View {
     @State private var showingHowInvites = false
     @State private var showingPickToShare = false
     @State private var pendingNewTimerKind: TimerKind?
+    /// G2's "From Calendar": New Countdown opens straight into Import from Calendar.
+    @State private var newCountdownFromCalendar = false
+    /// G2: the glass New panel above the tab bar (iPhone).
+    @State private var showingNewMenu = false
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
     /// A link or Quick Action that would present a sheet while another is open waits for
@@ -431,14 +435,43 @@ struct ContentView: View {
         } label: {
             Label("Stopwatch", systemImage: "stopwatch")
         }
+        Button {
+            newCountdownFromCalendar = true
+            pendingNewTimerKind = .countdown
+        } label: {
+            Label("From Calendar", systemImage: "calendar.badge.plus")
+        }
+    }
+
+    /// G2's panel: what "+" offers on iPhone. Each choice closes the panel first.
+    private var glassNewMenu: some View {
+        func pick(_ action: @escaping () -> Void) -> () -> Void {
+            { showingNewMenu = false; action() }
+        }
+        return GlassNewMenu(
+            big: [
+                .init(id: "New Timer", title: "Timer", detail: "A length: 8 min, 1 h 30 m", symbol: "timer", tint: GlassRoom.ember,
+                      action: pick { pendingNewTimerKind = .timer }),
+                .init(id: "New Countdown", title: "Countdown", detail: "To a date and time", symbol: "calendar", tint: GlassRoom.dusk,
+                      action: pick { pendingNewTimerKind = .countdown }),
+                .init(id: "New Sequence", title: "Sequence", detail: "Phases in a loop: work, break", symbol: "arrow.triangle.2.circlepath",
+                      tint: GlassRoom.night, action: pick { showingNewSequence = true })
+            ],
+            small: [
+                .init(id: "Days Since…", title: "Days Since", symbol: "flag", action: pick { showingNewDaysSince = true }),
+                .init(id: "Stopwatch", title: "Stopwatch", symbol: "stopwatch", action: pick { showingStopwatch = true }),
+                .init(id: "From Calendar", title: "From Calendar", symbol: "calendar",
+                      action: pick { newCountdownFromCalendar = true; pendingNewTimerKind = .countdown })
+            ])
     }
 
     /// Every sheet, alert and notification the list answered, attached above the tabs:
     /// inside a tab they'd only work while that tab is showing.
     private func withPresentations<V: View>(_ content: V) -> some View {
         content
-            .sheet(item: $pendingNewTimerKind) { kind in
-                NewTimerSheet(initialKind: kind, initialTagID: tagFilter) { payload in
+            .sheet(item: $pendingNewTimerKind, onDismiss: { newCountdownFromCalendar = false }) { kind in
+                NewTimerSheet(initialKind: kind, initialTagID: tagFilter,
+                              startsWithCalendarImport: kind == .countdown && newCountdownFromCalendar) { payload in
                     startNew(payload)
                 }
             }
@@ -596,11 +629,29 @@ struct ContentView: View {
         }
         // G1: the app's own glass bar with "+" beside it (owner's pick, 2026-12-17: the
         // system bar can't hold a separate button before iOS 27).
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if tabBarShowing {
-                GlassTabBar(selection: $selectedTab) { newMenuItems }
+        // G2: the screen dims and blurs under the New panel; a tap outside closes it.
+        .overlay {
+            if showingNewMenu && tabBarShowing {
+                Rectangle().fill(.ultraThinMaterial).overlay(Color.black.opacity(0.62))
+                    .ignoresSafeArea()
+                    .onTapGesture { withAnimation { showingNewMenu = false } }
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if tabBarShowing {
+                VStack(spacing: 10) {
+                    if showingNewMenu {
+                        glassNewMenu
+                            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    }
+                    GlassTabBar(selection: $selectedTab, newOpen: $showingNewMenu)
+                }
+                .accessibilityAction(.escape) { withAnimation { showingNewMenu = false } }
+            }
+        }
+        .onChange(of: tabBarShowing) { _, showing in if !showing { showingNewMenu = false } }
         .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet() }
         .sheet(isPresented: $showingPickToShare) {
             PickTimerToShareSheet(timers: timers.filter { !$0.isFinished && !(SharedRoom.side(of: sharedSnapshot.links[$0.id]) == .withYou) }) { payload in

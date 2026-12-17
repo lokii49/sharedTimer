@@ -416,10 +416,12 @@ extension LiveGlassCard where Below == EmptyView {
 
 /// G1's bar: a glass pill with the three tabs, the selected one lit in peach, and the
 /// orange "+" beside it. Icons only at accessibility sizes (G6).
-struct GlassTabBar<NewMenu: View>: View {
+struct GlassTabBar: View {
     @Binding var selection: AppTab
-    @ViewBuilder var newMenu: () -> NewMenu
+    /// G2: "+" opens the glass New panel above the bar and turns into ×.
+    @Binding var newOpen: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let large = typeSize.isAccessibilitySize
@@ -433,17 +435,20 @@ struct GlassTabBar<NewMenu: View>: View {
             .padding(.horizontal, 7)
             .frame(height: height)
             .glassPane(radius: height / 2)
-            Menu { newMenu() } label: {
-                Image(systemName: "plus")
+            Button {
+                withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { newOpen.toggle() }
+            } label: {
+                Image(systemName: newOpen ? "xmark" : "plus")
                     .font(.system(size: large ? 28 : 24, weight: .bold))
-                    .foregroundStyle(GlassRoom.emberInk)
+                    .foregroundStyle(newOpen ? .white : GlassRoom.emberInk)
                     .frame(width: height, height: height)
-                    .background(Circle().fill(GlassRoom.ember))
+                    .background(Circle().fill(newOpen ? Color(red: 0.31, green: 0.24, blue: 0.29) : GlassRoom.ember))
                     .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
                     .shadow(color: .black.opacity(0.3), radius: 12, y: 8)
                     .contentShape(Circle())
             }
-            .accessibilityLabel("New")
+            .buttonStyle(.plain)
+            .accessibilityLabel(newOpen ? Text("Close") : Text("New"))
             .accessibilityIdentifier("newButton")
         }
         .padding(.horizontal, 16)
@@ -453,7 +458,7 @@ struct GlassTabBar<NewMenu: View>: View {
 
     private func tab(_ value: AppTab, _ title: LocalizedStringKey, _ symbol: String, large: Bool) -> some View {
         let on = selection == value
-        return Button { selection = value } label: {
+        return Button { newOpen = false; selection = value } label: {
             VStack(spacing: 2) {
                 Image(systemName: symbol).font(.system(size: large ? 26 : 19, weight: .semibold))
                 if !large { Text(title).font(.system(size: 11, weight: .semibold)) }
@@ -471,5 +476,90 @@ struct GlassTabBar<NewMenu: View>: View {
         .accessibilityShowsLargeContentViewer {
             Label(title, systemImage: symbol)
         }
+    }
+}
+
+/// G2: the New panel. Four big choices (Celebration joins when it's built, stage 9),
+/// then three small ones. Laid over the dimmed screen, just above the tab bar.
+struct GlassNewMenu: View {
+    struct Item: Identifiable {
+        let id: String
+        let title: LocalizedStringKey
+        var detail: LocalizedStringKey?
+        let symbol: String
+        var tint = GlassRoom.ember
+        let action: () -> Void
+    }
+
+    let big: [Item]
+    let small: [Item]
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AccessibilityFocusState private var focused: String?
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            panel
+            ScrollView { panel }.scrollBounceBehavior(.basedOnSize)
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .onAppear { focused = big.first?.id }
+    }
+
+    private var panel: some View {
+        VStack(spacing: 10) {
+            ForEach(big) { item in
+                Button(action: item.action) {
+                    HStack(spacing: 14) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(GlassRoom.emberInk)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(item.tint))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).font(.body.weight(.semibold))
+                            if let detail = item.detail {
+                                Text(detail).font(.footnote).foregroundStyle(GlassRoom.sub)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 66)
+                    .glassPane(radius: 20, light: true)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(item.id)
+                .accessibilityFocused($focused, equals: item.id)
+            }
+            Rectangle().fill(.white.opacity(0.14)).frame(height: 1).padding(.vertical, 2).accessibilityHidden(true)
+            let tiles = ForEach(small) { item in
+                Button(action: item.action) {
+                    VStack(spacing: 6) {
+                        Image(systemName: item.symbol).font(.system(size: 17, weight: .semibold)).accessibilityHidden(true)
+                        Text(item.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .padding(.horizontal, 6)
+                    .glassPane(radius: 18, light: true)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(item.id)
+            }
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 8) { tiles }
+            } else {
+                HStack(spacing: 8) { tiles }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(14)
+        .glassPane(radius: 28)
+        .padding(.horizontal, 16)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
     }
 }
