@@ -790,7 +790,7 @@ enum ShareInvites {
         }
         static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
         private static let key = "shareAccessRequests.v1"
-        private static let lock = NSLock()
+        private static let lock = AppGroupLock("ShareAccessRequests")
         /// Older requests are dropped: the owner said no, or never looked.
         static let lifetime: TimeInterval = 14 * 24 * 3600
 

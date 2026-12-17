@@ -435,6 +435,44 @@ struct Audit1015Tests {
         #expect(after.last == false)
         #expect(after.count == atFinish, "refreshed after the queue emptied: \(after)")
     }
+
+    /// Sync F8: subscriptions are saved again once a week; an older build's `true`
+    /// (stored as 1) and a missing value are due at once.
+    @Test func subscriptionsAreRecheckedWeekly() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(CloudSyncController.subscriptionsDue(registeredAt: 0, now: now))
+        #expect(CloudSyncController.subscriptionsDue(registeredAt: 1, now: now))
+        #expect(!CloudSyncController.subscriptionsDue(registeredAt: now.timeIntervalSince1970 - 86_400, now: now))
+        #expect(CloudSyncController.subscriptionsDue(registeredAt: now.timeIntervalSince1970 - 8 * 86_400, now: now))
+        let defaults = UserDefaults(suiteName: "subscriptionsRecheck.test")!
+        defaults.set(true, forKey: "k")
+        #expect(defaults.double(forKey: "k") == 1)
+        defaults.removePersistentDomain(forName: "subscriptionsRecheck.test")
+    }
+
+    /// Sync F9: App Group stores written by the app, Messages and the notification
+    /// service lock across processes. Two instances with the same name stand in for two
+    /// processes (separate in-process locks, one lock file): the second waits.
+    @Test func appGroupLockHoldsOffAnotherHolder() async throws {
+        let name = "AppGroupLockTest-\(UUID().uuidString.prefix(6))"
+        let first = AppGroupLock(name), second = AppGroupLock(name)
+        let order = Locked<[String]>([])
+        first.lock()
+        let waiter = Thread {
+            second.lock()
+            order.withLock { $0.append("second") }
+            second.unlock()
+        }
+        waiter.start()
+        try await Task.sleep(for: .milliseconds(200))
+        order.withLock { $0.append("first done") }
+        first.unlock()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(order.withLock { $0 } == ["first done", "second"])
+        if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer") {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent("\(name).lock"))
+        }
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

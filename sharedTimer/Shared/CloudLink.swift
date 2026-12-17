@@ -86,8 +86,8 @@ enum CloudLinkStore {
         }
     }
 
-    /// Serializes this process's read-modify-writes of the links dictionary.
-    private static let lock = NSLock()
+    /// Serializes read-modify-writes of the links dictionary, across processes.
+    private static let lock = AppGroupLock("CloudLinks")
 
     static func remove(timerID: String) {
         lock.withLock {
@@ -131,10 +131,12 @@ enum CloudLinkStore {
     }
 
     static func setShareURL(_ url: URL?, timerID: String) {
-        var urls = defaults?.dictionary(forKey: shareURLKey) as? [String: String] ?? [:]
-        guard urls[timerID] != url?.absoluteString else { return }
-        urls[timerID] = url?.absoluteString
-        defaults?.set(urls, forKey: shareURLKey)
+        marksLock.withLock {
+            var urls = defaults?.dictionary(forKey: shareURLKey) as? [String: String] ?? [:]
+            guard urls[timerID] != url?.absoluteString else { return }
+            urls[timerID] = url?.absoluteString
+            defaults?.set(urls, forKey: shareURLKey)
+        }
     }
 
     // MARK: - Pending owner deletes
@@ -207,7 +209,7 @@ enum CloudLinkStore {
     /// share (opening its link again) clears the mark.
     /// One writer at a time for the left marks and Undo marks (read-modify-write of
     /// App Group arrays; `clearLeft` runs on CloudKit callback threads too).
-    private static let marksLock = NSLock()
+    private static let marksLock = AppGroupLock("CloudLinkMarks")
 
     static func markLeft(timerID: String) {
         marksLock.lock(); defer { marksLock.unlock() }
@@ -387,7 +389,7 @@ struct ShareInviteMemory: Codable, Equatable {
 enum ShareInviteMemoryStore {
     static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
     private static let key = "shareInviteMemory.v1"
-    private static let lock = NSLock()
+    private static let lock = AppGroupLock("ShareInviteMemory")
 
     private static func all() -> [String: ShareInviteMemory] {
         guard let data = defaults?.data(forKey: key) else { return [:] }
@@ -414,5 +416,43 @@ enum ShareInviteMemoryStore {
     static func remove(_ timerID: String) {
         update(timerID) { $0 = ShareInviteMemory() }
         CloudSyncController.forgetHeardRequests(timerID: timerID)
+    }
+}
+
+/// A lock that also holds other processes off: an `NSLock` for this process's threads
+/// plus an exclusive `flock` on a file in the App Group container, like
+/// `TimerStore.withWriteLock`. The app, Messages and the notification service all
+/// read-modify-write the same App Group dictionaries (links, marks, invite memory,
+/// tags), and an in-process lock alone let one process's write drop another's — a
+/// removed link could come back (audit 2026-12-17, sync F9). Not re-entrant, like
+/// `NSLock`. Runs unlocked across processes if the container can't be opened.
+final class AppGroupLock: NSLocking, @unchecked Sendable {
+    private let threads = NSLock()
+    private let path: String?
+    private var fd: Int32 = -1
+
+    init(_ name: String) {
+        path = FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer")?
+            .appendingPathComponent("\(name).lock").path
+    }
+
+    func lock() {
+        threads.lock()
+        guard let path else { return }
+        // Opened per hold: a descriptor kept open would be shared by this process's
+        // threads, and flock grants a held lock to its own descriptor again.
+        fd = open(path, O_CREAT | O_RDWR, 0o644)
+        guard fd >= 0 else { return }
+        while flock(fd, LOCK_EX) != 0 && errno == EINTR {}
+    }
+
+    func unlock() {
+        if fd >= 0 {
+            flock(fd, LOCK_UN)
+            close(fd)
+            fd = -1
+        }
+        threads.unlock()
     }
 }

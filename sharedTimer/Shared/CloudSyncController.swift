@@ -148,8 +148,17 @@ enum CloudSyncController {
         }
     }
 
+    /// Re-registered weekly (audit 2026-12-17, sync F8): a subscription iCloud lost (an
+    /// account or environment reset) was never saved again, and change alerts stopped
+    /// for good. Saving one that exists replaces it, so the re-check is harmless. Older
+    /// builds stored `true` here, which reads as 1 s past 1970: due once.
+    static let subscriptionsRecheckEvery: TimeInterval = 7 * 86_400
+    static func subscriptionsDue(registeredAt: TimeInterval, now: Date = Date()) -> Bool {
+        registeredAt <= 0 || now.timeIntervalSince1970 - registeredAt >= subscriptionsRecheckEvery
+    }
+
     private static func registerSubscriptionsNow() {
-        if groupDefaults?.bool(forKey: subscriptionsRegisteredKey) == true { return }
+        guard subscriptionsDue(registeredAt: groupDefaults?.double(forKey: subscriptionsRegisteredKey) ?? 0) else { return }
 
         let group = DispatchGroup()
         var allOK = true
@@ -180,7 +189,7 @@ enum CloudSyncController {
             scope.database.add(operation)
         }
         group.notify(queue: .main) {
-            if allOK { groupDefaults?.set(true, forKey: subscriptionsRegisteredKey) }
+            if allOK { groupDefaults?.set(Date().timeIntervalSince1970, forKey: subscriptionsRegisteredKey) }
         }
     }
 
@@ -1438,7 +1447,7 @@ enum CloudSyncController {
         let name: String?
     }
 
-    private static let announcementLock = NSLock()
+    private static let announcementLock = AppGroupLock("HeardAccessRequests")
     /// Heard but not announced yet. In the App Group, not in memory: a pull saves its
     /// change token, so a request heard by a process that ended before announcing it (a
     /// background wake, the notification service, a quick launch) was never seen again —

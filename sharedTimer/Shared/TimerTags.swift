@@ -166,7 +166,8 @@ struct TimerOrganizer: Codable, Equatable {
 enum TimerTagStore {
     static let changed = Notification.Name("SharedTimerTagsChanged")
     private static let key = "timerOrganizer.v1"
-    private static let lock = NSLock()
+    /// Across processes: Messages' Edit writes tags and notes too (audit core F13).
+    private static let lock = AppGroupLock("TimerOrganizer")
     nonisolated(unsafe) static var defaults: UserDefaults? = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
 
     static func load() -> TimerOrganizer {
