@@ -59,6 +59,11 @@ test('late opening catches up across several phase boundaries', () => {
   assert.equal(p.elements.phase.textContent, 'Phase 1 of 2 · Loop 3 of 3');
   assert.equal(p.elements.clock.textContent, '00:30');
 });
+test('a scheduled one-phase, one-loop sequence says "1 phase · 1 loop" (core F11)', () => {
+  const one = JSON.stringify({ version: 1, sequence: { phases: [phases[0]], loopCount: 1, phaseIndex: 0, loopIndex: 0 } });
+  const p = page({ seq: one, start: String(epoch + 120), end: String(epoch + 120 + phases[0].duration) });
+  assert.equal(p.elements.phase.textContent, '1 phase · 1 loop');
+});
 test('paused sequence preserves its current phase and frozen time', () => {
   const p = page({ seq: seq({ phaseIndex: 1, loopIndex: 1 }), end: String(epoch - 100), paused: '25' });
   assert.equal(p.elements.phase.textContent, 'Phase 2 of 2 · Loop 2 of 3');

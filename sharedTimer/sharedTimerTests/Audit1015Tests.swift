@@ -672,6 +672,14 @@ struct Audit1015Tests {
         var plain = earlier; plain.recurrence = nil; plain.duration += 60
         #expect(CloudSyncController.pulledCopyDiffers(stored: longer, pulled: plain))
     }
+
+    /// Core F11: a one-phase sequence shares as "1 phase", not "1 phases".
+    @Test func aOnePhaseSequenceSharesAsOnePhase() {
+        let one = TimerPayload.composeSequence(phases: [SequencePhase(label: "Run", duration: 60)], loopCount: 1)
+        #expect(one.shareSummary == "1 phase · 1 loop")
+        let two = TimerPayload.composeSequence(phases: [SequencePhase(label: "A", duration: 60), SequencePhase(label: "B", duration: 60)], loopCount: 3)
+        #expect(two.shareSummary == "2 phases · 3 loops")
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

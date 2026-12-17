@@ -41,6 +41,9 @@ test("sequence", () => {
   const seq = JSON.stringify({ version: 1, sequence: { phases: [{ label: "Focus" }, { label: "Break" }], loopCount: 4, phaseIndex: 0, loopIndex: 0 } });
   assert.equal(describe(p({ label: "Focus", end: "1", dur: "1500", kind: "timer", seq }), now).description, "2 phases · 4 loops");
   assert.equal(describe(p({ label: "Focus", end: "1", dur: "1500", kind: "timer", seq: "{" }), now), null);
+  // Core F11: one phase is "1 phase".
+  const one = JSON.stringify({ version: 1, sequence: { phases: [{ label: "Focus" }], loopCount: 1, phaseIndex: 0, loopIndex: 0 } });
+  assert.equal(describe(p({ label: "Focus", end: "1", dur: "1500", kind: "timer", seq: one }), now).description, "1 phase · 1 loop");
 });
 
 test("a sequence start is checked like the app checks it", () => {
@@ -60,6 +63,13 @@ test("a literal + from an older link stays a +, as in the app and the page", () 
   assert.equal(describe("?id=t1&label=C++&end=1&dur=60", now).title, "C++");
   const annual = rule({ timeZoneID: "GMT+0530" }).replace(/%2B/g, "+");
   assert.equal(describe(`?id=t1&label=Mum&end=${now + 86400 * 3}&dur=1&kind=countdown&annual=${annual}`, now).description, "3 days to go · every year");
+});
+
+test("a long label is cut between characters, never inside an emoji (core F10)", () => {
+  const label = "a".repeat(79) + "🎉" + "b";
+  const title = describe(p({ label, end: "1", dur: "60", kind: "timer" }), now).title;
+  assert.equal(title, "a".repeat(79) + "🎉");
+  assert.ok(title.isWellFormed());
 });
 
 test("no label or bad end leaves the page alone", () => {

@@ -598,7 +598,7 @@
     if (projected) {
       phaseEl.hidden = false;
       phaseEl.textContent = done ? "Sequence complete" : pending
-        ? `${sequence.phases.length} phases · ${sequence.loopCount} loops`
+        ? `${sequence.phases.length === 1 ? '1 phase' : `${sequence.phases.length} phases`} · ${sequence.loopCount === 1 ? '1 loop' : `${sequence.loopCount} loops`}`
         : `Phase ${projected.index % sequence.phases.length + 1} of ${sequence.phases.length} · Loop ${Math.floor(projected.index / sequence.phases.length) + 1} of ${sequence.loopCount}`;
       labelEl.textContent = projected.phase.label;
     }

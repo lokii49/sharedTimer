@@ -81,7 +81,8 @@ export function describe(search, now) {
   }
   // Every item read like the app (and, since 1.0.9, docs/t.html): "+" stays literal —
   // 1.0.4–1.0.6 links carry it unescaped ("C++", a "GMT+0530" zone in `annual`).
-  const label = (raw.get("label") || "").trim().slice(0, 80) || "Timer";
+  // Cut by code points, not UTF-16 units: an emoji at the cut left a lone surrogate.
+  const label = Array.from((raw.get("label") || "").trim()).slice(0, 80).join("") || "Timer";
   const kind = raw.get("kind") === "countdown" ? "countdown" : "timer";
   const isPaused = paused !== null;
 
@@ -113,7 +114,8 @@ export function describe(search, now) {
   let description;
   if (sequence) {
     const loops = sequence.loopCount === 1 ? "1 loop" : `${sequence.loopCount} loops`;
-    description = `${sequence.phases.length} phases · ${loops}`;
+    const phases = sequence.phases.length === 1 ? "1 phase" : `${sequence.phases.length} phases`;
+    description = `${phases} · ${loops}`;
   } else if (kind === "countdown") {
     const left = isPaused ? paused : end - now;
     if (frequency) {

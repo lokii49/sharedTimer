@@ -791,7 +791,9 @@ extension TimerPayload {
 
     var shareSummary: String {
         if let sequence {
-            return "\(sequence.phases.count) phases · \(sequence.loopCount) \(sequence.loopCount == 1 ? "loop" : "loops")"
+            // English, like the rest of the share text (it goes to other people).
+            let phases = sequence.phases.count == 1 ? "1 phase" : "\(sequence.phases.count) phases"
+            return "\(phases) · \(sequence.loopCount) \(sequence.loopCount == 1 ? "loop" : "loops")"
         }
         switch kind {
         case .timer:
