@@ -123,7 +123,7 @@ struct TimerDetailView: View {
                         }
                         Text(pending ? (payload.scheduledStartDate.map { Sky.pendingStartText(for: $0, at: context.date) } ?? "") : overtime ?? TimeFormat.display(remaining))
                             .skyDigits(72, weight: .thin)
-                            .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
+                            .contentTransition(reduceMotion ? .identity : .numericText(value: remaining))
                             .foregroundStyle(overtime == nil ? Color.white : Sky.overtimeInk)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)

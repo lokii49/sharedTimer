@@ -465,6 +465,9 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(addButton.waitForExistence(timeout: 10))
         addButton.tap()
         if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        // The Add sheet's Not Now sits at the tab bar's height: a History tap made while
+        // the sheet slides away landed on it, and the timer was never stored.
+        XCTAssertTrue(addButton.waitForNonExistence(timeout: 5))
         XCTAssertTrue(openHistory(app))
         let stop = app.buttons["Stop"]
         // Still running when it reached History, so the ring below comes from a tick there.
