@@ -1141,6 +1141,26 @@ final class AlarmKitDeviceTests {
         return payload
     }
 
+    /// A10: a rename pulled while a plain timer rings re-arms it; that cancelled the
+    /// alert. It keeps ringing now; a finish moved elsewhere (a Stop) still ends it.
+    @Test func rearmingARingingTimerKeepsTheAlertUnlessTheFinishMoved() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "Ring rename test", endDate: Date().addingTimeInterval(2), duration: 2)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+        #expect(await waitForRinging([id]))
+        var renamed = payload
+        renamed.label = "Ring rename test 2"
+        await AlarmController.rescheduleAwaiting(for: renamed)
+        #expect(alarmsByID()[id]?.state == .alerting, "a rename ended the ringing alert")
+        var stopped = renamed
+        stopped.endDate = payload.endDate.addingTimeInterval(-30)  // a finish moved elsewhere
+        await AlarmController.rescheduleAwaiting(for: stopped)
+        #expect(alarmsByID()[id]?.state != .alerting, "a moved finish kept ringing")
+        await tearDown()
+    }
+
     /// Next on the ringing phase alert, the stored copy still on that phase: the alert
     /// ends, the next phase starts and keeps its own alarm.
     @Test func nextOnARingingPhaseEndsTheAlert() async {

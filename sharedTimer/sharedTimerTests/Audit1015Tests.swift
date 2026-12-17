@@ -137,4 +137,24 @@ struct Audit1015Tests {
         #expect(TimerDetailView.removal(for: link(owner: true, share: "s")) == .deleteForEveryone)
         #expect(TimerDetailView.removal(for: link(owner: false, share: "s")) == .removeMine)
     }
+
+    /// A10: re-arming a finished plain timer keeps its ringing alarm only when the finish
+    /// didn't move.
+    @Test func aRingingFinishIsKeptOnlyForTheSameEnd() {
+        let now = Date()
+        let end = now.addingTimeInterval(-5)
+        let finished = TimerPayload(id: "t", label: "Pasta", endDate: end, duration: 60)
+        #expect(AlarmController.keepsRingingFinish(finished, alerting: true, intendedEnd: end, at: now))
+        #expect(!AlarmController.keepsRingingFinish(finished, alerting: false, intendedEnd: end, at: now))
+        #expect(!AlarmController.keepsRingingFinish(finished, alerting: true, intendedEnd: nil, at: now))
+        var stoppedElsewhere = finished
+        stoppedElsewhere.endDate = now
+        #expect(!AlarmController.keepsRingingFinish(stoppedElsewhere, alerting: true, intendedEnd: end, at: now))
+        #expect(!AlarmController.keepsRingingFinish(finished.repeated(at: now), alerting: true, intendedEnd: end, at: now))
+        #expect(!AlarmController.keepsRingingFinish(finished.extended(by: 60), alerting: true, intendedEnd: end, at: now))
+        var quiet = finished
+        quiet.alarmEnabled = false
+        quiet.vibrationEnabled = false
+        #expect(!AlarmController.keepsRingingFinish(quiet, alerting: true, intendedEnd: end, at: now))
+    }
 }

@@ -30,7 +30,6 @@
 //  ContentView.armAlerts).
 //
 
-import ActivityKit
 import AlarmKit
 import AppIntents
 import CryptoKit
@@ -306,6 +305,14 @@ enum AlarmController {
         // cancel + re-create made AlarmKit's card flicker and churned the registries
         // for nothing — the sequence path has kept matching alarms since 1.0.4.
         if !payload.isPaused, payload.remaining > 0, ownsAlert(for: payload), keepsRunningAlarm(for: payload) {
+            TimerStore.setAlarmKitArmed(id: payload.id, true)
+            return
+        }
+        // Ringing for this very finish: a re-arm that leaves the finish where it was (a
+        // rename or tone change pulled from another phone, a re-arm on launch) cancelled
+        // the alert the person was hearing (audit 2026-12-17, A10). A moved finish (Stop
+        // elsewhere, Repeat, Extend) still ends it below.
+        if keepsRingingFinish(for: payload) {
             TimerStore.setAlarmKitArmed(id: payload.id, true)
             return
         }
@@ -851,6 +858,23 @@ enum AlarmController {
     /// True when `alarm` is the current phase's plain countdown and still fires at
     /// `endDate`. Without this the running phase never matched `matchesPrearmed` (it has
     /// no `.fixed` schedule) and was cancelled and re-created on every foreground.
+    private static func keepsRingingFinish(for payload: TimerPayload) -> Bool {
+        let id = alarmID(for: payload.id)
+        guard let alarm = ((try? AlarmManager.shared.alarms) ?? []).first(where: { $0.id == id }) else { return false }
+        return keepsRingingFinish(payload, alerting: alarm.state == .alerting, intendedEnd: intendedEnd(for: id))
+    }
+
+    /// A plain timer whose own alarm is ringing for the end it still has: finished,
+    /// not paused, alarm or vibrate still on (an edit turning both off ends it, as
+    /// before), and the alarm's recorded end within a second of it. A Stop of a ringing
+    /// timer is never pushed (it is this phone's own), so a pulled copy with the same
+    /// end is an edit.
+    static func keepsRingingFinish(_ payload: TimerPayload, alerting: Bool, intendedEnd: Date?, at date: Date = Date()) -> Bool {
+        guard alerting, let intendedEnd, payload.sequence == nil, payload.recurrence == nil, ownsAlert(for: payload),
+              !payload.isPaused, payload.endDate <= date else { return false }
+        return abs(intendedEnd.timeIntervalSince(payload.endDate)) < 1
+    }
+
     private static func matchesRunning(_ alarm: Alarm, id: UUID, endDate: Date) -> Bool {
         guard alarm.state == .countdown, let end = intendedEnd(for: id) else { return false }
         return abs(end.timeIntervalSince(endDate)) < 1
