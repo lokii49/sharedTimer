@@ -23,9 +23,10 @@ struct ContentView: View {
     @State private var sharedReloads = 0
     @State private var showingHowInvites = false
     @State private var showingPickToShare = false
-    @State private var pendingNewTimerKind: TimerKind?
-    /// G2's "From Calendar": New Countdown opens straight into Import from Calendar.
-    @State private var newCountdownFromCalendar = false
+    /// The New Timer / New Countdown sheet to open. G2's "From Calendar" rides in the
+    /// request itself: a separate flag beside the item reached the sheet stale on iPad
+    /// (seen 2026-12-18), so the import never opened there.
+    @State private var pendingNew: NewTimerRequest?
     /// G2: the glass New panel above the tab bar (iPhone).
     @State private var showingNewMenu = false
     /// iPhone: a Mine card zooms into its timer screen, as Photos and the App Store do.
@@ -127,8 +128,7 @@ struct ContentView: View {
     /// in the previous sheet's onDismiss, it landed after a quick next pick and dropped
     /// From Calendar's import.
     private func openNew(_ kind: TimerKind, fromCalendar: Bool = false) {
-        newCountdownFromCalendar = fromCalendar
-        pendingNewTimerKind = kind
+        pendingNew = NewTimerRequest(kind: kind, fromCalendar: kind == .countdown && fromCalendar)
     }
 
     /// Each listed timer's id with its section, in list order.
@@ -532,9 +532,9 @@ struct ContentView: View {
                                       onDone: { finishCelebration(payload) },
                                       onBack: { celebrating = nil })
             }
-            .sheet(item: $pendingNewTimerKind) { kind in
-                NewTimerSheet(initialKind: kind, initialTagID: tagFilter,
-                              startsWithCalendarImport: kind == .countdown && newCountdownFromCalendar) { payload in
+            .sheet(item: $pendingNew) { request in
+                NewTimerSheet(initialKind: request.kind, initialTagID: tagFilter,
+                              startsWithCalendarImport: request.fromCalendar) { payload in
                     startNew(payload)
                 }
             }
@@ -2575,4 +2575,11 @@ private struct CardZoomDestination: ViewModifier {
             content
         }
     }
+}
+
+/// What "+" asked the New Timer sheet for.
+struct NewTimerRequest: Identifiable {
+    let id = UUID()
+    let kind: TimerKind
+    let fromCalendar: Bool
 }

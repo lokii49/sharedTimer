@@ -346,6 +346,42 @@ final class sharedTimerUITests: XCTestCase {
         #endif
     }
 
+    /// iPad's + menu: From Calendar opens New Countdown straight into Import from
+    /// Calendar, in both layouts (list + detail in portrait, three columns in
+    /// landscape). The flag used to reach the sheet stale there, and the import never
+    /// opened.
+    @MainActor
+    func testIPadFromCalendarOpensTheImport() throws {
+        #if targetEnvironment(simulator)
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPhone: testPlusMenuOffersEveryNewThing") }
+        let app = XCUIApplication()
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let new = app.buttons["New"]
+            XCTAssertTrue(new.waitForExistence(timeout: 10))
+            new.tap()
+            let item = app.buttons["From Calendar"]
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            item.tap()
+            // The import asks for Calendar access on its first opening: either way it opened.
+            let importBar = app.navigationBars["Import from Calendar"]
+            let prompt = system.buttons["Allow Full Access"].firstMatch
+            let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in importBar.exists || prompt.exists }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 10), .completed, "\(orientation.rawValue)")
+            if prompt.exists { prompt.tap() }
+            XCTAssertTrue(importBar.waitForExistence(timeout: 10))
+            importBar.buttons["Cancel"].tap()
+            let cancel = app.buttons["Cancel"].firstMatch
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            cancel.tap()
+            XCTAssertTrue(new.waitForExistence(timeout: 5))
+        }
+        #endif
+    }
+
     /// Glass Room G2: "+" opens the glass New panel and turns into ×; a tap outside or ×
     /// closes it; From Calendar opens New Countdown straight into Import from Calendar.
     @MainActor
@@ -1765,6 +1801,11 @@ final class sharedTimerUITests: XCTestCase {
         let allow = system.buttons["Allow Full Access"].firstMatch
         XCTAssertTrue(allow.waitForExistence(timeout: 10), "the reset permission should prompt")
         allow.tap()
+        // On the iPad simulator the alert sometimes ignores the first tap (seen
+        // 2026-12-18: the alert stayed up over the import sheet): tap its centre again.
+        if !allow.waitForNonExistence(timeout: 3) {
+            allow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
         XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 10))
         let loading = app.staticTexts["Loading events…"]
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: loading)
