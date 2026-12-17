@@ -105,6 +105,7 @@ struct TimerDetailView: View {
 
                     if finishCard {
                         finishCardView(overtime: overtime)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
                     } else {
                     VStack(spacing: 10) {
                         Text(payload.label)
@@ -122,6 +123,7 @@ struct TimerDetailView: View {
                         }
                         Text(pending ? (payload.scheduledStartDate.map { Sky.pendingStartText(for: $0, at: context.date) } ?? "") : overtime ?? TimeFormat.display(remaining))
                             .skyDigits(72, weight: .thin)
+                            .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
                             .foregroundStyle(overtime == nil ? Color.white : Sky.overtimeInk)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
@@ -321,6 +323,8 @@ struct TimerDetailView: View {
                 // Full width too: inside a ScrollView the stack shrinks to its content
                 // and everything slid to the leading edge.
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                // The card settles in at zero (and out on Repeat) instead of cutting.
+                .animation(GlassMotion.card(reduceMotion), value: finishCard)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 }
@@ -618,7 +622,7 @@ struct TimerDetailView: View {
 
     private func togglePause() {
         guard canChange() else { return }
-        payload = payload.isPaused ? payload.resumed() : payload.paused()
+        withAnimation(GlassMotion.card(reduceMotion)) { payload = payload.isPaused ? payload.resumed() : payload.paused() }
         onUpdate(payload, payload.isPaused ? "paused" : "resumed")
     }
 
@@ -632,7 +636,8 @@ struct TimerDetailView: View {
 
     private func extend(by interval: TimeInterval) {
         guard canChange() else { return }
-        payload = payload.extended(by: interval)
+        // The digits roll to the new time (numericText), as the Clock app's do.
+        withAnimation(GlassMotion.card(reduceMotion)) { payload = payload.extended(by: interval) }
         onUpdate(payload, "extended")
     }
 
@@ -706,7 +711,7 @@ struct TimerDetailView: View {
                     .accessibilityLabel(Text(verbatim: Sky.overtimeAccessibilityText(for: payload, at: Date())))
                     .accessibilityAddTraits(.updatesFrequently)
             }
-            Text(subtitle(done: true))
+            Text(TimerSubtitle.endedText(for: payload))
                 .font(.subheadline)
                 .foregroundStyle(GlassRoom.sub)
                 .multilineTextAlignment(.center)
@@ -753,7 +758,7 @@ struct TimerDetailView: View {
 
     private func remove(_ interval: TimeInterval) {
         guard canChange(), let shorter = payload.shortened(by: interval) else { return }
-        payload = shorter
+        withAnimation(GlassMotion.card(reduceMotion)) { payload = shorter }
         onUpdate(payload, "shortened")
     }
 

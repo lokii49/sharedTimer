@@ -10931,6 +10931,64 @@
         }
       }
     },
+    "Counts to a moment, then celebrates" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعدّ حتى لحظة ثم يحتفل"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি মুহূর্ত পর্যন্ত গোনে, তারপর উদ্‌যাপন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta hasta un momento y lo celebra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte jusqu’à un moment, puis le fête"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "किसी पल तक गिनती, फिर जश्न"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menghitung mundur ke sebuah momen, lalu merayakan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta até um momento e depois comemora"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсчёт до момента, а потом праздник"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倒数到某个时刻，然后庆祝"
+          }
+        }
+      }
+    },
     "Counts whole days, ticking over at midnight. Kept on this iPhone." : {
       "localizations" : {
         "ar" : {

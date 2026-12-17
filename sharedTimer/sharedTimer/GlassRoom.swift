@@ -351,7 +351,16 @@ extension GlassRoom {
             } else {
                 text = CardText(time: TimeFormat.display(payload.remaining > 0 ? payload.remaining : payload.duration))
             }
-            parts.append(payload.isPaused ? String(localized: "Paused") : sentence(Sky.endText(for: payload, at: date)))
+            if payload.isPaused {
+                // G1: "Paused · 18 min left".
+                parts.append(String(localized: "Paused"))
+                if let left = payload.pausedRemaining, left >= 1 {
+                    let amount = Duration.seconds(left.rounded(.up)).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))
+                    parts.append(String(localized: "\(amount) left"))
+                }
+            } else {
+                parts.append(sentence(Sky.endText(for: payload, at: date)))
+            }
             if let caption = payload.sequenceCaption { parts.append(caption) }
         }
         if let change { parts.append(change) }
@@ -424,6 +433,8 @@ struct GlassTabBar: View {
     @Binding var newOpen: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The selected tab's glass pill slides between tabs, as in the system bar.
+    @Namespace private var pill
 
     var body: some View {
         let large = typeSize.isAccessibilitySize
@@ -434,14 +445,16 @@ struct GlassTabBar: View {
                 tab(.shared, "Shared", "person.2", large: large)
                 tab(.history, "History", "clock.arrow.circlepath", large: large)
             }
+            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: selection)
             .padding(.horizontal, 7)
             .frame(height: height)
             .glassPane(radius: height / 2)
             Button {
-                withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { newOpen.toggle() }
+                withAnimation(GlassMotion.panel(reduceMotion)) { newOpen.toggle() }
             } label: {
                 Image(systemName: newOpen ? "xmark" : "plus")
                     .font(.system(size: large ? 28 : 24, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace.magic(fallback: .downUp.byLayer)))
                     .foregroundStyle(newOpen ? .white : GlassRoom.emberInk)
                     .frame(width: height, height: height)
                     .background(Circle().fill(newOpen ? Color(red: 0.31, green: 0.24, blue: 0.29) : GlassRoom.ember))
@@ -449,18 +462,25 @@ struct GlassTabBar: View {
                     .shadow(color: .black.opacity(0.3), radius: 12, y: 8)
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle(scale: 0.92))
             .accessibilityLabel(newOpen ? Text("Close") : Text("New"))
             .accessibilityIdentifier("newButton")
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 4)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: newOpen)
     }
 
     private func tab(_ value: AppTab, _ title: LocalizedStringKey, _ symbol: String, large: Bool) -> some View {
         let on = selection == value
-        return Button { newOpen = false; selection = value } label: {
+        // The tab's content swaps at once (a tap there mid-crossfade was lost, and
+        // Apple's bar doesn't fade it); only the pill below glides.
+        return Button {
+            if newOpen { withAnimation(GlassMotion.panel(reduceMotion)) { newOpen = false } }
+            selection = value
+        } label: {
             VStack(spacing: 2) {
                 Image(systemName: symbol).font(.system(size: large ? 26 : 19, weight: .semibold))
                 if !large { Text(title).font(.system(size: 11, weight: .semibold)) }
@@ -468,10 +488,15 @@ struct GlassTabBar: View {
             .foregroundStyle(on ? GlassRoom.peach : .white.opacity(0.82))
             .frame(maxWidth: .infinity)
             .frame(height: large ? 54 : 48)
-            .background { if on { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.14)) } }
+            .background {
+                if on {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.14))
+                        .matchedGeometryEffect(id: "selectedTab", in: pill)
+                }
+            }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier("tab-\(value)")
         .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
@@ -532,7 +557,7 @@ struct GlassNewMenu: View {
                     .glassPane(radius: 20, light: true)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle(scale: 0.97))
                 .accessibilityIdentifier(item.id)
                 .accessibilityFocused($focused, equals: item.id)
             }
@@ -548,7 +573,7 @@ struct GlassNewMenu: View {
                     .glassPane(radius: 18, light: true)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .accessibilityIdentifier(item.id)
             }
             if typeSize.isAccessibilitySize {
@@ -566,6 +591,46 @@ struct GlassNewMenu: View {
     }
 }
 
+/// The app's motion, in one place so every surface moves alike.
+enum GlassMotion {
+    /// The New panel opening and closing from "+".
+    static func panel(_ reduceMotion: Bool) -> Animation? { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.38, bounce: 0.18) }
+    /// Rows moving between sections, cards appearing.
+    static func list(_ reduceMotion: Bool) -> Animation? { reduceMotion ? nil : .snappy(duration: 0.35) }
+    /// Toasts and the Time's up banner rising from the bottom.
+    static func toast(_ reduceMotion: Bool) -> Animation { reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.22) }
+    /// A card changing state in place (running → finished).
+    static func card(_ reduceMotion: Bool) -> Animation { reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.45) }
+}
+
+/// The press feel Apple's own controls have: a slight shrink that springs back,
+/// none under Reduce Motion (the dim alone says it was pressed).
+struct PressFeel: ViewModifier {
+    let pressed: Bool
+    var scale: CGFloat = 0.96
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(pressed && !reduceMotion ? scale : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: pressed)
+    }
+}
+
+extension View {
+    func pressFeel(_ pressed: Bool, scale: CGFloat = 0.96) -> some View { modifier(PressFeel(pressed: pressed, scale: scale)) }
+}
+
+/// A plain button with the press feel: tab bar items, the New panel's tiles, cards.
+struct GlassPressStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .pressFeel(configuration.isPressed, scale: scale)
+    }
+}
+
 /// G7's primary action: a white capsule with dark text ("Pause", "Done").
 struct GlassPrimaryPill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -577,6 +642,7 @@ struct GlassPrimaryPill: ButtonStyle {
             .background(Capsule().fill(.white.opacity(configuration.isPressed ? 0.8 : 1)))
             .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
             .contentShape(Capsule())
+            .pressFeel(configuration.isPressed)
     }
 }
 
@@ -591,6 +657,7 @@ struct GlassDarkPill: ButtonStyle {
             .background(Capsule().fill(Color(red: 0.1, green: 0.07, blue: 0.11).opacity(configuration.isPressed ? 0.6 : 0.85)))
             .overlay(Capsule().strokeBorder(.white.opacity(0.2)))
             .contentShape(Capsule())
+            .pressFeel(configuration.isPressed)
     }
 }
 
@@ -605,5 +672,6 @@ struct GlassDangerPill: ButtonStyle {
             .background(Capsule().fill(Color(red: 0.25, green: 0.1, blue: 0.11).opacity(configuration.isPressed ? 0.6 : 0.82)))
             .overlay(Capsule().strokeBorder(.white.opacity(0.16)))
             .contentShape(Capsule())
+            .pressFeel(configuration.isPressed)
     }
 }

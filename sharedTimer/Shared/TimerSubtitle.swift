@@ -20,6 +20,15 @@ enum TimerSubtitle {
     ///   - scheduledIfNoPhase: with no phase to describe (an empty phase list), say
     ///     "Scheduled" (Clip, Messages) instead of falling through to the end time
     ///     (detail screen).
+    /// G11's line under a finished timer's overtime: "Ended 7:42 PM", with the day
+    /// when it wasn't today.
+    static func endedText(for payload: TimerPayload, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let end = payload.endDate
+        let when = calendar.isDate(end, inSameDayAs: now) ? end.formatted(date: .omitted, time: .shortened)
+            : end.formatted(date: .abbreviated, time: .shortened)
+        return String(localized: "Ended \(when)")
+    }
+
     static func text(for payload: TimerPayload, done: Bool, pending: Bool, scheduledIfNoPhase: Bool = false) -> String {
         if pending, let sequence = payload.sequence {
             if let phaseText = Sky.pendingFirstPhaseText(sequence) { return phaseText }

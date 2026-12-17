@@ -230,7 +230,7 @@ struct sharedTimerTests {
         let now = Date()
         let finished = TimerPayload(id: "o", label: "Pasta", endDate: now.addingTimeInterval(-133), duration: 480, kind: .timer)
         #expect(finished.overtime(at: now).map { Int($0.rounded()) } == 133)
-        #expect(Sky.overtimeText(for: finished, at: now, acknowledged: false) == "+02:13")
+        #expect(Sky.overtimeText(for: finished, at: now, acknowledged: false) == "+2:13")
         #expect(Sky.overtimeText(for: finished, at: now, acknowledged: true) == nil)
         #expect(finished.overtime(at: now.addingTimeInterval(TimerPayload.overtimeLimit)) == nil)
 

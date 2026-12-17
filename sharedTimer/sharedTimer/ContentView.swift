@@ -121,6 +121,24 @@ struct ContentView: View {
     // (swipe/context menus included — their closures aren't lazy) every second.
     // Each card ticks on its own (`LiveSkyCard`); the list re-evaluates only when
     // `timers`, `armedIDs` or `pendingIDs` change — a finish or a scheduled start.
+    /// Opens New Timer / New Countdown. The calendar flag is set on every opening: reset
+    /// in the previous sheet's onDismiss, it landed after a quick next pick and dropped
+    /// From Calendar's import.
+    private func openNew(_ kind: TimerKind, fromCalendar: Bool = false) {
+        newCountdownFromCalendar = fromCalendar
+        pendingNewTimerKind = kind
+    }
+
+    /// Each listed timer's id with its section, in list order.
+    private func listOrderKey(at now: Date) -> [String] {
+        let listed = organizer.filter(timers, tagID: tagFilter).shown
+        let pending = listed.filter { $0.isPending(at: now) }
+            .sorted { ($0.scheduledStartDate ?? .distantFuture) < ($1.scheduledStartDate ?? .distantFuture) }
+        let active = listed.filter { !$0.isFinished && !$0.isPending(at: now) }.sorted { $0.endDate < $1.endDate }
+        let expired = listed.filter { $0.isFinished }.sorted { $0.endDate > $1.endDate }
+        return active.map { "a" + $0.id } + pending.map { "p" + $0.id } + expired.map { "f" + $0.id }
+    }
+
     private var timerList: some View {
         let now = Date()
         return Group {
@@ -187,6 +205,9 @@ struct ContentView: View {
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .background(GlassRoomBackground())
+                    // Rows glide between Active, Scheduled and Finished. Keyed on the
+                    // order alone, so the 1 s tick and in-place changes don't animate.
+                    .animation(GlassMotion.list(reduceMotion), value: listOrderKey(at: now))
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: TimerTagStore.changed)) { _ in
@@ -426,12 +447,12 @@ struct ContentView: View {
 
     @ViewBuilder private var newMenuItems: some View {
         Button {
-            pendingNewTimerKind = .timer
+            openNew(.timer)
         } label: {
             Label("New Timer", systemImage: "timer")
         }
         Button {
-            pendingNewTimerKind = .countdown
+            openNew(.countdown)
         } label: {
             Label("New Countdown", systemImage: "calendar")
         }
@@ -451,8 +472,7 @@ struct ContentView: View {
             Label("Stopwatch", systemImage: "stopwatch")
         }
         Button {
-            newCountdownFromCalendar = true
-            pendingNewTimerKind = .countdown
+            openNew(.countdown, fromCalendar: true)
         } label: {
             Label("From Calendar", systemImage: "calendar.badge.plus")
         }
@@ -467,14 +487,16 @@ struct ContentView: View {
     /// G2's panel: what "+" offers on iPhone. Each choice closes the panel first.
     private var glassNewMenu: some View {
         func pick(_ action: @escaping () -> Void) -> () -> Void {
+            // No spring here: the sheet rises over the panel anyway, and a presentation
+            // made while it animated out dropped From Calendar's nested import sheet.
             { showingNewMenu = false; action() }
         }
         return GlassNewMenu(
             big: [
                 .init(id: "New Timer", title: "Timer", detail: "A length: 8 min, 1 h 30 m", symbol: "timer", tint: GlassRoom.ember,
-                      action: pick { pendingNewTimerKind = .timer }),
+                      action: pick { openNew(.timer) }),
                 .init(id: "New Countdown", title: "Countdown", detail: "To a date and time", symbol: "calendar", tint: GlassRoom.dusk,
-                      action: pick { pendingNewTimerKind = .countdown }),
+                      action: pick { openNew(.countdown) }),
                 .init(id: "New Sequence", title: "Sequence", detail: "Phases in a loop: work, break", symbol: "arrow.triangle.2.circlepath",
                       tint: GlassRoom.night, action: pick { showingNewSequence = true }),
                 .init(id: "New Celebration", title: "Celebration", detail: "Counts to a moment, then celebrates", symbol: "rays",
@@ -484,7 +506,7 @@ struct ContentView: View {
                 .init(id: "Days Since…", title: "Days Since", symbol: "flag", action: pick { showingNewDaysSince = true }),
                 .init(id: "Stopwatch", title: "Stopwatch", symbol: "stopwatch", action: pick { showingStopwatch = true }),
                 .init(id: "From Calendar", title: "From Calendar", symbol: "calendar",
-                      action: pick { newCountdownFromCalendar = true; pendingNewTimerKind = .countdown })
+                      action: pick { openNew(.countdown, fromCalendar: true) })
             ])
     }
 
@@ -507,7 +529,7 @@ struct ContentView: View {
                                       onDone: { finishCelebration(payload) },
                                       onBack: { celebrating = nil })
             }
-            .sheet(item: $pendingNewTimerKind, onDismiss: { newCountdownFromCalendar = false }) { kind in
+            .sheet(item: $pendingNewTimerKind) { kind in
                 NewTimerSheet(initialKind: kind, initialTagID: tagFilter,
                               startsWithCalendarImport: kind == .countdown && newCountdownFromCalendar) { payload in
                     startNew(payload)
@@ -684,7 +706,7 @@ struct ContentView: View {
             if showingNewMenu && tabBarShowing {
                 Rectangle().fill(.ultraThinMaterial).overlay(Color.black.opacity(0.62))
                     .ignoresSafeArea()
-                    .onTapGesture { withAnimation { showingNewMenu = false } }
+                    .onTapGesture { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
                     .accessibilityHidden(true)
                     .transition(.opacity)
             }
@@ -694,11 +716,11 @@ struct ContentView: View {
                 VStack(spacing: 10) {
                     if showingNewMenu {
                         glassNewMenu
-                            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
                     }
                     GlassTabBar(selection: $selectedTab, newOpen: $showingNewMenu)
                 }
-                .accessibilityAction(.escape) { withAnimation { showingNewMenu = false } }
+                .accessibilityAction(.escape) { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
             }
         }
         .onChange(of: tabBarShowing) { _, showing in if !showing { showingNewMenu = false } }
@@ -837,14 +859,16 @@ struct ContentView: View {
                 }
                 if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: isRegular), timers: timers) {
                     alarmBanner
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
             // Above the iPhone's tab bar (the overlay sits outside the tabs); a detail
             // screen hides the bar.
             .padding(.bottom, tabBarShowing ? 76 : 0)
         }
-        .animation(.easeOut(duration: 0.2), value: undoableDeletion?.id)
-        .animation(.easeOut(duration: 0.2), value: ownerDeletedLabel)
+        .animation(GlassMotion.toast(reduceMotion), value: undoableDeletion?.id)
+        .animation(GlassMotion.toast(reduceMotion), value: ownerDeletedLabel)
+        .animation(GlassMotion.toast(reduceMotion), value: alarm.isPlaying || vibration.isVibrating)
         .sensoryFeedback(.impact(weight: .light), trigger: timers.count)
         .onChange(of: TimerChoiceQuery.choices(from: timers)) { _, _ in
             TimerShortcuts.updateAppShortcutParameters()
@@ -1081,9 +1105,9 @@ struct ContentView: View {
                     .foregroundStyle(.white)
                     .padding(.bottom, 4)
                 EmptyStateTile(title: "Timer", detail: "Minutes and seconds. Rings when it ends.", sample: "08:00",
-                               colors: Sky.ember.stops(drain: 0.2)) { pendingNewTimerKind = .timer }
+                               colors: Sky.ember.stops(drain: 0.2)) { openNew(.timer) }
                 EmptyStateTile(title: "Countdown", detail: "To a date. Birthdays, trips, launches.", sample: "12d",
-                               colors: Sky.night.stops(drain: 0.2)) { pendingNewTimerKind = .countdown }
+                               colors: Sky.night.stops(drain: 0.2)) { openNew(.countdown) }
                 EmptyStateTile(title: "Sequence", detail: "Phases on a loop. Pomodoro, fasting.", sample: "25 · 5",
                                colors: Sky.dusk.stops(drain: 0.2)) { showingNewSequence = true }
 
@@ -1899,8 +1923,8 @@ struct ContentView: View {
         guard type == "newTimer" || type == "newCountdown" else { return }
         if presentsSomething() { return waitForSheets(.quickAction(type)) }
         switch type {
-        case "newTimer": pendingNewTimerKind = .timer
-        case "newCountdown": pendingNewTimerKind = .countdown
+        case "newTimer": openNew(.timer)
+        case "newCountdown": openNew(.countdown)
         default: return
         }
     }

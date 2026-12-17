@@ -430,7 +430,11 @@ extension Sky {
     /// "+2:13" while a finished timer counts up (see `TimerPayload.overtime`), else nil.
     static func overtimeText(for payload: TimerPayload, at date: Date, acknowledged: Bool) -> String? {
         guard !acknowledged, let over = payload.overtime(at: date) else { return nil }
-        return "+" + TimeFormat.display(over)
+        // "+0:12", as on the Glass Room boards (G1, G11): minutes unpadded. Overtime
+        // stops at an hour, so there are no hours to show.
+        let total = max(0, Int(over))
+        guard total < 3600 else { return "+" + TimeFormat.display(over) }
+        return String(format: "+%d:%02d", total / 60, total % 60)
     }
 
     /// Spoken form of the overtime count: "2 minutes, 13 seconds over".
