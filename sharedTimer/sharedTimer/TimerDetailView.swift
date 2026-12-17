@@ -495,7 +495,13 @@ struct TimerDetailView: View {
             // doesn't touch this already-pushed view's local copy at all.
             refreshSharingState()
             guard let fresh = TimerStore.loadAll().first(where: { $0.id == payload.id }) else { return }
+            // Someone changed it: "Sam paused" was fetched only on appear and kept naming
+            // the previous change (UI audit B16). Only on a new stamp: it's a fetch.
+            let changedBySomeone = fresh.updatedAt != payload.updatedAt
             payload = fresh
+            if changedBySomeone {
+                CloudSyncController.fetchAttribution(for: fresh) { attribution = $0 }
+            }
             // Revived elsewhere (a remote Repeat/Extend/Resume): its next finish must
             // alert, advance and release Keep Screen On like the first one did.
             if !fresh.isExpired { hasBuzzedFinish = false }
