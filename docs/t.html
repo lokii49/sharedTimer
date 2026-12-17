@@ -635,9 +635,10 @@
     const currentDuration = projected ? projected.phase.duration : (Number.isFinite(duration) && duration > 0 ? duration : Math.max(1, endSeconds - now));
     const family = done ? "over" : Number.isFinite(pausedSeconds) ? "mist" : familyFor(currentDuration);
     // Drain against the whole run, extends included (`ext`, TimerPayload.extraTime);
-    // without it an extended link drained below zero. Plain timers only — a sequence
-    // projected to a later phase has started a fresh run.
-    const span = currentDuration + (!projected && Number.isFinite(extraSeconds) && extraSeconds > 0 ? extraSeconds : 0);
+    // without it an extended link drained below zero. A sequence keeps it only while
+    // on the link's own phase, like the app (core F9): a later phase is a fresh run.
+    const onLinkPhase = !projected || projected.index === sequence.loopIndex * sequence.phases.length + sequence.phaseIndex;
+    const span = currentDuration + (onLinkPhase && Number.isFinite(extraSeconds) && extraSeconds > 0 ? extraSeconds : 0);
     const drained = done || pending || Number.isFinite(pausedSeconds) ? 0 : Math.min(1, Math.max(0, 1 - remaining / Math.max(1, span)));
     paintSky(family, drained);
     if (displayMode) showDisplayState(done ? "Time's up" : pending ? "Scheduled" : Number.isFinite(pausedSeconds) ? "Paused"

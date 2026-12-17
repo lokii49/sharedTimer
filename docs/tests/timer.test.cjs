@@ -178,6 +178,14 @@ test('the page accepts exactly the links the app accepts', () => {
   assert.equal(p.elements.label.textContent, 'W');
   assert.equal(p.elements.phase.textContent, 'Phase 1 of 1 · Loop 1 of 2');
 });
+test('an extended sequence phase drains against its whole run, a later phase does not (core F9)', () => {
+  const p = page({ display: '1', seq: seq(), end: String(epoch + 120), dur: '60', ext: '60' });
+  p.advance(60);
+  assert.equal(p.elements.dbarfill.style.width, '50.00%');
+  p.advance(135);
+  assert.equal(p.elements.phase.textContent, 'Phase 2 of 2 · Loop 1 of 3');
+  assert.equal(p.elements.dbarfill.style.width, '50.00%');
+});
 test('an extended link drains against the whole run without throwing', () => {
   const p = page({ end: String(epoch + 240), dur: '300', ext: '300' });
   assert.equal(p.elements.clock.textContent, '04:00');
