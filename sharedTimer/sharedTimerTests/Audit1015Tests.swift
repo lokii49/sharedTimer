@@ -485,6 +485,20 @@ struct Audit1015Tests {
         #expect(CloudSyncController.attributionPhrase(name: "Sam", action: "paused").contains("Sam"))
         #expect(!CloudSyncController.attributionPhrase(name: "Someone", action: "paused").isEmpty)
     }
+
+    /// Sync F10: an unlinked timer whose record is already in iCloud keeps the newer
+    /// copy. A Pause made here (newer stamp) goes up instead of being undone.
+    @Test func anExistingRecordKeepsTheNewerCopy() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        let running = TimerPayload(id: "e", label: "Bread", endDate: t0 + 600, duration: 900, updatedAt: t0)
+        let pausedHere = TimerPayload(id: "e", label: "Bread", endDate: t0 + 600, duration: 900, pausedRemaining: 590, updatedAt: t0 + 10)
+        #expect(CloudSyncController.existingRecordChoice(local: pausedHere, server: running) == .pushLocal)
+        let extendedThere = TimerPayload(id: "e", label: "Bread", endDate: t0 + 900, duration: 900, updatedAt: t0 + 20)
+        #expect(CloudSyncController.existingRecordChoice(local: pausedHere, server: extendedThere) == .takeServer)
+        let unstamped = TimerPayload(id: "e", label: "Bread", endDate: t0 + 600, duration: 900)
+        #expect(CloudSyncController.existingRecordChoice(local: unstamped, server: running) == .takeServer)
+        #expect(CloudSyncController.existingRecordChoice(local: running, server: running) == .pushLocal)
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

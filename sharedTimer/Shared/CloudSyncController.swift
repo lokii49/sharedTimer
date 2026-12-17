@@ -962,23 +962,40 @@ enum CloudSyncController {
     }
 
     /// Uploads a timer that has no CloudLink as an owner record without a share.
-    /// `adoptOwnTimer` found this person's own record already in iCloud: link the
-    /// timer to it and store the server's copy, then let open screens reload and re-arm
-    /// (`revertedToServer`). Skipped when a link appeared meanwhile (an accept, a pull)
-    /// or the timer is no longer stored.
+    /// What `adoptOwnTimer` does with this person's own record already in iCloud.
+    enum ExistingRecordChoice: Equatable { case takeServer, pushLocal }
+
+    /// The server's copy wins only when its stamp is newer (`shouldAdopt`). Otherwise
+    /// the copy here goes up: an unlinked timer's push reaches `adoptOwnTimer` with the
+    /// change just made (a Pause), which taking the server's copy would have undone.
+    static func existingRecordChoice(local: TimerPayload, server: TimerPayload) -> ExistingRecordChoice {
+        local.shouldAdopt(server) ? .takeServer : .pushLocal
+    }
+
+    /// `adoptOwnTimer` found this person's own record already in iCloud: link the timer
+    /// to it, with the record as its base, and keep the newer copy (`existingRecordChoice`)
+    /// — the server's is stored and open screens reload and re-arm (`revertedToServer`);
+    /// this phone's goes up through the usual merge. Skipped when a link appeared
+    /// meanwhile (an accept, a pull) or the timer is no longer stored.
     private static func linkExistingOwnRecord(_ timerID: String, recordID: CKRecord.ID) {
         let fetch = CKFetchRecordsOperation(recordIDs: [recordID])
         fetch.perRecordResultBlock = { _, result in
             guard case .success(let record) = result, let server = makePayload(from: record) else { return }
             guard CloudLinkStore.get(timerID: timerID) == nil, !CloudLinkStore.hasLeft(timerID: timerID), !CloudLinkStore.isAcceptInFlight(timerID: timerID),
-                  TimerStore.loadAll().contains(where: { $0.id == timerID }) else { return }
+                  let local = TimerStore.loadAll().first(where: { $0.id == timerID }) else { return }
             CloudLinkStore.set(CloudLink(timerID: timerID, recordName: recordID.recordName, zoneName: recordID.zoneID.zoneName,
                                          zoneOwnerName: recordID.zoneID.ownerName, isOwner: true,
                                          shareRecordName: record.share?.recordID.recordName))
-            TimerStore.save(server)
             SyncBase.store(record, timerID: timerID)
-            log("adoptOwnTimer(\(timerID)): linked the record already in iCloud")
-            DispatchQueue.main.async { NotificationCenter.default.post(name: revertedToServer, object: server) }
+            switch existingRecordChoice(local: local, server: server) {
+            case .takeServer:
+                TimerStore.save(server)
+                log("adoptOwnTimer(\(timerID)): linked the record already in iCloud, its copy is newer")
+                DispatchQueue.main.async { NotificationCenter.default.post(name: revertedToServer, object: server) }
+            case .pushLocal:
+                log("adoptOwnTimer(\(timerID)): linked the record already in iCloud, pushing this copy")
+                pushUp(local, action: "updated")
+            }
         }
         container.privateCloudDatabase.add(fetch)
     }
@@ -1933,11 +1950,9 @@ enum CloudSyncController {
         // processes and save no tokens.
         if !peek {
             guard let generation = appPulls.begin(completion) else { return }
-            runPull(peek: false, forMessages: false, linksOwnRecords: false) { updated, deletedIDs in
-                // A pull that outlived `stuckAfter` was overtaken: what it fetched is older
-                // than what the newer pull stored, so it hands over nothing.
-                let current = appPulls.isCurrent(generation)
-                completion(current ? updated : [], current ? deletedIDs : [])
+            runPull(peek: false, forMessages: false, linksOwnRecords: false,
+                    stillCurrent: { appPulls.isCurrent(generation) }) { updated, deletedIDs in
+                completion(updated, deletedIDs)
                 drainWaitingPulls(after: generation)
             }
             return
@@ -1996,15 +2011,19 @@ enum CloudSyncController {
 
     private static func drainWaitingPulls(after finished: Int) {
         guard let next = appPulls.finish(finished) else { return }
-        runPull(peek: false, forMessages: false, linksOwnRecords: false) { updated, deletedIDs in
+        runPull(peek: false, forMessages: false, linksOwnRecords: false,
+                stillCurrent: { appPulls.isCurrent(next.generation) }) { updated, deletedIDs in
             // Each waiting caller saves what it's handed (same copies, same turn on main).
-            let current = appPulls.isCurrent(next.generation)
-            for completion in next.completions { completion(current ? updated : [], current ? deletedIDs : []) }
+            for completion in next.completions { completion(updated, deletedIDs) }
             drainWaitingPulls(after: next.generation)
         }
     }
 
-    private static func runPull(peek: Bool, forMessages: Bool, linksOwnRecords: Bool, completion: @escaping PullCompletion) {
+    /// `stillCurrent`: asked once the pull has its results, before it writes anything.
+    /// False for an app pull overtaken as stuck (`PullGate`): what it fetched is older
+    /// than what the newer pull stored, so it writes no base or token and hands over
+    /// nothing — a base without its stored copy let a later tap undo someone's change.
+    private static func runPull(peek: Bool, forMessages: Bool, linksOwnRecords: Bool, stillCurrent: @escaping () -> Bool = { true }, completion: @escaping PullCompletion) {
         let pullStarted = Date()
         let group = DispatchGroup()
         var updated: [TimerPayload] = []
@@ -2055,6 +2074,10 @@ enum CloudSyncController {
             // next pull reports that change again if the push fails before it settles.
             // Removed with Undo still offered (app or Messages): a pull that skipped
             // its change keeps its tokens, so Undo doesn't lose that change for good.
+            guard stillCurrent() else {
+                log("pull overtaken as stuck: writing nothing")
+                return completion([], [])
+            }
             let heldForUndo = updated.contains { CloudLinkStore.isUndoPending(timerID: $0.id) }
             batch.commit(basesFor: Set(kept.map(\.id)), tokens: kept.count == notLeft.count && !heldForUndo)
             completion(kept, deletedIDs)
