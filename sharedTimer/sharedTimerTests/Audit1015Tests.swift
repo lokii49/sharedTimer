@@ -157,4 +157,13 @@ struct Audit1015Tests {
         quiet.vibrationEnabled = false
         #expect(!AlarmController.keepsRingingFinish(quiet, alerting: true, intendedEnd: end, at: now))
     }
+
+    /// H1/H3: no invite for a deleted timer, one whose delete is on its way, or one whose
+    /// share link is being accepted.
+    @Test func invitesOnlyForAStoredTimerWithNothingInFlight() {
+        #expect(ShareInvites.mayInvite(stored: true, pendingDelete: false, acceptInFlight: false))
+        #expect(!ShareInvites.mayInvite(stored: false, pendingDelete: false, acceptInFlight: false))
+        #expect(!ShareInvites.mayInvite(stored: true, pendingDelete: true, acceptInFlight: false))
+        #expect(!ShareInvites.mayInvite(stored: true, pendingDelete: false, acceptInFlight: true))
+    }
 }

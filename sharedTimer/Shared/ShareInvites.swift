@@ -476,7 +476,23 @@ enum ShareInvites {
         return (outcome, nil)
     }
 
+    /// Whether an invite may be made for this timer now: it is still stored, no delete of
+    /// it is waiting to reach iCloud, and no share link for it is being accepted. Checked
+    /// before and after the save (audit 2026-12-17, H1/H3): an invite that landed after a
+    /// delete brought the deleted timer back for this person and the invitee, and one
+    /// made while an accept was in flight forked the timer into a second record.
+    static func mayInvite(stored: Bool, pendingDelete: Bool, acceptInFlight: Bool) -> Bool {
+        stored && !pendingDelete && !acceptInFlight
+    }
+
+    private static func mayInvite(timerID: String) -> Bool {
+        mayInvite(stored: TimerStore.loadAll().contains(where: { $0.id == timerID }),
+                  pendingDelete: CloudLinkStore.pendingDeletes().contains(where: { $0.timerID == timerID }),
+                  acceptInFlight: CloudLinkStore.isAcceptInFlight(timerID: timerID))
+    }
+
     private static func addInvite(_ invite: CKShare.Participant, to payload: TimerPayload) async -> InviteOutcome {
+        guard mayInvite(timerID: payload.id) else { return .failed }
         var saved: CKShare?
         var existing: CKRecord?
         if let link = CloudLinkStore.get(timerID: payload.id) {
@@ -501,25 +517,44 @@ enum ShareInvites {
             }
         }
         let record: CKRecord
+        // The newest stored copy, not the one Send captured: a pause made since then
+        // would otherwise go up as running (M1).
+        let uploaded = TimerStore.loadAll().first(where: { $0.id == payload.id }) ?? payload
         if let existing {
             record = existing
         } else {
             guard await withCheckedContinuation({ continuation in CloudSyncController.ensureZoneExists { continuation.resume(returning: $0) } }) else { return .failed }
             let zoneID = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName)
             record = CKRecord(recordType: CloudSyncController.recordType, recordID: CKRecord.ID(recordName: payload.id, zoneID: zoneID))
-            CloudSyncController.applyFields(from: payload, to: record)
+            CloudSyncController.applyFields(from: uploaded, to: record)
             CloudSyncController.applyAttribution(action: "created", to: record)
         }
-        let share = newPrivateShare(for: record, label: payload.label)
+        let share = newPrivateShare(for: record, label: uploaded.label)
         share.addParticipant(invite)
         saved = await save(share, extra: [record])
         guard let saved, let url = saved.oneTimeURL(for: invite.participantID) else { return .failed }
+        // Deleted, or joined to someone's share, while the save was on its way: take the
+        // record (and with it the share) back instead of linking it (H1/H3). A link that
+        // is someone else's share is never replaced.
+        let linkNow = CloudLinkStore.get(timerID: payload.id)
+        guard mayInvite(timerID: payload.id), linkNow?.isOwner != false else {
+            CloudSyncController.log("ShareInvites.addInvite(\(payload.id)): timer gone or accepted meanwhile, removing the new record")
+            _ = try? await database.modifyRecords(saving: [], deleting: [record.recordID])
+            CloudSyncController.SyncBase.remove(timerID: payload.id)
+            return .failed
+        }
         CloudLinkStore.clearLeft(timerID: payload.id)
         CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: record.recordID.recordName,
                                      zoneName: record.recordID.zoneID.zoneName, zoneOwnerName: CKCurrentUserDefaultName,
                                      isOwner: true, shareRecordName: saved.recordID.recordName))
         CloudLinkStore.setShareURL(nil, timerID: payload.id)
         CloudLinkStore.setShareViewOnly(false, timerID: payload.id)
+        // A change made here while the save was on its way couldn't push (no link yet):
+        // push it now, or the next pull put the uploaded copy back over it (M1).
+        if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }),
+           !CloudSyncController.changedFields(from: uploaded, to: stored, at: Date()).isEmpty {
+            CloudSyncController.pushUp(stored, action: "updated")
+        }
         return .link(url, participantID: invite.participantID)
     }
 
