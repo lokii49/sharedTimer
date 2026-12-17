@@ -127,6 +127,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             completionHandler(.noData)
             return
         }
+        // Not in the unit/device test host, like ContentView's pull: on a test phone it
+        // shares the App Group with the real app, and its pull wrote bases and tokens
+        // (and could apply deletions) in the middle of a two-phone run.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+            completionHandler(.noData)
+            return
+        }
 
         CloudSyncController.pullChanges { updated, deletedIDs in
             // Stored in the same main-thread turn the pull wrote the sync bases (a Task
