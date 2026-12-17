@@ -365,7 +365,10 @@ final class sharedTimerUITests: XCTestCase {
             new.tap()
             let item = app.buttons["From Calendar"]
             XCTAssertTrue(item.waitForExistence(timeout: 5))
+            // A tap while the menu is still opening is lost (seen in a full iPad run).
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: item)], timeout: 3)
             item.tap()
+            if item.waitForExistence(timeout: 1.5), item.isHittable { item.tap() }
             // The import asks for Calendar access on its first opening: either way it opened.
             let importBar = app.navigationBars["Import from Calendar"]
             let prompt = system.buttons["Allow Full Access"].firstMatch

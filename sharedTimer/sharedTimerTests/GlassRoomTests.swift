@@ -19,6 +19,17 @@ struct GlassRoomTests {
                 == GlassRoom.sentence(ends) + " · Maya paused 2 min ago")
     }
 
+    /// The caption and the digits round the same way: "00:27" beside "28 secs left"
+    /// read as two different timers (seen on the simulator, 2026-12-18).
+    @Test func aPausedCardsCaptionMatchesItsDigits() {
+        let now = Date()
+        let paused = TimerPayload(id: "q", label: "Tea", endDate: now.addingTimeInterval(27.6), duration: 30).paused(at: now)
+        let text = GlassRoom.cardText(for: paused, at: now, acknowledged: false)
+        #expect(text.time == TimeFormat.display(27.6))
+        let left = Duration.seconds(27).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))
+        #expect(text.subtitle == String(localized: "Paused") + " · " + String(localized: "\(left) left"))
+    }
+
     @Test func pausedAndFinishedTimersSayWhatTheyAre() {
         let now = Date()
         var paused = TimerPayload(id: "p", label: "Laundry", endDate: now.addingTimeInterval(1080), duration: 2700)

@@ -355,7 +355,8 @@ extension GlassRoom {
                 // G1: "Paused · 18 min left".
                 parts.append(String(localized: "Paused"))
                 if let left = payload.pausedRemaining, left >= 1 {
-                    let amount = Duration.seconds(left.rounded(.up)).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))
+                    // Whole seconds down, as the digits beside it (`TimeFormat.remaining`).
+                    let amount = Duration.seconds(left.rounded(.down)).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))
                     parts.append(String(localized: "\(amount) left"))
                 }
             } else {

@@ -63,8 +63,9 @@ struct ContentView: View {
     @State private var deepLinkArrived = false
     @State private var incomingPayload: TimerPayload?
     /// A link to a per-person share this account isn't on: Ask to Join instead of Add.
-    @State private var accessRequest: CloudSyncController.AccessRequestNeeded?
-    @State private var accessRequestPreview: TimerPayload?
+    /// Ask to Join, with the timer it's for: one item, so the sheet never reads a
+    /// preview set beside it stale (the iPad From Calendar lesson, 2026-12-18).
+    @State private var accessRequest: AskToJoinRequest?
     /// Live shares the person dismissed without adding. `acceptShare` runs before they
     /// decide (so the sheet shows the authoritative state), which joins the share zone —
     /// without leaving again, the declined timer appeared on the next pull anyway.
@@ -659,8 +660,8 @@ struct ContentView: View {
                     onDismiss: { incomingPayload = nil }
                 )
             }
-            .sheet(item: $accessRequest) { request in
-                AskToJoinSheet(request: request, preview: accessRequestPreview)
+            .sheet(item: $accessRequest) { ask in
+                AskToJoinSheet(request: ask.request, preview: ask.preview)
             }
             .onReceive(NotificationCenter.default.publisher(for: ShareInvites.openPeopleRequested)) { note in
                 guard let id = note.object as? String else { return }
@@ -2013,7 +2014,7 @@ struct ContentView: View {
             removeLocally(copy)
             freshOfferIDs.remove(preview.id)
         }
-        accessRequestPreview = preview
+        let ask = AskToJoinRequest(request: request, preview: preview)
         if incomingPayload?.id == preview.id {
             freshOfferIDs.remove(preview.id)
             // Replacing the Add sheet isn't a decline: without this its onDismiss marked the
@@ -2023,9 +2024,9 @@ struct ContentView: View {
             declinedShareIDs.remove(preview.id)
             incomingPayload = nil
             // A sheet presented while another is dismissing is dropped.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { accessRequest = request }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { accessRequest = ask }
         } else {
-            accessRequest = request
+            accessRequest = ask
         }
     }
 
@@ -2582,4 +2583,11 @@ struct NewTimerRequest: Identifiable {
     let id = UUID()
     let kind: TimerKind
     let fromCalendar: Bool
+}
+
+/// The Ask to Join sheet's item: the request and the timer it's for.
+struct AskToJoinRequest: Identifiable {
+    let request: CloudSyncController.AccessRequestNeeded
+    let preview: TimerPayload?
+    var id: String { request.id }
 }
