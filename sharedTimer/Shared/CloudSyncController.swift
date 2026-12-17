@@ -814,6 +814,16 @@ enum CloudSyncController {
     /// (the base the notification service wrote already described the new copy).
     static let storeChangedDarwinName = "com.lokesh.sharedTimer.storeChanged"
 
+    /// A repeating countdown that rolled over takes `duration` = next end − the moment it
+    /// was projected (`advancedRecurrence`), so two copies of one occurrence projected at
+    /// different times differ there by nobody's change: a peek read an unchanged,
+    /// rolled-over countdown as news (core F6). Its real changes show in the end date,
+    /// the pause or the rule, so `duration` isn't compared for it.
+    static func durationDiffers(_ a: TimerPayload, _ b: TimerPayload) -> Bool {
+        if a.recurrence != nil, b.recurrence != nil { return false }
+        return abs(a.duration - b.duration) >= 1
+    }
+
     /// Whether a pulled copy says something the stored one doesn't (the notification
     /// service's "is this news" test): every field the record carries, because the pull
     /// also wrote the copy's sync base. Both sides projected to the same moment by the
@@ -830,7 +840,7 @@ enum CloudSyncController {
         return differs(old.endDate, new.endDate) || differs(old.updatedAt, new.updatedAt)
             || old.isPaused != new.isPaused || old.label != new.label
             || old.alarmEnabled != new.alarmEnabled || old.vibrationEnabled != new.vibrationEnabled
-            || old.kind != new.kind || abs(old.duration - new.duration) >= 1
+            || old.kind != new.kind || durationDiffers(old, new)
             || abs((old.pausedRemaining ?? 0) - (new.pausedRemaining ?? 0)) >= 1
             || old.sequence?.phaseIndex != new.sequence?.phaseIndex || old.sequence?.loopIndex != new.sequence?.loopIndex
             || old.recurrence != new.recurrence || differs(old.scheduledStartDate, new.scheduledStartDate)
@@ -1254,7 +1264,7 @@ enum CloudSyncController {
         var fields: Set<SyncField> = []
         let timing = differs(a.endDate, b.endDate) || a.isPaused != b.isPaused
             || abs((a.pausedRemaining ?? 0) - (b.pausedRemaining ?? 0)) >= 1
-            || abs(a.duration - b.duration) >= 1 || differs(a.scheduledStartDate, b.scheduledStartDate)
+            || durationDiffers(a, b) || differs(a.scheduledStartDate, b.scheduledStartDate)
             || a.kind != b.kind || a.recurrence != b.recurrence
             || a.sequence?.phases != b.sequence?.phases || a.sequence?.loopCount != b.sequence?.loopCount
             || a.sequence?.phaseIndex != b.sequence?.phaseIndex || a.sequence?.loopIndex != b.sequence?.loopIndex

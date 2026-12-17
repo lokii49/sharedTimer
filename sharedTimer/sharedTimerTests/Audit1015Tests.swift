@@ -656,6 +656,22 @@ struct Audit1015Tests {
         let url = huge.url()
         #expect(TimerPayload.from(url: url) != nil)
     }
+
+    /// Core F6: one rolled-over daily countdown projected a minute apart is no change.
+    @Test func aRolledOverRepeatProjectedLaterIsNotNews() {
+        let now = Date()
+        var daily = TimerPayload(id: "d", label: "Daily", endDate: now.addingTimeInterval(-3600), duration: 86400)
+        daily.recurrence = AnnualRecurrence(date: now.addingTimeInterval(-3600), frequency: .daily)
+        let earlier = daily.advancedRecurrence(at: now)
+        let later = daily.advancedRecurrence(at: now.addingTimeInterval(60))
+        #expect(abs(earlier.duration - later.duration) >= 1)
+        #expect(!CloudSyncController.pulledCopyDiffers(stored: earlier, pulled: later))
+        #expect(CloudSyncController.changedFields(from: earlier, to: later, at: now.addingTimeInterval(60)).isEmpty)
+        // A plain timer's length still counts.
+        var longer = earlier; longer.recurrence = nil
+        var plain = earlier; plain.recurrence = nil; plain.duration += 60
+        #expect(CloudSyncController.pulledCopyDiffers(stored: longer, pulled: plain))
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
