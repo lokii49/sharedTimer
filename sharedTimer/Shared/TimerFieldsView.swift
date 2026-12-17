@@ -22,6 +22,17 @@ enum UndoWindow {
 }
 
 enum ComposeRules {
+    /// Longest name typed into New Timer, Edit or Messages compose: a 500-character name
+    /// wrapped over the Clip's and Messages' screens.
+    static let maxLabelLength = 60
+
+    /// `new` cut to the cap, unless it only grew a name already past it (kept as it was)
+    /// or shrank one (allowed, so a long name can be shortened).
+    static func cappedLabel(_ new: String, previous: String) -> String {
+        guard new.count > maxLabelLength, new.count > previous.count else { return new }
+        return previous.count > maxLabelLength ? previous : String(new.prefix(maxLabelLength))
+    }
+
     /// Whether a running timer picked to share in Messages can still be sent: it must
     /// still be stored and not over (projected through its sequence or repeat).
     static func canReshare(_ stored: TimerPayload?, at date: Date = Date()) -> Bool {
@@ -131,6 +142,11 @@ struct TimerFieldsView: View {
         Section {
             TextField("Label", text: $label)
                 .focused(labelFocused)
+                // Typing stops at `ComposeRules.maxLabelLength`; a longer name a timer
+                // already has is kept, and can only get shorter (owner, 2026-12-17).
+                .onChange(of: label) { old, new in
+                    label = ComposeRules.cappedLabel(new, previous: old)
+                }
 
             if !kindLocked {
                 Picker("Type", selection: $kind) {

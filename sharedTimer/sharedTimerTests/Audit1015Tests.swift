@@ -744,6 +744,18 @@ struct Audit1015Tests {
         #expect(ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: { $0 == "other" }))
     }
 
+    /// Owner, 2026-12-17: typed names stop at 60; a longer existing name is kept and can
+    /// only get shorter.
+    @Test func typedNamesStopAtSixtyCharacters() {
+        let sixty = String(repeating: "a", count: 60)
+        #expect(ComposeRules.cappedLabel(sixty + "b", previous: sixty) == sixty)
+        #expect(ComposeRules.cappedLabel(String(repeating: "x", count: 80), previous: "") == String(repeating: "x", count: 60))
+        let long = String(repeating: "L", count: 100)
+        #expect(ComposeRules.cappedLabel(long + "!", previous: long) == long)
+        #expect(ComposeRules.cappedLabel(String(long.dropLast()), previous: long) == String(long.dropLast()))
+        #expect(ComposeRules.cappedLabel("Pasta", previous: "Past") == "Pasta")
+    }
+
     /// UI audit B5 (owner: the link waits): only a link that would present the offer
     /// waits, only while something else is presented, never over the offer itself.
     @Test func onlyANewTimersLinkWaitsForAnOpenSheet() {
