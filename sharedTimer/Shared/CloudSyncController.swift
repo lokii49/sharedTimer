@@ -604,6 +604,12 @@ enum CloudSyncController {
         return reserved
     }
 
+    /// A pull leaves this timer's pulled copy unstored: a push of it is running, queued
+    /// or reserved (this process), or in flight in another process (App Group mark).
+    static func pullSkipsForPush(timerID: String) -> Bool {
+        pushQueue.isBusy(timerID) || CloudLinkStore.isPushInFlight(timerID: timerID)
+    }
+
     final class ReservedPush: @unchecked Sendable {
         private let lock = NSLock()
         private var opened = false
@@ -1681,7 +1687,7 @@ enum CloudSyncController {
             // iCloud on, its next push uploaded it again.
             let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !batch.lostLink($0.id)
                 && handsOver(forMessages: forMessages, linkedHere: CloudLinkStore.get(timerID: $0.id) != nil) }
-            let kept = notLeft.filter { !pushQueue.isBusy($0.id) && !CloudLinkStore.isPushInFlight(timerID: $0.id) }
+            let kept = notLeft.filter { !pullSkipsForPush(timerID: $0.id) }
             // Bases and change tokens are written here, together with the stored copies
             // the caller saves synchronously in `completion` — not as records arrived.
             // A base written early, before the stored copy, made a tap in that gap push

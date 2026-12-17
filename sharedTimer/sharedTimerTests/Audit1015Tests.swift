@@ -61,14 +61,18 @@ struct Audit1015Tests {
         let id = UUID().uuidString
         let payload = TimerPayload(id: id, label: "Pasta", duration: 60)
         defer { CloudLinkStore.setPushInFlight(timerID: id, false) }
+        #expect(!CloudSyncController.pullSkipsForPush(timerID: id))
         let push = CloudSyncController.reservePush(payload, action: "paused")
         #expect(CloudLinkStore.isPushInFlight(timerID: id))
+        // The pull's own check: a reserved, unopened push keeps a pulled copy out.
+        #expect(CloudSyncController.pullSkipsForPush(timerID: id))
         try? await Task.sleep(for: .milliseconds(200))
         #expect(!push.isFinished)
         #expect(CloudLinkStore.isPushInFlight(timerID: id))
         await push.send()
         #expect(push.isFinished)
         #expect(!CloudLinkStore.isPushInFlight(timerID: id))
+        #expect(!CloudSyncController.pullSkipsForPush(timerID: id))
     }
 
     @Test func aPushQueuedBehindAReservationWaitsForIt() async {
