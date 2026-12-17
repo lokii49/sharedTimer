@@ -141,8 +141,11 @@ struct TimerPayload: Codable, Identifiable {
     init(id: String = UUID().uuidString, label: String, duration: TimeInterval, kind: TimerKind = .timer, alarmEnabled: Bool = true, vibrationEnabled: Bool = true, sequence: SequenceInfo? = nil, scheduledStartDate: Date? = nil, recurrence: AnnualRecurrence? = nil) {
         self.id = id
         self.label = label
-        self.duration = duration
-        self.endDate = Date().addingTimeInterval(duration)
+        // Clamped like resume, repeat and extend: Siri/Shortcuts take any number of
+        // minutes, and an end past the year 9999 made a link no device decodes and a
+        // record other devices drop (core F5).
+        self.duration = min(duration, Self.longestInterval)
+        self.endDate = min(Date().addingTimeInterval(self.duration), Self.latestEnd)
         self.pausedRemaining = nil
         self.kind = kind
         self.alarmEnabled = alarmEnabled

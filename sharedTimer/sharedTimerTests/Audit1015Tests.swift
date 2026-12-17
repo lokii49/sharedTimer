@@ -646,6 +646,16 @@ struct Audit1015Tests {
         #expect(ComposeRules.canReshare(paused, at: now))
         #expect(!ComposeRules.canReshare(nil, at: now))
     }
+
+    /// Core F5: a timer made with an enormous length (Siri/Shortcuts minutes = 1e10)
+    /// ends no later than the year 9999, so its link still decodes.
+    @Test func anEnormousTimerStaysDecodable() throws {
+        let huge = TimerPayload(label: "Huge", duration: 1e10 * 60)
+        #expect(huge.endDate == TimerPayload.latestEnd)
+        #expect(huge.duration <= TimerPayload.longestInterval)
+        let url = huge.url()
+        #expect(TimerPayload.from(url: url) != nil)
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
