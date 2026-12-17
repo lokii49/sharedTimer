@@ -199,9 +199,14 @@
   // item is absent or has no "=" at all.
   // An item present with no "=" ("?…&seq"): the app reads it as present with no value
   // and rejects the link; `rawParam` alone made it look absent here (core F1).
+  // Only the first item of that name counts, as for `rawParam` and the app.
   function valuelessParam(name) {
-    return String(window.location.search || "").replace(/^\?/, "").split("&")
-      .some(piece => piece.indexOf("=") < 0 && (() => { try { return decodeURIComponent(piece); } catch (_) { return null; } })() === name);
+    const decode = text => { try { return decodeURIComponent(text); } catch (_) { return null; } };
+    for (const piece of String(window.location.search || "").replace(/^\?/, "").split("&")) {
+      const eq = piece.indexOf("=");
+      if (decode(eq < 0 ? piece : piece.slice(0, eq)) === name) return eq < 0;
+    }
+    return false;
   }
   function rawParam(name) {
     const decode = text => { try { return decodeURIComponent(text); } catch (_) { return null; } };

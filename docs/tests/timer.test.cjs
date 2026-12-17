@@ -247,6 +247,9 @@ test('a seq, annual or repeat item with no "=" is rejected like the app does (co
     const p = page({}, { search: `?id=a&label=T&end=${epoch + 60}&dur=60&kind=countdown&${item}` });
     assert(p.elements.status.textContent.includes('invalid'), item);
   }
+  // Only the first item counts, as in the app: a later bare "seq" after a real one is ignored.
+  const later = page({}, { search: `?id=a&label=T&end=${epoch + 60}&dur=60&kind=timer&seq=${encodeURIComponent(seq())}&seq` });
+  assert.equal(later.elements.phase.textContent, 'Phase 1 of 2 · Loop 1 of 3');
 });
 test('invalid annual links and mixed sequences are rejected', () => {
   for (const annual of [annualRule({ month: 13 }), annualRule({ day: 30 }), annualRule({ hour: 24 }), annualRule({ timeZoneID: 'No/Such_Zone' }), '{}', 'x'.repeat(2049)]) {
