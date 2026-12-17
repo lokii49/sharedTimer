@@ -106,6 +106,11 @@ struct TimerHistoryView: View {
         }
     }
 
+    /// G5's grouped glass panel, row by row (a List row can't take `.glassPane`).
+    private static var rowGlass: some View {
+        Color(red: 0.086, green: 0.071, blue: 0.125).opacity(0.52).overlay(.ultraThinMaterial.opacity(0.5))
+    }
+
     /// G5's List / Stats switch: a glass track, the shown side white.
     private var viewSwitch: some View {
         HStack(spacing: 0) {
@@ -173,7 +178,7 @@ struct TimerHistoryView: View {
                 row
             }
         }
-        .listRowBackground(Color(red: 0.086, green: 0.071, blue: 0.125).opacity(0.52).overlay(.ultraThinMaterial.opacity(0.5)))
+        .listRowBackground(Self.rowGlass)
         .listRowSeparatorTint(.white.opacity(0.1))
         .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 10))
         // No full swipe: Forget is a tap after the swipe, with Undo after.
@@ -192,9 +197,9 @@ struct TimerHistoryView: View {
         return List {
             ForEach(current) { entry in
                 HistoryRow(entry: entry, action: action(for: entry))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
+                    .listRowBackground(Self.rowGlass)
+                    .listRowSeparatorTint(.white.opacity(0.1))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 10))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) { forget([entry]) } label: {
                             Label("Forget", systemImage: "trash")
@@ -203,7 +208,7 @@ struct TimerHistoryView: View {
                     }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(GlassRoomBackground())
         .overlay(alignment: .bottom) { undoToast }
@@ -293,16 +298,26 @@ struct HistoryRow: View {
                         .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                     if let repeatTag = entry.repeatTag { pill(repeatTag) }
                 }
-                Text(subtitle)
+                // G5: what it was on the left, when on the right; one line at
+                // accessibility sizes, where a second column has no room.
+                Text(typeSize.isAccessibilitySize ? subtitle : kindText)
                     .font(.footnote)
                     .foregroundStyle(GlassRoom.sub)
                     .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
             }
             Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize {
+                Text(time)
+                    .font(.footnote)
+                    .foregroundStyle(GlassRoom.sub)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+            }
             if let action {
                 Button(action: action.run) {
                     Image(systemName: action.systemImage)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.system(size: 17, weight: .semibold))
                         .frame(width: 44, height: 44)
                         .glassPane(radius: 22, light: true)
                         .contentShape(Circle())
@@ -320,6 +335,14 @@ struct HistoryRow: View {
 
     private var time: String { entry.endedAt.formatted(date: .omitted, time: .shortened) }
 
+    /// G5's left line: "4m timer", "8m each", "Sequence · 1h", "Countdown".
+    private var kindText: String {
+        if entry.sequence != nil { return String(localized: "Sequence · \(lengthText)") }
+        if entry.kind == .countdown { return String(localized: "Countdown") }
+        return count > 1 ? String(localized: "\(lengthText) each") : String(localized: "\(lengthText) timer")
+    }
+
+    /// The whole line, with its time: spoken, and shown at accessibility sizes.
     private var subtitle: String {
         // No "4 phases" (an English plural built in code): the sequence's length instead.
         if entry.sequence != nil {

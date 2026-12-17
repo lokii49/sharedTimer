@@ -71,7 +71,9 @@ struct SharedRoomTests {
         let ago = SharedRoom.relative(change.at, now: now)
         #expect(SharedRoom.caption(side: .youShare, change: change, ownerName: nil, summary: nil, now: now) == "Maya paused · " + ago)
         let people = PeopleSummary(joinedNames: ["Sam"], joined: 4, notOpened: 1)
-        #expect(SharedRoom.caption(side: .youShare, change: nil, ownerName: nil, summary: people, now: now) == "Joined: 4 · Not opened: 1")
+        #expect(SharedRoom.caption(side: .youShare, change: nil, ownerName: nil, summary: people, now: now) == "4 joined · 1 invite not opened")
+        #expect(SharedRoom.caption(side: .youShare, change: nil, ownerName: nil, summary: PeopleSummary(joined: 1, notOpened: 3), now: now)
+                == "1 joined · 3 invites not opened")
         #expect(SharedRoom.caption(side: .youShare, change: nil, ownerName: nil, summary: PeopleSummary(), now: now) == "No one has joined yet")
         #expect(SharedRoom.caption(side: .youShare, change: nil, ownerName: nil, summary: nil, now: now) == nil)
         #expect(SharedRoom.caption(side: .withYou, change: change, ownerName: "Sam", summary: nil, now: now) == "From Sam · Maya paused · " + ago)
@@ -82,7 +84,7 @@ struct SharedRoomTests {
     @Test func askingToJoinNamesOnePersonOrCountsSeveral() {
         #expect(SharedRoom.askText(PeopleSummary(askingNames: ["Leo"], asking: 1)) == "Leo asks to join")
         #expect(SharedRoom.askText(PeopleSummary(asking: 1)) == "Someone asks to join")
-        #expect(SharedRoom.askText(PeopleSummary(askingNames: ["Leo"], asking: 2)) == "Asking to join: 2")
+        #expect(SharedRoom.askText(PeopleSummary(askingNames: ["Leo"], asking: 2)) == "2 people ask to join")
         #expect(SharedRoom.askText(PeopleSummary()) == nil)
         #expect(SharedRoom.askText(nil) == nil)
     }

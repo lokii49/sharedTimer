@@ -281,6 +281,28 @@ final class sharedTimerUITests: XCTestCase {
             addButton.tap()
             if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
         }
+        // G4, while nothing is shared: How invites work, then Share a Timer → pick → People.
+        let emptyShared = app.buttons["tab-shared"]
+        XCTAssertTrue(emptyShared.waitForExistence(timeout: 10))
+        emptyShared.tap()
+        let shareATimer = app.buttons["shareATimer"]
+        // Only on an empty Shared tab: shared timers another test left behind (finished
+        // ones stay a day) fill it, and those aren't this test's to delete.
+        if shareATimer.waitForExistence(timeout: 5) {
+        app.buttons["How invites work"].tap()
+        XCTAssertTrue(app.navigationBars["How invites work"].waitForExistence(timeout: 5))
+        app.navigationBars["How invites work"].buttons["Done"].tap()
+        XCTAssertTrue(shareATimer.waitForExistence(timeout: 5))
+        shareATimer.tap()
+        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        pick.tap()
+        // People for that timer (the simulator has no iCloud, so it offers a copy).
+        XCTAssertTrue(app.buttons["SendCopy"].waitForExistence(timeout: 15))
+        app.buttons["Done"].firstMatch.tap()
+        } else {
+            XCTContext.runActivity(named: "Shared tab not empty: Share a Timer flow not checked") { _ in }
+        }
         app.terminate()
         app.launchArguments = ["-SeedPeople", ownID, "people", "-SeedJoined", joinedID,
                                "-SeedLastChange", joinedID, stamp, "Maya", "extended"]
@@ -294,7 +316,7 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(text("label ==[c] %@", "You share").waitForExistence(timeout: 10))
         XCTAssertTrue(text("label ==[c] %@", "Shared with you").exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch.exists)
-        XCTAssertTrue(text("label == %@", "Joined: 2 · Not opened: 2").exists)
+        XCTAssertTrue(text("label == %@", "2 joined · 2 invites not opened").exists)
         XCTAssertTrue(text("label == %@", "Rita asks to join").exists)
         XCTAssertTrue(text("label BEGINSWITH %@", "From Sam · Maya extended · ").exists)
         // The card speaks as one element; its rights badge is in the value.

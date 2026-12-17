@@ -79,8 +79,9 @@ enum SharedRoom {
             parts.append(relative(change.at, now: now))
         } else if side == .youShare, let summary {
             if summary.joined == 0 && summary.notOpened == 0 { return String(localized: "No one has joined yet") }
-            if summary.joined > 0 { parts.append(String(localized: "Joined: \(summary.joined)")) }
-            if summary.notOpened > 0 { parts.append(String(localized: "Not opened: \(summary.notOpened)")) }
+            // G3's "4 joined · 1 invite not opened", through the catalog's plural variations.
+            if summary.joined > 0 { parts.append(String(localized: "\(summary.joined) joined")) }
+            if summary.notOpened > 0 { parts.append(String(localized: "\(summary.notOpened) invites not opened")) }
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -91,7 +92,7 @@ enum SharedRoom {
         if summary.asking == 1 {
             return summary.askingNames.first.map { String(localized: "\($0) asks to join") } ?? String(localized: "Someone asks to join")
         }
-        return String(localized: "Asking to join: \(summary.asking)")
+        return String(localized: "\(summary.asking) people ask to join")
     }
 
     /// Up to four initials for the avatar row.

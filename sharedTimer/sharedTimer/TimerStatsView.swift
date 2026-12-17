@@ -11,6 +11,17 @@
 import Charts
 import SwiftUI
 
+private struct StatsTitle: ViewModifier {
+    let embedded: Bool
+    func body(content: Content) -> some View {
+        if embedded {
+            content
+        } else {
+            content.navigationTitle("Stats").navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
 struct TimerStatsView: View {
     /// Glass Room G5: shown inside History's List/Stats switch, on the room, under
     /// History's own title.
@@ -89,8 +100,8 @@ struct TimerStatsView: View {
         }
         .foregroundStyle(Sky.roomInk)
         .background { if !embedded { Sky.room.ignoresSafeArea() } }
-        .navigationTitle(embedded ? "" : "Stats")
-        .navigationBarTitleDisplayMode(.inline)
+        // Embedded, History's own large title stays (G5); pushed, its own inline one.
+        .modifier(StatsTitle(embedded: embedded))
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
             if !entries.isEmpty {

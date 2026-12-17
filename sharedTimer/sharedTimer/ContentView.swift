@@ -1015,10 +1015,16 @@ struct ContentView: View {
     private var alarmBanner: some View {
         HStack(spacing: 10) {
             Image(systemName: "bell.fill").accessibilityHidden(true)
-            Text(ringingLabel.map { "\($0) · \(String(localized: "Time's up"))" } ?? String(localized: "Time's up"))
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let ringing = ringingTimer
+                let over = ringing.flatMap { Sky.overtimeText(for: $0, at: context.date, acknowledged: false) }
+                Text([ringing?.label, [String(localized: "Time's up"), over].compactMap { $0 }.joined(separator: " ")]
+                        .compactMap { $0 }.joined(separator: " · "))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             Button {
                 alarm.stop()
                 vibration.stop()
@@ -1047,9 +1053,9 @@ struct ContentView: View {
     }
 
     /// The timer that's ringing, for the banner: the latest finished one not stopped.
-    private var ringingLabel: String? {
+    private var ringingTimer: TimerPayload? {
         timers.filter { $0.isExpired && $0.overtime() != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }
-            .max { $0.endDate < $1.endDate }?.label
+            .max { $0.endDate < $1.endDate }
     }
 
     /// Fires the foreground alarm loop the moment a timer this screen has actually

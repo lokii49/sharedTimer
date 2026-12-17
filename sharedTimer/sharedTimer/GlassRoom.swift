@@ -188,7 +188,9 @@ struct GlassCard<Below: View>: View {
                     spoken(VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 10) {
                             GlassRing(color: ringColor, fraction: fraction, symbol: symbol, size: 40)
-                            titleText.font(.title2.weight(.semibold)).lineLimit(3)
+                            // G6's sizes: name 28, digits 58, line 22, already larger
+                            // than the default sizes, so they don't grow further.
+                            titleText.font(.system(size: 28, weight: .semibold)).lineLimit(3)
                         }
                         if !people.isEmpty { GlassAvatars(initials: people) }
                         Text(time)
@@ -198,7 +200,12 @@ struct GlassCard<Below: View>: View {
                             .foregroundStyle(timeColor)
                             .lineLimit(2)
                             .minimumScaleFactor(0.6)
-                        subtitleText
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.system(size: 22))
+                                .foregroundStyle(GlassRoom.sub)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading))
                     below()
@@ -254,6 +261,8 @@ struct GlassCard<Below: View>: View {
                     .font(.footnote)
                     .foregroundStyle(GlassRoom.sub)
                     .accessibilityHidden(true)
+                    // Small marks beside the name: at the largest sizes they crowded it out.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             if let badge {
                 Text(badge)
@@ -263,6 +272,7 @@ struct GlassCard<Below: View>: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(.white.opacity(0.18), in: Capsule())
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             ForEach(tags.prefix(2), id: \.self) { name in
                 Text(name)
@@ -271,6 +281,7 @@ struct GlassCard<Below: View>: View {
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
                     .background(.white.opacity(0.18), in: Capsule())
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
     }
