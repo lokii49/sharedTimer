@@ -1206,6 +1206,33 @@ final class AlarmKitDeviceTests {
         #expect(alarmsByID().keys.filter { AlarmController.annualAlarmIDs(timerID: daily.id, around: Date()).contains($0) }.isEmpty)
     }
 
+    /// A3 capacity: with daily repeats holding eight alarms each, how many can the phone
+    /// take, and does a plain timer still get its alarm once AlarmKit is full?
+    @Test func dailyRepeatsAtAlarmKitCapacity() async {
+        var dailies = 0
+        var lastArmed = 8
+        for i in 0..<40 {
+            let daily = TimerPayload.composeAnnual(label: "Capacity daily \(i)", targetDate: Date().addingTimeInterval(3600 + Double(i) * 60), frequency: .daily)
+            created.append(daily)
+            TimerStore.save(daily)
+            await AlarmController.rescheduleAwaiting(for: daily)
+            let ids = Set(AlarmController.annualAlarmIDs(timerID: daily.id, around: Date()))
+            lastArmed = alarmsByID().keys.filter { ids.contains($0) }.count
+            dailies = i + 1
+            if lastArmed < 8 { break }
+        }
+        let total = alarmsByID().count
+        let timer = TimerPayload(label: "Capacity timer", duration: 300)
+        created.append(timer)
+        TimerStore.save(timer)
+        await AlarmController.rescheduleAwaiting(for: timer)
+        let timerArmed = alarmsByID().keys.contains { AlarmController.annualAlarmIDs(timerID: timer.id, around: Date()).last == $0 }
+        let pending = await UNUserNotificationCenter.current().pendingNotificationRequests().filter { $0.identifier.hasPrefix(timer.id) }.count
+        print("CAPACITY dailies=\(dailies) lastDailyArmed=\(lastArmed) totalAlarms=\(total) timerArmed=\(timerArmed) timerNotification=\(pending)")
+        #expect(timerArmed || pending > 0, "a 5-minute timer got neither an alarm nor a notification")
+        await tearDown()
+    }
+
     /// B2: Repeat → Never in Edit leaves one alarm for the occurrence shown; the next
     /// occurrence's alarm goes. Never → Daily arms the next one too.
     @Test func editingRepeatRearmsTheFollowingOccurrence() async {
