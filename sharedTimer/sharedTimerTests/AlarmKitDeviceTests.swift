@@ -1154,6 +1154,11 @@ final class AlarmKitDeviceTests {
         renamed.label = "Ring rename test 2"
         await AlarmController.rescheduleAwaiting(for: renamed)
         #expect(alarmsByID()[id]?.state == .alerting, "a rename ended the ringing alert")
+        // A Stop on this phone right at the ring (the finish unmoved) still silences it.
+        TimerStore.acknowledgeFinish(id: payload.id)
+        await AlarmController.rescheduleAwaiting(for: renamed)
+        #expect(alarmsByID()[id]?.state != .alerting, "a Stop kept ringing")
+        await AlarmController.rescheduleAwaiting(for: payload)  // not re-created ringing
         var stopped = renamed
         stopped.endDate = payload.endDate.addingTimeInterval(-30)  // a finish moved elsewhere
         await AlarmController.rescheduleAwaiting(for: stopped)

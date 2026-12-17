@@ -862,16 +862,18 @@ enum AlarmController {
     private static func keepsRingingFinish(for payload: TimerPayload) -> Bool {
         let id = alarmID(for: payload.id)
         guard let alarm = ((try? AlarmManager.shared.alarms) ?? []).first(where: { $0.id == id }) else { return false }
-        return keepsRingingFinish(payload, alerting: alarm.state == .alerting, intendedEnd: intendedEnd(for: id))
+        return keepsRingingFinish(payload, alerting: alarm.state == .alerting, intendedEnd: intendedEnd(for: id),
+                                  acknowledged: TimerStore.isFinishAcknowledged(id: payload.id))
     }
 
     /// A plain timer whose own alarm is ringing for the end it still has: finished,
-    /// not paused, alarm or vibrate still on (an edit turning both off ends it, as
+    /// not paused, not stopped on this phone (a Stop acknowledges, then re-arms to
+    /// silence it), alarm or vibrate still on (an edit turning both off ends it, as
     /// before), and the alarm's recorded end within a second of it. A Stop of a ringing
     /// timer is never pushed (it is this phone's own), so a pulled copy with the same
     /// end is an edit.
-    static func keepsRingingFinish(_ payload: TimerPayload, alerting: Bool, intendedEnd: Date?, at date: Date = Date()) -> Bool {
-        guard alerting, let intendedEnd, payload.sequence == nil, payload.recurrence == nil, ownsAlert(for: payload),
+    static func keepsRingingFinish(_ payload: TimerPayload, alerting: Bool, intendedEnd: Date?, acknowledged: Bool = false, at date: Date = Date()) -> Bool {
+        guard alerting, !acknowledged, let intendedEnd, payload.sequence == nil, payload.recurrence == nil, ownsAlert(for: payload),
               !payload.isPaused, payload.endDate <= date else { return false }
         return abs(intendedEnd.timeIntervalSince(payload.endDate)) < 1
     }

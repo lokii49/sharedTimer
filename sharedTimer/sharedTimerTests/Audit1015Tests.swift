@@ -147,6 +147,7 @@ struct Audit1015Tests {
         let finished = TimerPayload(id: "t", label: "Pasta", endDate: end, duration: 60)
         #expect(AlarmController.keepsRingingFinish(finished, alerting: true, intendedEnd: end, at: now))
         #expect(!AlarmController.keepsRingingFinish(finished, alerting: false, intendedEnd: end, at: now))
+        #expect(!AlarmController.keepsRingingFinish(finished, alerting: true, intendedEnd: end, acknowledged: true, at: now))
         #expect(!AlarmController.keepsRingingFinish(finished, alerting: true, intendedEnd: nil, at: now))
         var stoppedElsewhere = finished
         stoppedElsewhere.endDate = now
