@@ -262,6 +262,12 @@ extension TimerPayload {
 }
 
 extension AnnualRecurrence.Frequency {
+    /// How many occurrences get an alarm (and the notification fallback) ahead of time,
+    /// so the next ones ring with Timer closed. A daily repeat with 2 was silent from
+    /// the third day until the app next ran (audit 2026-12-17, A3). At most
+    /// `TimerPayload.upcomingAnnualDates`' cap and the notification scheduler's 8 slots.
+    var armedAhead: Int { self == .yearly ? 2 : 8 }
+
     /// "Repeats weekly" — detail screens in the app, Messages and the App Clip.
     var repeatsCaption: LocalizedStringResource {
         switch self {

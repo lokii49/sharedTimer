@@ -1187,6 +1187,25 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// A3: a daily repeat keeps a week of alarms ahead, so day three rings with Timer
+    /// closed (two were armed before). Counted by fixed date, not by slot id.
+    @Test func aDailyRepeatArmsAWeekAhead() async {
+        let daily = TimerPayload.composeAnnual(label: "Daily window test", targetDate: Date().addingTimeInterval(600), frequency: .daily)
+        created.append(daily)
+        TimerStore.save(daily)
+        await AlarmController.rescheduleAwaiting(for: daily)
+        let ends = daily.upcomingAnnualDates(limit: 8)
+        let fixed = alarmsByID().values.compactMap { alarm -> Date? in
+            guard case .fixed(let date)? = alarm.schedule else { return nil }
+            return date
+        }
+        let armed = ends.filter { end in fixed.contains { abs($0.timeIntervalSince(end)) < 1 } }.count
+        print("DAILY_WINDOW armed=\(armed) of \(ends.count)")
+        #expect(armed == 8)
+        await tearDown()
+        #expect(alarmsByID().keys.filter { AlarmController.annualAlarmIDs(timerID: daily.id, around: Date()).contains($0) }.isEmpty)
+    }
+
     /// B2: Repeat → Never in Edit leaves one alarm for the occurrence shown; the next
     /// occurrence's alarm goes. Never → Daily arms the next one too.
     @Test func editingRepeatRearmsTheFollowingOccurrence() async {
@@ -1199,7 +1218,7 @@ final class AlarmKitDeviceTests {
             let ids = Set(AlarmController.annualAlarmIDs(timerID: daily.id, around: Date()).filter { $0 != plain })
             return alarmsByID().keys.filter { ids.contains($0) }.count
         }
-        #expect(annualArmed() == 2)
+        #expect(annualArmed() == AnnualRecurrence.Frequency.daily.armedAhead)
         let never = daily.edited(label: daily.label, alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .some(nil))
         TimerStore.save(never)
         await AlarmController.rescheduleAwaiting(for: never)
@@ -1208,7 +1227,7 @@ final class AlarmKitDeviceTests {
         let again = never.edited(label: never.label, alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .daily)
         TimerStore.save(again)
         await AlarmController.rescheduleAwaiting(for: again)
-        #expect(annualArmed() == 2)
+        #expect(annualArmed() == AnnualRecurrence.Frequency.daily.armedAhead)
         #expect(alarmsByID()[plain] == nil, "the one-off alarm stayed beside the repeating ones")
         await tearDown()
     }

@@ -146,7 +146,7 @@ enum NotificationScheduler {
         guard !current.isPaused else { return [] }
         let phases: [(SequencePhase, Date, Int?)]
         if let recurrence = current.recurrence {
-            phases = current.upcomingAnnualDates(limit: 2, at: date).map {
+            phases = current.upcomingAnnualDates(limit: min(recurrence.frequency.armedAhead, sequenceWindow), at: date).map {
                 (SequencePhase(label: current.label, kind: .countdown, duration: current.duration,
                                alarmEnabled: current.alarmEnabled, vibrationEnabled: current.vibrationEnabled), $0, recurrence.year(of: $0))
             }

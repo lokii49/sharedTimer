@@ -252,4 +252,26 @@ struct Audit1015Tests {
         let timer = TimerPayload(id: "t", label: "Pasta", endDate: now.addingTimeInterval(60), duration: 60)
         #expect(timer.edited(label: "Pasta", alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .daily, at: now).recurrence == nil)
     }
+
+    /// A3: a daily, weekly or monthly repeat arms 8 occurrences ahead (alarms and the
+    /// notification fallback), each in its own slot; yearly keeps 2.
+    @Test func shorterRepeatsArmEightAhead() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let tz = TimeZone(identifier: "Asia/Kolkata")!
+        let daily = TimerPayload.composeAnnual(label: "Pill", targetDate: now.addingTimeInterval(600), timeZone: tz, frequency: .daily, at: now)
+        let dates = daily.upcomingAnnualDates(limit: AnnualRecurrence.Frequency.daily.armedAhead, at: now)
+        #expect(dates.count == 8)
+        #expect(NotificationScheduler.requests(for: daily, at: now).count == 8)
+        let planned = AlarmController.planAnnualSlots(dates: dates, existing: [:]) { end in
+            AlarmController.annualSlotIDs(timerID: daily.id, year: daily.recurrence!.year(of: end), frequency: .daily)
+        }
+        #expect(Set(planned.map(\.1)).count == 8)
+        // Every slot used is one teardown and the remote-stop sweep know about.
+        let known = Set(AlarmController.annualAlarmIDs(timerID: daily.id, around: now))
+        #expect(planned.allSatisfy { known.contains($0.1) })
+
+        let yearly = TimerPayload.composeAnnual(label: "Birthday", targetDate: now.addingTimeInterval(600), timeZone: tz, frequency: .yearly, at: now)
+        #expect(AnnualRecurrence.Frequency.yearly.armedAhead == 2)
+        #expect(NotificationScheduler.requests(for: yearly, at: now).count == 2)
+    }
 }

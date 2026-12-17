@@ -340,16 +340,26 @@ enum AlarmController {
         }
     }
 
-    // Two independently scheduled years survive the app being closed. The app
-    // refills this window; annual alarms use fixed dates with no year-long countdown.
-    static let annualWindow = 2
+    // `Frequency.armedAhead` occurrences survive the app being closed (two for yearly,
+    // eight for daily/weekly/monthly). The app refills this window; these alarms use
+    // fixed dates with no long countdown.
     static func annualAlarmID(timerID: String, year: Int, slot: Int = 0) -> UUID {
         derivedUUID("\(timerID)#annual.\(year).\(slot)")
     }
+    /// Slots an occurrence in `year` may use: two for yearly (an extension over New
+    /// Year's Eve puts two in one year), one per armed occurrence otherwise.
+    static let annualSlotsPerYear = 8
+    static func annualSlotIDs(timerID: String, year: Int, frequency: AnnualRecurrence.Frequency) -> [UUID] {
+        (0..<(frequency == .yearly ? 2 : annualSlotsPerYear)).map { annualAlarmID(timerID: timerID, year: year, slot: $0) }
+    }
     /// ~20k SHA-256 derivations per timer — computed once per process, then cached.
+    /// Slots past the yearly two are only ever armed for the next eight occurrences of a
+    /// shorter repeat, so a few years around now cover them.
     private static func annualIDs(timerID: String) -> Set<UUID> {
         if let cached = annualIDCache.withLock({ $0[timerID] }) { return cached }
-        let ids = Set((1...9998).flatMap { year in (0...1).map { annualAlarmID(timerID: timerID, year: year, slot: $0) } })
+        var ids = Set((1...9998).flatMap { year in (0...1).map { annualAlarmID(timerID: timerID, year: year, slot: $0) } })
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        ids.formUnion(((year - 2)...(year + 3)).flatMap { y in (2..<annualSlotsPerYear).map { annualAlarmID(timerID: timerID, year: y, slot: $0) } })
         annualIDCache.withLock { $0[timerID] = ids }
         return ids
     }
@@ -388,7 +398,7 @@ enum AlarmController {
         let current = payload.advancedRecurrence()
         // Both toggles off plans no AlarmKit slot, so the sweep below cancels any armed
         // before the edit — otherwise it kept ringing next to the quiet notification.
-        let dates = ownsAlert(for: current) ? current.upcomingAnnualDates(limit: annualWindow) : []
+        let dates = ownsAlert(for: current) ? current.upcomingAnnualDates(limit: recurrence.frequency.armedAhead) : []
         let existing = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let slots = existing.mapValues { alarm -> AnnualSlot in
             var fixed: Date?
@@ -396,7 +406,7 @@ enum AlarmController {
             return AnnualSlot(keptDate: fixed, isAlerting: alarm.state == .alerting)
         }
         let planned = planAnnualSlots(dates: dates, existing: slots) { end in
-            (0...1).map { annualAlarmID(timerID: current.id, year: recurrence.year(of: end), slot: $0) }
+            annualSlotIDs(timerID: current.id, year: recurrence.year(of: end), frequency: recurrence.frequency)
         }
         let wanted = Set(planned.map { $0.1 })
         var candidates = annualIDs(timerID: current.id)
@@ -990,7 +1000,7 @@ enum AlarmController {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = .gmt
         let year = utc.component(.year, from: occurrenceEnd)
-        return (year - 1...year + 1).flatMap { y in (0...1).map { annualAlarmID(timerID: timerID, year: y, slot: $0) } } + [alarmID(for: timerID)]
+        return (year - 1...year + 1).flatMap { y in (0..<annualSlotsPerYear).map { annualAlarmID(timerID: timerID, year: y, slot: $0) } } + [alarmID(for: timerID)]
     }
 
     private static func everyDerivedID(timerID: String) -> Set<UUID> {
@@ -1418,14 +1428,14 @@ enum AlarmController {
         catch { /* not scheduled, or already fired and dismissed — nothing to do */ }
         // A yearly countdown stopped on another device arrives with `recurrence` nil and
         // lands on this plain path, so its annual slots must go too. Armed slots only
-        // ever cover the next two occurrences (plus a New Year's Eve extension), so a
+        // ever cover the next few occurrences (eight at most, plus a New Year's Eve extension), so a
         // few years around now is enough — `annualIDs` would hash ~20k ids per call.
         let existing = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
         guard !existing.isEmpty else { return }
         // Device-zone year, while slot ids use the recurrence's zone — the -1/+3 margin
         // absorbs that, so don't tighten it.
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
-        let nearby = ((year - 1)...(year + 3)).flatMap { y in (0...1).map { annualAlarmID(timerID: id, year: y, slot: $0) } }
+        let nearby = ((year - 1)...(year + 3)).flatMap { y in (0..<annualSlotsPerYear).map { annualAlarmID(timerID: id, year: y, slot: $0) } }
         for alarmID in Set(nearby).intersection(existing) { try? AlarmManager.shared.cancel(id: alarmID) }
     }
 
