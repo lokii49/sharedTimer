@@ -1462,7 +1462,15 @@ enum CloudSyncController {
         isOwner == false
     }
 
-    private static func revertToServer(_ recordID: CKRecord.ID, in database: CKDatabase, then completion: @escaping () -> Void = {}) {
+    /// How long a refused push waits for the server copy before it completes anyway (the
+    /// revert still lands when the fetch answers). The push queue, the in-flight mark and
+    /// an awaiting intent all wait on that completion.
+    static let revertWait: TimeInterval = 8
+
+    private static func revertToServer(_ recordID: CKRecord.ID, in database: CKDatabase, then finished: @escaping () -> Void = {}) {
+        let done = OSAllocatedUnfairLock(initialState: false)
+        let completion = { if done.withLock({ let first = !$0; $0 = true; return first }) { finished() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + revertWait, execute: completion)
         guard let link = CloudLinkStore.all().values.first(where: { $0.recordName == recordID.recordName }) else { return completion() }
         TimerStore.setReadOnly(id: link.timerID, true)
         database.fetch(withRecordID: recordID) { record, _ in

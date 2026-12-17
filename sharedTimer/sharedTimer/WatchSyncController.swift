@@ -80,21 +80,27 @@ enum WatchSyncController {
     /// one line).
     static func fittedContext(_ timers: [WatchTimer], at date: Date = Date(), budget: Int = contextBudget) -> Data? {
         let encoder = JSONEncoder()
-        var kept = timers.map { $0.trimmedLabel(200) }
-        // Larger goes first: finished (the longest finished first), then by how soon it
-        // could ring — a paused one at its time left, the earliest it could.
-        func priority(_ t: WatchTimer) -> (Int, TimeInterval) {
+        let trimmed = timers.map { $0.trimmedLabel(200) }
+        if let whole = try? encoder.encode(trimmed), whole.count <= budget { return whole }
+        // Smaller goes first: by how soon it could ring (a paused one at its time left,
+        // the earliest it could), finished last (the longest finished last of all).
+        func rank(_ t: WatchTimer) -> (Int, TimeInterval) {
             if t.pausedRemaining == nil, t.endDate <= date { return (1, -t.endDate.timeIntervalSince1970) }
             return (0, t.pausedRemaining ?? t.endDate.timeIntervalSince(date))
         }
-        guard var data = try? encoder.encode(kept) else { return nil }
-        while data.count > budget, !kept.isEmpty {
-            guard let worst = kept.indices.max(by: { priority(kept[$0]) < priority(kept[$1]) }) else { break }
-            kept.remove(at: worst)
-            guard let smaller = try? encoder.encode(kept) else { return nil }
-            data = smaller
+        // Each sized once: "[" + items joined by "," + "]".
+        var kept: [WatchTimer] = []
+        var size = 2
+        for timer in trimmed.sorted(by: { rank($0) < rank($1) }) {
+            guard let item = try? encoder.encode(timer) else { continue }
+            let added = item.count + (kept.isEmpty ? 0 : 1)
+            guard size + added <= budget else { break }
+            kept.append(timer)
+            size += added
         }
-        return data
+        // Original order for the ones kept (the watch sorts on its own).
+        let keptIDs = Set(kept.map(\.id))
+        return try? encoder.encode(trimmed.filter { keptIDs.contains($0.id) })
     }
 
     /// The watch's `TimerPayload` coding keys, nothing else (WatchShared/TimerModel.swift).
