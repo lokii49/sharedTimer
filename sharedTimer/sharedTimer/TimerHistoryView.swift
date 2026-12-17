@@ -15,6 +15,8 @@ import SwiftUI
 
 struct TimerHistoryView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// False as a tab: nothing to dismiss.
+    var showsDone = true
     let onRunAgain: (TimerPayload) -> Void
     let onOpen: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -68,8 +70,10 @@ struct TimerHistoryView: View {
                 groupDetail(group)
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+                if showsDone {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { dismiss() }
+                    }
                 }
                 if !entries.isEmpty {
                     ToolbarItem(placement: .primaryAction) {

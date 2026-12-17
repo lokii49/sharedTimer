@@ -8,6 +8,24 @@
 import XCTest
 
 final class sharedTimerUITests: XCTestCase {
+
+    /// History: a tab on iPhone (Glass Room), a toolbar button on iPad.
+    @MainActor
+    func openHistory(_ app: XCUIApplication) -> Bool {
+        let tab = app.tabBars.buttons["History"]
+        if tab.waitForExistence(timeout: 10) { tab.tap(); return true }
+        let button = app.buttons["historyButton"]
+        guard button.waitForExistence(timeout: 5) else { return false }
+        button.tap()
+        return true
+    }
+
+    /// Back to the list: the Mine tab on iPhone, Done on iPad's History sheet.
+    @MainActor
+    func closeHistory(_ app: XCUIApplication) {
+        let mine = app.tabBars.buttons["Mine"]
+        if mine.exists { mine.tap() } else { app.buttons["Done"].tap() }
+    }
     private var widgetTestURL: URL?
 
 
@@ -208,16 +226,14 @@ final class sharedTimerUITests: XCTestCase {
         // Don't leave the fixture in the device's real History. (iPad: the list stays
         // beside the detail, so there's no back step.)
         if UIDevice.current.userInterfaceIdiom != .pad { app.navigationBars.buttons.element(boundBy: 0).tap() }
-        let history = app.buttons["historyButton"]
-        guard history.waitForExistence(timeout: 10) else { return }
-        history.tap()
+        guard openHistory(app) else { return }
         let row = app.staticTexts[label].firstMatch
         if row.waitForExistence(timeout: 5) {
             row.swipeLeft()
             let forget = app.buttons["Forget"].firstMatch
             if forget.waitForExistence(timeout: 3) { forget.tap() }
         }
-        app.buttons["Done"].firstMatch.tap()
+        closeHistory(app)
     }
 
     /// Removing a timer shared with you leaves its share once Undo is over, so the toast
@@ -326,9 +342,7 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(addButton.waitForExistence(timeout: 10))
         addButton.tap()
         if app.alerts.buttons["Not Now"].exists { app.alerts.buttons["Not Now"].tap() }
-        let history = app.buttons["historyButton"]
-        XCTAssertTrue(history.waitForExistence(timeout: 10))
-        history.tap()
+        XCTAssertTrue(openHistory(app))
         XCTAssertTrue(app.staticTexts[label].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Run again"].firstMatch.exists)
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -355,7 +369,7 @@ final class sharedTimerUITests: XCTestCase {
         let forget = app.buttons["Forget"].firstMatch
         XCTAssertTrue(forget.waitForExistence(timeout: 3))
         forget.tap()
-        app.buttons["Done"].tap()
+        closeHistory(app)
     }
 
     @MainActor
@@ -1257,9 +1271,7 @@ final class sharedTimerUITests: XCTestCase {
             attachment.lifetime = .keepAlways
             add(attachment)
         }
-        let history = app.buttons["historyButton"]
-        XCTAssertTrue(history.waitForExistence(timeout: 10))
-        history.tap()
+        XCTAssertTrue(openHistory(app))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Pomodoro'")).firstMatch.waitForExistence(timeout: 5))
         shot("History")
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Pomodoro'")).firstMatch.tap()

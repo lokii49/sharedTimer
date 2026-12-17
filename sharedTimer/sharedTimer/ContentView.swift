@@ -13,6 +13,8 @@ struct ContentView: View {
     @State private var timers: [TimerPayload] = TimerStore.loadAll()
     @State private var showingNewSequence = false
     @State private var showingHistory = false
+    /// Glass Room (stage 1): the iPhone's tabs. iPad keeps its split view for now.
+    @State private var selectedTab: AppTab = .mine
     @State private var pendingNewTimerKind: TimerKind?
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
@@ -349,16 +351,20 @@ struct ContentView: View {
             .navigationDestination(for: String.self) { timerID in
                 detailDestination(timerID)
             }
-            .navigationTitle("Timers")
+            // iPhone: the tab's own name; iPad keeps "Timers" until its sidebar (stage 7).
+            .navigationTitle(isRegular ? Text("Timers") : Text("Mine"))
             .toolbar {
                 // D9 · A: History on the leading side, so the trailing side keeps
                 // just Settings and +.
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showingHistory = true } label: {
-                        Image(systemName: "clock.arrow.circlepath")
+                // iPhone: History is a tab.
+                if isRegular {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { showingHistory = true } label: {
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                        .accessibilityLabel("History")
+                        .accessibilityIdentifier("historyButton")
                     }
-                    .accessibilityLabel("History")
-                    .accessibilityIdentifier("historyButton")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showingSettings = true } label: {
@@ -400,6 +406,12 @@ struct ContentView: View {
                     }
                 }
             }
+    }
+
+    /// Every sheet, alert and notification the list answered, attached above the tabs:
+    /// inside a tab they'd only work while that tab is showing.
+    private func withPresentations<V: View>(_ content: V) -> some View {
+        content
             .sheet(item: $pendingNewTimerKind) { kind in
                 NewTimerSheet(initialKind: kind, initialTagID: tagFilter) { payload in
                     startNew(payload)
@@ -436,6 +448,7 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showingNewSequence) {
                 NewSequenceSheet { payload in
+                    selectedTab = .mine
                     apply(payload)
                 }
             }
@@ -522,22 +535,46 @@ struct ContentView: View {
             }
     }
 
+    /// Glass Room stage 1: Mine (the list as it was), Shared, History.
+    private var timerTabs: some View {
+        TabView(selection: $selectedTab) {
+            Tab("Mine", systemImage: "timer", value: AppTab.mine) {
+                NavigationStack(path: $navigationPath) {
+                    columnContent
+                }
+            }
+            Tab("Shared", systemImage: "person.2", value: AppTab.shared) {
+                NavigationStack {
+                    ContentUnavailableView("Shared", systemImage: "person.2", description: Text("Timers you share live, and ones shared with you, show here."))
+                        .background(Sky.room)
+                }
+            }
+            Tab("History", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
+                TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) }, onOpen: { openTimerDetails($0) })
+            }
+        }
+        // Every deep link and Open sets the path: show it on Mine.
+        .onChange(of: navigationPath) { _, path in
+            if !path.isEmpty { selectedTab = .mine }
+        }
+    }
+
     var body: some View {
         Group {
             if isRegular {
                 // D10 · A (iPad): the list as a sidebar, the selected timer's sky on the
                 // right. Selection is `navigationPath.last`, so every deep link that sets
                 // the path (Spotlight, widget URL, Quick Action, History's Open) selects.
-                NavigationSplitView {
-                    columnContent
-                } detail: {
-                    NavigationStack { splitDetail }
-                }
-                .navigationSplitViewStyle(.balanced)
+                withPresentations(
+                    NavigationSplitView {
+                        columnContent
+                    } detail: {
+                        NavigationStack { splitDetail }
+                    }
+                    .navigationSplitViewStyle(.balanced)
+                )
             } else {
-                NavigationStack(path: $navigationPath) {
-                    columnContent
-                }
+                withPresentations(timerTabs)
             }
         }
         // Outside the NavigationStack: attached to the list root, this prompt and sheet
@@ -580,6 +617,8 @@ struct ContentView: View {
                     alarmBanner
                 }
             }
+            // Above the iPhone's tab bar (the overlay sits outside the tabs).
+            .padding(.bottom, isRegular ? 0 : 58)
         }
         .animation(.easeOut(duration: 0.2), value: undoableDeletion?.id)
         .animation(.easeOut(duration: 0.2), value: ownerDeletedLabel)
@@ -1485,6 +1524,7 @@ struct ContentView: View {
     /// A newly created plain timer/countdown (sheet, recent chip, Quick Action): apply it
     /// and remember it in RecentTimersStore (timers only — see that file).
     private func startNew(_ payload: TimerPayload, fromRecent recent: RecentTimer? = nil) {
+        selectedTab = .mine
         // Recents carry tags and notes: before `apply`, so the card shows them at once.
         if let key = recent?.id ?? RecentTimer.key(for: payload) {
             TimerTagStore.update { $0.adopt(timerID: payload.id, recentKey: key) }
@@ -1747,6 +1787,7 @@ struct ContentView: View {
     }
 
     private func addOffered(_ accepted: TimerPayload) {
+        selectedTab = .mine
         addedOfferID = accepted.id
         guard CloudLinkStore.get(timerID: accepted.id) != nil else {
             apply(accepted.advancedSequence())
@@ -2058,4 +2099,9 @@ private struct TagFilterBar: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
+}
+
+/// The iPhone's tabs (Glass Room). Mine is everything on this phone.
+enum AppTab: Hashable {
+    case mine, shared, history
 }
