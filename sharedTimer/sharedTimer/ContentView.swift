@@ -693,6 +693,12 @@ struct ContentView: View {
             for payload in timers where Self.sequenceNeedsRearm(before: beforeBackground[payload.id], now: payload) {
                 armAlerts(for: payload)
             }
+            // A scheduled quiet sequence that has come within the card's window since it was
+            // armed (N8 requests it only then; alerts F8). `start` reuses a card already
+            // waiting, so this only fills the gap.
+            for payload in Self.needingScheduledCard(timers, usesCustomCard: AlarmController.usesCustomCard(for:)) {
+                LiveActivityController.start(for: payload)
+            }
             // An open TimerDetailView holds its own copy; without this it kept showing
             // (and on Pause/+1:00, saving and pushing) the pre-background state.
             NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
@@ -1124,6 +1130,13 @@ struct ContentView: View {
         for payload in timers.map({ $0.advancedSequence() }) where !payload.isExpired {
             armAlerts(for: payload)
         }
+    }
+
+    /// Scheduled sequences whose waiting card is due now (within
+    /// `LiveActivityController.scheduleWindow`) and that use the custom card at all.
+    static func needingScheduledCard(_ payloads: [TimerPayload], at date: Date = Date(),
+                                     usesCustomCard: (TimerPayload) -> Bool) -> [TimerPayload] {
+        payloads.filter { LiveActivityController.shouldSchedule($0, at: date) && usesCustomCard($0) }
     }
 
     private func armAlerts(for payload: TimerPayload) {

@@ -552,6 +552,23 @@ struct Audit1015Tests {
         #expect(!kept.contains("w399"))       // furthest away goes
         #expect(ids.allSatisfy { ($0["label"] as? String)?.count ?? 0 <= 200 })
     }
+
+    /// Alerts F8: on foreground, a quiet sequence now within the scheduled-card window
+    /// gets its card; one still further out, or one AlarmKit shows, doesn't.
+    @Test func foregroundSchedulesTheCardOfASequenceNowInItsWindow() {
+        let now = Date()
+        func pending(_ id: String, startsIn: TimeInterval, quiet: Bool = true) -> TimerPayload {
+            var p = TimerPayload.composeSequence(phases: [SequencePhase(label: id, duration: 60, alarmEnabled: !quiet, vibrationEnabled: !quiet)],
+                                                 loopCount: 1, startDate: now.addingTimeInterval(startsIn))
+            p.label = id
+            return p
+        }
+        let within = pending("within", startsIn: 3600)
+        let far = pending("far", startsIn: 9 * 3600)
+        let loud = pending("loud", startsIn: 3600, quiet: false)
+        let quietOnly: (TimerPayload) -> Bool = { !$0.alarmEnabled && !$0.vibrationEnabled }
+        #expect(ContentView.needingScheduledCard([within, far, loud], at: now, usesCustomCard: quietOnly).map(\.label) == ["within"])
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
