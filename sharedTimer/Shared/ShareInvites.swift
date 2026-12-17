@@ -536,11 +536,17 @@ enum ShareInvites {
         // Deleted, or joined to someone's share, while the save was on its way: take the
         // record (and with it the share) back instead of linking it (H1/H3). A link that
         // is someone else's share is never replaced.
+        // Only what this call added goes: the record it made, or else just the share on
+        // the person's existing (synced) record, which their other devices still use.
         let linkNow = CloudLinkStore.get(timerID: payload.id)
         guard mayInvite(timerID: payload.id), linkNow?.isOwner != false else {
-            CloudSyncController.log("ShareInvites.addInvite(\(payload.id)): timer gone or accepted meanwhile, removing the new record")
-            _ = try? await database.modifyRecords(saving: [], deleting: [record.recordID])
-            CloudSyncController.SyncBase.remove(timerID: payload.id)
+            CloudSyncController.log("ShareInvites.addInvite(\(payload.id)): timer gone or accepted meanwhile, removing what it added")
+            if existing == nil {
+                _ = try? await database.modifyRecords(saving: [], deleting: [record.recordID])
+                CloudSyncController.SyncBase.remove(timerID: payload.id)
+            } else {
+                _ = try? await database.modifyRecords(saving: [], deleting: [saved.recordID])
+            }
             return .failed
         }
         CloudLinkStore.clearLeft(timerID: payload.id)
