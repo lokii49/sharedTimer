@@ -384,4 +384,35 @@ struct Audit1015Tests {
         let order = TimerWidgetSnapshot.listOrder([pausedLongAgo, later, pausedShort, soon], at: now).map(\.id)
         #expect(order == ["s", "l", "q", "p"])
     }
+
+    /// Sync F6, second half: the app's pulls run one at a time. A request made while one
+    /// runs waits, and everyone who asked meanwhile shares one follow-up pull. A pull
+    /// stuck past a minute doesn't hold the others back.
+    @Test func appPullsRunOneAtATime() throws {
+        let gate = CloudSyncController.PullGate()
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        var calls: [String] = []
+        let first = try #require(gate.begin({ _, _ in calls.append("first") }, now: t0))
+        #expect(gate.begin({ _, _ in calls.append("second") }, now: t0 + 1) == nil)
+        #expect(gate.begin({ _, _ in calls.append("third") }, now: t0 + 2) == nil)
+        let followUp = try #require(gate.finish(first, now: t0 + 3))
+        #expect(followUp.completions.count == 2)
+        // The follow-up holds the gate.
+        #expect(gate.begin({ _, _ in calls.append("fourth") }, now: t0 + 4) == nil)
+        followUp.completions.forEach { $0([], []) }
+        #expect(calls == ["second", "third"])
+        let last = try #require(gate.finish(followUp.generation, now: t0 + 5))
+        #expect(last.completions.count == 1)
+        #expect(gate.finish(last.generation, now: t0 + 6) == nil)
+        #expect(gate.begin({ _, _ in }, now: t0 + 7) != nil)
+
+        // Stuck: a request a minute later starts its own pull; the stuck finish is ignored.
+        let stuckGate = CloudSyncController.PullGate()
+        let stuck = try #require(stuckGate.begin({ _, _ in }, now: t0))
+        #expect(stuckGate.begin({ _, _ in }, now: t0 + 30) == nil)
+        let fresh = try #require(stuckGate.begin({ _, _ in }, now: t0 + 61))
+        #expect(stuckGate.finish(stuck, now: t0 + 90) == nil)
+        let waited = try #require(stuckGate.finish(fresh, now: t0 + 91))
+        #expect(waited.completions.count == 1)
+    }
 }

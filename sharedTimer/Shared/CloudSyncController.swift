@@ -1856,6 +1856,76 @@ enum CloudSyncController {
     /// app's pull finds the link already there. It still never saves a token or drops a
     /// link.
     static func pullChanges(peek: Bool = false, forMessages: Bool = false, linksOwnRecords: Bool = false, completion: @escaping (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void) {
+        // The app's own pulls (foreground, push handler, pullRequested) run one at a
+        // time: two at once could store the older pull's copies last. A request made
+        // while one runs waits for it and gets one follow-up pull, shared by everyone
+        // who asked meanwhile. Peeks (Messages, notification service) are other
+        // processes and save no tokens.
+        if !peek {
+            guard let generation = appPulls.begin(completion) else { return }
+            runPull(peek: false, forMessages: false, linksOwnRecords: false) { updated, deletedIDs in
+                completion(updated, deletedIDs)
+                drainWaitingPulls(after: generation)
+            }
+            return
+        }
+        runPull(peek: peek, forMessages: forMessages, linksOwnRecords: linksOwnRecords, completion: completion)
+    }
+
+    typealias PullCompletion = (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void
+
+    /// Serializes this process's non-peek pulls (see `pullChanges`). A pull running
+    /// longer than `stuckAfter` (a hung network operation) no longer holds the others
+    /// back: the next request starts its own, and the stuck one's finish is ignored.
+    final class PullGate: @unchecked Sendable {
+        static let stuckAfter: TimeInterval = 60
+        private let lock = NSLock()
+        private var running: (generation: Int, since: Date)?
+        private var generation = 0
+        private var waiting: [PullCompletion] = []
+
+        /// A generation to pass to `finish`: start a pull now. nil: one is running;
+        /// `completion` waits for the next.
+        func begin(_ completion: @escaping PullCompletion, now: Date = Date()) -> Int? {
+            lock.withLock {
+                if let running, now.timeIntervalSince(running.since) < Self.stuckAfter {
+                    waiting.append(completion)
+                    return nil
+                }
+                generation += 1
+                running = (generation, now)
+                return generation
+            }
+        }
+
+        /// The pull of `generation` finished. Returns those who asked meanwhile and the
+        /// generation of their one follow-up pull (which holds the gate), or nothing and
+        /// the gate is free. A stuck pull finishing late gets nothing and changes nothing.
+        func finish(_ finished: Int, now: Date = Date()) -> (generation: Int, completions: [PullCompletion])? {
+            lock.withLock {
+                guard running?.generation == finished else { return nil }
+                guard !waiting.isEmpty else { running = nil; return nil }
+                let next = waiting
+                waiting = []
+                generation += 1
+                running = (generation, now)
+                return (generation, next)
+            }
+        }
+    }
+
+    static let appPulls = PullGate()
+
+    private static func drainWaitingPulls(after finished: Int) {
+        guard let next = appPulls.finish(finished) else { return }
+        runPull(peek: false, forMessages: false, linksOwnRecords: false) { updated, deletedIDs in
+            // Each waiting caller saves what it's handed (same copies, same turn on main).
+            for completion in next.completions { completion(updated, deletedIDs) }
+            drainWaitingPulls(after: next.generation)
+        }
+    }
+
+    private static func runPull(peek: Bool, forMessages: Bool, linksOwnRecords: Bool, completion: @escaping PullCompletion) {
         let pullStarted = Date()
         let group = DispatchGroup()
         var updated: [TimerPayload] = []
