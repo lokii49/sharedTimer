@@ -743,6 +743,15 @@ struct Audit1015Tests {
         #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: none))
         #expect(ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: { $0 == "other" }))
     }
+
+    /// UI audit B5 (owner: the link waits): only a link that would present the offer
+    /// waits, only while something else is presented, never over the offer itself.
+    @Test func onlyANewTimersLinkWaitsForAnOpenSheet() {
+        #expect(ContentView.linkMustWait(offersSheet: true, somethingPresented: true, offerShowing: false))
+        #expect(!ContentView.linkMustWait(offersSheet: false, somethingPresented: true, offerShowing: false))
+        #expect(!ContentView.linkMustWait(offersSheet: true, somethingPresented: false, offerShowing: false))
+        #expect(!ContentView.linkMustWait(offersSheet: true, somethingPresented: true, offerShowing: true))
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

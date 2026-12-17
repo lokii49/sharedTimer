@@ -1085,10 +1085,9 @@ final class sharedTimerUITests: XCTestCase {
     /// N6 / N7: make a days-since count (shows "Today", Start Over, delete) and run the
     /// stopwatch (start, lap, pause, reset). Screenshots for review; cleans up after.
     @MainActor
-    /// B5: a link opened while a sheet is up (New Timer, then Settings, attached to
-    /// another view) is still offered. On iOS 27.2 SwiftUI closes the open sheet and
-    /// shows the Add sheet in its place (seen 2026-12-17); this guards against the link
-    /// being dropped, whichever way that later goes.
+    /// B5 (owner, 2026-12-17): a link opened while a sheet is up (New Timer, then
+    /// Settings, attached to another view) waits for it to close, then is offered; what
+    /// was typed in New Timer stays. (iOS 27.2 used to close the open sheet for it.)
     func testLinkArrivingUnderAnOpenSheetIsOffered() throws {
         let app = XCUIApplication()
         app.launch()
@@ -1113,19 +1112,30 @@ final class sharedTimerUITests: XCTestCase {
         plus.tap()
         if !app.buttons["New Timer"].waitForExistence(timeout: 3) { plus.tap() }
         app.buttons["New Timer"].tap()
-        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5))
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        let field = app.textFields["Label"].firstMatch
+        if field.waitForExistence(timeout: 3) { field.tap(); field.typeText("Typed") }
         app.open(try link(id))
-        XCTAssertTrue(addButton.waitForExistence(timeout: 6), "a link under New Timer was dropped")
-        shot("Link under New Timer")
+        XCTAssertFalse(addButton.waitForExistence(timeout: 3), "the link closed New Timer")
+        XCTAssertTrue(cancel.exists, "New Timer was closed")
+        if field.exists { XCTAssertEqual(field.value as? String, "Typed") }
+        shot("Link waits under New Timer")
+        cancel.tap()
+        XCTAssertTrue(addButton.waitForExistence(timeout: 6), "the link was dropped")
+        shot("Link offered after New Timer closed")
         app.buttons["Not Now"].firstMatch.tap()
         sleep(1)
-        if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
 
         app.buttons["settingsButton"].tap()
         sleep(1)
         app.open(try link(id + "-2"))
+        XCTAssertFalse(addButton.waitForExistence(timeout: 3), "the link closed Settings")
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.exists)
+        done.tap()
         XCTAssertTrue(addButton.waitForExistence(timeout: 6), "a link under Settings was dropped")
-        shot("Link under Settings")
+        shot("Link offered after Settings closed")
         app.buttons["Not Now"].firstMatch.tap()
     }
 

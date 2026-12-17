@@ -16,6 +16,12 @@ struct ContentView: View {
     @State private var pendingNewTimerKind: TimerKind?
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
+    /// A link or Quick Action that would present a sheet while another is open: iOS
+    /// closed the open one (New Timer, losing what was typed) to show it. It waits for
+    /// that sheet to close instead (UI audit B5; owner, 2026-12-17). One slot: a later
+    /// one replaces it.
+    @State private var waitingOpen: WaitingOpen?
+    @State private var waitingDrain: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sharingPayload: TimerPayload?
     /// A People sheet about to open (`openPeople`, after the previous one closes): a
@@ -1490,6 +1496,43 @@ struct ContentView: View {
         RecentTimersSync.refresh()
     }
 
+    enum WaitingOpen: Equatable {
+        case link(URL?)
+        case quickAction(String)
+    }
+
+    /// Whether opening a link must wait for an open sheet: only one that would present
+    /// the offer sheet (a timer not here yet), never while that offer is what's showing
+    /// (a second link replaces it, as before).
+    static func linkMustWait(offersSheet: Bool, somethingPresented: Bool, offerShowing: Bool) -> Bool {
+        offersSheet && somethingPresented && !offerShowing
+    }
+
+    /// Anything presented over the list: a sheet, a cover, an alert, the share sheet.
+    private func presentsSomething() -> Bool {
+        let root = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+        return root?.presentedViewController != nil
+    }
+
+    private func waitForSheets(_ open: WaitingOpen) {
+        waitingOpen = open
+        guard waitingDrain == nil else { return }
+        waitingDrain = Task { @MainActor in
+            drain: while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard waitingOpen != nil else { break drain }
+                if !presentsSomething() { break drain }
+            }
+            waitingDrain = nil
+            guard !Task.isCancelled, let next = waitingOpen else { return }
+            waitingOpen = nil
+            switch next {
+            case .link(let url): handleIncoming(url: url)
+            case .quickAction(let type): openQuickAction(type)
+            }
+        }
+    }
+
     private func openQuickAction(_ type: String) {
         if type.hasPrefix(RecentTimersSync.quickActionPrefix) {
             let id = String(type.dropFirst(RecentTimersSync.quickActionPrefix.count))
@@ -1500,6 +1543,8 @@ struct ContentView: View {
             }
             return
         }
+        guard type == "newTimer" || type == "newCountdown" else { return }
+        if presentsSomething() { return waitForSheets(.quickAction(type)) }
         switch type {
         case "newTimer": pendingNewTimerKind = .timer
         case "newCountdown": pendingNewTimerKind = .countdown
@@ -1725,6 +1770,12 @@ struct ContentView: View {
     /// failed accept) leaves the plain-link snapshot exactly as it was — no regression.
     private func handleIncoming(url: URL?) {
         guard let parsed = TimerPayload.from(url: url) else { return }
+        // Before anything else (no accept, no declined-list change): the offer would close
+        // an open sheet. A stored timer's link presents nothing and runs now.
+        if Self.linkMustWait(offersSheet: !timers.contains(where: { $0.id == parsed.id }),
+                             somethingPresented: presentsSomething(), offerShowing: incomingPayload != nil) {
+            return waitForSheets(.link(url))
+        }
         // Opening the link again is a fresh offer, even after an earlier Not Now.
         declinedShareIDs.remove(parsed.id)
         if let stored = timers.first(where: { $0.id == parsed.id }) {
