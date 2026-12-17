@@ -49,6 +49,9 @@ struct ContentView: View {
     /// this phone; "Delete for Everyone" has its own confirmation instead).
     @State private var undoableDeletion: TimerPayload?
     @State private var undoableAcknowledged = false
+    /// The removal leaves a share once Undo is over (a timer shared with this person):
+    /// the toast says getting it back later goes through the owner.
+    @State private var undoableLeavesShare = false
     /// N5: this phone's tags and notes, and the list filter (view state only — a stale
     /// stored filter would hide a ringing timer on the next launch).
     @State private var organizer = TimerTagStore.load()
@@ -1182,6 +1185,7 @@ struct ContentView: View {
             CloudLinkStore.setUndoPending(timerID: payload.id, true)
         }
         undoableDeletion = payload
+        undoableLeavesShare = link.map { !$0.isOwner } ?? false
         undoableAcknowledged = acknowledged
         undoTask = Task {
             try? await Task.sleep(for: .seconds(5))
@@ -1225,17 +1229,27 @@ struct ContentView: View {
 
     private func undoToast(for payload: TimerPayload) -> some View {
         HStack {
-            Text("Removed “\(payload.label)”")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Removed “\(payload.label)”")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                if undoableLeavesShare {
+                    // Leaving a per-person share ends this person's invite; after Undo,
+                    // only the owner can let them back in (owner's pick A, 2026-12-17).
+                    Text("To get it back later, ask the owner.")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Spacer()
             Button("Undo") { undoDeletion() }
                 .buttonStyle(.glassPill)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: Capsule())
+        .glassEffect(.regular, in: undoableLeavesShare ? AnyShape(RoundedRectangle(cornerRadius: 22)) : AnyShape(Capsule()))
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
         .accessibilityElement(children: .contain)

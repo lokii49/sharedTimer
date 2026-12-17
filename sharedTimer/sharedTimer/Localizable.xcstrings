@@ -32877,6 +32877,64 @@
         }
       }
     },
+    "To get it back later, ask the owner." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后想恢复，请联系所有者。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाद में वापस पाने के लिए, स्वामी से कहें।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para recuperarlo más tarde, pídeselo al propietario."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لاستعادته لاحقًا، اطلب ذلك من المالك."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour le récupérer plus tard, demandez au propriétaire."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরে ফিরে পেতে, মালিককে বলুন।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para recuperá-lo depois, peça ao proprietário."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы вернуть его позже, попросите владельца."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untuk mendapatkannya kembali nanti, minta kepada pemilik."
+          }
+        }
+      }
+    },
     "To pause or add time, use the timer's own screen, Lock Screen card or widget. The TV follows, including changes made on another phone the timer is shared with." : {
       "localizations" : {
         "ar" : {

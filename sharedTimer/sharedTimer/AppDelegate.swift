@@ -39,6 +39,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             CloudLinkStore.setShareURL(URL(string: "https://www.icloud.com/share/seeded"), timerID: id)
             CloudLinkStore.setShareViewOnly(ProcessInfo.processInfo.arguments[i + 2] == "viewonly", timerID: id)
         }
+        // Leave toast UI test: `-SeedJoined <timer id>` links it as a timer shared with this
+        // person (a participant link; iCloud is never reached, so removing it can't leave).
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedJoined"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            let id = ProcessInfo.processInfo.arguments[i + 1]
+            CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: "_seeded-owner",
+                                         isOwner: false, shareRecordName: "seeded-share-\(id)"))
+        }
         // People UI test: `-SeedPeople <timer id> people|everyone` answers ShareInvites.load
         // with a fixed list (the simulator has no iCloud account). Changes still fail.
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedPeople"), i + 2 < ProcessInfo.processInfo.arguments.count {

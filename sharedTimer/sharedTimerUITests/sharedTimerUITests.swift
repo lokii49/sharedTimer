@@ -220,6 +220,55 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
     }
 
+    /// Removing a timer shared with you leaves its share once Undo is over, so the toast
+    /// says getting it back later goes through the owner (owner's pick A, 2026-12-17).
+    /// Undo is tapped, so nothing is left; a timer of your own keeps the one-line toast.
+    @MainActor
+    func testRemovingASharedTimerSaysTheOwnerLetsYouBack() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        let label = "Leave UI \(id.prefix(4))"
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(3600).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "3600"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+        ]
+        app.launch()
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        app.terminate()
+        app.launchArguments = ["-SeedJoined", id]
+        app.launch()
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.swipeLeft()
+        let remove = app.buttons["Remove from My Timers"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        XCTAssertTrue(app.staticTexts["To get it back later, ask the owner."].waitForExistence(timeout: 3))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Leave toast"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        // Clean up as a timer of your own: one-line toast.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        let mine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 10))
+        mine.swipeLeft()
+        // The seeded participant link is still there; drop it by removing once more.
+        let again = app.buttons["Remove from My Timers"].firstMatch.exists ? app.buttons["Remove from My Timers"].firstMatch : app.buttons["Delete"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        again.tap()
+        #endif
+    }
+
     @MainActor
     func testFinishedTimerAppearsInHistoryWithRunAgain() throws {
         let app = XCUIApplication()

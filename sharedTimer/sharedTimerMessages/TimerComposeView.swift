@@ -33,6 +33,8 @@ struct TimerComposeView: View {
     /// Just removed from its bubble's view (owner's pick 4A): an Undo shows for 5 s.
     /// The controller keeps the real window and finishes it on its own.
     var removed: TimerPayload? = nil
+    /// The removal leaves a share once Undo is over: say the owner lets them back.
+    var removedLeavesShare = false
     var onUndo: () -> Void = {}
     @State private var undoVisible = true
     /// People in the conversation besides this person (a group chat when more than one).
@@ -174,10 +176,18 @@ struct TimerComposeView: View {
             VStack(spacing: 10) {
             if let removed, undoVisible {
                 HStack {
-                    Text("Removed “\(removed.label)”")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Removed “\(removed.label)”")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        if removedLeavesShare {
+                            Text("To get it back later, ask the owner.")
+                                .font(.footnote)
+                                .foregroundStyle(.white.opacity(0.8))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     Spacer()
                     Button("Undo") {
                         undoVisible = false
@@ -187,7 +197,7 @@ struct TimerComposeView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .glassEffect(.regular, in: Capsule())
+                .glassEffect(.regular, in: removedLeavesShare ? AnyShape(RoundedRectangle(cornerRadius: 22)) : AnyShape(Capsule()))
                 .accessibilityElement(children: .contain)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task {

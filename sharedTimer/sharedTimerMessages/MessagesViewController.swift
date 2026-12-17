@@ -318,7 +318,7 @@ class MessagesViewController: MSMessagesAppViewController {
 
     private func presentComposeView() {
         showingCompose = true
-        let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, onUndo: { [weak self] in
+        let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, removedLeavesShare: pendingRemoval?.leavesShare ?? false, onUndo: { [weak self] in
             self?.undoRemoval()
         }, otherPeople: max(1, activeConversation?.remoteParticipantIdentifiers.count ?? 1)) { [weak self] payload, mode, isExisting, access in
             self?.send(payload: payload, mode: mode, isExisting: isExisting, access: access)
@@ -345,6 +345,8 @@ class MessagesViewController: MSMessagesAppViewController {
         if let link, link.isOwner, link.isShared {
             CloudSyncController.pushDelete(id: deleted.id)
         } else {
+            var snapshot = snapshot
+            snapshot.leavesShare = link.map { !$0.isOwner } ?? false
             // A share stays joined while Undo is offered, marked left so a pull in the
             // meantime doesn't bring it back (as in the app).
             if link != nil {
@@ -848,4 +850,6 @@ private struct RemovalSnapshot {
     let alarmKitArmed: Bool
     let reminders: Set<TimerReminder>
     let finishAcknowledged: Bool
+    /// A timer shared with this person: the removal leaves the share once Undo is over.
+    var leavesShare = false
 }
