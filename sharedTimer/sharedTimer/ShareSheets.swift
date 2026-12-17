@@ -43,6 +43,11 @@ struct ShareTimerSheet: View {
         _isOwnerView = State(initialValue: link == nil || link?.isOwner == true)
     }
 
+    /// The owner's People list is what the sheet shows (not the too-long note alone).
+    private var showsPeople: Bool {
+        isOwnerView && (newest().linkCarriesWholeSequence || CloudLinkStore.get(timerID: payload.id)?.shareRecordName != nil)
+    }
+
     private func newest() -> TimerPayload {
         (TimerStore.loadAll().first { $0.id == payload.id } ?? payload).advancedSequence()
     }
@@ -51,10 +56,14 @@ struct ShareTimerSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    SkyCard(payload: payload, date: Date())
-                        .padding(.horizontal, 20)
+                    // G9: the owner's People sheet is titled with the timer and carries
+                    // Screen in its Copy / QR / Screen row, so no sky card above it.
+                    if !showsPeople {
+                        SkyCard(payload: payload, date: Date())
+                            .padding(.horizontal, 20)
 
-                    DisplayModeSetup(payload: payload)
+                        DisplayModeSetup(payload: payload)
+                    }
 
                     // D11 · B: only during a FaceTime call, never for a view-only share —
                     // nor one already shared live through iCloud: its owner's device
@@ -90,10 +99,12 @@ struct ShareTimerSheet: View {
                 .padding(.top, 26)
                 .padding(.bottom, 20)
             }
-            .background(Sky.room)
+            .background(GlassRoomBackground())
+            .navigationTitle(showsPeople ? Text("People · \(payload.label)") : Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
@@ -374,7 +385,7 @@ struct AddSharedTimerSheet: View {
                 .padding(.bottom, 16)
             }
             .padding(.top, 26)
-            .background(Sky.room)
+            .background(GlassRoomBackground())
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium])

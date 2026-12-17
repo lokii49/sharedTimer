@@ -31,6 +31,7 @@ struct SettingsView: View {
     private enum AlarmTest: Equatable { case idle, counting(until: Date), asking, passed, help, refused, failed }
     @State private var alarmTest = AlarmTest.idle
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var settingsTypeSize
 
     private static let privacyURL = URL(string: "https://mirrornotes.org/timer/privacy")!
     private static let supportURL = URL(string: "mailto:hello@mirrornotes.org?subject=Timer%20support")!
@@ -43,17 +44,16 @@ struct SettingsView: View {
                     alertsCard
                     iCloudCard
                     toneCard
-                    whatsNewCard
                     aboutCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
             }
-            .background(Sky.room)
+            .background(GlassRoomBackground())
             .navigationTitle("Settings")
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
@@ -106,28 +106,21 @@ struct SettingsView: View {
 
     // MARK: Cards
 
+    /// G12: one row; the name on the right, tap to set or change it.
     private var nameCard: some View {
         SettingsCard(colors: Sky.dusk.stops(drain: 0)) {
-            Text("Your name").skyLabel(11).opacity(0.8)
-            HStack(alignment: .center) {
-                Text(name ?? String(localized: "Not set"))
-                    .font(.system(size: 34, weight: .thin))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Spacer()
-                Button(name == nil ? "Set" : "Change") {
-                    nameInput = name ?? ""
-                    editingName = true
+            Text("Your name").glassSectionTitle()
+            Button {
+                nameInput = name ?? ""
+                editingName = true
+            } label: {
+                aboutRow { Text("Shown to people you share with") } trailing: {
+                    Text(name ?? String(localized: "Not set")).lineLimit(1)
                 }
-                .buttonStyle(.glassPill)
             }
-            // The exact sentence people receive explains the setting better than a footnote.
-            Text("\(name ?? String(localized: "Someone")) paused Pasta · 4:12 left")
-                .font(.subheadline)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.white.opacity(0.16), in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 4, bottomTrailingRadius: 16, topTrailingRadius: 16))
-                .accessibilityLabel("Preview: \(name ?? String(localized: "Someone")) paused Pasta")
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("nameRow")
+            .accessibilityHint(name == nil ? "Sets your name" : "Changes your name")
         }
     }
 
@@ -135,7 +128,7 @@ struct SettingsView: View {
     /// only showed up as a timer that finished quietly.
     private var alertsCard: some View {
         SettingsCard(colors: Sky.night.stops(drain: 0)) {
-            Text("Alerts").skyLabel(11).opacity(0.8)
+            Text("Alerts").glassSectionTitle()
             VStack(spacing: 0) {
                 aboutRow { Text("Full-screen alarms") } trailing: {
                     if alarmsNotAsked {
@@ -267,7 +260,7 @@ struct SettingsView: View {
     /// each device arms its own alarm, so each one rings.
     private var iCloudCard: some View {
         SettingsCard(colors: Sky.dusk.stops(drain: 0.3)) {
-            Text("iCloud").skyLabel(11).opacity(0.8)
+            Text("iCloud").glassSectionTitle()
             Toggle(isOn: $syncOwnTimers) {
                 Text("Sync with iCloud").font(.subheadline.weight(.semibold))
             }
@@ -297,7 +290,7 @@ struct SettingsView: View {
 
     private var toneCard: some View {
         SettingsCard(colors: Sky.ember.stops(drain: 0)) {
-            Text("Alarm sound · this iPhone").skyLabel(11).opacity(0.8)
+            Text("Alarm sound · this iPhone").glassSectionTitle()
             FlowChips(tones: AlarmTone.allCases, selected: $tone) { play($0) }
             Text("People you share with hear their own choice.")
                 .font(.footnote)
@@ -305,28 +298,21 @@ struct SettingsView: View {
         }
     }
 
-    private var whatsNewCard: some View {
-        SettingsCard(colors: Sky.night.stops(drain: 0.6)) {
-            Text("What's New").skyLabel(11).opacity(0.8)
-            HStack(spacing: 12) {
-                Text("Take the tour of this version again.")
-                    .font(.subheadline)
-                Spacer()
-                Button("Replay") { showingWhatsNew = true }
-                    .buttonStyle(.glassPill)
-            }
-        }
-    }
-
     private var aboutCard: some View {
         SettingsCard(colors: Sky.overcast) {
-            Text("About").skyLabel(11).opacity(0.8)
+            Text("About").glassSectionTitle()
             VStack(spacing: 0) {
                 aboutRow { Text("Version") } trailing: { Text(Self.versionText).monospacedDigit() }
                 Divider().overlay(.white.opacity(0.15))
                 Link(destination: Self.privacyURL) {
                     aboutRow { Text("Privacy Policy") } trailing: { Image(systemName: "arrow.up.right") }
                 }
+                Divider().overlay(.white.opacity(0.15))
+                Button { showingWhatsNew = true } label: {
+                    aboutRow { Text("What's New") } trailing: { Text("Replay") }
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Takes the tour of this version again")
                 Divider().overlay(.white.opacity(0.15))
                 Link(destination: Self.supportURL) {
                     aboutRow { Text("Support") } trailing: { Text(verbatim: "hello@mirrornotes.org") }
@@ -337,14 +323,20 @@ struct SettingsView: View {
     }
 
     private func aboutRow<L: View, T: View>(@ViewBuilder _ leading: () -> L, @ViewBuilder trailing: () -> T) -> some View {
-        HStack {
+        // Side by side; at accessibility sizes the value goes under its name.
+        let layout = settingsTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout())
+        return layout {
             leading()
-            Spacer()
+            if !settingsTypeSize.isAccessibilitySize { Spacer() }
             trailing().opacity(0.8)
         }
-        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .font(.body)
         .foregroundStyle(.white)
-        .padding(.vertical, 8)
+        .padding(.vertical, 10)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 
@@ -403,28 +395,20 @@ private struct SettingsCard<Content: View>: View {
         .foregroundStyle(.white)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-        )
+        // G12: glass on the room, not a sky per section. `colors` stays for the
+        // call sites (and a later accent), unused for now.
+        .glassPane(radius: 22)
     }
 }
 
-/// Tone chips: one row when they fit, otherwise a 2×2 grid (one column at the
-/// largest text sizes).
+/// Tone chips, wrapping line by line like G12 (one per line when only one fits).
 private struct FlowChips: View {
     let tones: [AlarmTone]
     @Binding var selected: AlarmTone
     let onReplay: (AlarmTone) -> Void
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { chips }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading),
-                                     count: typeSize.isAccessibilitySize ? 1 : 2),
-                      alignment: .leading, spacing: 8) { chips }
-        }
+        ChipFlow(spacing: 8) { chips }
     }
 
     @ViewBuilder private var chips: some View {
@@ -433,11 +417,8 @@ private struct FlowChips: View {
             Button {
                 if isSelected { onReplay(tone) } else { selected = tone }
             } label: {
-                Label {
-                    Text(tone.title)
-                } icon: {
-                    Image(systemName: isSelected ? "checkmark" : "waveform")
-                }
+                // G12: words only; white when picked.
+                Text(tone.title)
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -449,5 +430,51 @@ private struct FlowChips: View {
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityHint(isSelected ? "Plays it again" : "Selects and plays this tone")
         }
+    }
+}
+
+/// Lays chips out left to right, starting a new line when the next one doesn't fit.
+private struct ChipFlow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        let width = rows.map(\.width).max() ?? 0
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height))
+                x += min(size.width, bounds.width) + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Row { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = []
+        var current = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil))
+            let chip = min(size.width, width)
+            let needed = current.indices.isEmpty ? chip : current.width + spacing + chip
+            if !current.indices.isEmpty && needed > width {
+                rows.append(current)
+                current = Row()
+            }
+            current.width = current.indices.isEmpty ? chip : current.width + spacing + chip
+            current.height = max(current.height, size.height)
+            current.indices.append(index)
+        }
+        if !current.indices.isEmpty { rows.append(current) }
+        return rows
     }
 }

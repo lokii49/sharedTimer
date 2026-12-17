@@ -34,6 +34,7 @@ struct PeopleShareSection: View {
     @State private var problem: String?
     @State private var activity: ActivityItems?
     @State private var confirmingStop = false
+    @State private var showingScreen = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -53,8 +54,11 @@ struct PeopleShareSection: View {
             }
             copySection
             if isShared {
-                Button("Stop Sharing", role: .destructive) { confirmingStop = true }
-                    .font(.subheadline)
+                // No destructive role here: it paints the text system red over the
+                // board's pink. The confirmation it opens carries the role.
+                Button("Stop Sharing") { confirmingStop = true }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(GlassRoom.dangerInk)
                     .padding(.top, 4)
             }
         }
@@ -70,6 +74,9 @@ struct PeopleShareSection: View {
                 Task { await reload(quietly: true) }
             }
         }
+        // Here, not on the Copy / QR / Screen row: a sheet takes its presenter's
+        // environment, and the row's one-line limit and pill style broke Show on Screen.
+        .sheet(isPresented: $showingScreen) { ShowOnScreenSheet(payload: payload) }
         .sheet(item: $activity) { items in
             ActivityView(items: items.items).ignoresSafeArea()
         }
@@ -142,44 +149,62 @@ struct PeopleShareSection: View {
     private func peopleList(_ people: [ShareInvites.Person]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("People")
-                .font(.footnote.weight(.semibold))
-                .textCase(.uppercase)
-                .foregroundStyle(Sky.roomInk)
+                .glassSectionTitle()
+            let listed = people.filter { $0.status != .asked }
+            let tints = Self.tints(for: people)
             VStack(spacing: 0) {
-                if people.isEmpty {
-                    ownerRow(name: nil)
+                if listed.isEmpty {
+                    ownerRow(name: nil, tint: GlassRoom.avatarColors[0])
                 }
-                ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
-                    if index > 0 || people.isEmpty { Divider().overlay(Color.white.opacity(0.08)) }
-                    row(person)
+                ForEach(Array(listed.enumerated()), id: \.element.id) { index, person in
+                    if index > 0 || listed.isEmpty { Divider().overlay(Color.white.opacity(0.08)) }
+                    row(person, tint: tints[person.id])
                 }
             }
-            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+            .glassPane(radius: 20)
+        }
+
+        // G9: each request is its own peach card under the list.
+        ForEach(people.filter { $0.status == .asked }) { person in
+            requestCard(person)
         }
 
         Button {
             inviting = InviteDraft(label: "", access: .viewOnly, replacing: nil)
         } label: {
-            Label("Invite Someone", systemImage: "person.badge.plus")
+            Label("Invite Someone", systemImage: "plus")
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glassPill)
+        // G9: the one white action.
+        .buttonStyle(GlassPrimaryPill())
         .accessibilityIdentifier("InviteSomeone")
     }
 
+    /// G9: people on the timer take the boards' colours in list order; an unopened
+    /// invite and someone who removed it stay grey.
+    static func tints(for people: [ShareInvites.Person]) -> [String: Color] {
+        var tints: [String: Color] = [:]
+        var next = 0
+        for person in people where [.owner, .opened, .letIn, .asked].contains(person.status) {
+            tints[person.id] = GlassRoom.avatarColors[next % GlassRoom.avatarColors.count]
+            next += 1
+        }
+        return tints
+    }
+
     @ViewBuilder
-    private func row(_ person: ShareInvites.Person) -> some View {
+    private func row(_ person: ShareInvites.Person, tint: Color?) -> some View {
         switch person.status {
         case .owner:
-            ownerRow(name: person.name)
+            ownerRow(name: person.name, tint: tint)
         case .opened:
-            PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
+            PersonRow(initial: initial(person), tint: tint, title: person.displayName ?? String(localized: "Someone"),
                       subtitle: String(localized: "Opened")) {
                 accessToggle(person)
             }
             .contextMenu { Button("Remove…", systemImage: "person.badge.minus", role: .destructive) { removing = person } }
         case .notOpened:
-            PersonRow(initial: nil, title: person.label.map { String(localized: "For \($0)") } ?? String(localized: "Invite"),
+            PersonRow(initial: person.label?.first.map { String($0).uppercased() }, tint: nil, title: person.label.map { String(localized: "For \($0)") } ?? String(localized: "Invite"),
                       subtitle: person.access == .canChange ? String(localized: "Can make changes · not opened yet")
                                                             : String(localized: "View only · not opened yet")) {
                 HStack(spacing: 6) {
@@ -201,13 +226,13 @@ struct PeopleShareSection: View {
                 }
             }
         case .letIn:
-            PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
+            PersonRow(initial: initial(person), tint: tint, title: person.displayName ?? String(localized: "Someone"),
                       subtitle: String(localized: "Let in · not joined yet")) {
                 accessToggle(person)
             }
             .contextMenu { Button("Remove…", systemImage: "person.badge.minus", role: .destructive) { removing = person } }
         case .removed:
-            PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
+            PersonRow(initial: initial(person), tint: tint, title: person.displayName ?? String(localized: "Someone"),
                       subtitle: String(localized: "Removed it")) {
                 Button("Invite Again") {
                     let last = ShareInvites.MemoryStore.get(payload.id).lastAccess[person.id]
@@ -218,37 +243,49 @@ struct PeopleShareSection: View {
             }
             .contextMenu { Button("Clear", systemImage: "xmark") { ShareInvites.forgetRemoved(person.id, in: payload.id) } }
         case .asked:
-            VStack(alignment: .leading, spacing: 10) {
-                PersonRow(initial: initial(person), title: person.displayName ?? String(localized: "Someone"),
-                          subtitle: String(localized: "Asked to join")) { EmptyView() }
-                if let rid = person.requesterID {
-                    // In a row only when all three fit on one line each; stacked otherwise
-                    // (they broke mid-word at large text sizes).
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) { requestButtons(person: person, requesterID: rid) }
-                            .fixedSize()
-                        VStack(alignment: .leading, spacing: 8) { requestButtons(person: person, requesterID: rid) }
-                    }
-                    .buttonStyle(.glassPill)
-                    .controlSize(.small)
-                    .disabled(busy.contains(person.id))
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 12)
+            EmptyView()
+        }
+    }
+
+    /// G9: "Sam asks to join", the two ways in, and Don't Allow.
+    private func requestCard(_ person: ShareInvites.Person) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("\(person.displayName ?? String(localized: "Someone")) asks to join")
+                .font(.headline)
+            if let rid = person.requesterID {
+                // In a row when they fit; stacked otherwise (they broke mid-word at
+                // large text sizes).
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { requestButtons(person: person, requesterID: rid) }
+                        .fixedSize()
+                    VStack(alignment: .leading, spacing: 8) { requestButtons(person: person, requesterID: rid) }
                 }
+                .disabled(busy.contains(person.id))
             }
         }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(GlassRoom.peach.opacity(0.16)))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(GlassRoom.peach.opacity(0.35)))
     }
 
     @ViewBuilder private func requestButtons(person: ShareInvites.Person, requesterID rid: String) -> some View {
         // `.gone`: answered already (another device) or withdrawn — the list re-reads, no error.
         Button("Let Them View") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .viewOnly, in: current()) != .failed } } }
+            .buttonStyle(.glassPill).controlSize(.small)
         Button("Let Them Change") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .canChange, in: current()) != .failed } } }
-        Button("Don't Allow", role: .destructive) { Task { await run(person.id) { await ShareInvites.deny(rid, in: current()) != .failed } } }
+            .buttonStyle(.glassPill).controlSize(.small)
+        Button("Don't Allow") { Task { await run(person.id) { await ShareInvites.deny(rid, in: current()) != .failed } } }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(GlassRoom.dangerInk)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
     }
 
-    private func ownerRow(name: String?) -> some View {
+    private func ownerRow(name: String?, tint: Color?) -> some View {
         let shown = name ?? DisplayNameStore.name
-        return PersonRow(initial: shown.flatMap { $0.first.map(String.init) },
+        return PersonRow(initial: shown.flatMap { $0.first.map(String.init) } ?? String(localized: "You").first.map(String.init), tint: tint,
                          title: shown.map { String(localized: "\($0) (you)") } ?? String(localized: "You"),
                          subtitle: String(localized: "Owner")) { EmptyView() }
     }
@@ -264,25 +301,32 @@ struct PeopleShareSection: View {
                 guard wanted != person.access else { return }
                 Task { await run(person.id) { await ShareInvites.setAccess(wanted, for: person.id, in: current()) } }
             })
-        return Group {
-            // A segmented control keeps its small type at every text size; at the
-            // accessibility sizes a menu that grows with the text shows the same choice.
-            if typeSize.isAccessibilitySize {
-                Picker("What they can do", selection: access) { accessChoices }
-                    .pickerStyle(.menu)
-                    .tint(.white)
-            } else {
-                Picker("What they can do", selection: access) { accessChoices }
-                    .pickerStyle(.segmented)
-                    .frame(width: 132)
+        // G9: a pill naming what they can do; the menu switches it.
+        return Menu {
+            Picker("What they can do", selection: access) { accessChoices }
+        } label: {
+            HStack(spacing: 6) {
+                Text(person.access == .canChange ? "Can change" : "View only")
+                Image(systemName: "chevron.down").font(.caption.weight(.bold)).accessibilityHidden(true)
             }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(.white.opacity(0.14)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.28)))
+            .lineLimit(1)
+            // Past this "Can change" broke over two lines inside the pill.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
+        .accessibilityLabel("What they can do")
+        .accessibilityValue(person.access == .canChange ? "Can change" : "View only")
         .disabled(busy.contains(person.id))
     }
 
     @ViewBuilder private var accessChoices: some View {
-        Text("View").tag(CloudSyncController.ShareAccess.viewOnly)
-        Text("Change").tag(CloudSyncController.ShareAccess.canChange)
+        Text("View only").tag(CloudSyncController.ShareAccess.viewOnly)
+        Text("Can change").tag(CloudSyncController.ShareAccess.canChange)
     }
 
     private func removeTitle(_ person: ShareInvites.Person) -> String {
@@ -340,7 +384,7 @@ struct PeopleShareSection: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+            .glassPane(radius: 20)
             .accessibilityElement(children: .combine)
 
             if let url {
@@ -412,6 +456,12 @@ struct PeopleShareSection: View {
         }
     }
 
+    /// An older "everyone on the link" share: the per-invite note doesn't apply.
+    private var isEveryoneShare: Bool {
+        if case .loaded(.everyone) = state { return true }
+        return false
+    }
+
     // MARK: A copy
 
     @ViewBuilder
@@ -420,40 +470,57 @@ struct PeopleShareSection: View {
         let snapshot = copy.url()
         // A sequence too long to share never reaches here: ShareTimerSheet shows
         // TooLongToShareNote instead of this section (core F7).
-        Button {
-            withAnimation { showingCopy.toggle() }
-        } label: {
-            Label("Send a Copy or QR Code", systemImage: "doc.on.doc")
-                .frame(maxWidth: .infinity)
+        // G9: Copy, QR and Screen side by side (stacked at accessibility sizes).
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            ShareLink(item: snapshot, subject: Text(copy.label), message: Text(copy.shareMessage),
+                      preview: SharePreview(copy.label, image: previewImage ?? Image(systemName: "timer"))) {
+                Label("Copy", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+            }
+            .accessibilityLabel("Send a Copy")
+            .accessibilityIdentifier("SendCopy")
+            if QRCode.image(for: snapshot) != nil {
+                Button {
+                    withAnimation { showingCopy.toggle() }
+                } label: {
+                    Label("QR", systemImage: "qrcode").frame(maxWidth: .infinity)
+                }
+                .accessibilityLabel("QR Code")
+                .accessibilityValue(showingCopy ? "Shown" : "")
+                .accessibilityIdentifier("QRCodeButton")
+            }
+            Button {
+                showingScreen = true
+            } label: {
+                Label("Screen", systemImage: "tv").frame(maxWidth: .infinity)
+            }
+            .accessibilityLabel("Show on Screen")
+            .accessibilityIdentifier("ShowOnScreen")
         }
         .buttonStyle(.glassPill)
-        .accessibilityIdentifier("SendCopy")
+        // One line each: "Screen" broke into "Scre / en" in a third of the width.
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
 
-        if showingCopy {
-            VStack(spacing: 10) {
-                ShareLink(item: snapshot, subject: Text(copy.label), message: Text(copy.shareMessage),
-                          preview: SharePreview(copy.label, image: previewImage ?? Image(systemName: "timer"))) {
-                    Label("Send a Copy", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassPill)
-                if let image = QRCode.image(for: snapshot) {
-                    Image(uiImage: image)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 220, height: 220)
-                        .padding(12)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 16))
-                        .accessibilityLabel("QR code for \(payload.label)")
-                }
-            }
-            .transition(.opacity)
+        if showingCopy, let image = QRCode.image(for: snapshot) {
+            Image(uiImage: image)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 220, height: 220)
+                .padding(12)
+                .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityLabel("QR code for \(payload.label)")
+                .transition(.opacity)
         }
 
-        Text("Each person has their own rights; they see a change at once. A copy is their own timer: changes don't reach it.")
+        Text(isEveryoneShare
+             ? "Each person has their own rights; they see a change at once. A copy is their own timer: changes don't reach it."
+             : "Each invite link is for one person. Others who get it ask you to join. Copy and QR send a copy, not the live timer.")
             .font(.footnote)
-            .foregroundStyle(Sky.roomInk)
-            .multilineTextAlignment(.center)
+            .foregroundStyle(GlassRoom.sub)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -461,6 +528,8 @@ struct PeopleShareSection: View {
 /// One row: initial, name, status, trailing control.
 private struct PersonRow<Trailing: View>: View {
     let initial: String?
+    /// The avatar's colour; nil is grey (an unopened invite, someone who left).
+    var tint: Color? = nil
     let title: String
     let subtitle: String
     @ViewBuilder let trailing: () -> Trailing
@@ -489,15 +558,18 @@ private struct PersonRow<Trailing: View>: View {
     }
 
     private var avatar: some View {
+            // G9: each person their own colour (the boards' avatar set), dark initial.
             ZStack {
-                Circle().fill(Color.white.opacity(0.12))
+                Circle().fill(tint ?? Color.white.opacity(0.16))
                 if let initial {
-                    Text(initial).font(.subheadline.weight(.semibold))
+                    Text(initial).font(.subheadline.weight(.semibold)).foregroundStyle(tint == nil ? .white : GlassRoom.ink)
                 } else {
                     Image(systemName: "envelope").font(.footnote)
                 }
             }
             .frame(width: 34, height: 34)
+            // The circle is fixed; past this the initial outgrew it and was cut.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .accessibilityHidden(true)
     }
 
@@ -598,7 +670,7 @@ struct InviteSheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(Sky.room)
+            .background(GlassRoomBackground())
             .navigationTitle("Invite Someone")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -728,7 +800,7 @@ struct AskToJoinSheet: View {
                 }
             }
             .padding(.top, 26)
-            .background(Sky.room)
+            .background(GlassRoomBackground())
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])

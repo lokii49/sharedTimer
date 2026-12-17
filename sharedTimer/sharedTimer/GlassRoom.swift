@@ -26,6 +26,8 @@ enum GlassRoom {
     /// Dark text on a white or ember fill.
     static let ink = Color(red: 0.10, green: 0.08, blue: 0.125)         // #1A1420
     static let avatarColors = [ember, dusk, mist, Color(red: 0.79, green: 0.64, blue: 1.0)]
+    /// Pink text of a remove or stop action (G7, G9).
+    static let dangerInk = Color(red: 1, green: 0.71, blue: 0.71)
 
     /// The ring's color: the timer's sky family (ember under an hour, dusk under a day,
     /// night beyond), mist while paused, grey once done.
@@ -597,7 +599,7 @@ struct GlassDangerPill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Color(red: 1, green: 0.71, blue: 0.71))
+            .foregroundStyle(GlassRoom.dangerInk)
             .padding(.horizontal, 22)
             .frame(minHeight: 44)
             .background(Capsule().fill(Color(red: 0.25, green: 0.1, blue: 0.11).opacity(configuration.isPressed ? 0.6 : 0.82)))
