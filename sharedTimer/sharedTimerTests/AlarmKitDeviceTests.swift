@@ -1233,6 +1233,30 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// A3 follow-up: quiet repeats now plan eight notifications each, and iOS keeps 64
+    /// pending per app. Nine quiet daily repeats want 72; a 5-minute quiet timer added
+    /// after them must still have its notification.
+    @Test func aShortTimerKeepsItsNotificationPastSixtyFourPending() async {
+        let center = UNUserNotificationCenter.current()
+        var dailies: [TimerPayload] = []
+        for i in 0..<9 {
+            let daily = TimerPayload.composeAnnual(label: "Quiet daily \(i)", targetDate: Date().addingTimeInterval(7200 + Double(i) * 60),
+                                                   frequency: .daily, alarmEnabled: false, vibrationEnabled: false)
+            dailies.append(daily); created.append(daily)
+            await NotificationScheduler.scheduleAlertAwaiting(for: daily)
+        }
+        let timer = TimerPayload(label: "Quiet five", duration: 300, alarmEnabled: false, vibrationEnabled: false)
+        created.append(timer)
+        await NotificationScheduler.scheduleAlertAwaiting(for: timer)
+        let pending = await center.pendingNotificationRequests()
+        let ours = Set(dailies.map(\.id) + [timer.id])
+        let mine = pending.filter { request in ours.contains { request.identifier.hasPrefix($0) } }
+        let timerKept = pending.contains { $0.identifier == timer.id }
+        print("NOTIF_CAP pending=\(pending.count) ours=\(mine.count) timerKept=\(timerKept)")
+        #expect(timerKept, "the 5-minute timer's notification was dropped")
+        await tearDown()
+    }
+
     /// B2: Repeat → Never in Edit leaves one alarm for the occurrence shown; the next
     /// occurrence's alarm goes. Never → Daily arms the next one too.
     @Test func editingRepeatRearmsTheFollowingOccurrence() async {
