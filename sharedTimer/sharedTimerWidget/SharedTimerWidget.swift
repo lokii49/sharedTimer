@@ -406,7 +406,7 @@ struct TimerListWidgetView: View {
 
             // Pause/Resume only — no Stop on the list, so it can't be mis-tapped.
             if !payload.isPending(at: entry.date) && !TimerStore.isReadOnly(id: payload.id) {
-                PauseToggle(timerID: payload.id, isPaused: payload.isPaused, size: 28)
+                PauseToggle(timerID: payload.id, isPaused: payload.isPaused, size: 28, timerName: payload.label)
             }
         }
         .padding(.horizontal, 12)
@@ -477,7 +477,7 @@ struct TimerListWidgetView: View {
                 .padding(12)
             }
             if !payload.isPending(at: entry.date) && !TimerStore.isReadOnly(id: payload.id) {
-                PauseToggle(timerID: payload.id, isPaused: payload.isPaused, size: 28)
+                PauseToggle(timerID: payload.id, isPaused: payload.isPaused, size: 28, timerName: payload.label)
                     .padding(8)
             }
         }

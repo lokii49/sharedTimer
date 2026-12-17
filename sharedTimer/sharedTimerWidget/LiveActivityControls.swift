@@ -135,6 +135,9 @@ struct PauseToggle: View {
     let timerID: String
     let isPaused: Bool
     var size: CGFloat = 44
+    /// Set where several timers' buttons sit together (All Timers), so VoiceOver says
+    /// which one it pauses (ext F12).
+    var timerName: String? = nil
 
     var body: some View {
         Button(intent: SetTimerPausedIntent(timerID: timerID, paused: !isPaused)) {
@@ -145,7 +148,12 @@ struct PauseToggle: View {
                 .background(ink.opacity(0.18), in: Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isPaused ? "Resume" : "Pause")
+        .accessibilityLabel(label)
+    }
+
+    private var label: Text {
+        guard let timerName else { return isPaused ? Text("Resume") : Text("Pause") }
+        return isPaused ? Text("Resume \(timerName)") : Text("Pause \(timerName)")
     }
 }
 
