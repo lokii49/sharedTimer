@@ -204,7 +204,9 @@ struct CountUpCard: View {
         .foregroundStyle(.white)
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
-        .background(sky, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // The timer cards' corner shade: the small trailing line sat on the sky's light
+        // end at 1.4:1 (UI audit B3; owner, 2026-12-17).
+        .background(sky.overlay(SkyCornerScrim()).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue("\(big), \(detail)")
