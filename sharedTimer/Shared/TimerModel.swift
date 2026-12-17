@@ -680,7 +680,15 @@ struct TimerPayload: Codable, Identifiable {
         return copy
     }
 
-    func alignedToCurrentPhase() -> TimerPayload {
+    func alignedToCurrentPhase(at date: Date = Date()) -> TimerPayload {
+        if let sequence, sequence.loopIndex >= sequence.loopCount, endDate > date, !isPaused {
+            // A finished sequence with an end still ahead (a hand-made link, or Cancel
+            // stamped by a device whose clock runs ahead) read as running with time left
+            // and no caption; the page already says "Sequence complete" (core F4).
+            var copy = self
+            copy.endDate = date
+            return copy
+        }
         guard let sequence, sequence.loopIndex < sequence.loopCount,
               sequence.phases.indices.contains(sequence.phaseIndex) else { return self }
         let phase = sequence.phases[sequence.phaseIndex]

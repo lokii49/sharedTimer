@@ -692,6 +692,18 @@ struct Audit1015Tests {
         #expect(stepped.label == "B")
         #expect(abs(stepped.endDate.timeIntervalSince(now) - 300) < 1)
     }
+
+    /// Core F4: a finished sequence whose link carries a future end decodes finished.
+    @Test func aFinishedSequenceLinkWithAFutureEndDecodesFinished() throws {
+        let now = Date()
+        var finished = TimerPayload.composeSequence(phases: [SequencePhase(label: "A", duration: 60)], loopCount: 1)
+        finished.sequence?.loopIndex = 1
+        finished.sequence?.phaseIndex = 0
+        finished.endDate = now.addingTimeInterval(500)
+        let decoded = try #require(TimerPayload.from(url: finished.url()))
+        #expect(decoded.isExpired)
+        #expect(decoded.endDate <= Date())
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
