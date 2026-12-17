@@ -747,8 +747,13 @@ final class sharedTimerUITests: XCTestCase {
         if app.alerts.buttons["Not Now"].exists { app.alerts.buttons["Not Now"].tap() }
         app.open(link)
         XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 10))  // the detail screen is up
-        app.open(try shareURL(UUID().uuidString, "Second Link Test"))
+        // Opened by the system into the running app: XCUITest's `app.open` relaunches it,
+        // so the detail screen was gone and this only ever tested a cold launch.
+        var second = URLComponents(url: try shareURL(UUID().uuidString, "Second Link Test"), resolvingAgainstBaseURL: false)!
+        second.scheme = "sharedtimer"; second.host = "share"; second.path = ""
+        XCUIDevice.shared.system.open(try XCTUnwrap(second.url))
         XCTAssertTrue(app.buttons["Add to My Timers"].waitForExistence(timeout: 10), "the offer must appear over the detail screen")
+        XCTAssertTrue(app.buttons["Share"].exists, "the detail screen was closed for the offer")
         app.buttons["Not Now"].firstMatch.tap()
     }
 
