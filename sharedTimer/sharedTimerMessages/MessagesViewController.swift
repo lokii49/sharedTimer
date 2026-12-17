@@ -316,9 +316,14 @@ class MessagesViewController: MSMessagesAppViewController {
         }
     }
 
+    /// Set while presenting the compose view after an Undo found the timer deleted by its
+    /// owner (F11); the view shows the note for a few seconds.
+    private var ownerDeletedLabel: String?
+
     private func presentComposeView() {
         showingCompose = true
-        let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, removedLeavesShare: pendingRemoval?.leavesShare ?? false, onUndo: { [weak self] in
+        let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, removedLeavesShare: pendingRemoval?.leavesShare ?? false,
+                                            ownerDeletedLabel: ownerDeletedLabel, onUndo: { [weak self] in
             self?.undoRemoval()
         }, otherPeople: max(1, activeConversation?.remoteParticipantIdentifiers.count ?? 1)) { [weak self] payload, mode, isExisting, access in
             self?.send(payload: payload, mode: mode, isExisting: isExisting, access: access)
@@ -384,6 +389,17 @@ class MessagesViewController: MSMessagesAppViewController {
         pendingRemoval = nil
         // The app's next pull reports any change skipped meanwhile (tokens held).
         CloudLinkStore.setUndoPending(timerID: removed.payload.id, false)
+        // Deleted by its owner during the Undo window (F11): say so, restore nothing.
+        if CloudLinkStore.undoFindsShareGone(leftShare: removed.leavesShare, linkNow: CloudLinkStore.get(timerID: removed.payload.id)) {
+            // A bubble tap (`presenting: false`) opens that bubble next, as for any
+            // timer no longer here.
+            if presenting {
+                ownerDeletedLabel = removed.payload.label
+                presentComposeView()
+                ownerDeletedLabel = nil
+            }
+            return
+        }
         let restored = removed.payload.advancedSequence()
         CloudLinkStore.clearLeft(timerID: restored.id)
         // A Stop belongs to one finish: not to a later one the advance moved to.

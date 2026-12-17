@@ -141,6 +141,14 @@ enum CloudLinkStore {
 
     // MARK: - Pending owner deletes
 
+    /// Undo of a removal that was leaving a share, with the timer's link gone since: the
+    /// owner deleted it for everyone (or stopped sharing) during the Undo window — a pull
+    /// applied that and dropped the link. Undo then says so instead of restoring a copy
+    /// that no longer follows anyone (owner's call F11, 2026-12-17).
+    static func undoFindsShareGone(leftShare: Bool, linkNow: CloudLink?) -> Bool {
+        leftShare && linkNow == nil
+    }
+
     /// Signed in to another Apple ID (`CloudSyncController.checkAccount`): deletes and
     /// leaves queued for the old account's records, and its left marks, mean nothing
     /// in the new one; retried there they only fail, every pull.

@@ -269,6 +269,45 @@ final class sharedTimerUITests: XCTestCase {
         #endif
     }
 
+    /// F11 (owner's call 2026-12-17): Undo of leaving a shared timer the owner deleted
+    /// meanwhile says so and brings nothing back.
+    @MainActor
+    func testUndoAfterTheOwnerDeletedItSaysSo() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        let label = "Gone UI \(id.prefix(4))"
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(3600).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "3600"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+        ]
+        app.launch()
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        app.terminate()
+        app.launchArguments = ["-SeedJoined", id, "-OwnerDeletesDuringUndo"]
+        app.launch()
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.swipeLeft()
+        let remove = app.buttons["Remove from My Timers"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        undo.tap()
+        XCTAssertTrue(app.staticTexts["“\(label)” was deleted by the owner."].waitForExistence(timeout: 3))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Owner deleted toast"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertFalse(card.waitForExistence(timeout: 2), "Undo brought back a copy of a timer its owner deleted")
+        #endif
+    }
+
     @MainActor
     func testFinishedTimerAppearsInHistoryWithRunAgain() throws {
         let app = XCUIApplication()

@@ -35,6 +35,9 @@ struct TimerComposeView: View {
     var removed: TimerPayload? = nil
     /// The removal leaves a share once Undo is over: say the owner lets them back.
     var removedLeavesShare = false
+    /// Undo found the shared timer deleted by its owner meanwhile (F11).
+    var ownerDeletedLabel: String? = nil
+    @State private var ownerNoteVisible = true
     var onUndo: () -> Void = {}
     @State private var undoVisible = true
     /// People in the conversation besides this person (a group chat when more than one).
@@ -204,6 +207,21 @@ struct TimerComposeView: View {
                     try? await Task.sleep(for: .seconds(5))
                     withAnimation(.easeOut(duration: 0.2)) { undoVisible = false }
                 }
+            }
+            if let ownerDeletedLabel, ownerNoteVisible {
+                Text("“\(ownerDeletedLabel)” was deleted by the owner.")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task {
+                        try? await Task.sleep(for: .seconds(4))
+                        withAnimation(.easeOut(duration: 0.2)) { ownerNoteVisible = false }
+                    }
             }
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Button {

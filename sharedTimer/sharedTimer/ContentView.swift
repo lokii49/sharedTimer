@@ -52,6 +52,9 @@ struct ContentView: View {
     /// The removal leaves a share once Undo is over (a timer shared with this person):
     /// the toast says getting it back later goes through the owner.
     @State private var undoableLeavesShare = false
+    /// Undo found the shared timer deleted by its owner meanwhile (F11): its label, shown
+    /// for a few seconds in place of the Undo toast.
+    @State private var ownerDeletedLabel: String?
     /// N5: this phone's tags and notes, and the list filter (view state only — a stale
     /// stored filter would hide a ringing timer on the next launch).
     @State private var organizer = TimerTagStore.load()
@@ -551,12 +554,17 @@ struct ContentView: View {
                     undoToast(for: deleted)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+                if let label = ownerDeletedLabel {
+                    ownerDeletedToast(label)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
                 if alarm.isPlaying || vibration.isVibrating {
                     alarmBanner
                 }
             }
         }
         .animation(.easeOut(duration: 0.2), value: undoableDeletion?.id)
+        .animation(.easeOut(duration: 0.2), value: ownerDeletedLabel)
         .sensoryFeedback(.impact(weight: .light), trigger: timers.count)
         .onChange(of: TimerChoiceQuery.choices(from: timers)) { _, _ in
             TimerShortcuts.updateAppShortcutParameters()
@@ -1192,6 +1200,13 @@ struct ContentView: View {
             guard !Task.isCancelled else { return }
             finishUndoableDeletion()
         }
+        #if DEBUG && targetEnvironment(simulator)
+        // UI test: the owner's Delete for Everyone arriving inside the Undo window, as a
+        // pull applies it (`TimerArming.removeDeleted` drops the link).
+        if ProcessInfo.processInfo.arguments.contains("-OwnerDeletesDuringUndo"), link != nil {
+            CloudLinkStore.remove(timerID: payload.id)
+        }
+        #endif
     }
 
     private func finishUndoableDeletion() {
@@ -1210,6 +1225,14 @@ struct ContentView: View {
         guard let deleted = undoableDeletion else { return }
         undoableDeletion = nil
         CloudLinkStore.setUndoPending(timerID: deleted.id, false)
+        if CloudLinkStore.undoFindsShareGone(leftShare: undoableLeavesShare, linkNow: CloudLinkStore.get(timerID: deleted.id)) {
+            ownerDeletedLabel = deleted.label
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                if ownerDeletedLabel == deleted.label { ownerDeletedLabel = nil }
+            }
+            return
+        }
         CloudLinkStore.clearLeft(timerID: deleted.id)
         let restored = deleted.advancedSequence()
         // A Stop belongs to one finish: not to a later one the advance moved to.
@@ -1225,6 +1248,20 @@ struct ContentView: View {
             // `setUndoPending`) comes in now.
             pullCloudChanges()
         }
+    }
+
+    private func ownerDeletedToast(_ label: String) -> some View {
+        Text("“\(label)” was deleted by the owner.")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+            .accessibilityIdentifier("ownerDeletedToast")
     }
 
     private func undoToast(for payload: TimerPayload) -> some View {

@@ -510,6 +510,15 @@ struct Audit1015Tests {
         #expect(NotificationScheduler.budgetedCount(wanted: 8, others: 48) == 2)
         #expect(NotificationScheduler.budgetedCount(wanted: 8, others: 60) == 2)
     }
+
+    /// F11 (owner's call): Undo of leaving a share whose link went away meanwhile (the
+    /// owner deleted it for everyone) says so instead of restoring an unlinked copy.
+    @Test func undoAfterTheOwnerDeletedItRestoresNothing() {
+        let link = CloudLink(timerID: "u", recordName: "u", zoneName: "SharedTimers", zoneOwnerName: "_o", isOwner: false, shareRecordName: "s")
+        #expect(CloudLinkStore.undoFindsShareGone(leftShare: true, linkNow: nil))
+        #expect(!CloudLinkStore.undoFindsShareGone(leftShare: true, linkNow: link))
+        #expect(!CloudLinkStore.undoFindsShareGone(leftShare: false, linkNow: nil))
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
