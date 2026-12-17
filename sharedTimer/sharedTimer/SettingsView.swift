@@ -23,6 +23,9 @@ struct SettingsView: View {
     @State private var preview: AVAudioPlayer?
     @State private var alarmsAllowed = AlarmManager.shared.authorizationState != .denied
     @State private var notificationsAllowed = true
+    /// iOS hasn't asked yet: "On" was shown then (UI audit B13; owner, 2026-12-17).
+    @State private var alarmsNotAsked = AlarmManager.shared.authorizationState == .notDetermined
+    @State private var notificationsNotAsked = false
     @State private var syncOwnTimers = CloudSyncController.syncOwnTimers
     /// N2 "Test my alarm" (owner's pick B): count down, ring, then ask.
     private enum AlarmTest: Equatable { case idle, counting(until: Date), asking, passed, help, refused, failed }
@@ -134,9 +137,31 @@ struct SettingsView: View {
         SettingsCard(colors: Sky.night.stops(drain: 0)) {
             Text("Alerts").skyLabel(11).opacity(0.8)
             VStack(spacing: 0) {
-                aboutRow { Text("Full-screen alarms") } trailing: { Text(alarmsAllowed ? "On" : "Off") }
+                aboutRow { Text("Full-screen alarms") } trailing: {
+                    if alarmsNotAsked {
+                        Button("Not set up yet") {
+                            Task {
+                                _ = try? await AlarmManager.shared.requestAuthorization()
+                                await refreshAlertStatus()
+                            }
+                        }
+                    } else {
+                        Text(alarmsAllowed ? "On" : "Off")
+                    }
+                }
                 Divider().overlay(.white.opacity(0.15))
-                aboutRow { Text("Notifications") } trailing: { Text(notificationsAllowed ? "On" : "Off") }
+                aboutRow { Text("Notifications") } trailing: {
+                    if notificationsNotAsked {
+                        Button("Not set up yet") {
+                            Task {
+                                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+                                await refreshAlertStatus()
+                            }
+                        }
+                    } else {
+                        Text(notificationsAllowed ? "On" : "Off")
+                    }
+                }
             }
             alarmTestControls
             if !alarmsAllowed || !notificationsAllowed {
@@ -264,8 +289,10 @@ struct SettingsView: View {
 
     private func refreshAlertStatus() async {
         alarmsAllowed = AlarmManager.shared.authorizationState != .denied
+        alarmsNotAsked = AlarmManager.shared.authorizationState == .notDetermined
         let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         notificationsAllowed = status != .denied
+        notificationsNotAsked = status == .notDetermined
     }
 
     private var toneCard: some View {
