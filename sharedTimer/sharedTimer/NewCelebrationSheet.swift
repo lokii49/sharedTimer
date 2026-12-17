@@ -184,7 +184,9 @@ struct NewCelebrationSheet: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) { startButton }
+            // A bar, not an inset: the rows scrolling under Start blur away (iOS 26's
+            // scroll edge effect) instead of running under the pill (G10).
+            .safeAreaBar(edge: .bottom) { startButton }
             .background(GlassRoomBackground())
             .navigationTitle("New Celebration")
             .navigationBarTitleDisplayMode(.inline)
