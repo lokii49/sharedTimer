@@ -1161,6 +1161,27 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// A4: Repeat on the full-screen alert restarts AlarmKit's countdown at the tap. The
+    /// app, opened later, revived the timer from the moment it opened, so its copy (and
+    /// everyone it syncs to) ended late, and the re-arm moved the alarm late too.
+    @Test func repeatOnTheAlertRevivesFromTheTapNotFromOpening() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "Repeat late test", endDate: Date().addingTimeInterval(2), duration: 30)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+        #expect(await waitForRinging([id]))
+        let tapped = Date()
+        try? AlarmManager.shared.countdown(id: id)  // what the alert's Repeat does
+        try? await Task.sleep(for: .seconds(5))    // the app opens a while later
+        var timers = [payload]
+        let revived = AlarmController.reconcileRepeat(into: &timers)
+        #expect(revived == [payload.id])
+        let offset = timers[0].endDate.timeIntervalSince(tapped.addingTimeInterval(30))
+        #expect(abs(offset) < 1.5, "revived to end \(String(format: "%+.1f", offset)) s from the Repeat's own end")
+        await tearDown()
+    }
+
     /// Next on the ringing phase alert, the stored copy still on that phase: the alert
     /// ends, the next phase starts and keeps its own alarm.
     @Test func nextOnARingingPhaseEndsTheAlert() async {

@@ -30,6 +30,7 @@
 //  ContentView.armAlerts).
 //
 
+import ActivityKit
 import AlarmKit
 import AppIntents
 import CryptoKit
@@ -1138,6 +1139,16 @@ enum AlarmController {
     /// caller persists and re-arms **only those** (calling `reschedule` re-aligns the
     /// alarm to the revived endDate, so the approximation here doesn't compound).
     /// Returns [] in the common case — don't touch the other timers.
+    /// When AlarmKit's countdown for this alarm ends, from the Live Activity AlarmKit
+    /// runs for it (the `Alarm` itself carries no end). nil when there's no card or it
+    /// isn't counting down.
+    static func countdownFireDate(alarmID: UUID) -> Date? {
+        for activity in Activity<AlarmAttributes<TimerAlarmMetadata>>.activities where activity.content.state.alarmID == alarmID {
+            if case .countdown(let countdown) = activity.content.state.mode { return countdown.fireDate }
+        }
+        return nil
+    }
+
     static func reconcileRepeat(into timers: inout [TimerPayload]) -> [String] {
         guard let alarms = try? AlarmManager.shared.alarms else { return [] }
         var revivedIDs: [String] = []
@@ -1168,7 +1179,11 @@ enum AlarmController {
             }
             let length = alarm.countdownDuration?.postAlert ?? timers[index].duration
             var revived = timers[index]
-            revived.endDate = Date().addingTimeInterval(length)
+            // The countdown started at the Repeat tap, maybe long before this foreground:
+            // its own end, read from AlarmKit's card. "Now + length" made the copy end
+            // late here and for everyone it syncs to, and the re-arm then moved the alarm
+            // late too (audit 2026-12-17, A4). Without a card, the old guess.
+            revived.endDate = countdownFireDate(alarmID: id) ?? Date().addingTimeInterval(length)
             revived.pausedRemaining = nil
             // A fresh run, like `repeated()`: the old run's extends don't count against it.
             revived.extraTime = 0
