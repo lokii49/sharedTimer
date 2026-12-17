@@ -116,7 +116,16 @@ struct ShareTimerSheet: View {
 
     @ViewBuilder
     private var participantSection: some View {
-        if let preparedURL {
+        // A copy of a sequence too long for a link arrives as one plain timer: only the
+        // live link goes (core F7; owner, 2026-12-17).
+        let fits = (prepared ?? payload).linkCarriesWholeSequence
+        if preparedURL != nil, !isLive, !fits {
+            Label("Too long for a link: share it live, or show it on a screen.", systemImage: "link.badge.plus")
+                .font(.footnote)
+                .foregroundStyle(Sky.roomInk)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 28)
+        } else if let preparedURL {
             Label(isLive ? (asksOwner ? "Live link · new people ask the owner to join"
                             : TimerStore.isReadOnly(id: payload.id) ? "Live link · view only" : "Live link · changes sync for everyone")
                          : "Snapshot · won't update after sending",
@@ -136,7 +145,7 @@ struct ShareTimerSheet: View {
             .padding(.horizontal, 20)
 
             HStack(spacing: 12) {
-                if let snapshotURL, QRCode.fits(snapshotURL) {
+                if let snapshotURL, fits, QRCode.fits(snapshotURL) {
                     Button {
                         withAnimation { showingQR.toggle() }
                     } label: {
@@ -158,7 +167,7 @@ struct ShareTimerSheet: View {
             }
             .padding(.horizontal, 20)
 
-            if showingQR, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
+            if showingQR, fits, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
                 VStack(spacing: 8) {
                     Image(uiImage: image)
                         .interpolation(.none)

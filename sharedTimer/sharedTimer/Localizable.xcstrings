@@ -33457,6 +33457,64 @@
         }
       }
     },
+    "Too long for a link: share it live, or show it on a screen." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طويل جدًا لرابط: شاركه مباشرةً أو اعرضه على شاشة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লিংকের জন্য খুব লম্বা: লাইভ শেয়ার করুন, বা কোনো স্ক্রিনে দেখান।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiado largo para un enlace: compártelo en directo o muéstralo en una pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop long pour un lien : partagez-le en direct ou affichez-le sur un écran."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लिंक के लिए बहुत लंबा: इसे लाइव शेयर करें, या किसी स्क्रीन पर दिखाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terlalu panjang untuk tautan: bagikan secara langsung, atau tampilkan di layar."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longo demais para um link: compartilhe ao vivo ou mostre em uma tela."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слишком длинно для ссылки: поделитесь вживую или покажите на экране."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太长，无法生成链接：请实时共享，或在屏幕上显示。"
+          }
+        }
+      }
+    },
     "Try Again" : {
       "localizations" : {
         "ar" : {

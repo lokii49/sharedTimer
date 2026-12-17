@@ -418,16 +418,25 @@ struct PeopleShareSection: View {
     private var copySection: some View {
         let copy = current()
         let snapshot = copy.url()
-        Button {
-            withAnimation { showingCopy.toggle() }
-        } label: {
-            Label("Send a Copy or QR Code", systemImage: "doc.on.doc")
-                .frame(maxWidth: .infinity)
+        let fits = copy.linkCarriesWholeSequence
+        if fits {
+            Button {
+                withAnimation { showingCopy.toggle() }
+            } label: {
+                Label("Send a Copy or QR Code", systemImage: "doc.on.doc")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassPill)
+            .accessibilityIdentifier("SendCopy")
+        } else {
+            // A copy would arrive as one plain timer (core F7; owner, 2026-12-17).
+            Label("Too long for a link: share it live, or show it on a screen.", systemImage: "link.badge.plus")
+                .font(.footnote)
+                .foregroundStyle(Sky.roomInk)
+                .multilineTextAlignment(.center)
         }
-        .buttonStyle(.glassPill)
-        .accessibilityIdentifier("SendCopy")
 
-        if showingCopy {
+        if showingCopy && fits {
             VStack(spacing: 10) {
                 ShareLink(item: snapshot, subject: Text(copy.label), message: Text(copy.shareMessage),
                           preview: SharePreview(copy.label, image: previewImage ?? Image(systemName: "timer"))) {

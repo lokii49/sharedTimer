@@ -798,6 +798,15 @@ extension TimerPayload {
 extension TimerPayload {
     /// The line that goes with a shared link, e.g. "⏱️ Pasta — 8 min timer". Used by the
     /// app's share sheet and the Messages extension's plain-link mode, so both match.
+    /// A copy's link carries the whole sequence. `url()` leaves the phases out when they
+    /// can't be encoded (past 64 KiB: 64 long names; `/` doubles under JSON escaping), and
+    /// a copy then arrives as one plain timer (core F7). Messages asks the same of a
+    /// saved template (`SavedSequence.shareablePayload`).
+    var linkCarriesWholeSequence: Bool {
+        guard let sequence else { return true }
+        return TimerPayload.from(url: url())?.sequence?.phases.count == sequence.phases.count
+    }
+
     var shareMessage: String {
         "\(kind == .countdown && sequence == nil ? "📅" : "⏱️") \(label) — \(shareSummary)"
     }

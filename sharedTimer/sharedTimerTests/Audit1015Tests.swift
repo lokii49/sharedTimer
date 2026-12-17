@@ -764,6 +764,18 @@ struct Audit1015Tests {
         #expect(!ContentView.linkMustWait(offersSheet: true, somethingPresented: false, offerShowing: false))
         #expect(!ContentView.linkMustWait(offersSheet: true, somethingPresented: true, offerShowing: true))
     }
+
+    /// Core F7: a sequence too long for a link (here 65 phases; `url()` leaves the
+    /// phases out) can't be sent as a copy, which would arrive as one plain timer.
+    @Test func aSequenceTooLongForALinkIsntOfferedAsACopy() {
+        let phase = SequencePhase(label: "Step", duration: 60, alarmEnabled: false, vibrationEnabled: false)
+        let fits = TimerPayload.composeSequence(phases: Array(repeating: phase, count: 64), loopCount: 1)
+        let tooLong = TimerPayload.composeSequence(phases: Array(repeating: phase, count: 65), loopCount: 1)
+        #expect(fits.linkCarriesWholeSequence)
+        #expect(!tooLong.linkCarriesWholeSequence)
+        #expect(TimerPayload.from(url: tooLong.url())?.sequence == nil)
+        #expect(TimerPayload(label: "Tea", duration: 240).linkCarriesWholeSequence)
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
