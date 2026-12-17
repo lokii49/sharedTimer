@@ -563,3 +563,45 @@ struct GlassNewMenu: View {
         .accessibilityAddTraits(.isModal)
     }
 }
+
+/// G7's primary action: a white capsule with dark text ("Pause", "Done").
+struct GlassPrimaryPill: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(GlassRoom.ink)
+            .padding(.horizontal, 26)
+            .frame(minHeight: 52)
+            .background(Capsule().fill(.white.opacity(configuration.isPressed ? 0.8 : 1)))
+            .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
+            .contentShape(Capsule())
+    }
+}
+
+/// G11's second action: dark glass with white text ("Repeat").
+struct GlassDarkPill: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 24)
+            .frame(minHeight: 52)
+            .background(Capsule().fill(Color(red: 0.1, green: 0.07, blue: 0.11).opacity(configuration.isPressed ? 0.6 : 0.85)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.2)))
+            .contentShape(Capsule())
+    }
+}
+
+/// G7's remove button: a dark red capsule with pink text.
+struct GlassDangerPill: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color(red: 1, green: 0.71, blue: 0.71))
+            .padding(.horizontal, 22)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(Color(red: 0.25, green: 0.1, blue: 0.11).opacity(configuration.isPressed ? 0.6 : 0.82)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.16)))
+            .contentShape(Capsule())
+    }
+}

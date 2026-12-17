@@ -81,6 +81,16 @@ struct SharedRoomTests {
         #expect(SharedRoom.caption(side: .withYou, change: nil, ownerName: nil, summary: nil, now: now) == nil)
     }
 
+    @Test func theDetailLineSaysWhoIsOnItThenWhoChangedIt() {
+        // G7, owner: "You, Maya · Maya paused 2 min ago".
+        #expect(SharedRoom.detailLine(isOwner: true, joinedNames: ["Maya"], ownerName: nil, change: "Maya paused 2 min ago")
+                == [String(localized: "You"), "Maya"].formatted(.list(type: .and, width: .narrow)) + " · Maya paused 2 min ago")
+        #expect(SharedRoom.detailLine(isOwner: true, joinedNames: [], ownerName: nil, change: nil) == String(localized: "You"))
+        // G8, shared with you: "Shared by Sam · Sam extended".
+        #expect(SharedRoom.detailLine(isOwner: false, joinedNames: [], ownerName: "Sam", change: "Sam extended") == "Shared by Sam · Sam extended")
+        #expect(SharedRoom.detailLine(isOwner: false, joinedNames: [], ownerName: nil, change: nil) == "")
+    }
+
     @Test func askingToJoinNamesOnePersonOrCountsSeveral() {
         #expect(SharedRoom.askText(PeopleSummary(askingNames: ["Leo"], asking: 1)) == "Leo asks to join")
         #expect(SharedRoom.askText(PeopleSummary(asking: 1)) == "Someone asks to join")

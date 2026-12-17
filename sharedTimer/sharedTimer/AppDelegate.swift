@@ -49,6 +49,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                                          isOwner: false, shareRecordName: "seeded-share-\(id)"))
             ShareInviteMemoryStore.update(id) { $0.ownerName = "Sam" }
         }
+        // Detail screen (G8): `-SeedReadOnly <timer id>` makes a joined timer view only.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedReadOnly"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            TimerStore.setReadOnly(id: ProcessInfo.processInfo.arguments[i + 1], true)
+        }
         // Shared tab UI test: `-SeedLastChange <timer id> <updatedAt seconds> <name> <verb>`
         // writes the sync base a pull would have, for a stored copy carrying that stamp.
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedLastChange"), i + 4 < ProcessInfo.processInfo.arguments.count {

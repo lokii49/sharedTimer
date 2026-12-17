@@ -48,6 +48,24 @@ enum SharedRoom {
                          byThisAccount: CloudSyncController.changedByThisAccount(record))
     }
 
+    /// The stored facts for one timer (the detail screen's people pill, G7).
+    static func storedFacts(timerID: String) -> BaseFacts? {
+        facts(from: CloudSyncController.SyncBase.load(timerID: timerID))
+    }
+
+    /// G7 / G8: who's on it, then who changed it last. The owner reads "You, Maya ·
+    /// Maya paused 2 min ago"; someone it was shared with "Shared by Sam · Sam added".
+    static func detailLine(isOwner: Bool, joinedNames: [String], ownerName: String?, change: String?) -> String {
+        var parts: [String] = []
+        if isOwner {
+            parts.append(([String(localized: "You")] + joinedNames).formatted(.list(type: .and, width: .narrow)))
+        } else if let ownerName {
+            parts.append(String(localized: "Shared by \(ownerName)"))
+        }
+        if let change { parts.append(change) }
+        return parts.joined(separator: " · ")
+    }
+
     struct LastChange: Equatable {
         let phrase: String
         let at: Date
