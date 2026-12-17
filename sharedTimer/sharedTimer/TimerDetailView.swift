@@ -130,7 +130,7 @@ struct TimerDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
                         if let recurrence = payload.recurrence {
-                            Text("\(String(localized: recurrence.frequency.repeatsCaption)) · \(recurrence.timeZoneID)")
+                            Text("\(String(localized: recurrence.frequency.repeatsCaption)) · \(TimeZone.displayName(forID: recurrence.timeZoneID))")
                                 .font(.caption).foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
                         }
                         if pending, let sequence = payload.sequence {

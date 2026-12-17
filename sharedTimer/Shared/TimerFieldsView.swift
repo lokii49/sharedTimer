@@ -65,13 +65,21 @@ enum ComposeRules {
     }
 }
 
+extension TimeZone {
+    /// The zone as people read it, in their language ("Pacific Time"), not its id
+    /// ("America/Los_Angeles"; UI audit B21). The id when the system has no name.
+    static func displayName(forID id: String, locale: Locale = .current) -> String {
+        TimeZone(identifier: id)?.localizedName(for: .generic, locale: locale) ?? id
+    }
+}
+
 extension AnnualRecurrence.Frequency {
-    /// "Every Tuesday at 9:00 AM in Europe/Lisbon." — what the rule will do.
+    /// "Every Tuesday at 9:00 AM in Western European Time." — what the rule will do.
     func composeFooter(targetDate: Date, timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let time = targetDate.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone))
-        let zone = timeZone.identifier
+        let zone = TimeZone.displayName(forID: timeZone.identifier)
         switch self {
         case .daily:
             return String(localized: "Every day at \(time) in \(zone).")

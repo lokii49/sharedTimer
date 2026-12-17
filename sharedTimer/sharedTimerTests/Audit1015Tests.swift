@@ -776,6 +776,15 @@ struct Audit1015Tests {
         #expect(TimerPayload.from(url: tooLong.url())?.sequence == nil)
         #expect(TimerPayload(label: "Tea", duration: 240).linkCarriesWholeSequence)
     }
+
+    /// UI audit B21: a repeating countdown names its zone as people read it, not its id.
+    @Test func repeatsNameTheirTimeZoneInWords() {
+        let english = Locale(identifier: "en_US")
+        #expect(TimeZone.displayName(forID: "America/Los_Angeles", locale: english) == "Pacific Time")
+        #expect(TimeZone.displayName(forID: "Not/AZone", locale: english) == "Not/AZone")
+        let footer = AnnualRecurrence.Frequency.daily.composeFooter(targetDate: Date(), timeZone: TimeZone(identifier: "Asia/Kolkata")!)
+        #expect(!footer.contains("Asia/Kolkata"))
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
