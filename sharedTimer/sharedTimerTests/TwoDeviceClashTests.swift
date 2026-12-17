@@ -112,6 +112,7 @@ struct TwoDeviceClashTests {
         case "s1-gap": try await s1Gap()
         case "actor-read": try await actorRead()
         case "m1-invite": try await m1Invite()
+        case "h3-race": try await h3Race()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -1205,6 +1206,43 @@ struct TwoDeviceClashTests {
         CloudLinkStore.setUndoPending(timerID: id, false)
         CloudLinkStore.remove(timerID: id)
         print("CLASH_LOCKS linkSet1000=\(Int(setMs))ms mark1000=\(Int(markMs))ms tagLoad1000=\(Int(tagMs))ms")
+    }
+
+    /// H3 on real iCloud (participant phone): this phone has its own copy of a timer
+    /// (same id, e.g. from a snapshot link) and invites someone to it while accepting
+    /// the share of that timer. The accept must win: the timer ends linked as a
+    /// participant, and no private record or share of this account's is left behind.
+    private func h3Race() async throws {
+        await diagnose()
+        let url = try #require(env["CLASH_SHARE_URL"].flatMap(URL.init(string:)))
+        let id = try #require(env["CLASH_TIMER_ID"])
+        let copy = TimerPayload(id: id, label: "Clash test", endDate: Date().addingTimeInterval(1800), duration: 1800,
+                                alarmEnabled: false, vibrationEnabled: false)
+        TimerStore.save(copy)
+        // As the app and Messages do: the link carries the timer's id, so the mark is set
+        // before the accept starts and cleared when it ends.
+        CloudLinkStore.setAcceptInFlight(timerID: id, true)
+        async let accepted: TimerPayload? = withCheckedContinuation { continuation in
+            CloudSyncController.acceptShare(from: url) {
+                CloudLinkStore.setAcceptInFlight(timerID: id, false)
+                continuation.resume(returning: $0)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(150))
+        let inFlightAtInvite = CloudLinkStore.isAcceptInFlight(timerID: id)
+        let outcome = await ShareInvites.createInvite(for: copy, access: .viewOnly, label: "H3", timeout: 30)
+        let joined = await accepted
+        try await Task.sleep(for: .seconds(2))
+        let link = CloudLinkStore.get(timerID: id)
+        let zoneID = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName)
+        let ownRecord = try? await Self.container.privateCloudDatabase.record(for: CKRecord.ID(recordName: id, zoneID: zoneID))
+        var invited = false
+        if case .link = outcome { invited = true }
+        print("CLASH_H3 inFlightAtInvite=\(inFlightAtInvite) invited=\(invited) joined=\(joined != nil) linkIsOwner=\(link.map { "\($0.isOwner)" } ?? "none") ownRecordLeft=\(ownRecord != nil)")
+        #expect(joined != nil)
+        #expect(link?.isOwner == false, "the invite took the timer away from the share")
+        #expect(ownRecord == nil, "a private copy was left in iCloud")
+        if let ownRecord { _ = try? await Self.container.privateCloudDatabase.modifyRecords(saving: [], deleting: [ownRecord.recordID]) }
     }
 
     /// M1 / F5 on real iCloud: a pause made while an invite is being created reaches

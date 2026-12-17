@@ -1591,7 +1591,10 @@ struct ContentView: View {
             }
             // onAppear and the move to the front both run at launch: one accept per request.
             guard ShareInvites.PendingRequests.beginRetry(timerID: id) else { continue }
+            // As every accept: no invite or private upload of this id meanwhile (H3).
+            CloudLinkStore.setAcceptInFlight(timerID: id, true)
             CloudSyncController.acceptShare(from: entry.shareURL) { payload in
+                CloudLinkStore.setAcceptInFlight(timerID: id, false)
                 DispatchQueue.main.async {
                     ShareInvites.PendingRequests.endRetry(timerID: id)
                     guard let payload else { return }
