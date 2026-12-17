@@ -176,9 +176,12 @@ private struct LockScreenTimerView: View {
 /// dropped under a day. Further out (or paused) the static string is fine.
 @ViewBuilder
 private func liveActivityRemainingText(_ state: TimerActivityAttributes.ContentState) -> some View {
-    let remaining = state.endDate.timeIntervalSinceNow
+    // One clock read: `Date.now...endDate` read the clock again after `remaining > 0`,
+    // and a range whose start passed its end in between traps.
+    let now = Date.now
+    let remaining = state.endDate.timeIntervalSince(now)
     if state.pausedRemaining == nil && remaining > 0 && remaining < 7 * 86400 {
-        Text(timerInterval: Date.now...state.endDate, countsDown: true)
+        Text(timerInterval: now...state.endDate, countsDown: true)
     } else if state.pausedRemaining == nil && state.noOvertime != true && remaining <= 0 && -remaining < TimerPayload.overtimeLimit {
         // Overtime (1.0.7, D2): counts up from the end, live, for an hour — the card
         // re-renders at its stale date (the end), so this starts on its own.
