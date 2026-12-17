@@ -1085,6 +1085,50 @@ final class sharedTimerUITests: XCTestCase {
     /// N6 / N7: make a days-since count (shows "Today", Start Over, delete) and run the
     /// stopwatch (start, lap, pause, reset). Screenshots for review; cleans up after.
     @MainActor
+    /// B5: a link opened while a sheet is up (New Timer, then Settings, attached to
+    /// another view) is still offered. On iOS 27.2 SwiftUI closes the open sheet and
+    /// shows the Add sheet in its place (seen 2026-12-17); this guards against the link
+    /// being dropped, whichever way that later goes.
+    func testLinkArrivingUnderAnOpenSheetIsOffered() throws {
+        let app = XCUIApplication()
+        app.launch()
+        func shot(_ name: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+        func link(_ id: String) throws -> URL {
+            var share = URLComponents(string: "https://mirrornotes.org/timer")!
+            share.queryItems = [
+                URLQueryItem(name: "id", value: id),
+                URLQueryItem(name: "label", value: "Under A Sheet"),
+                URLQueryItem(name: "end", value: String(Date().addingTimeInterval(300).timeIntervalSince1970)),
+                URLQueryItem(name: "dur", value: "300"),
+                URLQueryItem(name: "kind", value: "timer"),
+                URLQueryItem(name: "alarm", value: "0"),
+                URLQueryItem(name: "vib", value: "0")
+            ]
+            return try XCTUnwrap(share.url)
+        }
+        let id = "b5-\(UUID().uuidString)"
+        let addButton = app.buttons["Add to My Timers"]
+        let plus = app.buttons["New"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        plus.tap()
+        if !app.buttons["New Timer"].waitForExistence(timeout: 3) { plus.tap() }
+        app.buttons["New Timer"].tap()
+        XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5))
+        app.open(try link(id))
+        XCTAssertTrue(addButton.waitForExistence(timeout: 6), "a link under New Timer was dropped")
+        shot("Link under New Timer")
+        app.buttons["Not Now"].firstMatch.tap()
+        sleep(1)
+        if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
+
+        app.buttons["settingsButton"].tap()
+        sleep(1)
+        app.open(try link(id + "-2"))
+        XCTAssertTrue(addButton.waitForExistence(timeout: 6), "a link under Settings was dropped")
+        shot("Link under Settings")
+        app.buttons["Not Now"].firstMatch.tap()
+    }
+
     func testDaysSinceAndStopwatch() throws {
         let app = XCUIApplication()
         app.launch()
