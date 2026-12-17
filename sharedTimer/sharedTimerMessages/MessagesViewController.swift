@@ -558,7 +558,14 @@ class MessagesViewController: MSMessagesAppViewController {
                       access: CloudSyncController.ShareAccess? = nil) {
         // A second tap while the share is being prepared (up to ~4s) created a second
         // timer, share and bubble.
-        guard let conversation = activeConversation, !isSending else { return }
+        guard let conversation = activeConversation, !isSending else {
+            // The compose view set this new timer's reminder choices before the tap was
+            // refused: drop them, the timer is never made (holes L4).
+            if !isExisting, !TimerStore.loadAll().contains(where: { $0.id == picked.id }) {
+                TimerReminders.set([], for: picked.id)
+            }
+            return
+        }
         // A removal still offering Undo is final now: its toast goes too (#5).
         finishPendingRemoval(refreshingCompose: true)
         isSending = true
