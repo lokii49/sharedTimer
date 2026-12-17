@@ -237,9 +237,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             TimerStore.acknowledgeFinish(id: id)
             // A finish the TV was sounding: drop the phone's backup alarm (+60 s) too.
             // The TV goes quiet on its own, about 6 s later (its frames run ahead).
-            guard AlarmController.isHeldForTV(id: id) || payload.alarmEnabled else { return completionHandler() }
+            guard let rearm = Self.stopRearm(payload, heldForTV: AlarmController.isHeldForTV(id: id)) else { return completionHandler() }
             Task { @MainActor in
-                await AlarmController.rescheduleAwaiting(for: payload)
+                await AlarmController.rescheduleAwaiting(for: rearm)
                 completionHandler()
             }
         case "REPEAT_ACTION" where TimerStore.isReadOnly(id: id):
@@ -268,5 +268,18 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         default:
             completionHandler()
         }
+    }
+
+    /// The copy Stop on a buzz-only finish notification re-arms, or nil for none.
+    /// The re-arm exists only to drop a TV hand-off's backup alarm (+60 s): the
+    /// in-memory hold is gone when iOS relaunched the app for this action, hence the
+    /// alarm-toggle fallback. The TV never sounds a sequence or a repeating countdown
+    /// (`TVStream.soundsFinish`), and re-arming one here used the raw stored copy: when
+    /// it still sat on an earlier, finished phase its window was empty, so every later
+    /// phase's alert was cancelled and none planned again (audit 2026-12-17, A1).
+    nonisolated static func stopRearm(_ payload: TimerPayload, heldForTV: Bool) -> TimerPayload? {
+        guard payload.sequence == nil, payload.recurrence == nil else { return nil }
+        guard heldForTV || payload.alarmEnabled else { return nil }
+        return payload
     }
 }
