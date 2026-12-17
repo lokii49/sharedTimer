@@ -14,6 +14,7 @@
 import SwiftUI
 
 struct TimerHistoryView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let onRunAgain: (TimerPayload) -> Void
     let onOpen: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -180,7 +181,7 @@ struct TimerHistoryView: View {
             .padding(.horizontal, 18).padding(.vertical, 12)
             .glassEffect(.regular, in: Capsule())
             .padding(.bottom, 12)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         }
     }
 
@@ -190,8 +191,9 @@ struct TimerHistoryView: View {
         entries = TimerHistory.all()
         withAnimation { forgotten = (runs, String(localized: "Forgot “\(first.label)”")) }
         undoTask?.cancel()
+        UndoWindow.announce(String(localized: "Forgot “\(first.label)”"))
         undoTask = Task {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(UndoWindow.seconds))
             guard !Task.isCancelled else { return }
             withAnimation { forgotten = nil }
         }

@@ -196,8 +196,10 @@ private struct WhatsNewIllustration: View {
     let isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var period: Double { [8, 8][index] }
-    private var restingT: Double { [0.9, 0.9][index] }
+    // Every page loops alike. Indexing a per-page array crashed as soon as a page was
+    // added without growing it (UI audit B20).
+    private var period: Double { 8 }
+    private var restingT: Double { 0.9 }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !isActive)) { context in
