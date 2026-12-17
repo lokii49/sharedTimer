@@ -69,13 +69,21 @@ enum LiveActivityController {
     /// After ending a waiting (`.pending`) card: two starts in a row (Start Now, then
     /// the tick's on-time start a second later) both saw it waiting, both ended it and
     /// both requested — two live cards. The second finds the first's card and updates it.
+    /// Not for a timer deleted while its waiting card was being ended (Start Now, then a
+    /// quick Delete): its `end(id:)` ran before this request, which left a running card
+    /// for a timer no longer there (alerts F12).
     private static func requestUnlessReplaced(_ payload: TimerPayload) {
+        guard stillStored(payload.id) else { return }
         if let live = activeActivity(for: payload.id), live.activityState != .pending {
             Task { await live.update(content(for: payload)) }
         } else if shouldRequest(payload) {
             request(payload)
         }
     }
+
+    /// Whether the timer is still in the store (the app, Messages and the Clip all save
+    /// before arming). Swappable for tests.
+    nonisolated(unsafe) static var stillStored: (String) -> Bool = { id in TimerStore.loadAll().contains { $0.id == id } }
 
     private static func activeActivity(for id: String) -> Activity<TimerActivityAttributes>? {
         // `.stale` too: every running card is stale once its `staleDate` (the end) passes,

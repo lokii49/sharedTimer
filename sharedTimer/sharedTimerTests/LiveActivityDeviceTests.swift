@@ -94,6 +94,9 @@ struct LiveActivityDeviceTests {
         let quiet = SequencePhase(label: "Scheduled card test", kind: .timer, duration: 120, alarmEnabled: false, vibrationEnabled: false)
         let pending = TimerPayload.composeSequence(phases: [quiet], loopCount: 1, startDate: Date().addingTimeInterval(120))
         #expect(pending.isPending())
+        // Not saved to the store: count it as stored for the Start Now re-request.
+        LiveActivityController.stillStored = { _ in true }
+        defer { LiveActivityController.stillStored = { id in TimerStore.loadAll().contains { $0.id == id } } }
         await LiveActivityController.startAwaiting(for: pending)
         #expect(cards(pending.id).count == 1)
         #expect(cards(pending.id).first?.activityState == .pending)
@@ -108,6 +111,21 @@ struct LiveActivityDeviceTests {
         await LiveActivityController.endAwaiting(id: pending.id)
         try? await Task.sleep(for: .milliseconds(500))
         #expect(cards(pending.id).allSatisfy { $0.activityState == .dismissed || $0.activityState == .ended })
+    }
+
+    /// Alerts F12: Start Now ends the waiting card and requests a live one; a Delete in
+    /// between (its `end(id:)` already ran) must not leave that live card behind.
+    @Test func startNowOnADeletedTimerLeavesNoCard() async {
+        let quiet = SequencePhase(label: "Deleted start test", kind: .timer, duration: 120, alarmEnabled: false, vibrationEnabled: false)
+        let pending = TimerPayload.composeSequence(phases: [quiet], loopCount: 1, startDate: Date().addingTimeInterval(120))
+        await LiveActivityController.startAwaiting(for: pending)
+        #expect(cards(pending.id).first?.activityState == .pending)
+        LiveActivityController.stillStored = { _ in false }
+        defer { LiveActivityController.stillStored = { id in TimerStore.loadAll().contains { $0.id == id } } }
+        await LiveActivityController.startAwaiting(for: pending.repeated())
+        try? await Task.sleep(for: .milliseconds(500))
+        #expect(cards(pending.id).filter { $0.activityState == .active || $0.activityState == .pending }.isEmpty)
+        await LiveActivityController.endAwaiting(id: pending.id)
     }
 
     /// N8, device only (the simulator never leaves `.pending`): a card scheduled five
