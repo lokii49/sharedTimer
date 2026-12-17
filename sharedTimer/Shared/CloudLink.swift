@@ -166,6 +166,35 @@ enum CloudLinkStore {
         }
     }
 
+    // MARK: - Leaving a share (Remove from My Timers)
+
+    private static let pendingLeaveKey = "cloudPendingLeaves"
+
+    /// Participant removals whose leave (deleting the share from the shared database,
+    /// what Remove Me does) hasn't reached iCloud yet. Before this a removal only hid the
+    /// timer: the owner kept seeing the person as joined, and their other devices kept
+    /// it (audit 2026-12-17, sync F3). Drained with the owner deletes.
+    static func pendingLeaves() -> [CloudLink] {
+        guard let data = defaults?.data(forKey: pendingLeaveKey) else { return [] }
+        return (try? JSONDecoder().decode([CloudLink].self, from: data)) ?? []
+    }
+
+    static func addPendingLeave(_ link: CloudLink) {
+        lock.withLock {
+            var links = pendingLeaves().filter { $0.timerID != link.timerID }
+            links.append(link)
+            defaults?.set(try? JSONEncoder().encode(links), forKey: pendingLeaveKey)
+        }
+    }
+
+    static func removePendingLeave(timerID: String) {
+        lock.withLock {
+            let links = pendingLeaves()
+            guard links.contains(where: { $0.timerID == timerID }) else { return }
+            defaults?.set(try? JSONEncoder().encode(links.filter { $0.timerID != timerID }), forKey: pendingLeaveKey)
+        }
+    }
+
     // MARK: - Left shares (participant-side tombstones)
 
     private static let leftKey = "cloudLinksLeft"
@@ -301,6 +330,8 @@ enum CloudLinkStore {
     }
 
     static func clearLeft(timerID: String) {
+        // A re-join (or Undo): a queued leave would take the person off it again.
+        removePendingLeave(timerID: timerID)
         marksLock.lock(); defer { marksLock.unlock() }
         guard let ids = defaults?.stringArray(forKey: leftKey), ids.contains(timerID) else { return }
         defaults?.set(ids.filter { $0 != timerID }, forKey: leftKey)

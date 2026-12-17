@@ -1465,7 +1465,7 @@ struct ContentView: View {
             // sheet was up (foreground, or the share's own push) may have stored and armed
             // it — "stored" doesn't mean added.
             if let copy = stored.first(where: { $0.id == id }) { removeLocally(copy) }
-            CloudSyncController.pushDelete(id: id)
+            CloudSyncController.pushDelete(id: id, leavingShare: false)
             declinedShareIDs.remove(id)
         }
     }

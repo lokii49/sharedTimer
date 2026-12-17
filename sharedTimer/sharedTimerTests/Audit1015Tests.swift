@@ -339,4 +339,23 @@ struct Audit1015Tests {
         ]
         #expect(CloudSyncController.recordsProvenGone(results) == [gone])
     }
+
+    /// F3: Remove from My Timers leaves the share once Undo is over (queued, so an
+    /// offline removal leaves later). A re-join of that timer drops a queued leave, or
+    /// a retry would take the person off a share they just joined again.
+    @Test func aQueuedLeaveIsDroppedWhenThePersonRejoins() {
+        let id = "leave-\(UUID().uuidString)"
+        let link = CloudLink(timerID: id, recordName: "r", zoneName: CloudSyncController.zoneName, zoneOwnerName: "_owner",
+                             isOwner: false, shareRecordName: "share")
+        #expect(CloudSyncController.leaveStillWanted(currentLink: nil, hasLeft: true, acceptInFlight: false))
+        #expect(!CloudSyncController.leaveStillWanted(currentLink: link, hasLeft: true, acceptInFlight: false))
+        #expect(!CloudSyncController.leaveStillWanted(currentLink: nil, hasLeft: false, acceptInFlight: false))
+        #expect(!CloudSyncController.leaveStillWanted(currentLink: nil, hasLeft: true, acceptInFlight: true))
+
+        CloudLinkStore.addPendingLeave(link)
+        #expect(CloudLinkStore.pendingLeaves().contains { $0.timerID == id })
+        CloudLinkStore.markLeft(timerID: id)
+        CloudLinkStore.clearLeft(timerID: id)        // every re-join path clears "left"
+        #expect(!CloudLinkStore.pendingLeaves().contains { $0.timerID == id })
+    }
 }

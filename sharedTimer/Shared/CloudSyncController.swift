@@ -1714,11 +1714,19 @@ enum CloudSyncController {
     /// the local CloudLink — otherwise one recipient could destroy the timer for
     /// everyone. Either way the local CloudLink entry is dropped immediately; this
     /// doesn't wait on the network round trip.
-    static func pushDelete(id: String) {
+    /// `leavingShare`: a participant also leaves the share (Remove from My Timers, once
+    /// its Undo is over). False for Not Now on an offered share: that only hides it, so
+    /// a one-time invite isn't used up by declining.
+    static func pushDelete(id: String, leavingShare: Bool = true) {
         guard let link = CloudLinkStore.get(timerID: id) else { return }
         defer { CloudLinkStore.remove(timerID: id); SyncBase.remove(timerID: id) }
         guard link.isOwner else {
             CloudLinkStore.markLeft(timerID: id)
+            if leavingShare {
+                CloudLinkStore.addPendingLeave(link)
+                // After the defer drops the link, so `leaveStillWanted` sees it gone.
+                DispatchQueue.global(qos: .utility).async { leaveShare(link) }
+            }
             return
         }
 
@@ -1730,6 +1738,51 @@ enum CloudSyncController {
     /// `CloudLinkStore.pendingDeletes`). Main app, on launch/foreground.
     static func retryPendingDeletes() {
         CloudLinkStore.pendingDeletes().forEach(deleteOwnedRecord)
+        CloudLinkStore.pendingLeaves().forEach(leaveShare)
+    }
+
+    /// A queued leave still applies: the timer wasn't joined again (no link, "left"
+    /// still marked) and no accept of it is running.
+    static func leaveStillWanted(currentLink: CloudLink?, hasLeft: Bool, acceptInFlight: Bool) -> Bool {
+        currentLink == nil && hasLeft && !acceptInFlight
+    }
+
+    /// Leaves a share as Remove Me does: deletes the CKShare from this account's shared
+    /// database (the owner's record stays). An older participant link without the
+    /// share's name reads it from the root record first.
+    private static func leaveShare(_ link: CloudLink) {
+        guard leaveStillWanted(currentLink: CloudLinkStore.get(timerID: link.timerID),
+                               hasLeft: CloudLinkStore.hasLeft(timerID: link.timerID),
+                               acceptInFlight: CloudLinkStore.isAcceptInFlight(timerID: link.timerID)) else {
+            return CloudLinkStore.removePendingLeave(timerID: link.timerID)
+        }
+        let zoneID = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
+        let database = container.sharedCloudDatabase
+        func delete(_ shareID: CKRecord.ID) {
+            let operation = CKModifyRecordsOperation(recordsToSave: nil, recordIDsToDelete: [shareID])
+            operation.modifyRecordsResultBlock = { result in
+                switch result {
+                case .success:
+                    log("left share for \(link.timerID)")
+                    CloudLinkStore.removePendingLeave(timerID: link.timerID)
+                case .failure(let error):
+                    if isAlreadyGone(error) {
+                        CloudLinkStore.removePendingLeave(timerID: link.timerID)
+                    } else {
+                        log("leave(\(link.timerID)) failed, will retry: \(error)")
+                    }
+                }
+            }
+            database.add(operation)
+        }
+        if let shareName = link.shareRecordName {
+            return delete(CKRecord.ID(recordName: shareName, zoneID: zoneID))
+        }
+        database.fetch(withRecordID: CKRecord.ID(recordName: link.recordName, zoneID: zoneID)) { record, error in
+            if let shareID = record?.share?.recordID { return delete(shareID) }
+            if let error, isAlreadyGone(error) { CloudLinkStore.removePendingLeave(timerID: link.timerID) }
+            else { log("leave(\(link.timerID)) couldn't read its share: \(String(describing: error))") }
+        }
     }
 
     private static func deleteOwnedRecord(_ link: CloudLink) {
