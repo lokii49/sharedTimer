@@ -91,6 +91,18 @@ struct TwoDeviceClashTests {
         case "layer-accept": await layerAccept()
         case "invite-changes": await inviteChanges(mark: false)
         case "links-check": await linksCheck()
+        case "base-join": try await baseJoin()
+        case "base-change": try await baseChange()
+        case "base-extend": try await baseExtend()
+        case "base-join-extend":
+            // Join 3 s before the owner's change, extend 2 s after: inside the gap
+            // before this phone's first pull writes a base.
+            if let t0 = env["CLASH_T0"].flatMap(Double.init) { await sleep(until: Date(timeIntervalSince1970: t0 - 3)) }
+            try await baseJoin(); try await baseExtend()
+        case "invite-deleted": await inviteDeleted()
+        case "refetch-gone": try await refetchGone()
+        case "layer-leave": await layerLeave()
+        case "link-of": await linkOf()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -942,6 +954,129 @@ struct TwoDeviceClashTests {
         } catch {
             print("CLASH_ZONE error=\(error)")
         }
+    }
+
+    // MARK: - Audit 2026-12-17 (sync F4, invites H1)
+    //
+    // F4, three steps, no timing needed:
+    //   base-join   (participant) CLASH_SHARE_URL: accepts through the app layer and stores
+    //               the accepted copy, as the app does; prints whether a sync base exists
+    //   base-change (owner)       CLASH_TIMER_ID: turns Vibrate on in the record (raw save)
+    //   base-extend (participant) CLASH_TIMER_ID: +5 min from its stored copy (it never pulled
+    //               the owner's change), pushed by the app's pushUp; the owner's Vibrate must
+    //               survive and the end move 5 min
+    // invite-deleted (owner): a timer deleted here gets no invite and no record
+
+    private func baseJoin() async throws {
+        await diagnose()
+        let url = try #require(env["CLASH_SHARE_URL"].flatMap(URL.init(string:)))
+        let accepted: TimerPayload? = await withCheckedContinuation { continuation in
+            CloudSyncController.acceptShare(from: url) { continuation.resume(returning: $0) }
+        }
+        let payload = try #require(accepted)
+        TimerStore.save(payload)
+        print("CLASH_BASE_JOIN id=\(payload.id) base=\(CloudSyncController.SyncBase.load(timerID: payload.id) != nil) vib=\(payload.vibrationEnabled)")
+        #expect(CloudLinkStore.get(timerID: payload.id)?.isOwner == false)
+    }
+
+    private func baseChange() async throws {
+        let id = try #require(env["CLASH_TIMER_ID"])
+        let link = try #require(CloudLinkStore.get(timerID: id))
+        if let t0 = env["CLASH_T0"].flatMap(Double.init) { await sleep(until: Date(timeIntervalSince1970: t0)) }
+        let record = try #require(await record(link))
+        record["vibrationEnabled"] = true as CKRecordValue
+        record["updatedAt"] = Date() as CKRecordValue
+        let (saved, _) = try await Self.container.privateCloudDatabase.modifyRecords(saving: [record], deleting: [], savePolicy: .changedKeys)
+        var ok = false
+        if case .success? = saved[record.recordID] { ok = true }
+        print("CLASH_BASE_CHANGE saved=\(ok) at=\(String(format: "%.1f", Date().timeIntervalSince1970))")
+        #expect(ok)
+    }
+
+    private func baseExtend() async throws {
+        // Timed: 2 s after the owner's change, before its push reaches this phone.
+        if let t0 = env["CLASH_T0"].flatMap(Double.init) { await sleep(until: Date(timeIntervalSince1970: t0 + 2)) }
+        let id = try #require(env["CLASH_TIMER_ID"] ?? TimerStore.loadAll().last(where: { $0.label == "Clash test" })?.id)
+        let stored = try #require(TimerStore.loadAll().first(where: { $0.id == id }))
+        let link = try #require(CloudLinkStore.get(timerID: id))
+        let base = CloudSyncController.SyncBase.load(timerID: id)
+        print("CLASH_BASE_BEFORE at=\(String(format: "%.1f", Date().timeIntervalSince1970)) base=\(base != nil) baseVib=\(base.flatMap(CloudSyncController.makePayload(from:)).map { "\($0.vibrationEnabled)" } ?? "-")")
+        let extended = stored.extended(by: 300)
+        TimerStore.save(extended)
+        await CloudSyncController.pushUpAwaiting(extended, action: "extended")
+        let server = try #require(await serverPayload(link))
+        let moved = server.endDate.timeIntervalSince(stored.endDate)
+        print("CLASH_BASE_EXTEND storedVib=\(stored.vibrationEnabled) serverVib=\(server.vibrationEnabled) endMoved=\(String(format: "%.1f", moved))")
+        #expect(server.vibrationEnabled, "the owner's Vibrate was undone by the participant's extend")
+        #expect(abs(moved - 300) < 2)
+    }
+
+    /// F7 (one phone): a record deleted on the server while this phone's tokens are
+    /// reset (expired, account change, Sync turned on) must still be removed here.
+    private func refetchGone() async throws {
+        await diagnose()
+        let payload = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
+        let zoneID = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName)
+        let recordID = CKRecord.ID(recordName: payload.id, zoneID: zoneID)
+        let record = CKRecord(recordType: "Timer", recordID: recordID)
+        CloudSyncController.applyFields(from: payload, to: record)
+        _ = try await Self.container.privateCloudDatabase.modifyRecords(saving: [record], deleting: [])
+        CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: payload.id, zoneName: zoneID.zoneName,
+                                     zoneOwnerName: zoneID.ownerName, isOwner: true, shareRecordName: nil))
+        TimerStore.save(payload)
+        _ = try await Self.container.privateCloudDatabase.modifyRecords(saving: [], deleting: [recordID])
+        CloudSyncController.refetchOwnRecords()
+        let deleted: [String] = await withCheckedContinuation { continuation in
+            CloudSyncController.pullChanges { _, deleted in continuation.resume(returning: deleted) }
+        }
+        print("CLASH_REFETCH_GONE reported=\(deleted.contains(payload.id)) deletedCount=\(deleted.count)")
+        #expect(deleted.contains(payload.id), "a timer deleted on the server stayed after a refetch from scratch")
+        TimerStore.delete(id: payload.id)
+        CloudLinkStore.remove(timerID: payload.id)
+    }
+
+    /// F3 (participant): Remove from My Timers through the app layer (`pushDelete`, as
+    /// at the end of Undo). Then `layer-load` on the owner should show "Removed it".
+    private func layerLeave() async {
+        guard let id = env["CLASH_TIMER_ID"] else { Issue.record("CLASH_TIMER_ID"); return }
+        #expect(CloudLinkStore.get(timerID: id)?.isOwner == false)
+        TimerStore.delete(id: id)
+        CloudSyncController.pushDelete(id: id)
+        for _ in 0..<150 where CloudLinkStore.pendingLeaves().contains(where: { $0.timerID == id }) {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        let left = !CloudLinkStore.pendingLeaves().contains { $0.timerID == id }
+        print("CLASH_LAYER_LEAVE settled=\(left)")
+        #expect(left)
+    }
+
+    /// Read-only: for CLASH_IDS (comma-separated), the link, the stored copy and whether
+    /// the record exists on the server (looked up by the timer id in the private zone too).
+    private func linkOf() async {
+        for id in (env["CLASH_IDS"] ?? "").split(separator: ",").map(String.init) {
+            let link = CloudLinkStore.get(timerID: id)
+            let onServer: String
+            let zone = CKRecordZone.ID(zoneName: link?.zoneName ?? CloudSyncController.zoneName, ownerName: link?.zoneOwnerName ?? CKCurrentUserDefaultName)
+            let database = link?.isOwner == false ? Self.container.sharedCloudDatabase : Self.container.privateCloudDatabase
+            do {
+                let record = try await database.record(for: CKRecord.ID(recordName: link?.recordName ?? id, zoneID: zone))
+                onServer = "yes share=\(record.share != nil)"
+            } catch { onServer = "no \((error as? CKError)?.code.rawValue ?? -1)" }
+            print("CLASH_LINK_OF \(id.prefix(8)) link=\(link.map { "owner=\($0.isOwner) zoneOwner=\($0.zoneOwnerName) share=\($0.shareRecordName != nil)" } ?? "none") stored=\(TimerStore.loadAll().contains { $0.id == id }) left=\(CloudLinkStore.hasLeft(timerID: id)) server=\(onServer)")
+        }
+    }
+
+    private func inviteDeleted() async {
+        await diagnose()
+        let payload = TimerPayload(label: "Clash test", duration: 1800, alarmEnabled: false, vibrationEnabled: false)
+        TimerStore.save(payload)
+        TimerStore.delete(id: payload.id)
+        let outcome = await ShareInvites.createInvite(for: payload, access: .viewOnly, label: "Deleted", timeout: 30)
+        let recordID = CKRecord.ID(recordName: payload.id, zoneID: CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName))
+        let onServer = (try? await Self.container.privateCloudDatabase.record(for: recordID)) != nil
+        print("CLASH_INVITE_DELETED outcome=\(self.outcome(outcome)) recordOnServer=\(onServer) linked=\(CloudLinkStore.get(timerID: payload.id) != nil)")
+        if case .failed = outcome {} else { Issue.record("an invite was made for a deleted timer") }
+        #expect(!onServer)
     }
 
     private func sleep(until date: Date) async {
