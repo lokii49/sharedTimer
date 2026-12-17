@@ -1584,6 +1584,47 @@ enum CloudSyncController {
         link?.isOwner == true
     }
 
+    /// A zone fetched from scratch (no token: expired, cleared, or a first pull) lists
+    /// what exists and reports no deletions, so a timer deleted elsewhere before it
+    /// stayed here for good (audit 2026-12-17, sync F7). The links this phone holds in
+    /// that zone whose record didn't come back; each is then fetched directly
+    /// (`recordsProvenGone`). Private database: own links by zone name (CloudKit may
+    /// name the owner either way there). Shared: that owner's zone, by record name.
+    static func linksMissingAfterRefetch(_ links: [CloudLink], zoneID: CKRecordZone.ID, isPrivate: Bool, seen: Set<String>) -> [CloudLink] {
+        links.filter { link in
+            guard link.zoneName == zoneID.zoneName, !seen.contains(link.recordName) else { return false }
+            return isPrivate ? appliesPrivateZoneDeletion(link: link) : (!link.isOwner && link.zoneOwnerName == zoneID.ownerName)
+        }
+    }
+
+    /// The records a direct fetch proved missing. Only "no such record" proves it; any
+    /// other failure (offline, busy, no permission) says nothing and keeps the timer.
+    static func recordsProvenGone(_ results: [CKRecord.ID: Result<CKRecord, Error>]) -> [CKRecord.ID] {
+        results.compactMap { id, result in
+            if case .failure(let error) = result, (error as? CKError)?.code == .unknownItem { return id }
+            return nil
+        }
+    }
+
+    /// Fetches `links`' records and returns the timer ids proven gone (`.unknownItem`).
+    private static func confirmGone(_ links: [CloudLink], in zoneID: CKRecordZone.ID, database: CKDatabase, completion: @escaping ([String]) -> Void) {
+        let byRecord = Dictionary(links.map { (CKRecord.ID(recordName: $0.recordName, zoneID: zoneID), $0.timerID) }, uniquingKeysWith: { first, _ in first })
+        guard !byRecord.isEmpty else { return completion([]) }
+        let operation = CKFetchRecordsOperation(recordIDs: Array(byRecord.keys))
+        var results: [CKRecord.ID: Result<CKRecord, Error>] = [:]
+        let lock = NSLock()
+        operation.perRecordResultBlock = { id, result in
+            lock.lock(); results[id] = result; lock.unlock()
+        }
+        operation.fetchRecordsResultBlock = { _ in
+            lock.lock(); let all = results; lock.unlock()
+            let gone = recordsProvenGone(all).compactMap { byRecord[$0] }
+            if !gone.isEmpty { log("refetch from scratch: \(gone.count) linked record(s) gone: \(gone)") }
+            completion(gone)
+        }
+        database.add(operation)
+    }
+
     /// An owner link says shared, but the share may have been removed elsewhere (Stop
     /// Sharing on another of this person's devices). Downgrades only when the server
     /// reports the share record itself missing (`.unknownItem`) — every share path stores
@@ -1963,11 +2004,15 @@ enum CloudSyncController {
     /// once immediately from a nil token, same recovery as the database level.
     private static func fetchZoneChanges(_ zoneIDs: [CKRecordZone.ID], database: CKDatabase, isRetry: Bool = false, peek: Bool = false, ignoringTokens: Bool = false, batch: PullBatch, completion: @escaping ([TimerPayload], [String], _ complete: Bool) -> Void) {
         var configs: [CKRecordZone.ID: CKFetchRecordZoneChangesOperation.ZoneConfiguration] = [:]
+        // Zones fetched from scratch: they report no deletions (`linksMissingAfterRefetch`).
+        var fromScratch: Set<CKRecordZone.ID> = []
         for zoneID in zoneIDs {
-            configs[zoneID] = CKFetchRecordZoneChangesOperation.ZoneConfiguration(
-                previousServerChangeToken: ignoringTokens ? nil : loadToken(key: zoneTokenKey(zoneID))
-            )
+            let token = ignoringTokens ? nil : loadToken(key: zoneTokenKey(zoneID))
+            if token == nil { fromScratch.insert(zoneID) }
+            configs[zoneID] = CKFetchRecordZoneChangesOperation.ZoneConfiguration(previousServerChangeToken: token)
         }
+        var seen: [CKRecordZone.ID: Set<String>] = [:]
+        var fetchedWhole: Set<CKRecordZone.ID> = []
 
         let operation = CKFetchRecordZoneChangesOperation(recordZoneIDs: zoneIDs, configurationsByRecordZoneID: configs)
         var updated: [TimerPayload] = []
@@ -1979,6 +2024,7 @@ enum CloudSyncController {
         var complete = true
 
         operation.recordWasChangedBlock = { recordID, result in
+            seen[recordID.zoneID, default: []].insert(recordID.recordName)
             switch result {
             case .success(let record):
                 if let share = record as? CKShare {
@@ -2080,6 +2126,7 @@ enum CloudSyncController {
             switch result {
             case .success(let value):
                 if !peek, !failedZoneIDs.contains(zoneID) { batch.saveToken(value.serverChangeToken, key: zoneTokenKey(zoneID)) }
+                if fromScratch.contains(zoneID), !failedZoneIDs.contains(zoneID) { fetchedWhole.insert(zoneID) }
             case .failure(let error):
                 switch (error as? CKError)?.code {
                 case .changeTokenExpired?:
@@ -2110,16 +2157,39 @@ enum CloudSyncController {
                     complete = false
                 }
             }
-            guard !expiredZoneIDs.isEmpty else {
-                completion(updated, deletedIDs, complete)
-                return
+            // A peek never deletes; the app's own pull does this check.
+            let isPrivate = database === container.privateCloudDatabase
+            let links = Array(CloudLinkStore.all().values)
+            let checks = peek ? [] : fetchedWhole.map { zoneID in
+                (zoneID, linksMissingAfterRefetch(links, zoneID: zoneID, isPrivate: isPrivate, seen: seen[zoneID] ?? [])
+                    .filter { !pullSkipsForPush(timerID: $0.timerID) && !CloudLinkStore.isAcceptInFlight(timerID: $0.timerID) })
+            }.filter { !$0.1.isEmpty }
+            let confirmed = DispatchGroup()
+            var proven: [String] = []
+            let provenLock = NSLock()
+            for (zoneID, missing) in checks {
+                confirmed.enter()
+                confirmGone(missing, in: zoneID, database: database) { gone in
+                    provenLock.lock(); proven.append(contentsOf: gone); provenLock.unlock()
+                    confirmed.leave()
+                }
             }
-            guard !isRetry else {
-                completion(updated, deletedIDs, false)
-                return
-            }
-            fetchZoneChanges(expiredZoneIDs, database: database, isRetry: true, peek: peek, ignoringTokens: peek, batch: batch) { retryUpdated, retryDeleted, retryComplete in
-                completion(updated + retryUpdated, deletedIDs + retryDeleted, complete && retryComplete)
+            confirmed.notify(queue: .global(qos: .userInitiated)) {
+                for id in proven where !deletedIDs.contains(id) {
+                    deletedIDs.append(id)
+                    SyncBase.remove(timerID: id)
+                }
+                guard !expiredZoneIDs.isEmpty else {
+                    completion(updated, deletedIDs, complete)
+                    return
+                }
+                guard !isRetry else {
+                    completion(updated, deletedIDs, false)
+                    return
+                }
+                fetchZoneChanges(expiredZoneIDs, database: database, isRetry: true, peek: peek, ignoringTokens: peek, batch: batch) { retryUpdated, retryDeleted, retryComplete in
+                    completion(updated + retryUpdated, deletedIDs + retryDeleted, complete && retryComplete)
+                }
             }
         }
         database.add(operation)

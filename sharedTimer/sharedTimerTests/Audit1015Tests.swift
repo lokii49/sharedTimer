@@ -307,4 +307,36 @@ struct Audit1015Tests {
         CloudLinkStore.remove(timerID: id)
         #expect(CloudLinkStore.owedPush(timerID: id, now: now) == nil)
     }
+
+    /// F7: a zone fetched from scratch reports no deletions. Linked timers whose record
+    /// didn't come back are checked directly; only "no such record" removes one.
+    @Test func aFromScratchRefetchChecksLinkedRecordsThatDidntComeBack() {
+        let mine = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName)
+        let theirs = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: "_other")
+        let links = [
+            CloudLink(timerID: "a", recordName: "a", zoneName: mine.zoneName, zoneOwnerName: mine.ownerName, isOwner: true, shareRecordName: nil),
+            CloudLink(timerID: "b", recordName: "b", zoneName: mine.zoneName, zoneOwnerName: mine.ownerName, isOwner: true, shareRecordName: nil),
+            CloudLink(timerID: "c", recordName: "rc", zoneName: theirs.zoneName, zoneOwnerName: theirs.ownerName, isOwner: false, shareRecordName: "s"),
+            CloudLink(timerID: "d", recordName: "rd", zoneName: theirs.zoneName, zoneOwnerName: theirs.ownerName, isOwner: false, shareRecordName: "s"),
+        ]
+        // Private zone: own links only (a participant's stray private copy never counts).
+        let ownMissing = CloudSyncController.linksMissingAfterRefetch(links, zoneID: mine, isPrivate: true, seen: ["a"])
+        #expect(ownMissing.map(\.timerID) == ["b"])
+        // Shared zone: that owner's zone only, by record name.
+        let sharedMissing = CloudSyncController.linksMissingAfterRefetch(links, zoneID: theirs, isPrivate: false, seen: ["rc"])
+        #expect(sharedMissing.map(\.timerID) == ["d"])
+        // The private database may name its own zone's owner either way.
+        let real = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: "_abc123")
+        #expect(CloudSyncController.linksMissingAfterRefetch(links, zoneID: real, isPrivate: true, seen: []).map(\.timerID).sorted() == ["a", "b"])
+
+        let gone = CKRecord.ID(recordName: "b", zoneID: mine)
+        let offline = CKRecord.ID(recordName: "x", zoneID: mine)
+        let there = CKRecord.ID(recordName: "y", zoneID: mine)
+        let results: [CKRecord.ID: Result<CKRecord, Error>] = [
+            gone: .failure(CKError(.unknownItem)),
+            offline: .failure(CKError(.networkFailure)),
+            there: .success(CKRecord(recordType: "Timer", recordID: there)),
+        ]
+        #expect(CloudSyncController.recordsProvenGone(results) == [gone])
+    }
 }
