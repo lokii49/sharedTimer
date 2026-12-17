@@ -274,4 +274,37 @@ struct Audit1015Tests {
         #expect(AnnualRecurrence.Frequency.yearly.armedAhead == 2)
         #expect(NotificationScheduler.requests(for: yearly, at: now).count == 2)
     }
+
+    /// S2: a push that failed for a passing reason (offline, iCloud busy, a second
+    /// conflict) is owed: pulls leave the timer's stored copy alone until it is re-sent,
+    /// and the re-send goes through the usual merge (newer stamp wins a shared field).
+    @Test func aFailedPushIsOwedUntilResent() {
+        func ck(_ code: CKError.Code) -> Error { CKError(code) }
+        for code in [CKError.Code.networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited,
+                     .zoneBusy, .accountTemporarilyUnavailable, .serverRecordChanged, .notAuthenticated] {
+            #expect(CloudSyncController.pushFailureIsRetryable(ck(code)), "\(code)")
+        }
+        for code in [CKError.Code.unknownItem, .permissionFailure, .invalidArguments, .zoneNotFound, .userDeletedZone] {
+            #expect(!CloudSyncController.pushFailureIsRetryable(ck(code)), "\(code)")
+        }
+        let id = "owed-\(UUID().uuidString)"
+        let recordID = CKRecord.ID(recordName: id)
+        let partial = CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [recordID: CKError(.networkFailure)]])
+        #expect(CloudSyncController.pushFailureIsRetryable(partial))
+        #expect(!CloudSyncController.pushFailureIsRetryable(URLError(.badURL)))
+        #expect(CloudSyncController.pushFailureIsRetryable(URLError(.notConnectedToInternet)))
+
+        let now = Date()
+        #expect(CloudLinkStore.owedPush(timerID: id, now: now) == nil)
+        CloudLinkStore.setPushOwed(timerID: id, action: "paused", now: now)
+        #expect(CloudLinkStore.owedPush(timerID: id, now: now) == "paused")
+        #expect(CloudSyncController.pullSkipsForPush(timerID: id))
+        #expect(CloudLinkStore.owedPushes(now: now)[id] == "paused")
+        #expect(CloudLinkStore.owedPush(timerID: id, now: now.addingTimeInterval(CloudLinkStore.pushOwedLifetime + 1)) == nil)
+        CloudLinkStore.setPushOwed(timerID: id, action: nil, now: now)
+        #expect(CloudLinkStore.owedPush(timerID: id, now: now) == nil)
+        CloudLinkStore.setPushOwed(timerID: id, action: "extended", now: now)
+        CloudLinkStore.remove(timerID: id)
+        #expect(CloudLinkStore.owedPush(timerID: id, now: now) == nil)
+    }
 }

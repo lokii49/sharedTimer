@@ -625,6 +625,69 @@ enum CloudSyncController {
     static func pullSkipsForPush(timerID: String, pullStarted since: Date? = nil) -> Bool {
         pushQueue.isBusy(timerID) || CloudLinkStore.isPushInFlight(timerID: timerID)
             || since.map { CloudLinkStore.pushSettled(timerID: timerID, since: $0) } == true
+            || CloudLinkStore.owedPush(timerID: timerID) != nil
+    }
+
+    /// Whether a failed push should be owed and re-sent: the failure says nothing about
+    /// the change itself (no network, iCloud busy or signed out for now, a conflict that
+    /// lasted past the one re-plan). A refusal (view-only), a missing record or zone,
+    /// or a malformed request would fail the same way again.
+    static func pushFailureIsRetryable(_ error: Error) -> Bool {
+        if let url = error as? URLError {
+            return [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost,
+                    .cannotFindHost, .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff].contains(url.code)
+        }
+        guard let ck = error as? CKError else { return false }
+        if ck.code == .partialFailure {
+            let inner = ck.partialErrorsByItemID?.values ?? [:].values
+            return !inner.isEmpty && inner.allSatisfy { pushFailureIsRetryable($0) || ($0 as? CKError)?.code == .batchRequestFailed }
+        }
+        switch ck.code {
+        case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy,
+             .accountTemporarilyUnavailable, .serverRecordChanged, .notAuthenticated, .operationCancelled, .serverResponseLost:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Records the outcome of a push for the owed-push mark: owed after a passing
+    /// failure, settled (cleared) otherwise.
+    private static func notePushOutcome(_ timerID: String, action: String, failure: Error?) {
+        if let failure, pushFailureIsRetryable(failure) {
+            CloudLinkStore.setPushOwed(timerID: timerID, action: action)
+        } else {
+            CloudLinkStore.setPushOwed(timerID: timerID, action: nil)
+        }
+    }
+
+    /// Re-sends every owed push from the stored copy (the app, before each pull). Goes
+    /// through the usual merge: a field only this phone changed goes up; one another
+    /// phone also changed since goes to the newer stamp. Asks for another pull once a
+    /// re-send settles, since the pull that ran meanwhile left the timer out.
+    static func retryOwedPushes() {
+        let owed = CloudLinkStore.owedPushes()
+        guard !owed.isEmpty else { return }
+        let stored = Dictionary(TimerStore.loadAll().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let group = DispatchGroup()
+        var retried: [String] = []
+        for (id, action) in owed {
+            guard let payload = stored[id], CloudLinkStore.get(timerID: id) != nil else {
+                CloudLinkStore.setPushOwed(timerID: id, action: nil)
+                continue
+            }
+            guard !pushQueue.isBusy(id), !CloudLinkStore.isPushInFlight(timerID: id) else { continue }
+            log("retrying owed push \(id) (\(action))")
+            group.enter()
+            retried.append(id)
+            pushUp(payload, action: action) { group.leave() }
+        }
+        group.notify(queue: .main) {
+            // Only when one went through: a re-send still failing (offline) would
+            // otherwise ask for a pull that retries it again, in a loop.
+            guard retried.contains(where: { CloudLinkStore.owedPush(timerID: $0) == nil }) else { return }
+            NotificationCenter.default.post(name: pullRequested, object: nil)
+        }
     }
 
     final class ReservedPush: @unchecked Sendable {
@@ -718,6 +781,7 @@ enum CloudSyncController {
             // pullChanges reconciles this locally; nothing to push to here.
             guard let record else {
                 if let error { log("pushUp(\(payload.id)) fetch failed: \(error)") }
+                notePushOutcome(payload.id, action: action, failure: error)
                 completion()
                 return
             }
@@ -985,6 +1049,7 @@ enum CloudSyncController {
         guard let outgoing = plan.record else {
             // Nothing this device changed since its base survives against the server's
             // newer copy: send nothing, and take that copy (store, base, alerts).
+            notePushOutcome(payload.id, action: action, failure: nil)
             return finish(adopted: settle(pushed: payload, serverNow: server), completion)
         }
         let operation = CKModifyRecordsOperation(recordsToSave: [outgoing], recordIDsToDelete: nil)
@@ -998,6 +1063,7 @@ enum CloudSyncController {
         }
         operation.modifyRecordsResultBlock = { result in
             guard case .failure(let error) = result else {
+                notePushOutcome(payload.id, action: action, failure: nil)
                 guard let saved else { return completion() }
                 noteOwnSave(saved, pushed: payload)
                 return finish(adopted: settle(pushed: payload, serverNow: saved), completion)
@@ -1006,13 +1072,15 @@ enum CloudSyncController {
                 // The owner made this share view-only since we last checked: CloudKit
                 // refused the write. Stop offering changes here and put the server's
                 // state back over the local edit.
+                notePushOutcome(payload.id, action: action, failure: nil)
                 revertToServer(outgoing.recordID, in: database)
                 return completion()
             }
             guard retryOnConflict,
                   let conflict = serverRecordChangedError(from: error, for: outgoing.recordID),
                   let serverRecord = conflict.serverRecord else {
-                log("pushUp save(\(outgoing.recordID.recordName)) failed, not retrying: \(error)")
+                log("pushUp save(\(outgoing.recordID.recordName)) failed: \(error)")
+                notePushOutcome(payload.id, action: action, failure: error)
                 completion()
                 return
             }
@@ -1027,13 +1095,13 @@ enum CloudSyncController {
                 // No base yet (a timer linked before N15): the fetched copy this push was
                 // built on is the ancestor, as before.
                 let merged = merged(client: outgoing, ancestor: conflict.ancestorRecord, server: serverRecord)
-                saveMerged(merged, pushed: payload, to: database, completion: completion)
+                saveMerged(merged, pushed: payload, action: action, to: database, completion: completion)
             }
         }
         database.add(operation)
     }
 
-    private static func saveMerged(_ record: CKRecord, pushed: TimerPayload, to database: CKDatabase, completion: @escaping () -> Void) {
+    private static func saveMerged(_ record: CKRecord, pushed: TimerPayload, action: String, to database: CKDatabase, completion: @escaping () -> Void) {
         let operation = CKModifyRecordsOperation(recordsToSave: [record], recordIDsToDelete: nil)
         operation.savePolicy = .ifServerRecordUnchanged
         var saved: CKRecord?
@@ -1043,7 +1111,9 @@ enum CloudSyncController {
         operation.modifyRecordsResultBlock = { result in
             if case .failure(let error) = result {
                 log("pushUp merged save(\(record.recordID.recordName)) failed: \(error)")
+                notePushOutcome(pushed.id, action: action, failure: error)
             } else if let saved {
+                notePushOutcome(pushed.id, action: action, failure: nil)
                 // The merge may have kept the server's timing: follow it.
                 noteOwnSave(saved, pushed: pushed)
                 return finish(adopted: settle(pushed: pushed, serverNow: saved), completion)

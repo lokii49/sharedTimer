@@ -1770,6 +1770,7 @@ struct ContentView: View {
         // pull wrote that environment's change tokens over the real app's.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         CloudSyncController.retryPendingDeletes()
+        CloudSyncController.retryOwedPushes()
         CloudSyncController.pullChanges { updated, deletedIDs in
             // Called on main. Saved right here, in the same turn the pull wrote the sync
             // bases — a hop first left a tap in between pushing old values as edits.

@@ -99,6 +99,7 @@ enum CloudLinkStore {
         setShareViewOnly(false, timerID: timerID)
         TimerStore.setReadOnly(id: timerID, false)
         ShareInviteMemoryStore.remove(timerID)
+        setPushOwed(timerID: timerID, action: nil)
     }
 
     // MARK: - Share URL cache
@@ -228,6 +229,38 @@ enum CloudLinkStore {
         guard hasMark(pushSettledKey, timerID: timerID, now: now),
               let until = (defaults?.dictionary(forKey: pushSettledKey) as? [String: Double])?[timerID] else { return false }
         return until - pushSettledLifetime >= date.timeIntervalSince1970
+    }
+
+    /// A push of this timer failed for a passing reason (offline, iCloud busy, a second
+    /// conflict) and is owed, with the action it named. Before this nothing re-sent it:
+    /// a pause made offline stayed on this phone only, and the next pull put the
+    /// server's copy over it (audit 2026-12-17, S2). While owed, pulls leave the stored
+    /// copy alone; the app re-sends it on its next pull (`retryOwedPushes`), through the
+    /// usual merge. Expires after a day, so a push that can't go doesn't hold the
+    /// timer's pulls back for ever.
+    private static let pushOwedKey = "cloudPushOwed"
+    private static let pushOwedActionKey = "cloudPushOwedAction"
+    static let pushOwedLifetime: TimeInterval = 86_400
+
+    static func setPushOwed(timerID: String, action: String?, now: Date = Date()) {
+        setMark(pushOwedKey, timerID: timerID, action != nil, lifetime: pushOwedLifetime, now: now)
+        marksLock.lock(); defer { marksLock.unlock() }
+        var actions = (defaults?.dictionary(forKey: pushOwedActionKey) as? [String: String]) ?? [:]
+        guard actions[timerID] != action else { return }
+        actions[timerID] = action
+        defaults?.set(actions, forKey: pushOwedActionKey)
+    }
+
+    /// The action of the push owed for this timer, nil when none is owed.
+    static func owedPush(timerID: String, now: Date = Date()) -> String? {
+        guard hasMark(pushOwedKey, timerID: timerID, now: now) else { return nil }
+        return (defaults?.dictionary(forKey: pushOwedActionKey) as? [String: String])?[timerID] ?? "updated"
+    }
+
+    static func owedPushes(now: Date = Date()) -> [String: String] {
+        let marks = (defaults?.dictionary(forKey: pushOwedKey) as? [String: Double]) ?? [:]
+        let actions = (defaults?.dictionary(forKey: pushOwedActionKey) as? [String: String]) ?? [:]
+        return Dictionary(uniqueKeysWithValues: marks.filter { $0.value > now.timeIntervalSince1970 }.map { ($0.key, actions[$0.key] ?? "updated") })
     }
 
     static func isPushInFlight(timerID: String, now: Date = Date()) -> Bool {
