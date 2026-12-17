@@ -558,9 +558,9 @@ final class sharedTimerUITests: XCTestCase {
         addButton.tap()
         if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
 
-        func openShareSheet(seed: String, _ mode: String) {
+        func openShareSheet(seed: String, _ mode: String, extra: [String] = []) {
             app.terminate()
-            app.launchArguments = [seed, id, mode]
+            app.launchArguments = [seed, id, mode] + extra
             app.launch()
             app.open(link)
             let shareButton = app.buttons["Share"]
@@ -609,8 +609,23 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Cancel"].tap()
         app.buttons["Done"].tap()
 
+        // A refusal no retry can fix says why, with no Try Again (owner's pick, 2026-12-17).
+        // The refusal is forced by a DEBUG-simulator switch: reaching it for real needs a race.
+        openShareSheet(seed: "-SeedPeople", "people", extra: ["-ForceInviteOutcome", "notOwner"])
+        XCTAssertTrue(app.staticTexts["For Grandma"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        app.buttons["InviteSomeone"].tap()
+        XCTAssertTrue(app.buttons["SendInvite"].waitForExistence(timeout: 5))
+        app.buttons["SendInvite"].tap()
+        let refusal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Only the timer")).firstMatch
+        XCTAssertTrue(refusal.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["SendInvite"].exists)
+        shot("Invite refused: not the owner")
+        app.buttons["Cancel"].tap()
+        app.buttons["Done"].tap()
+
         // A share from before invites, and its switch.
-        openShareSheet(seed: "-SeedPeople", "everyone")
+        openShareSheet(seed: "-SeedPeople", "everyone", extra: ["-ForceInviteOutcome", "off"])
         XCTAssertTrue(app.staticTexts["Everyone on this link"].waitForExistence(timeout: 10))
         let switchButton = app.buttons["Give People Different Rights…"]
         XCTAssertTrue(switchButton.exists)
