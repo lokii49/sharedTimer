@@ -728,6 +728,21 @@ struct Audit1015Tests {
         #expect(TimeFormat.phaseLength(25 * 60).contains("25"))
         #expect(TimeFormat.phaseLength(2 * 86400) == TimeFormat.daysHours(2 * 86400))
     }
+
+    /// UI audit B11: the banner hides only on the ringing timer's own detail screen, and
+    /// only while it's the one timer ringing.
+    @Test func timesUpBannerHidesOnlyOnTheRingingTimersOwnScreen() {
+        let now = Date()
+        let done = TimerPayload(id: "done", label: "Done", endDate: now.addingTimeInterval(-5), duration: 60)
+        let other = TimerPayload(id: "other", label: "Other", endDate: now.addingTimeInterval(-3), duration: 60)
+        let running = TimerPayload(id: "run", label: "Run", endDate: now.addingTimeInterval(300), duration: 600)
+        let none: (String) -> Bool = { _ in false }
+        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, running], acknowledged: none))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: nil, timers: [done], acknowledged: none))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "run", timers: [done, running], acknowledged: none))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: none))
+        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: { $0 == "other" }))
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

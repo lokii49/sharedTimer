@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var showingHistory = false
     @State private var pendingNewTimerKind: TimerKind?
     @State private var launchRoutineRan = false
+    @State private var deletingDaysSinceID: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sharingPayload: TimerPayload?
     /// A People sheet about to open (`openPeople`, after the previous one closes): a
@@ -234,9 +235,18 @@ struct ContentView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { openDaysSinceID = item.id }
                     .contextMenu {
+                        // Asks first, as its own screen does (UI audit B18; owner, 2026-12-17).
                         Button(role: .destructive) {
-                            CountUpStore.update { $0.daysSince.removeAll { $0.id == item.id } }
+                            deletingDaysSinceID = item.id
                         } label: { Label("Delete", systemImage: "trash") }
+                    }
+                    .confirmationDialog(String(localized: "Delete this count?"),
+                                        isPresented: Binding(get: { deletingDaysSinceID == item.id },
+                                                             set: { if !$0 { deletingDaysSinceID = nil } }),
+                                        titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) {
+                            CountUpStore.update { $0.daysSince.removeAll { $0.id == item.id } }
+                        }
                     }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -560,7 +570,7 @@ struct ContentView: View {
                     ownerDeletedToast(label)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                if alarm.isPlaying || vibration.isVibrating {
+                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: navigationPath.last, timers: timers) {
                     alarmBanner
                 }
             }
@@ -859,6 +869,16 @@ struct ContentView: View {
 
     /// Bar shown while the foreground alarm loop (AlarmPlayer) is sounding —
     /// same "Time is up" role the native Clock app's Stop button plays.
+    /// The finished timer's own detail screen is on top and has its own Stop: the banner
+    /// there was a second Stop that could cover Repeat or Delete (UI audit B11; owner,
+    /// 2026-12-17). Only when that timer is the one ringing: with another finished timer
+    /// still unacknowledged, the banner (which stops them all) stays.
+    static func detailShowsItsOwnStop(shownID: String?, timers: [TimerPayload],
+                                      acknowledged: (String) -> Bool = TimerStore.isFinishAcknowledged(id:)) -> Bool {
+        guard let shownID, timers.contains(where: { $0.id == shownID && $0.isExpired }) else { return false }
+        return timers.allSatisfy { $0.id == shownID || !$0.isExpired || acknowledged($0.id) }
+    }
+
     private var alarmBanner: some View {
         HStack {
             Label("Time's up", systemImage: "alarm.fill")
@@ -1019,7 +1039,9 @@ struct ContentView: View {
             // default red fill drops out and the button reveals as a white slab.
             .tint(.red)
         }
-        .swipeActions(edge: .leading) {
+        // No full swipe: a long right swipe paused a shared timer for everyone (UI audit
+        // B9; owner, 2026-12-17). Pause stays one tap away.
+        .swipeActions(edge: .leading, allowsFullSwipe: false) {
             // A view-only share offers no changes — only Delete (remove from this phone).
             if TimerStore.isReadOnly(id: payload.id) {
                 EmptyView()
