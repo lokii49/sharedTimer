@@ -744,6 +744,15 @@ struct Audit1015Tests {
         #expect(ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: { $0 == "other" }))
     }
 
+    /// Glass Room stage 1: a detail pushed under Mine isn't in front while History or
+    /// Shared shows, so the banner's Stop must stay up there.
+    @Test func onlyMinesPushedDetailCountsAsShown() {
+        #expect(ContentView.shownDetailID(tab: .mine, path: ["a", "done"]) == "done")
+        #expect(ContentView.shownDetailID(tab: .mine, path: []) == nil)
+        #expect(ContentView.shownDetailID(tab: .history, path: ["done"]) == nil)
+        #expect(ContentView.shownDetailID(tab: .shared, path: ["done"]) == nil)
+    }
+
     /// Owner, 2026-12-17: typed names stop at 60; a longer existing name is kept and can
     /// only get shorter.
     @Test func typedNamesStopAtSixtyCharacters() {

@@ -236,6 +236,48 @@ final class sharedTimerUITests: XCTestCase {
         closeHistory(app)
     }
 
+    /// Glass Room stage 1: the 1 s tick lives above the tabs, so a timer that ends while
+    /// History is in front still rings in-app (AlarmKit is off on the simulator) and its
+    /// banner's Stop shows there, over the tab bar.
+    @MainActor
+    func testATimerEndingWhileHistoryShowsStillRings() throws {
+        #if targetEnvironment(simulator)
+        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad has no tabs yet") }
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        let label = "Tab tick \(id.prefix(4))"
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(40).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "45"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "vib", value: "0")
+        ]
+        widgetTestURL = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        XCTAssertTrue(openHistory(app))
+        let stop = app.buttons["Stop"]
+        // Still running when it reached History, so the ring below comes from a tick there.
+        XCTAssertFalse(stop.exists)
+        XCTAssertTrue(stop.waitForExistence(timeout: 50), "the banner's Stop shows on History")
+        XCTAssertTrue(app.tabBars.buttons["History"].isSelected)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Time's up over History"; shot.lifetime = .keepAlways; add(shot)
+        stop.tap()
+        // Don't leave the fixture in History: Stats' top names fill up with test runs.
+        let row = app.staticTexts[label].firstMatch
+        if row.waitForExistence(timeout: 5) {
+            row.swipeLeft()
+            let forget = app.buttons["Forget"].firstMatch
+            if forget.waitForExistence(timeout: 3) { forget.tap() }
+        }
+        closeHistory(app)
+        #endif
+    }
+
     /// Removing a timer shared with you leaves its share once Undo is over, so the toast
     /// says getting it back later goes through the owner (owner's pick A, 2026-12-17).
     /// Undo is tapped, so nothing is left; a timer of your own keeps the one-line toast.

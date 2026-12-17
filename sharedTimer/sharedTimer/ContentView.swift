@@ -166,16 +166,6 @@ struct ContentView: View {
                     .background(Sky.room)
                 }
             }
-            // The 1s expiry tick, on its own: it must keep running with an empty list
-            // and see every zero-crossing and scheduled start (TimelineView localizes
-            // invalidation to its closure, so only this clear view re-evaluates).
-            .background {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Color.clear.onChange(of: context.date) { _, date in
-                        checkForNewlyExpired(at: date)
-                    }
-                }
-            }
             .onReceive(NotificationCenter.default.publisher(for: TimerTagStore.changed)) { _ in
                 organizer = TimerTagStore.load()
             }
@@ -336,7 +326,22 @@ struct ContentView: View {
         }
     }
 
+    /// The timer detail in front, if any: only Mine shows one (iPad never changes tab).
+    static func shownDetailID(tab: AppTab, path: [String]) -> String? {
+        tab == .mine ? path.last : nil
+    }
+
+    /// The iPhone's tab bar is on screen: not on iPad, not under a pushed detail.
+    private var tabBarShowing: Bool {
+        !isRegular && Self.shownDetailID(tab: selectedTab, path: navigationPath) == nil
+    }
+
     @ViewBuilder private func detailDestination(_ timerID: String) -> some View {
+        detailScreen(timerID)
+            .toolbar(isRegular ? .automatic : .hidden, for: .tabBar)
+    }
+
+    @ViewBuilder private func detailScreen(_ timerID: String) -> some View {
         if let payload = timers.first(where: { $0.id == timerID }) {
             TimerDetailView(payload: payload, onUpdate: applyMutation, onSequenceAdvance: { if Self.isStillStored($0.id, in: TimerStore.loadAll()) { apply($0, action: "sequenceAdvanced", rearm: $1) } }, onDelete: delete, onShare: { payload in withDisplayName { sharingPayload = payload } })
         } else {
@@ -577,6 +582,17 @@ struct ContentView: View {
                 withPresentations(timerTabs)
             }
         }
+        // The 1s expiry tick, on its own, above the tabs: it must keep running with an
+        // empty list, on another tab and under a pushed detail, and see every
+        // zero-crossing and scheduled start (TimelineView localizes invalidation to its
+        // closure, so only this clear view re-evaluates).
+        .background {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Color.clear.onChange(of: context.date) { _, date in
+                    checkForNewlyExpired(at: date)
+                }
+            }
+        }
         // Outside the NavigationStack: attached to the list root, this prompt and sheet
         // never appeared while TimerDetailView was pushed, so its Share button did nothing
         // for anyone without a stored display name.
@@ -613,12 +629,13 @@ struct ContentView: View {
                     ownerDeletedToast(label)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: navigationPath.last, timers: timers) {
+                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath), timers: timers) {
                     alarmBanner
                 }
             }
-            // Above the iPhone's tab bar (the overlay sits outside the tabs).
-            .padding(.bottom, isRegular ? 0 : 58)
+            // Above the iPhone's tab bar (the overlay sits outside the tabs); a detail
+            // screen hides the bar.
+            .padding(.bottom, tabBarShowing ? 58 : 0)
         }
         .animation(.easeOut(duration: 0.2), value: undoableDeletion?.id)
         .animation(.easeOut(duration: 0.2), value: ownerDeletedLabel)
@@ -841,6 +858,7 @@ struct ContentView: View {
         // Show the unavailable destination for a stale deleted result; never import
         // or recreate a timer from search metadata.
         navigationPath = [timerID]
+        selectedTab = .mine
         TimerSpotlightIndex.shared.requestRefresh()
     }
 
