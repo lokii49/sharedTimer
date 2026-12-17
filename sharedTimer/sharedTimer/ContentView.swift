@@ -15,6 +15,8 @@ struct ContentView: View {
     @State private var showingHistory = false
     /// Glass Room (stage 1): the iPhone's tabs. iPad keeps its split view for now.
     @State private var selectedTab: AppTab = .mine
+    /// The Shared tab's own stack: Back from a timer opened there returns to Shared.
+    @State private var sharedPath: [String] = []
     @State private var pendingNewTimerKind: TimerKind?
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
@@ -326,14 +328,19 @@ struct ContentView: View {
         }
     }
 
-    /// The timer detail in front, if any: only Mine shows one (iPad never changes tab).
-    static func shownDetailID(tab: AppTab, path: [String]) -> String? {
-        tab == .mine ? path.last : nil
+    /// The timer detail in front, if any: Mine's or Shared's own stack, whichever tab is
+    /// in front (iPad never changes tab).
+    static func shownDetailID(tab: AppTab, path: [String], sharedPath: [String] = []) -> String? {
+        switch tab {
+        case .mine: path.last
+        case .shared: sharedPath.last
+        case .history: nil
+        }
     }
 
     /// The iPhone's tab bar is on screen: not on iPad, not under a pushed detail.
     private var tabBarShowing: Bool {
-        !isRegular && Self.shownDetailID(tab: selectedTab, path: navigationPath) == nil
+        !isRegular && Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath) == nil
     }
 
     @ViewBuilder private func detailDestination(_ timerID: String) -> some View {
@@ -549,9 +556,15 @@ struct ContentView: View {
                 }
             }
             Tab("Shared", systemImage: "person.2", value: AppTab.shared) {
-                NavigationStack {
-                    ContentUnavailableView("Shared", systemImage: "person.2", description: Text("Timers you share live, and ones shared with you, show here."))
-                        .background(Sky.room)
+                NavigationStack(path: $sharedPath) {
+                    SharedRoomView(timers: timers,
+                                   card: { LiveSkyCard(payload: $0).accessibilityAddTraits(.isButton) },
+                                   onReview: { openPeople($0.id) },
+                                   onShareATimer: { selectedTab = .mine })
+                        .navigationDestination(for: String.self) { timerID in
+                            detailDestination(timerID)
+                        }
+                        .navigationTitle(Text("Shared"))
                 }
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
@@ -560,7 +573,11 @@ struct ContentView: View {
         }
         // Every deep link and Open sets the path: show it on Mine.
         .onChange(of: navigationPath) { _, path in
-            if !path.isEmpty { selectedTab = .mine }
+            // One detail screen per timer: the other tab's is popped.
+            if !path.isEmpty { selectedTab = .mine; sharedPath = [] }
+        }
+        .onChange(of: sharedPath) { _, path in
+            if !path.isEmpty { navigationPath = [] }
         }
     }
 
@@ -629,7 +646,7 @@ struct ContentView: View {
                     ownerDeletedToast(label)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath), timers: timers) {
+                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath), timers: timers) {
                     alarmBanner
                 }
             }
@@ -1278,6 +1295,7 @@ struct ContentView: View {
         timers.removeAll { $0.id == payload.id }
         // iPad: don't leave the detail column on a deleted timer.
         navigationPath.removeAll { $0 == payload.id }
+        sharedPath.removeAll { $0 == payload.id }
     }
 
     private func delete(_ payload: TimerPayload) {
@@ -2016,7 +2034,7 @@ struct ContentView: View {
 /// context menus) isn't rebuilt every second. Paused and finished cards don't change
 /// from second to second; they redraw once a minute (and whenever the list hands them
 /// a new payload).
-private struct LiveSkyCard: View {
+struct LiveSkyCard: View {
     let payload: TimerPayload
     var tags: [String] = []
 

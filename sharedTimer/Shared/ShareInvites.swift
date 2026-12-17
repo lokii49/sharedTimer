@@ -308,6 +308,8 @@ enum ShareInvites {
             if let url = share.url { CloudLinkStore.setShareURL(url, timerID: timerID) }
             // What the offline fallback says about this share's link (nothing else wrote it).
             CloudLinkStore.setShareViewOnly(share.publicPermission == .readOnly, timerID: timerID)
+            let names = members(of: share).filter { !$0.isOwner && $0.status == .accepted }.compactMap(\.name)
+            MemoryStore.update(timerID) { $0.summary = PeopleSummary(joinedNames: names, joined: joined) }
             return .everyone(access: CloudSyncController.ShareAccess(share.publicPermission), joined: joined, url: share.url)
         }
         // Read and written under one lock: a separate read let a concurrent change (a
@@ -317,6 +319,7 @@ enum ShareInvites {
         MemoryStore.update(timerID) { memory in
             let result = reconcile(members: shareMembers, requesters: shareRequesters, memory: memory)
             memory = result.memory
+            memory.summary = summary(of: result.people)
             reconciled = result
         }
         guard let result = reconciled else { return .invites([]) }
@@ -325,6 +328,33 @@ enum ShareInvites {
                              refetch: { try? await database.record(for: share.recordID) as? CKShare })
         }
         return .invites(result.people)
+    }
+
+    /// What the Shared tab shows of a per-person share's people (pure).
+    static func summary(of people: [Person]) -> PeopleSummary {
+        var result = PeopleSummary()
+        for person in people {
+            switch person.status {
+            case .opened:
+                result.joined += 1
+                if let name = person.displayName { result.joinedNames.append(name) }
+            case .notOpened, .letIn: result.notOpened += 1
+            case .asked:
+                result.asking += 1
+                if let name = person.name { result.askingNames.append(name) }
+            case .owner, .removed: break
+            }
+        }
+        return result
+    }
+
+    /// Re-reads a saved share's people into the summary only (no invite is cancelled
+    /// here; `mode(of:)` does that).
+    private static func rememberSummary(of share: CKShare, timerID: String) {
+        let shareMembers = members(of: share), shareRequesters = requesters(of: share)
+        MemoryStore.update(timerID) { memory in
+            memory.summary = summary(of: reconcile(members: shareMembers, requesters: shareRequesters, memory: memory).people)
+        }
     }
 
     /// Cancels the invites of people who left. A save refused because the share changed
@@ -397,7 +427,12 @@ enum ShareInvites {
                 return .failed
             }
             guard let share = found, change(share) else { return .nothing }
-            if let saved = await save(share) { notifyChanged(payload.id); return .saved(saved) }
+            if let saved = await save(share) {
+                // The Shared tab's row follows an answer to a request at once.
+                if saved.publicPermission == .none { rememberSummary(of: saved, timerID: payload.id) }
+                notifyChanged(payload.id)
+                return .saved(saved)
+            }
         }
         return .failed
     }

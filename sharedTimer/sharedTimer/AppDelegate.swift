@@ -47,6 +47,17 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             let id = ProcessInfo.processInfo.arguments[i + 1]
             CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: "_seeded-owner",
                                          isOwner: false, shareRecordName: "seeded-share-\(id)"))
+            ShareInviteMemoryStore.update(id) { $0.ownerName = "Sam" }
+        }
+        // Shared tab UI test: `-SeedLastChange <timer id> <updatedAt seconds> <name> <verb>`
+        // writes the sync base a pull would have, for a stored copy carrying that stamp.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedLastChange"), i + 4 < ProcessInfo.processInfo.arguments.count {
+            let args = ProcessInfo.processInfo.arguments
+            let record = CKRecord(recordType: "Timer", recordID: CKRecord.ID(recordName: args[i + 1]))
+            record["updatedAt"] = Date(timeIntervalSince1970: Double(args[i + 2]) ?? 0) as CKRecordValue
+            record["lastActorName"] = args[i + 3] as CKRecordValue
+            record["lastAction"] = args[i + 4] as CKRecordValue
+            CloudSyncController.SyncBase.store(record, timerID: args[i + 1])
         }
         // Screen checks: `-ForceInviteOutcome notOwner|everyoneShare|off` (see sendInvite).
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-ForceInviteOutcome"), i + 1 < ProcessInfo.processInfo.arguments.count {
@@ -69,6 +80,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                     .init(id: "j", name: "Jo", label: nil, status: .removed, access: nil),
                     .init(id: "request:r", name: "Rita", label: nil, status: .asked, access: nil)
                 ])
+            // What People's load would have remembered, for the Shared tab.
+            let summary: PeopleSummary
+            if case .invites(let people)? = ShareInvites.seeded[id] { summary = ShareInvites.summary(of: people) } else { summary = PeopleSummary(joined: 3) }
+            ShareInviteMemoryStore.update(id) { $0.summary = summary }
         }
         #endif
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in

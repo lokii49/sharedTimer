@@ -236,6 +236,87 @@ final class sharedTimerUITests: XCTestCase {
         closeHistory(app)
     }
 
+    /// Glass Room stage 2: the Shared tab, from what's stored on the phone only (seeded:
+    /// the simulator has no iCloud account). A timer this person shares, with People's
+    /// summary and someone asking; one shared with them, with its owner and the last
+    /// change someone else made. Back from a timer opened here returns to Shared.
+    @MainActor
+    func testSharedTabShowsWhoIsOnEachTimer() throws {
+        #if targetEnvironment(simulator)
+        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad has no tabs yet") }
+        let app = XCUIApplication()
+        let tag = UUID().uuidString.prefix(4)
+        let ownID = UUID().uuidString, joinedID = UUID().uuidString
+        let ownLabel = "Shared Own \(tag)", joinedLabel = "Shared With \(tag)"
+        let stamp = String(Int(Date().timeIntervalSince1970) - 120)
+        func link(_ id: String, _ label: String, upd: String?) throws -> URL {
+            var share = URLComponents(string: "https://mirrornotes.org/timer")!
+            share.queryItems = [
+                URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+                URLQueryItem(name: "end", value: String(Date().addingTimeInterval(3600).timeIntervalSince1970)),
+                URLQueryItem(name: "dur", value: "3600"), URLQueryItem(name: "kind", value: "timer"),
+                URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+            ] + (upd.map { [URLQueryItem(name: "upd", value: $0)] } ?? [])
+            return try XCTUnwrap(share.url)
+        }
+        app.launch()
+        for (id, label, upd) in [(ownID, ownLabel, nil), (joinedID, joinedLabel, stamp)] {
+            app.open(try link(id, label, upd: upd))
+            let addButton = app.buttons["Add to My Timers"]
+            XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+            addButton.tap()
+            if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        }
+        app.terminate()
+        app.launchArguments = ["-SeedPeople", ownID, "people", "-SeedJoined", joinedID,
+                               "-SeedLastChange", joinedID, stamp, "Maya", "extended"]
+        app.launch()
+        let sharedTab = app.tabBars.buttons["Shared"]
+        XCTAssertTrue(sharedTab.waitForExistence(timeout: 10))
+        sharedTab.tap()
+        func text(_ format: String, _ value: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: format, value)).firstMatch
+        }
+        XCTAssertTrue(text("label ==[c] %@", "You share").waitForExistence(timeout: 10))
+        XCTAssertTrue(text("label ==[c] %@", "Shared with you").exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch.exists)
+        XCTAssertTrue(text("label == %@", "Joined: 2 · Not opened: 2").exists)
+        XCTAssertTrue(text("label == %@", "Rita asks to join").exists)
+        XCTAssertTrue(text("label BEGINSWITH %@", "From Sam · Maya extended · ").exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Can make changes")).firstMatch.exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Shared tab"; shot.lifetime = .keepAlways; add(shot)
+
+        // Review opens People for that timer.
+        app.buttons["reviewRequest"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+
+        // A timer opened here: no tab bar on its screen, Back returns to Shared.
+        let joinedCard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", joinedLabel)).firstMatch
+        XCTAssertTrue(joinedCard.waitForExistence(timeout: 5))
+        joinedCard.tap()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(sharedTab.isHittable)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(text("label ==[c] %@", "Shared with you").waitForExistence(timeout: 5))
+        XCTAssertTrue(sharedTab.isSelected)
+
+        // Clean up both, from their own screens. The screen's own button is labelled
+        // "Delete for Everyone" too: confirm with the dialog's, not that one.
+        for (id, label) in [(joinedID, joinedLabel), (ownID, ownLabel)] {
+            app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
+            let delete = app.buttons["Delete"]
+            XCTAssertTrue(delete.waitForExistence(timeout: 5))
+            delete.tap()
+            let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Delete for Everyone", "Delete")).firstMatch
+            if confirm.waitForExistence(timeout: 2) { confirm.tap() }
+            let gone = NSPredicate(format: "exists == false")
+            let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            wait(for: [XCTNSPredicateExpectation(predicate: gone, object: card)], timeout: 20)
+        }
+        #endif
+    }
+
     /// Glass Room stage 1: the 1 s tick lives above the tabs, so a timer that ends while
     /// History is in front still rings in-app (AlarmKit is off on the simulator) and its
     /// banner's Stop shows there, over the tab bar.

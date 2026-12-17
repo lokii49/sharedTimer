@@ -751,6 +751,10 @@ struct Audit1015Tests {
         #expect(ContentView.shownDetailID(tab: .mine, path: []) == nil)
         #expect(ContentView.shownDetailID(tab: .history, path: ["done"]) == nil)
         #expect(ContentView.shownDetailID(tab: .shared, path: ["done"]) == nil)
+        // Stage 2: Shared has its own stack.
+        #expect(ContentView.shownDetailID(tab: .shared, path: ["mine"], sharedPath: ["shared"]) == "shared")
+        #expect(ContentView.shownDetailID(tab: .mine, path: [], sharedPath: ["shared"]) == nil)
+        #expect(ContentView.shownDetailID(tab: .history, path: ["a"], sharedPath: ["b"]) == nil)
     }
 
     /// Owner, 2026-12-17: typed names stop at 60; a longer existing name is kept and can

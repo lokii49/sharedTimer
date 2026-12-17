@@ -543,6 +543,9 @@ enum CloudSyncController {
                 return
             }
             let readOnly = metadata.participantPermission == .readOnly
+            let ownerName = metadata.ownerIdentity.nameComponents
+                .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+                .flatMap { $0.isEmpty ? nil : $0 }
 
             let acceptOp = CKAcceptSharesOperation(shareMetadatas: [metadata])
             acceptOp.acceptSharesResultBlock = { result in
@@ -562,6 +565,7 @@ enum CloudSyncController {
                     }
                     CloudLinkStore.set(link)
                         TimerStore.setReadOnly(id: payload.id, readOnly)
+                    rememberOwnerName(ownerName, timerID: payload.id)
                     completion(payload)
                 case .failure(let error):
                     log("acceptShare(\(payload.id)) CKAcceptSharesOperation failed: \(error)")
@@ -1831,11 +1835,26 @@ enum CloudSyncController {
                     if let permission = (share as? CKShare)?.currentUserParticipant?.permission {
                         applyPermission(permission, shareRecordName: shareID.recordName)
                     }
+                    if let share = share as? CKShare { rememberOwnerName(of: share, timerID: link.timerID) }
                     group.leave()
                 }
             }
         }
         group.notify(queue: .main, execute: completion)
+    }
+
+    /// The Shared tab's "From Sam", for a timer shared with this person. Only while it
+    /// is still linked: a removal that ran meanwhile cleared it on purpose.
+    static func rememberOwnerName(_ name: String?, timerID: String) {
+        guard let name, CloudLinkStore.get(timerID: timerID).map({ !$0.isOwner }) == true else { return }
+        ShareInviteMemoryStore.update(timerID) { if $0.ownerName != name { $0.ownerName = name } }
+    }
+
+    private static func rememberOwnerName(of share: CKShare, timerID: String) {
+        let name = share.owner.userIdentity.nameComponents
+            .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
+            .flatMap { $0.isEmpty ? nil : $0 }
+        rememberOwnerName(name, timerID: timerID)
     }
 
     private static func serverRecordChangedError(from error: Error, for recordID: CKRecord.ID) -> CKError? {

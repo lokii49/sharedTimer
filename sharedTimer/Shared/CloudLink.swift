@@ -391,6 +391,12 @@ struct ShareInviteMemory: Codable, Equatable {
     /// the share: its typed name and rights are kept meanwhile, so an invite that lands
     /// after a timeout (or after a pull read the share first) keeps its name.
     var pendingInvites: [String: Double] = [:]
+    /// Who is on the share, as last read (People, the owner's pull, an answer to a
+    /// request, the foreground check), so the Shared tab can show it without iCloud.
+    var summary: PeopleSummary?
+    /// The owner's name, on a timer shared with this person: read at accept and when
+    /// permissions are refreshed. Names only, never contact details.
+    var ownerName: String?
 
     init() {}
 
@@ -402,6 +408,33 @@ struct ShareInviteMemory: Codable, Equatable {
         lastAccess = (try? c.decodeIfPresent([String: String].self, forKey: .lastAccess)) ?? [:]
         announced = (try? c.decodeIfPresent([String].self, forKey: .announced)) ?? []
         pendingInvites = (try? c.decodeIfPresent([String: Double].self, forKey: .pendingInvites)) ?? [:]
+        summary = try? c.decodeIfPresent(PeopleSummary.self, forKey: .summary)
+        ownerName = try? c.decodeIfPresent(String.self, forKey: .ownerName)
+    }
+}
+
+/// A share's people, reduced to what a row shows. Names are only those iCloud gave or
+/// the owner typed; counts include people without one.
+struct PeopleSummary: Codable, Equatable {
+    var joinedNames: [String] = []
+    var joined = 0
+    /// Invites sent and not opened yet (and people let in who haven't joined).
+    var notOpened = 0
+    var askingNames: [String] = []
+    var asking = 0
+
+    init(joinedNames: [String] = [], joined: Int = 0, notOpened: Int = 0, askingNames: [String] = [], asking: Int = 0) {
+        self.joinedNames = joinedNames; self.joined = joined; self.notOpened = notOpened
+        self.askingNames = askingNames; self.asking = asking
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        joinedNames = (try? c.decodeIfPresent([String].self, forKey: .joinedNames)) ?? []
+        joined = (try? c.decodeIfPresent(Int.self, forKey: .joined)) ?? 0
+        notOpened = (try? c.decodeIfPresent(Int.self, forKey: .notOpened)) ?? 0
+        askingNames = (try? c.decodeIfPresent([String].self, forKey: .askingNames)) ?? []
+        asking = (try? c.decodeIfPresent(Int.self, forKey: .asking)) ?? 0
     }
 }
 
