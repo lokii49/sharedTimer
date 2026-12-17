@@ -204,7 +204,7 @@ struct TimerComposeView: View {
                 .accessibilityElement(children: .contain)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task {
-                    try? await Task.sleep(for: .seconds(5))
+                    try? await Task.sleep(for: .seconds(UndoWindow.seconds))
                     withAnimation(.easeOut(duration: 0.2)) { undoVisible = false }
                 }
             }

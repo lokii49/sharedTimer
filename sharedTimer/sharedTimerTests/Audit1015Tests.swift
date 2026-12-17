@@ -714,6 +714,13 @@ struct Audit1015Tests {
         bad.endDate = Date().addingTimeInterval(3660)
         #expect(TimerPayload.from(url: bad.url()) != nil)
     }
+
+    /// UI audit B6: the longer VoiceOver Undo window still ends before the removal's
+    /// undo-pending mark expires, so a pull in it keeps its change tokens.
+    @Test func voiceOverUndoWindowFitsInsideTheUndoPendingMark() {
+        #expect(UndoWindow.voiceOverSeconds < CloudLinkStore.undoPendingLifetime)
+        #expect(UndoWindow.seconds <= UndoWindow.voiceOverSeconds)
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).

@@ -361,7 +361,8 @@ class MessagesViewController: MSMessagesAppViewController {
             pendingRemoval = snapshot
             let work = DispatchWorkItem { [weak self] in self?.finishPendingRemoval() }
             removalWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
+            UndoWindow.announce(String(localized: "Removed “\(deleted.label)”"))
+            DispatchQueue.main.asyncAfter(deadline: .now() + UndoWindow.seconds, execute: work)
         }
         presentComposeView()
     }

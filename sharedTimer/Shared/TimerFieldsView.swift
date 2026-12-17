@@ -7,6 +7,20 @@ import SwiftUI
 
 /// What "Start" makes from the compose fields — the app's New Timer/Countdown sheet and
 /// Messages' compose sheet use the same rules (pure, unit-tested from the app target).
+/// How long an Undo toast stays (app list, History, Messages). Longer under VoiceOver,
+/// which must reach Undo by swiping (UI audit B6); still inside the removal's
+/// `CloudLinkStore.undoPendingLifetime`, so a pull keeps its tokens all the while.
+enum UndoWindow {
+    static let voiceOverSeconds: TimeInterval = 12
+    static var seconds: TimeInterval { UIAccessibility.isVoiceOverRunning ? voiceOverSeconds : 5 }
+
+    /// VoiceOver says what was removed, so its user knows Undo is there to find.
+    static func announce(_ text: String) {
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+}
+
 enum ComposeRules {
     /// Whether a running timer picked to share in Messages can still be sent: it must
     /// still be stored and not over (projected through its sequence or repeat).
