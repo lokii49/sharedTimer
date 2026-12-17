@@ -120,19 +120,14 @@ enum SharedRoom {
 }
 
 /// The Shared tab's list (G3) or, with nothing shared, its first-run screen (G4).
-struct SharedRoomView<Card: View>: View {
+/// `snapshot` is ContentView's: Mine's cards read the same facts.
+struct SharedRoomView: View {
     let timers: [TimerPayload]
-    let card: (TimerPayload) -> Card
+    let snapshot: SharedRoom.Snapshot
+    let loaded: Bool
     let onReview: (TimerPayload) -> Void
     let onShareATimer: () -> Void
-
-    @State private var snapshot = SharedRoom.Snapshot()
-    @State private var loaded = false
-    @State private var reloads = 0
-
-    private var loadKey: String {
-        timers.map { "\($0.id)|\($0.updatedAt?.timeIntervalSince1970 ?? 0)" }.joined(separator: ",") + "#\(reloads)"
-    }
+    let onHowInvitesWork: () -> Void
 
     var body: some View {
         let sections = SharedRoom.sections(timers, links: snapshot.links)
@@ -151,32 +146,21 @@ struct SharedRoomView<Card: View>: View {
                     }
                     Text("Copies opened from a plain link or a QR code are yours alone: they stay in Mine.")
                         .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(GlassRoom.sub)
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 22, bottom: 12, trailing: 22))
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
             }
         }
-        .background(Sky.room)
-        .task(id: loadKey) {
-            let timers = timers
-            snapshot = await Task.detached(priority: .userInitiated) { SharedRoom.Snapshot.load(for: timers) }.value
-            loaded = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.permissionsChanged)) { _ in reloads += 1 }
-        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { _ in reloads += 1 }
-        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.revertedToServer)) { _ in reloads += 1 }
-        .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in reloads += 1 }
+        .background(GlassRoomBackground())
     }
 
     private func header(_ title: LocalizedStringKey) -> some View {
         Text(title)
-            .font(.caption.weight(.semibold))
-            .tracking(1.4)
-            .textCase(.uppercase)
-            .foregroundStyle(.white.opacity(0.72))
+            .glassSectionTitle()
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -184,102 +168,167 @@ struct SharedRoomView<Card: View>: View {
         let memory = snapshot.memory[payload.id]
         let change = SharedRoom.lastChange(snapshot.facts[payload.id], stored: payload)
         let names = side == .youShare ? (memory?.summary?.joinedNames ?? []) : (memory?.ownerName.map { [$0] } ?? [])
-        return VStack(alignment: .leading, spacing: 8) {
-            card(payload)
-                .background(NavigationLink("", value: payload.id).opacity(0))
-            HStack(spacing: 8) {
-                AvatarStack(initials: SharedRoom.initials(names))
-                // Minute ticks: "2 min ago" moves on.
-                TimelineView(.periodic(from: .now, by: 60)) { context in
-                    if let caption = SharedRoom.caption(side: side, change: change, ownerName: memory?.ownerName,
-                                                         summary: memory?.summary, now: context.date) {
-                        Text(caption)
-                            .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.78))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Spacer(minLength: 0)
-                if side == .withYou { SharePermissionBadge(readOnly: snapshot.readOnly.contains(payload.id)).fixedSize() }
-            }
-            .padding(.horizontal, 6)
+        let badge: String? = side == .withYou
+            ? (snapshot.readOnly.contains(payload.id) ? String(localized: "View only") : String(localized: "Can change"))
+            : nil
+        return LiveGlassCard(payload: payload, change: nil, badge: badge, people: SharedRoom.initials(names),
+                             caption: { date in
+                                 SharedRoom.caption(side: side, change: change, ownerName: memory?.ownerName, summary: memory?.summary, now: date)
+                             }) {
             if side == .youShare, let ask = SharedRoom.askText(memory?.summary) {
-                HStack(spacing: 8) {
-                    Image(systemName: "bell.fill").accessibilityHidden(true)
-                    Text(ask).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Review") { onReview(payload) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.white)
-                        .foregroundStyle(.black)
-                        .accessibilityIdentifier("reviewRequest")
-                }
-                .padding(10)
-                .background(Color(red: 1, green: 0.78, blue: 0.62).opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                AskRow(text: ask) { reviewButton(payload) }
+                .padding(.vertical, 8)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(GlassRoom.peach.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
         }
+        .background(NavigationLink("", value: payload.id).opacity(0))
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 10, trailing: 16))
+        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
     }
 
+    /// Side by side; stacked at accessibility sizes, where "Review" broke mid-word.
+    private struct AskRow<Action: View>: View {
+        let text: String
+        @ViewBuilder var action: () -> Action
+        @Environment(\.dynamicTypeSize) private var typeSize
+
+        var body: some View {
+            let label = Label { Text(text).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "bell") }
+                .font(.subheadline)
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) { label; action() }
+            } else {
+                HStack(spacing: 8) { label; action() }
+            }
+        }
+    }
+
+    private func reviewButton(_ payload: TimerPayload) -> some View {
+        Button("Review") { onReview(payload) }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(GlassRoom.ink)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 14)
+            .frame(minHeight: 32)
+            .background(Capsule().fill(.white))
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("reviewRequest-\(payload.id)")
+    }
+
+    /// G4.
     private var emptyState: some View {
         ScrollView {
             VStack(spacing: 16) {
-                HStack(spacing: -34) {
-                    Circle().trim(from: 0, to: 0.62).stroke(Color(red: 1, green: 0.6, blue: 0.32), style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .background(Circle().stroke(.white.opacity(0.16), lineWidth: 8))
-                    Circle().trim(from: 0, to: 0.62).stroke(Color(red: 0.42, green: 0.62, blue: 0.8), style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .background(Circle().stroke(.white.opacity(0.16), lineWidth: 8))
+                ZStack {
+                    ring(GlassRoom.ember).offset(x: -23)
+                    ring(GlassRoom.dusk).offset(x: 23)
                 }
-                .frame(width: 150, height: 76)
+                .frame(width: 150, height: 96)
                 .accessibilityHidden(true)
                 Text("One timer, many phones")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
                 Text("Share a timer live and everyone sees the same time. You choose who can only watch and who can pause or add time.")
                     .font(.body)
-                    .foregroundStyle(.white.opacity(0.78))
+                    .foregroundStyle(GlassRoom.sub)
                 Button { onShareATimer() } label: {
                     Label("Share a Timer", systemImage: "square.and.arrow.up")
                         .font(.headline)
-                        .frame(maxWidth: 320)
-                        .padding(.vertical, 6)
+                        .foregroundStyle(GlassRoom.ink)
+                        .padding(.horizontal, 22)
+                        .frame(minHeight: 52)
+                        .background(Capsule().fill(.white))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.white)
-                .foregroundStyle(.black)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("shareATimer")
+                Button("How invites work") { onHowInvitesWork() }
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color(red: 1, green: 0.83, blue: 0.69))
+                    .padding(12)
             }
             .multilineTextAlignment(.center)
             .foregroundStyle(.white)
-            .padding(.horizontal, 28)
-            .padding(.top, 120)
+            .padding(.horizontal, 24)
+            .padding(.top, 110)
             .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func ring(_ color: Color) -> some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.16), lineWidth: 8)
+            Circle().trim(from: 0, to: 0.63).stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
+        }
+        .frame(width: 76, height: 76)
+    }
+}
+
+/// G4's "How invites work": what People already says, in one place.
+struct HowInvitesWorkSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    point("person.badge.plus", "Each invite link is for one person. You choose whether they can only watch or can also pause and add time.")
+                    point("hand.raised", "Anyone else who gets the link asks you to join, and you choose what they can do.")
+                    point("arrow.triangle.2.circlepath", "Everyone on a timer sees the same time. A pause or extra time reaches everyone.")
+                    point("doc.on.doc", "Copy and QR send a copy, not the live timer: whoever opens it gets their own.")
+                }
+                .padding(20)
+            }
+            .background(GlassRoomBackground())
+            .navigationTitle(Text("How invites work"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func point(_ symbol: String, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(GlassRoom.peach).frame(width: 28).accessibilityHidden(true)
+            Text(text).font(.body).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-/// Overlapping initials of the people on a share.
-private struct AvatarStack: View {
-    let initials: [String]
+/// G4's "Share a Timer": pick one of this person's running timers, then People.
+struct PickTimerToShareSheet: View {
+    let timers: [TimerPayload]
+    let onPick: (TimerPayload) -> Void
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        if !initials.isEmpty {
-            HStack(spacing: -8) {
-                ForEach(Array(initials.enumerated()), id: \.offset) { _, letter in
-                    Text(letter)
-                        .font(.caption2.weight(.bold))
-                        .frame(width: 24, height: 24)
-                        .background(Circle().fill(Color(white: 0.32)))
-                        .overlay(Circle().stroke(Color(white: 0.08), lineWidth: 1.5))
+        NavigationStack {
+            Group {
+                if timers.isEmpty {
+                    ContentUnavailableView("No running timers", systemImage: "timer",
+                                           description: Text("Start a timer, then share it from here or from its screen."))
+                } else {
+                    List(timers) { payload in
+                        Button { dismiss(); onPick(payload) } label: { LiveGlassCard(payload: payload) }
+                            .buttonStyle(.plain)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                 }
             }
-            .foregroundStyle(.white)
-            .accessibilityHidden(true)
+            .background(GlassRoomBackground())
+            .navigationTitle(Text("Share a Timer"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
+        .preferredColorScheme(.dark)
     }
 }

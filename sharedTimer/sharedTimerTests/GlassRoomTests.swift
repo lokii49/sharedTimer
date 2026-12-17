@@ -1,0 +1,52 @@
+import Testing
+import Foundation
+import SwiftUI
+@testable import sharedTimer
+
+/// Glass Room cards (G1): what a timer's card says, and its ring.
+struct GlassRoomTests {
+    @Test func aRunningTimerSaysWhenItEndsInSentenceCase() {
+        let now = Date()
+        let payload = TimerPayload(id: "t", label: "Pasta", endDate: now.addingTimeInterval(402), duration: 1080)
+        let text = GlassRoom.cardText(for: payload, at: now, acknowledged: false)
+        let ends = String(localized: "ends \(payload.endDate.formatted(date: .omitted, time: .shortened))")
+        #expect(text.time == TimeFormat.display(payload.remaining))
+        #expect(text.timeIsDigits && !text.overtime)
+        #expect(text.subtitle == GlassRoom.sentence(ends))
+        #expect(text.subtitle?.first?.isUppercase == true)
+        // Someone else's change joins the line (G1: "Ends 7:42 PM · Maya paused 2 min ago").
+        #expect(GlassRoom.cardText(for: payload, at: now, acknowledged: false, change: "Maya paused 2 min ago").subtitle
+                == GlassRoom.sentence(ends) + " · Maya paused 2 min ago")
+    }
+
+    @Test func pausedAndFinishedTimersSayWhatTheyAre() {
+        let now = Date()
+        var paused = TimerPayload(id: "p", label: "Laundry", endDate: now.addingTimeInterval(1080), duration: 2700)
+        paused = paused.paused(at: now)
+        #expect(GlassRoom.cardText(for: paused, at: now, acknowledged: false).subtitle == String(localized: "Paused"))
+        #expect(GlassRoom.symbol(for: paused) == "pause.fill")
+        #expect(GlassRoom.ringColor(for: paused, at: now) == GlassRoom.mist)
+
+        let done = TimerPayload(id: "d", label: "Tea", endDate: now.addingTimeInterval(-12), duration: 240)
+        let text = GlassRoom.cardText(for: done, at: now, acknowledged: false)
+        #expect(text.overtime && text.time.hasPrefix("+"))
+        #expect(GlassRoom.cardText(for: done, at: now, acknowledged: true).overtime == false)
+        #expect(GlassRoom.ringColor(for: done, at: now) == GlassRoom.done)
+    }
+
+    @Test func theRingTakesTheTimersSkyFamily() {
+        let now = Date()
+        func ring(_ duration: TimeInterval) -> Color {
+            GlassRoom.ringColor(for: TimerPayload(id: "r", label: "r", endDate: now.addingTimeInterval(duration / 2), duration: duration), at: now)
+        }
+        #expect(ring(600) == GlassRoom.ember)
+        #expect(ring(7200) == GlassRoom.dusk)
+        #expect(ring(200_000) == GlassRoom.night)
+    }
+
+    @Test func sentenceCaseOnlyTouchesTheFirstLetter() {
+        #expect(GlassRoom.sentence("ends 3:05 PM") == "Ends 3:05 PM")
+        #expect(GlassRoom.sentence("") == "")
+        #expect(GlassRoom.sentence("é là") == "É là")
+    }
+}

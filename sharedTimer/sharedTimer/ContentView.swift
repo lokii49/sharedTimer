@@ -17,6 +17,13 @@ struct ContentView: View {
     @State private var selectedTab: AppTab = .mine
     /// The Shared tab's own stack: Back from a timer opened there returns to Shared.
     @State private var sharedPath: [String] = []
+    /// Who is on each shared timer and who changed it last, read from the App Group off
+    /// the main thread (Mine's cards and the Shared tab).
+    @State private var sharedSnapshot = SharedRoom.Snapshot()
+    @State private var sharedLoaded = false
+    @State private var sharedReloads = 0
+    @State private var showingHowInvites = false
+    @State private var showingPickToShare = false
     @State private var pendingNewTimerKind: TimerKind?
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
@@ -142,21 +149,21 @@ struct ContentView: View {
                             Section {
                                 ForEach(active) { row(for: $0) }
                             } header: {
-                                Text("Active").skyLabel().foregroundStyle(Sky.roomInk)
+                                Text("Active").glassSectionTitle()
                             }
                         }
                         if !pending.isEmpty {
                             Section {
                                 ForEach(pending) { row(for: $0) }
                             } header: {
-                                Text("Scheduled").skyLabel().foregroundStyle(Sky.roomInk)
+                                Text("Scheduled").glassSectionTitle()
                             }
                         }
                         if !expired.isEmpty {
                             Section {
                                 ForEach(expired) { row(for: $0) }
                             } header: {
-                                Text("Finished").skyLabel().foregroundStyle(Sky.roomInk)
+                                Text("Finished").glassSectionTitle()
                             }
                         }
                         if !split.hidden.isEmpty {
@@ -165,7 +172,7 @@ struct ContentView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
-                    .background(Sky.room)
+                    .background(GlassRoomBackground())
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: TimerTagStore.changed)) { _ in
@@ -253,7 +260,7 @@ struct ContentView: View {
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                 }
             } header: {
-                Text("Since").skyLabel().foregroundStyle(Sky.roomInk)
+                Text("Counting up").glassSectionTitle()
             }
         }
     }
@@ -378,46 +385,52 @@ struct ContentView: View {
                         .accessibilityIdentifier("historyButton")
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                // G1: the gear alone on the left; "+" lives in the tab bar. iPad keeps
+                // both on the right until its sidebar (stage 7).
+                ToolbarItem(placement: isRegular ? .topBarTrailing : .topBarLeading) {
                     Button { showingSettings = true } label: {
                         Image(systemName: "gearshape")
                     }
                     .accessibilityLabel("Settings")
                     .accessibilityIdentifier("settingsButton")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            pendingNewTimerKind = .timer
-                        } label: {
-                            Label("New Timer", systemImage: "timer")
+                if isRegular {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu { newMenuItems } label: {
+                            Image(systemName: "plus")
+                                .accessibilityLabel("New")
                         }
-                        Button {
-                            pendingNewTimerKind = .countdown
-                        } label: {
-                            Label("New Countdown", systemImage: "calendar")
-                        }
-                        Button {
-                            showingNewSequence = true
-                        } label: {
-                            Label("New Sequence", systemImage: "arrow.triangle.2.circlepath")
-                        }
-                        Button {
-                            showingNewDaysSince = true
-                        } label: {
-                            Label("Days Since…", systemImage: "calendar.badge.clock")
-                        }
-                        Button {
-                            showingStopwatch = true
-                        } label: {
-                            Label("Stopwatch", systemImage: "stopwatch")
-                        }
-                    } label: {
-                        Image(systemName: "plus")
-                            .accessibilityLabel("New")
                     }
                 }
             }
+    }
+
+    @ViewBuilder private var newMenuItems: some View {
+        Button {
+            pendingNewTimerKind = .timer
+        } label: {
+            Label("New Timer", systemImage: "timer")
+        }
+        Button {
+            pendingNewTimerKind = .countdown
+        } label: {
+            Label("New Countdown", systemImage: "calendar")
+        }
+        Button {
+            showingNewSequence = true
+        } label: {
+            Label("New Sequence", systemImage: "arrow.triangle.2.circlepath")
+        }
+        Button {
+            showingNewDaysSince = true
+        } label: {
+            Label("Days Since…", systemImage: "calendar.badge.clock")
+        }
+        Button {
+            showingStopwatch = true
+        } label: {
+            Label("Stopwatch", systemImage: "stopwatch")
+        }
     }
 
     /// Every sheet, alert and notification the list answered, attached above the tabs:
@@ -554,21 +567,45 @@ struct ContentView: View {
                 NavigationStack(path: $navigationPath) {
                     columnContent
                 }
+                .toolbar(.hidden, for: .tabBar)
             }
             Tab("Shared", systemImage: "person.2", value: AppTab.shared) {
                 NavigationStack(path: $sharedPath) {
-                    SharedRoomView(timers: timers,
-                                   card: { LiveSkyCard(payload: $0).accessibilityAddTraits(.isButton) },
+                    SharedRoomView(timers: timers, snapshot: sharedSnapshot, loaded: sharedLoaded,
                                    onReview: { openPeople($0.id) },
-                                   onShareATimer: { selectedTab = .mine })
+                                   onShareATimer: { showingPickToShare = true },
+                                   onHowInvitesWork: { showingHowInvites = true })
                         .navigationDestination(for: String.self) { timerID in
                             detailDestination(timerID)
                         }
                         .navigationTitle(Text("Shared"))
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button { showingSettings = true } label: { Image(systemName: "gearshape") }
+                                    .accessibilityLabel("Settings")
+                            }
+                        }
                 }
+                .toolbar(.hidden, for: .tabBar)
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
-                TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) }, onOpen: { openTimerDetails($0) })
+                TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) }, onOpen: { openTimerDetails($0) },
+                                 onSettings: { showingSettings = true })
+                    .toolbar(.hidden, for: .tabBar)
+            }
+        }
+        // G1: the app's own glass bar with "+" beside it (owner's pick, 2026-12-17: the
+        // system bar can't hold a separate button before iOS 27).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if tabBarShowing {
+                GlassTabBar(selection: $selectedTab) { newMenuItems }
+            }
+        }
+        .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet() }
+        .sheet(isPresented: $showingPickToShare) {
+            PickTimerToShareSheet(timers: timers.filter { !$0.isFinished && !(SharedRoom.side(of: sharedSnapshot.links[$0.id]) == .withYou) }) { payload in
+                // After the picker has gone: a sheet presented while another closes is dropped.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { withDisplayName { sharingPayload = payload } }
             }
         }
         // Every deep link and Open sets the path: show it on Mine.
@@ -579,6 +616,10 @@ struct ContentView: View {
         .onChange(of: sharedPath) { _, path in
             if !path.isEmpty { navigationPath = [] }
         }
+    }
+
+    private var sharedLoadKey: String {
+        timers.map { "\($0.id)|\($0.updatedAt?.timeIntervalSince1970 ?? 0)" }.joined(separator: ",") + "#\(sharedReloads)"
     }
 
     var body: some View {
@@ -599,6 +640,16 @@ struct ContentView: View {
                 withPresentations(timerTabs)
             }
         }
+        // Shared facts (links, last changes, people) for Mine's cards and the Shared tab.
+        .task(id: sharedLoadKey) {
+            let current = timers
+            sharedSnapshot = await Task.detached(priority: .userInitiated) { SharedRoom.Snapshot.load(for: current) }.value
+            sharedLoaded = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.permissionsChanged)) { _ in sharedReloads += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { _ in sharedReloads += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.revertedToServer)) { _ in sharedReloads += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in sharedReloads += 1 }
         // The 1s expiry tick, on its own, above the tabs: it must keep running with an
         // empty list, on another tab and under a pushed detail, and see every
         // zero-crossing and scheduled start (TimelineView localizes invalidation to its
@@ -652,7 +703,7 @@ struct ContentView: View {
             }
             // Above the iPhone's tab bar (the overlay sits outside the tabs); a detail
             // screen hides the bar.
-            .padding(.bottom, tabBarShowing ? 58 : 0)
+            .padding(.bottom, tabBarShowing ? 76 : 0)
         }
         .animation(.easeOut(duration: 0.2), value: undoableDeletion?.id)
         .animation(.easeOut(duration: 0.2), value: ownerDeletedLabel)
@@ -928,7 +979,7 @@ struct ContentView: View {
             .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
         }
-        .background(Sky.room.ignoresSafeArea())
+        .background(GlassRoomBackground())
     }
 
     private func emptyStateChip(_ title: Text, symbol: String?, action: @escaping () -> Void) -> some View {
@@ -959,13 +1010,16 @@ struct ContentView: View {
         return timers.allSatisfy { $0.id == shownID || !$0.isExpired || acknowledged($0.id) }
     }
 
+    /// G1: an ember banner, "Tea · Time's up", with a dark Stop. It stays at the bottom
+    /// (not under the tags as drawn) so it shows on every tab.
     private var alarmBanner: some View {
-        HStack {
-            Label("Time's up", systemImage: "alarm.fill")
+        HStack(spacing: 10) {
+            Image(systemName: "bell.fill").accessibilityHidden(true)
+            Text(ringingLabel.map { "\($0) · \(String(localized: "Time's up"))" } ?? String(localized: "Time's up"))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-            Spacer()
-            Button("Stop") {
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
                 alarm.stop()
                 vibration.stop()
                 // Same acknowledgment as the detail screen's Stop. The banner covers every
@@ -973,14 +1027,29 @@ struct ContentView: View {
                 for payload in timers where payload.isExpired {
                     TimerStore.acknowledgeFinish(id: payload.id)
                 }
+            } label: {
+                Text("Stop")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.81))
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(GlassRoom.emberInk))
             }
-            .buttonStyle(.glassPill)
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 16)
+        .foregroundStyle(GlassRoom.emberInk)
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: Capsule())
-        .padding(.horizontal, 20)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(GlassRoom.ember.opacity(0.92)))
+        .padding(.horizontal, 16)
         .padding(.bottom, 12)
+    }
+
+    /// The timer that's ringing, for the banner: the latest finished one not stopped.
+    private var ringingLabel: String? {
+        timers.filter { $0.isExpired && $0.overtime() != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }
+            .max { $0.endDate < $1.endDate }?.label
     }
 
     /// Fires the foreground alarm loop the moment a timer this screen has actually
@@ -1079,8 +1148,9 @@ struct ContentView: View {
     /// a tap gesture installed on iPhone rows too (even with a gated body) can take the
     /// tap away from the NavigationLink.
     @ViewBuilder private func selectableCard(_ payload: TimerPayload) -> some View {
-        let card = LiveSkyCard(payload: payload, tags: organizer.tags(for: payload.id).map(\.name))
-            .accessibilityAddTraits(.isButton)
+        let card = LiveGlassCard(payload: payload, tags: organizer.tags(for: payload.id).map(\.name),
+                                 shared: SharedRoom.side(of: sharedSnapshot.links[payload.id]) != nil,
+                                 change: SharedRoom.lastChange(sharedSnapshot.facts[payload.id], stored: payload))
             // C9 · A: landscape (and iPad) cards stop at 560 pt, centered.
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
@@ -2127,10 +2197,11 @@ private struct TagFilterBar: View {
             Text(title)
                 .font(.subheadline.weight(.medium))
                 .lineLimit(1)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(on ? Color.white.opacity(0.9) : .white.opacity(0.12), in: Capsule())
-                .foregroundStyle(on ? Color.black : .white)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                // G1: the chosen tag white, the others light glass.
+                .background { if on { Capsule().fill(.white) } else { Color.clear.glassPane(radius: 18, light: true) } }
+                .foregroundStyle(on ? GlassRoom.ink : .white)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

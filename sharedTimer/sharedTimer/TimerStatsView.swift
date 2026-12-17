@@ -12,6 +12,9 @@ import Charts
 import SwiftUI
 
 struct TimerStatsView: View {
+    /// Glass Room G5: shown inside History's List/Stats switch, on the room, under
+    /// History's own title.
+    var embedded = false
     @State private var period = StatsPeriod.week
     @State private var entries: [TimerHistoryEntry] = TimerHistory.all()
 
@@ -85,8 +88,8 @@ struct TimerStatsView: View {
             .frame(maxWidth: .infinity)
         }
         .foregroundStyle(Sky.roomInk)
-        .background(Sky.room)
-        .navigationTitle("Stats")
+        .background { if !embedded { Sky.room.ignoresSafeArea() } }
+        .navigationTitle(embedded ? "" : "Stats")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {

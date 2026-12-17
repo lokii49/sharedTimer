@@ -357,7 +357,14 @@ struct SkyCard: View {
         #endif
     }
 
-    private var accessibilityTitle: String {
+    private var accessibilityTitle: String { Self.accessibilityTitle(for: payload, at: date, tags: tags) }
+
+    private func accessibilityStatus(remaining: TimeInterval, pending: Bool) -> String {
+        Self.accessibilityStatus(for: payload, remaining: remaining, pending: pending)
+    }
+
+    /// What VoiceOver says for a timer's card, shared with the app's Glass Room cards.
+    static func accessibilityTitle(for payload: TimerPayload, at date: Date, tags: [String]) -> String {
         let kind = payload.sequence != nil ? String(localized: "sequence") : payload.kind == .countdown ? String(localized: "countdown") : String(localized: "timer")
         let tagged = tags.isEmpty ? "" : ", " + tags.joined(separator: ", ")
         if let caption = payload.sequenceCaption, !payload.isPending(at: date) {
@@ -366,7 +373,7 @@ struct SkyCard: View {
         return "\(payload.label), \(kind)\(tagged)"
     }
 
-    private func accessibilityStatus(remaining: TimeInterval, pending: Bool) -> String {
+    static func accessibilityStatus(for payload: TimerPayload, remaining: TimeInterval, pending: Bool) -> String {
         if pending, let start = payload.scheduledStartDate {
             return String(localized: "Scheduled, starts \(start.formatted(date: .abbreviated, time: .shortened))")
         }

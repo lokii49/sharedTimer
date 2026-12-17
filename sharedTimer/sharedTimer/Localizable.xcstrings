@@ -6305,6 +6305,64 @@
         }
       }
     },
+    "Anyone else who gets the link asks you to join, and you choose what they can do." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أي شخص آخر يحصل على الرابط يطلب منك الانضمام، وأنت تختار ما يمكنه فعله."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লিংক পাওয়া অন্য যে কেউ আপনার কাছে যোগ দেওয়ার অনুরোধ করেন, আর তাঁরা কী করতে পারবেন তা আপনি ঠিক করেন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquier otra persona que reciba el enlace te pide unirse, y tú eliges qué puede hacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toute autre personne qui reçoit le lien vous demande à rejoindre, et vous choisissez ce qu'elle peut faire."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लिंक पाने वाला कोई और आपसे जुड़ने का अनुरोध करता है, और वह क्या कर सकता है यह आप चुनते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siapa pun yang mendapat tautan itu meminta izin bergabung kepada Anda, dan Anda memilih apa yang bisa dilakukannya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qualquer outra pessoa que receber o link pede para entrar, e você escolhe o que ela pode fazer."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Любой другой, кто получит ссылку, просит вас о присоединении, а вы выбираете, что ему можно."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他拿到链接的人会请求加入，由你选择他们可以做什么。"
+          }
+        }
+      }
+    },
     "Anyone on it now loses it until you invite them again, each with their own rights. The old link stops working." : {
       "localizations" : {
         "ar" : {
@@ -7171,6 +7229,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法载入日历事件。请重试或自己输入日期。"
+          }
+        }
+      }
+    },
+    "Can change" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكنه التغيير"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বদলাতে পারেন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede cambiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peut modifier"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बदल सकते हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bisa mengubah"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pode alterar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Может менять"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可更改"
           }
         }
       }
@@ -8741,6 +8857,64 @@
         }
       }
     },
+    "Copy and QR send a copy, not the live timer: whoever opens it gets their own." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النسخ ورمز QR يرسلان نسخة، لا المؤقت المباشر: من يفتحها يحصل على نسخته الخاصة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কপি আর QR একটি কপি পাঠায়, লাইভ টাইমার নয়: যিনি খোলেন তিনি নিজের কপি পান।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar y QR envían una copia, no el temporizador en vivo: quien la abra tendrá la suya."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier et QR envoient une copie, pas le minuteur en direct : qui l'ouvre obtient la sienne."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कॉपी और QR एक कॉपी भेजते हैं, लाइव टाइमर नहीं: जो इसे खोलता है उसे अपनी कॉपी मिलती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salin dan QR mengirim salinan, bukan timer langsung: siapa pun yang membukanya mendapat salinannya sendiri."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar e QR enviam uma cópia, não o timer ao vivo: quem abrir fica com a sua."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Копировать» и QR отправляют копию, а не живой таймер: кто откроет, получит свою."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝和二维码发送的是副本，不是实时计时器：打开的人得到自己的一份。"
+          }
+        }
+      }
+    },
     "Couldn't answer the request: iCloud didn't respond. Open People to try again." : {
       "localizations" : {
         "ar" : {
@@ -9491,6 +9665,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "倒计时至 %@。"
+          }
+        }
+      }
+    },
+    "Counting up" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدّ تصاعدي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বাড়তে থাকা গণনা"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contando hacia arriba"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compteurs"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "गिनती बढ़ रही"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menghitung naik"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contando"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Счёт вверх"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正计时"
           }
         }
       }
@@ -10771,6 +11003,64 @@
         }
       }
     },
+    "Each invite link is for one person. You choose whether they can only watch or can also pause and add time." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل رابط دعوة لشخص واحد. أنت تختار إن كان يمكنه المشاهدة فقط أم الإيقاف المؤقت وإضافة وقت أيضًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতিটি আমন্ত্রণ লিংক একজনের জন্য। তিনি শুধু দেখবেন নাকি থামাতে ও সময় যোগ করতেও পারবেন, আপনি ঠিক করেন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada enlace de invitación es para una persona. Tú eliges si solo puede mirar o también pausar y añadir tiempo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque lien d'invitation est pour une personne. Vous choisissez si elle peut seulement regarder ou aussi mettre en pause et ajouter du temps."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर आमंत्रण लिंक एक व्यक्ति के लिए है। वह सिर्फ़ देख सकता है या रोक और समय भी जोड़ सकता है, यह आप चुनते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setiap tautan undangan untuk satu orang. Anda memilih apakah ia hanya bisa melihat atau juga bisa menjeda dan menambah waktu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada link de convite é para uma pessoa. Você escolhe se ela só pode assistir ou também pausar e adicionar tempo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каждая ссылка-приглашение — для одного человека. Вы выбираете, может ли он только смотреть или ещё ставить на паузу и добавлять время."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个邀请链接只给一个人。你可以选择对方只能查看，还是也能暂停和增加时间。"
+          }
+        }
+      }
+    },
     "Each invite to “%@” is for one person. Ask %@ to let you in; they choose what you can do." : {
       "localizations" : {
         "ar" : {
@@ -12009,6 +12299,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有人都会失去这个计时器，指向它的所有链接都会失效。它仍保留在这部手机上。"
+          }
+        }
+      }
+    },
+    "Everyone on a timer sees the same time. A pause or extra time reaches everyone." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجميع على المؤقت يرون الوقت نفسه. الإيقاف المؤقت أو الوقت الإضافي يصل إلى الجميع."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টাইমারে থাকা সবাই একই সময় দেখেন। থামানো বা বাড়তি সময় সবার কাছে পৌঁছায়।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos en un temporizador ven el mismo tiempo. Una pausa o tiempo extra llega a todos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous ceux qui suivent un minuteur voient le même temps. Une pause ou du temps en plus parvient à tous."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमर पर हर कोई एक ही समय देखता है। रोकना या अतिरिक्त समय सब तक पहुँचता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua orang di satu timer melihat waktu yang sama. Jeda atau tambahan waktu sampai ke semua orang."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos em um timer veem o mesmo tempo. Uma pausa ou tempo extra chega a todos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все участники таймера видят одно и то же время. Пауза или добавленное время доходят до всех."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一计时器上的每个人看到相同的时间。暂停或增加的时间会同步给所有人。"
           }
         }
       }
@@ -13807,6 +14155,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小时"
+          }
+        }
+      }
+    },
+    "How invites work" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كيف تعمل الدعوات"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আমন্ত্রণ কীভাবে কাজ করে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo funcionan las invitaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctionnement des invitations"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आमंत्रण कैसे काम करते हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cara kerja undangan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como funcionam os convites"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как работают приглашения"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邀请如何运作"
           }
         }
       }
@@ -15611,6 +16017,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已允许 · 尚未加入"
+          }
+        }
+      }
+    },
+    "List" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قائمة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তালিকা"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सूची"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daftar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Список"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列表"
           }
         }
       }
@@ -17995,6 +18459,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还没有人加入"
+          }
+        }
+      }
+    },
+    "No running timers" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا مؤقتات قيد التشغيل"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কোনো চলমান টাইমার নেই"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay temporizadores en marcha"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun minuteur en cours"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई चालू टाइमर नहीं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada timer berjalan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum timer em andamento"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет запущенных таймеров"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有正在运行的计时器"
           }
         }
       }
@@ -29677,6 +30199,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始计时器"
+          }
+        }
+      }
+    },
+    "Start a timer, then share it from here or from its screen." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ مؤقتًا، ثم شاركه من هنا أو من شاشته."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি টাইমার চালু করুন, তারপর এখান থেকে বা তার স্ক্রিন থেকে শেয়ার করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia un temporizador y compártelo desde aquí o desde su pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancez un minuteur, puis partagez-le d'ici ou depuis son écran."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक टाइमर शुरू करें, फिर उसे यहाँ से या उसकी स्क्रीन से शेयर करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai timer, lalu bagikan dari sini atau dari layarnya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie um timer e compartilhe daqui ou da tela dele."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запустите таймер и поделитесь им отсюда или с его экрана."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先启动一个计时器，然后在这里或在它的页面上共享。"
           }
         }
       }

@@ -1,0 +1,464 @@
+import SwiftUI
+import UIKit
+
+/// Glass Room (owner's sign-off 2026-12-17, canvas https://claude.ai/artifact/K3XpwZutjdJD8dSyy1aLt5#page-glass):
+/// the tokens and pieces of the approved boards G1–G13, taken from the mockups' own
+/// source (`GLASS`, `GLASS_LIGHT`, `RING`, `SKY.room`, `SUB`). Every screen of the
+/// redesign draws with these, so a change of look happens here once.
+enum GlassRoom {
+    // MARK: Colors
+
+    /// `SUB`: secondary text on glass.
+    static let sub = Color.white.opacity(0.80)
+    /// Section titles ("ACTIVE").
+    static let sectionInk = Color.white.opacity(0.72)
+    /// The selected tab's icon and label.
+    static let peach = Color(red: 1.0, green: 0.78, blue: 0.62)        // #FFC79E
+    /// The "+" button, the ember ring, the Time's up banner.
+    static let ember = Color(red: 1.0, green: 0.6, blue: 0.32)          // #FF9952
+    static let emberInk = Color(red: 0.165, green: 0.059, blue: 0.008)  // #2A0F02
+    static let dusk = Color(red: 0.42, green: 0.62, blue: 0.80)         // #6B9ECC
+    static let night = Color(red: 0.56, green: 0.64, blue: 0.88)        // #8FA2E0
+    static let mist = Color(red: 0.50, green: 0.82, blue: 0.71)         // #7FD1B5
+    static let done = Color(red: 0.73, green: 0.70, blue: 0.77)         // #B9B3C4
+    /// The ring's hole.
+    static let hole = Color(red: 0.086, green: 0.071, blue: 0.122)      // #16121F
+    /// Dark text on a white or ember fill.
+    static let ink = Color(red: 0.10, green: 0.08, blue: 0.125)         // #1A1420
+    static let avatarColors = [ember, dusk, mist, Color(red: 0.79, green: 0.64, blue: 1.0)]
+
+    /// The ring's color: the timer's sky family (ember under an hour, dusk under a day,
+    /// night beyond), mist while paused, grey once done.
+    static func ringColor(for payload: TimerPayload, at date: Date = Date()) -> Color {
+        if payload.isPaused { return mist }
+        if payload.pausedRemaining == nil && payload.endDate <= date && !payload.isPending(at: date) { return done }
+        return payload.duration < 3600 ? ember : (payload.duration < 86400 ? dusk : night)
+    }
+}
+
+// MARK: - The room
+
+/// `SKY.room`: near-black with a violet glow top-left and a wine glow bottom-right —
+/// CSS `radial-gradient(120% 55% at 15% 0%, #3A1E6B, transparent 60%)` and
+/// `radial-gradient(110% 55% at 100% 100%, #6E2448, transparent 60%)`.
+struct GlassRoomBackground: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack(alignment: .topLeading) {
+                Color(red: 0.039, green: 0.039, blue: 0.055)
+                glow(Color(red: 0.227, green: 0.118, blue: 0.42), rx: 1.2 * w, ry: 0.55 * h)
+                    .position(x: 0.15 * w, y: 0)
+                glow(Color(red: 0.43, green: 0.14, blue: 0.28), rx: 1.1 * w, ry: 0.55 * h)
+                    .position(x: w, y: h)
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    /// An ellipse of radii `rx`×`ry`, `color` at its centre fading out by 60%.
+    private func glow(_ color: Color, rx: CGFloat, ry: CGFloat) -> some View {
+        EllipticalGradient(stops: [.init(color: color, location: 0), .init(color: color.opacity(0), location: 0.6)],
+                           center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+            .frame(width: 2 * rx, height: 2 * ry)
+    }
+}
+
+// MARK: - Glass
+
+/// `GLASS`: a dark tinted pane over a blur, a hairline border and a top highlight.
+struct GlassPane: ViewModifier {
+    var radius: CGFloat = 24
+    var light = false
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background {
+                shape.fill(.ultraThinMaterial)
+                    .overlay(shape.fill(light ? Color.white.opacity(0.14) : Color(red: 0.086, green: 0.071, blue: 0.125).opacity(0.52)))
+                    .overlay(shape.strokeBorder(Color.white.opacity(light ? 0.28 : 0.20), lineWidth: 1))
+                    .overlay(alignment: .top) {
+                        shape.strokeBorder(LinearGradient(colors: [.white.opacity(light ? 0.3 : 0.22), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
+                    }
+                    .shadow(color: .black.opacity(light ? 0 : 0.25), radius: 12, y: 8)
+            }
+    }
+}
+
+extension View {
+    func glassPane(radius: CGFloat = 24, light: Bool = false) -> some View {
+        modifier(GlassPane(radius: radius, light: light))
+    }
+
+    /// Section titles: 12 pt semibold, tracked, upper case.
+    func glassSectionTitle() -> some View {
+        font(.caption.weight(.semibold))
+            .tracking(1.4)
+            .textCase(.uppercase)
+            .foregroundStyle(GlassRoom.sectionInk)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+// MARK: - Ring
+
+/// The progress ring at the head of every card: the time left in the timer's color,
+/// a dark hole with its kind's icon (or ⏸ while paused).
+struct GlassRing: View {
+    let color: Color
+    let fraction: Double
+    let symbol: String
+    var size: CGFloat = 56
+
+    var body: some View {
+        let line = size * 6 / 56
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.14), lineWidth: line)
+            Circle()
+                .trim(from: 0, to: max(0, min(1, fraction)))
+                .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .butt))
+                .rotationEffect(.degrees(-90))
+            Circle().fill(GlassRoom.hole).padding(line)
+            Image(systemName: symbol)
+                .font(.system(size: size * 18 / 56, weight: .semibold))
+                .foregroundStyle(color)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Overlapping initials (`avatars` in the boards).
+struct GlassAvatars: View {
+    let initials: [String]
+    var size: CGFloat = 26
+
+    var body: some View {
+        if !initials.isEmpty {
+            HStack(spacing: -8) {
+                ForEach(Array(initials.enumerated()), id: \.offset) { index, letter in
+                    Text(letter)
+                        .font(.system(size: size * 12 / 26, weight: .bold))
+                        .foregroundStyle(GlassRoom.ink)
+                        .frame(width: size, height: size)
+                        .background(Circle().fill(GlassRoom.avatarColors[index % GlassRoom.avatarColors.count]))
+                        .overlay(Circle().stroke(GlassRoom.ink, lineWidth: 2))
+                }
+            }
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+// MARK: - Card
+
+/// A timer as the boards draw it (`card` / `scard`): ring, name, a line or two about
+/// it, the time on the right. At accessibility sizes it stacks (G6): ring and name,
+/// then the digits on their own line, then the line under them.
+struct GlassCard<Below: View>: View {
+    let title: String
+    let symbol: String
+    let ringColor: Color
+    let fraction: Double
+    /// The time on the right: digits, a date, "12 days".
+    let time: String
+    var timeColor: Color = .white
+    /// Smaller for words and dates (the boards use 18–20 pt there, 28 for digits).
+    var timeIsDigits = true
+    var subtitle: String?
+    var shared = false
+    var tags: [String] = []
+    /// "View only" / "Can make changes", beside the name (G3).
+    var badge: String?
+    /// Initials under the name (G3).
+    var people: [String] = []
+    var photo: UIImage?
+    /// The card speaks as one element (SkyCard's words); `below` stays separate.
+    var speech: (label: String, value: String)?
+    @ViewBuilder var below: () -> Below
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 10) {
+                    spoken(VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 10) {
+                            GlassRing(color: ringColor, fraction: fraction, symbol: symbol, size: 40)
+                            titleText.font(.title2.weight(.semibold)).lineLimit(3)
+                        }
+                        if !people.isEmpty { GlassAvatars(initials: people) }
+                        Text(time)
+                            // G6: 58 pt at every accessibility size.
+                            .font(.system(size: timeIsDigits ? 58 : 34, weight: .light))
+                            .monospacedDigit()
+                            .foregroundStyle(timeColor)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.6)
+                        subtitleText
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading))
+                    below()
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    spoken(HStack(spacing: 12) {
+                        GlassRing(color: ringColor, fraction: fraction, symbol: symbol)
+                        VStack(alignment: .leading, spacing: 3) {
+                            titleText.font(.body.weight(.semibold)).lineLimit(1)
+                            if !people.isEmpty { GlassAvatars(initials: people).padding(.vertical, 2) }
+                            subtitleText.lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(time)
+                            .font(.system(size: timeIsDigits ? 28 : 19, weight: timeIsDigits ? .light : .regular))
+                            .monospacedDigit()
+                            .foregroundStyle(timeColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .layoutPriority(1)
+                    })
+                    below()
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { photoLayer }
+        .glassPane()
+    }
+
+    @ViewBuilder private func spoken<V: View>(_ content: V) -> some View {
+        if let speech {
+            content
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(speech.label)
+                .accessibilityValue(speech.value)
+                .accessibilityAddTraits(.isButton)
+        } else {
+            content
+        }
+    }
+
+    private var titleText: some View {
+        HStack(spacing: 6) {
+            Text(title)
+            if shared {
+                Image(systemName: "person.2.fill")
+                    .font(.footnote)
+                    .foregroundStyle(GlassRoom.sub)
+                    .accessibilityHidden(true)
+            }
+            if let badge {
+                Text(badge)
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(.white.opacity(0.18), in: Capsule())
+            }
+            ForEach(tags.prefix(2), id: \.self) { name in
+                Text(name)
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(.white.opacity(0.18), in: Capsule())
+            }
+        }
+    }
+
+    @ViewBuilder private var subtitleText: some View {
+        if let subtitle {
+            Text(subtitle)
+                .font(.footnote)
+                .foregroundStyle(GlassRoom.sub)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Owner's pick (2026-12-17): the photo fills the card, darkened, under the glass.
+    @ViewBuilder private var photoLayer: some View {
+        if let photo {
+            GeometryReader { geo in
+                Image(uiImage: photo).resizable().scaledToFill()
+                    .frame(width: geo.size.width, height: geo.size.height).clipped()
+            }
+            .overlay(Color.black.opacity(0.35))
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+extension GlassCard where Below == EmptyView {
+    init(title: String, symbol: String, ringColor: Color, fraction: Double, time: String, timeColor: Color = .white,
+         timeIsDigits: Bool = true, subtitle: String? = nil, shared: Bool = false, tags: [String] = [], badge: String? = nil,
+         people: [String] = [], photo: UIImage? = nil, speech: (label: String, value: String)? = nil) {
+        self.init(title: title, symbol: symbol, ringColor: ringColor, fraction: fraction, time: time, timeColor: timeColor,
+                  timeIsDigits: timeIsDigits, subtitle: subtitle, shared: shared, tags: tags, badge: badge, people: people,
+                  photo: photo, speech: speech, below: { EmptyView() })
+    }
+}
+
+// MARK: - A timer's card
+
+extension GlassRoom {
+    /// What a timer's card says, pure (`GlassRoomTests`).
+    struct CardText: Equatable {
+        var time: String
+        var timeIsDigits = true
+        var overtime = false
+        var subtitle: String?
+    }
+
+    /// "Ends 7:42 PM" from the sky's "ends 7:42 PM": the boards write it in sentence case.
+    static func sentence(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return String(first).uppercased() + text.dropFirst()
+    }
+
+    static func cardText(for payload: TimerPayload, at date: Date, acknowledged: Bool, change: String? = nil) -> CardText {
+        var parts: [String] = []
+        var text: CardText
+        if payload.isPending(at: date), let start = payload.scheduledStartDate {
+            text = CardText(time: Sky.pendingStartText(for: start, at: date), timeIsDigits: false)
+            if let sequence = payload.sequence { parts.append(Sky.pendingSequenceCaption(sequence)) }
+            parts.append(sentence(Sky.endText(for: payload, at: date)))
+        } else {
+            if let over = Sky.overtimeText(for: payload, at: date, acknowledged: acknowledged) {
+                text = CardText(time: over, overtime: true)
+            } else {
+                text = CardText(time: TimeFormat.display(payload.remaining > 0 ? payload.remaining : payload.duration))
+            }
+            parts.append(payload.isPaused ? String(localized: "Paused") : sentence(Sky.endText(for: payload, at: date)))
+            if let caption = payload.sequenceCaption { parts.append(caption) }
+        }
+        if let change { parts.append(change) }
+        text.subtitle = parts.joined(separator: " · ")
+        return text
+    }
+
+    static func symbol(for payload: TimerPayload) -> String {
+        if payload.isPaused { return "pause.fill" }
+        if payload.sequence != nil { return "arrow.triangle.2.circlepath" }
+        return payload.kind == .countdown ? "calendar" : "timer"
+    }
+
+    /// The ring's fill: time left over the whole run; empty while scheduled or done.
+    static func fraction(for payload: TimerPayload, at date: Date) -> Double {
+        if payload.isPending(at: date) { return 0 }
+        return payload.progress(at: date)
+    }
+}
+
+/// A timer's Glass Room card, ticking on its own (each second while it counts, each
+/// minute while paused or done).
+struct LiveGlassCard<Below: View>: View {
+    let payload: TimerPayload
+    var tags: [String] = []
+    var shared = false
+    /// "Maya paused 2 min ago", when someone else made the stored copy's last change.
+    var change: SharedRoom.LastChange?
+    var badge: String?
+    var people: [String] = []
+    /// The Shared tab's line in place of "Ends 7:42 PM" (G3).
+    var caption: ((Date) -> String?)?
+    @ViewBuilder var below: () -> Below
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: payload.isPaused || (payload.isFinished && payload.overtime() == nil) ? 60 : 1)) { context in
+            let date = context.date
+            let changeText = change.map { "\($0.phrase) \(SharedRoom.relative($0.at, now: date))" }
+            let acknowledged = payload.overtime(at: date) != nil && TimerStore.isFinishAcknowledged(id: payload.id)
+            let text = GlassRoom.cardText(for: payload, at: date, acknowledged: acknowledged, change: changeText)
+            let captionText = caption.map { $0(date) } ?? nil
+            // The card speaks as one element: its rights badge and the Shared tab's line
+            // (who's on it, who changed it) go in the value, or VoiceOver never hears them.
+            let spokenValue = ([SkyCard.accessibilityStatus(for: payload, remaining: payload.remaining, pending: payload.isPending(at: date)),
+                                badge, captionText ?? changeText].compactMap { $0 }).joined(separator: ", ")
+            GlassCard(title: payload.label, symbol: GlassRoom.symbol(for: payload),
+                      ringColor: GlassRoom.ringColor(for: payload, at: date), fraction: GlassRoom.fraction(for: payload, at: date),
+                      time: text.time, timeColor: text.overtime ? Sky.overtimeInk : .white, timeIsDigits: text.timeIsDigits,
+                      subtitle: captionText ?? text.subtitle, shared: shared, tags: tags, badge: badge, people: people,
+                      photo: TimerPhotos.image(for: payload.id),
+                      speech: (SkyCard.accessibilityTitle(for: payload, at: date, tags: tags), spokenValue),
+                      below: below)
+        }
+    }
+}
+
+extension LiveGlassCard where Below == EmptyView {
+    init(payload: TimerPayload, tags: [String] = [], shared: Bool = false, change: SharedRoom.LastChange? = nil) {
+        self.init(payload: payload, tags: tags, shared: shared, change: change, below: { EmptyView() })
+    }
+}
+
+// MARK: - Tab bar
+
+/// G1's bar: a glass pill with the three tabs, the selected one lit in peach, and the
+/// orange "+" beside it. Icons only at accessibility sizes (G6).
+struct GlassTabBar<NewMenu: View>: View {
+    @Binding var selection: AppTab
+    @ViewBuilder var newMenu: () -> NewMenu
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let height: CGFloat = large ? 68 : 62
+        HStack(spacing: 10) {
+            HStack(spacing: 4) {
+                tab(.mine, "Mine", "timer", large: large)
+                tab(.shared, "Shared", "person.2", large: large)
+                tab(.history, "History", "clock.arrow.circlepath", large: large)
+            }
+            .padding(.horizontal, 7)
+            .frame(height: height)
+            .glassPane(radius: height / 2)
+            Menu { newMenu() } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: large ? 28 : 24, weight: .bold))
+                    .foregroundStyle(GlassRoom.emberInk)
+                    .frame(width: height, height: height)
+                    .background(Circle().fill(GlassRoom.ember))
+                    .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.3), radius: 12, y: 8)
+                    .contentShape(Circle())
+            }
+            .accessibilityLabel("New")
+            .accessibilityIdentifier("newButton")
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 4)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private func tab(_ value: AppTab, _ title: LocalizedStringKey, _ symbol: String, large: Bool) -> some View {
+        let on = selection == value
+        return Button { selection = value } label: {
+            VStack(spacing: 2) {
+                Image(systemName: symbol).font(.system(size: large ? 26 : 19, weight: .semibold))
+                if !large { Text(title).font(.system(size: 11, weight: .semibold)) }
+            }
+            .foregroundStyle(on ? GlassRoom.peach : .white.opacity(0.82))
+            .frame(maxWidth: .infinity)
+            .frame(height: large ? 54 : 48)
+            .background { if on { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.14)) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
+        .accessibilityIdentifier("tab-\(value)")
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+        .accessibilityShowsLargeContentViewer {
+            Label(title, systemImage: symbol)
+        }
+    }
+}

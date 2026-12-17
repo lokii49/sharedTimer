@@ -12,7 +12,7 @@ final class sharedTimerUITests: XCTestCase {
     /// History: a tab on iPhone (Glass Room), a toolbar button on iPad.
     @MainActor
     func openHistory(_ app: XCUIApplication) -> Bool {
-        let tab = app.tabBars.buttons["History"]
+        let tab = app.buttons["tab-history"]
         if tab.waitForExistence(timeout: 10) { tab.tap(); return true }
         let button = app.buttons["historyButton"]
         guard button.waitForExistence(timeout: 5) else { return false }
@@ -23,7 +23,7 @@ final class sharedTimerUITests: XCTestCase {
     /// Back to the list: the Mine tab on iPhone, Done on iPad's History sheet.
     @MainActor
     func closeHistory(_ app: XCUIApplication) {
-        let mine = app.tabBars.buttons["Mine"]
+        let mine = app.buttons["tab-mine"]
         if mine.exists { mine.tap() } else { app.buttons["Done"].tap() }
     }
     private var widgetTestURL: URL?
@@ -259,6 +259,20 @@ final class sharedTimerUITests: XCTestCase {
             ] + (upd.map { [URLQueryItem(name: "upd", value: $0)] } ?? [])
             return try XCTUnwrap(share.url)
         }
+        // Clean up both even when an assertion fails, from their own screens. The screen's
+        // own button is labelled "Delete for Everyone" too: confirm with the dialog's.
+        addTeardownBlock { @MainActor in
+            for (id, label) in [(joinedID, joinedLabel), (ownID, ownLabel)] {
+                app.open(URL(string: "sharedtimer://timer/" + id)!)
+                let delete = app.buttons["Delete"]
+                guard delete.waitForExistence(timeout: 8) else { continue }
+                delete.tap()
+                let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Delete for Everyone", "Delete")).firstMatch
+                if confirm.waitForExistence(timeout: 2) { confirm.tap() }
+                let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+                _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: card)], timeout: 20)
+            }
+        }
         app.launch()
         for (id, label, upd) in [(ownID, ownLabel, nil), (joinedID, joinedLabel, stamp)] {
             app.open(try link(id, label, upd: upd))
@@ -271,7 +285,7 @@ final class sharedTimerUITests: XCTestCase {
         app.launchArguments = ["-SeedPeople", ownID, "people", "-SeedJoined", joinedID,
                                "-SeedLastChange", joinedID, stamp, "Maya", "extended"]
         app.launch()
-        let sharedTab = app.tabBars.buttons["Shared"]
+        let sharedTab = app.buttons["tab-shared"]
         XCTAssertTrue(sharedTab.waitForExistence(timeout: 10))
         sharedTab.tap()
         func text(_ format: String, _ value: String) -> XCUIElement {
@@ -283,11 +297,12 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(text("label == %@", "Joined: 2 · Not opened: 2").exists)
         XCTAssertTrue(text("label == %@", "Rita asks to join").exists)
         XCTAssertTrue(text("label BEGINSWITH %@", "From Sam · Maya extended · ").exists)
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Can make changes")).firstMatch.exists)
+        // The card speaks as one element; its rights badge is in the value.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Can change", "Can change")).firstMatch.exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Shared tab"; shot.lifetime = .keepAlways; add(shot)
 
         // Review opens People for that timer.
-        app.buttons["reviewRequest"].firstMatch.tap()
+        app.buttons["reviewRequest-" + ownID].tap()
         XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
         app.buttons["Done"].tap()
 
@@ -296,24 +311,10 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(joinedCard.waitForExistence(timeout: 5))
         joinedCard.tap()
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
-        XCTAssertFalse(sharedTab.isHittable)
+        XCTAssertFalse(sharedTab.exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(text("label ==[c] %@", "Shared with you").waitForExistence(timeout: 5))
         XCTAssertTrue(sharedTab.isSelected)
-
-        // Clean up both, from their own screens. The screen's own button is labelled
-        // "Delete for Everyone" too: confirm with the dialog's, not that one.
-        for (id, label) in [(joinedID, joinedLabel), (ownID, ownLabel)] {
-            app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
-            let delete = app.buttons["Delete"]
-            XCTAssertTrue(delete.waitForExistence(timeout: 5))
-            delete.tap()
-            let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Delete for Everyone", "Delete")).firstMatch
-            if confirm.waitForExistence(timeout: 2) { confirm.tap() }
-            let gone = NSPredicate(format: "exists == false")
-            let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
-            wait(for: [XCTNSPredicateExpectation(predicate: gone, object: card)], timeout: 20)
-        }
         #endif
     }
 
@@ -345,7 +346,7 @@ final class sharedTimerUITests: XCTestCase {
         // Still running when it reached History, so the ring below comes from a tick there.
         XCTAssertFalse(stop.exists)
         XCTAssertTrue(stop.waitForExistence(timeout: 50), "the banner's Stop shows on History")
-        XCTAssertTrue(app.tabBars.buttons["History"].isSelected)
+        XCTAssertTrue(app.buttons["tab-history"].isSelected)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Time's up over History"; shot.lifetime = .keepAlways; add(shot)
         stop.tap()
         // Don't leave the fixture in History: Stats' top names fill up with test runs.
@@ -484,7 +485,7 @@ final class sharedTimerUITests: XCTestCase {
         statsShot.name = "Stats"
         statsShot.lifetime = .keepAlways
         add(statsShot)
-        app.navigationBars.buttons.element(boundBy: 0).tap()   // back to History
+        app.buttons["historyListButton"].tap()   // back to the list (G5's List / Stats switch)
         XCTAssertTrue(app.staticTexts[label].waitForExistence(timeout: 5))
         // Don't leave the fixture in the device's real History.
         app.staticTexts[label].firstMatch.swipeLeft()
