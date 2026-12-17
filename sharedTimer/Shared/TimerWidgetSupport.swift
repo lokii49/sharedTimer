@@ -194,7 +194,10 @@ struct TimerWidgetSnapshot {
         // Every entry counts, not just the first: a later sequence phase of a day or
         // more otherwise showed a frozen "2d 0h" from its start until the app saved.
         // A change already redrawn by the next entry needs no reload.
-        for (index, snapshot) in snapshots.enumerated() where snapshot.status == .running || snapshot.status == .scheduled {
+        // Running ones only: a scheduled sequence shows its start time, whose day word
+        // changes at midnight (entries, see `timeline`); its hourly "3d 4h" reloads
+        // were ~25 a day for nothing (ext F2).
+        for (index, snapshot) in snapshots.enumerated() where snapshot.status == .running {
             var change: Date?
             if snapshot.remaining > TimeFormat.calendarThreshold {
                 change = snapshot.date.addingTimeInterval(min(snapshot.remaining - TimeFormat.calendarThreshold, 21600))

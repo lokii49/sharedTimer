@@ -139,12 +139,26 @@ enum TimerStore {
     /// so Resume / Repeat stay on screen right where they tapped — otherwise the widget
     /// jumped to another timer, or to "No Timers", the moment they hit Pause.
     /// Written by the app (LiveActivityActions); read by the widget.
-    static func setWidgetFocus(id: String) {
+    /// It holds for `widgetFocusHolds` after the tap, then the widget picks the soonest
+    /// timer again: before, one tap pinned an unconfigured widget to that timer for good
+    /// (a countdown months out stayed over a 5-minute timer started later; ext F6).
+    static func setWidgetFocus(id: String, at date: Date = Date()) {
         defaults?.set(id, forKey: widgetFocusKey)
+        defaults?.set(date.timeIntervalSince1970, forKey: widgetFocusKey + ".at")
     }
 
+    static let widgetFocusHolds: TimeInterval = 3600
+
     static var widgetFocusID: String? {
-        defaults?.string(forKey: widgetFocusKey)
+        focus(defaults?.string(forKey: widgetFocusKey),
+              setAt: defaults?.object(forKey: widgetFocusKey + ".at") as? TimeInterval, now: Date())
+    }
+
+    /// The focus still in force at `now` (pure, tested). One stored before its time
+    /// was (no `setAt`) has expired.
+    static func focus(_ id: String?, setAt: TimeInterval?, now: Date) -> String? {
+        guard let id, let setAt else { return nil }
+        return now.timeIntervalSince1970 - setAt < widgetFocusHolds ? id : nil
     }
 
     static func isAlarmKitArmed(id: String) -> Bool {

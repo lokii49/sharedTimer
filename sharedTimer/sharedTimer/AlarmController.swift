@@ -416,9 +416,11 @@ enum AlarmController {
             annualSlotIDs(timerID: current.id, year: recurrence.year(of: end), frequency: recurrence.frequency)
         }
         let wanted = Set(planned.map { $0.1 })
-        var candidates = annualIDs(timerID: current.id)
-        candidates.insert(alarmID(for: current.id))
-        for id in candidates.intersection(Set(existing.keys)) where !wanted.contains(id) {
+        // Checked against the cached set, never copied: inserting into it copied ~20k
+        // ids on every re-arm (alerts F13).
+        let annual = annualIDs(timerID: current.id)
+        let plain = alarmID(for: current.id)
+        for id in existing.keys where (id == plain || annual.contains(id)) && !wanted.contains(id) {
             // A natural rollover leaves the just-fired alert for the person to dismiss.
             if !current.isPaused && existing[id]?.state == .alerting { continue }
             try? AlarmManager.shared.cancel(id: id)
@@ -952,12 +954,8 @@ enum AlarmController {
     }
 
     private static func cancelEveryDerivedAlarm(id: String) async {
-        let existing = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
-        guard !existing.isEmpty else { return }
-        var candidates: Set<UUID> = [alarmID(for: id), tvBackupID(for: id)]
-        candidates.formUnion(annualIDs(timerID: id))
-        candidates.formUnion((0..<TimerSequenceWire.maximumOccurrences).map { phaseAlarmID(timerID: id, globalIndex: $0) })
-        for alarmID in candidates.intersection(existing) { try? AlarmManager.shared.cancel(id: alarmID) }
+        let existing = ((try? AlarmManager.shared.alarms) ?? []).map(\.id)
+        for alarmID in existing where isDerivedAlarm(alarmID, of: id) { try? AlarmManager.shared.cancel(id: alarmID) }
     }
 
     // MARK: - A person's tap on the ringing alert
@@ -984,14 +982,17 @@ enum AlarmController {
     }
 
     private static func endRingingNow(timerID: String, ids: [UUID]?, reason: String) {
-        let candidates = Set(ids ?? Array(everyDerivedID(timerID: timerID)))
-        let ringing = ((try? AlarmManager.shared.alarms) ?? []).filter { candidates.contains($0.id) && $0.state == .alerting }
+        // Every change runs this: a membership check against cached sets, not ~26k ids
+        // rebuilt each time (alerts F13).
+        let listed = ids.map(Set.init)
+        let isCandidate = { (alarmID: UUID) in listed?.contains(alarmID) ?? isDerivedAlarm(alarmID, of: timerID) }
+        let ringing = ((try? AlarmManager.shared.alarms) ?? []).filter { isCandidate($0.id) && $0.state == .alerting }
         for alarm in ringing {
             do { try AlarmManager.shared.stop(id: alarm.id) } catch { try? AlarmManager.shared.cancel(id: alarm.id) }
         }
         #if DEBUG
         guard !ringing.isEmpty || reason != "change" else { return }
-        let after = ((try? AlarmManager.shared.alarms) ?? []).filter { candidates.contains($0.id) && $0.state == .alerting }.count
+        let after = ((try? AlarmManager.shared.alarms) ?? []).filter { isCandidate($0.id) && $0.state == .alerting }.count
         logAlertButton("\(reason) timer=\(timerID.prefix(8)) ringing=\(ringing.count) stillRinging=\(after)")
         #endif
     }
@@ -1010,12 +1011,23 @@ enum AlarmController {
         return (year - 1...year + 1).flatMap { y in (0..<annualSlotsPerYear).map { annualAlarmID(timerID: timerID, year: y, slot: $0) } } + [alarmID(for: timerID)]
     }
 
-    private static func everyDerivedID(timerID: String) -> Set<UUID> {
-        var ids: Set<UUID> = [alarmID(for: timerID), tvBackupID(for: timerID)]
-        ids.formUnion(annualIDs(timerID: timerID))
-        ids.formUnion((0..<TimerSequenceWire.maximumOccurrences).map { phaseAlarmID(timerID: timerID, globalIndex: $0) })
+    /// Whether `id` is any alarm this timer can have: the plain/legacy id, the TV backup,
+    /// a yearly or repeat slot, or a phase occurrence within the shared format's limits.
+    /// Reads the cached sets; nothing is rebuilt per call.
+    static func isDerivedAlarm(_ id: UUID, of timerID: String) -> Bool {
+        id == alarmID(for: timerID) || id == tvBackupID(for: timerID)
+            || annualIDs(timerID: timerID).contains(id) || phaseIDs(timerID: timerID).contains(id)
+    }
+
+    /// Every phase occurrence id the shared format allows (64 × 99), cached per timer
+    /// like `annualIDs`.
+    private static func phaseIDs(timerID: String) -> Set<UUID> {
+        if let cached = phaseIDCache.withLock({ $0[timerID] }) { return cached }
+        let ids = Set((0..<TimerSequenceWire.maximumOccurrences).map { phaseAlarmID(timerID: timerID, globalIndex: $0) })
+        phaseIDCache.withLock { $0[timerID] = ids }
         return ids
     }
+    private static let phaseIDCache = OSAllocatedUnfairLock<[String: Set<UUID>]>(initialState: [:])
 
     #if DEBUG
     /// Device-check marker: what each alert-button action did (App Group, last 30).
@@ -1468,13 +1480,13 @@ enum AlarmController {
     /// doesn't issue `phases × loops` blind cancels.
     private static func cancelAllAlarms(for payload: TimerPayload) async {
         var ids: Set<UUID> = [alarmID(for: payload.id), tvBackupID(for: payload.id)]
-        if payload.recurrence != nil { ids.formUnion(annualIDs(timerID: payload.id)) }
         if let sequence = payload.sequence {
             let total = sequence.phases.count * sequence.loopCount
             ids.formUnion((0..<total).map { phaseAlarmID(timerID: payload.id, globalIndex: $0) })
         }
-        let existing = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
-        for id in ids.intersection(existing) {
+        // The yearly set is checked in place, not copied into `ids` (alerts F13).
+        let annual = payload.recurrence != nil ? annualIDs(timerID: payload.id) : []
+        for id in ((try? AlarmManager.shared.alarms) ?? []).map(\.id) where ids.contains(id) || annual.contains(id) {
             try? AlarmManager.shared.cancel(id: id)
         }
     }

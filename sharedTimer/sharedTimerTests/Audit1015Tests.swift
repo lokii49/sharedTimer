@@ -590,6 +590,49 @@ struct Audit1015Tests {
         #expect(!NotificationScheduler.finishEndsRun(daily, occurrence: nil))
         #expect(!NotificationScheduler.finishEndsRun(daily, occurrence: 0))
     }
+
+    /// Alerts F13: the per-change "is this one of the timer's alarms" check covers the
+    /// same ids the rebuilt set did, and after the first call costs no rebuild.
+    @Test func derivedAlarmCheckMatchesEveryIdAndStaysCheap() {
+        let id = "f13-\(UUID().uuidString)"
+        let other = "f13-other"
+        let phase = AlarmController.phaseAlarmID(timerID: id, globalIndex: TimerSequenceWire.maximumOccurrences - 1)
+        let annual = AlarmController.annualAlarmIDs(timerID: id, around: Date())
+        #expect(AlarmController.isDerivedAlarm(phase, of: id))
+        #expect(AlarmController.isDerivedAlarm(AlarmController.tvBackupID(for: id), of: id))
+        #expect(annual.allSatisfy { AlarmController.isDerivedAlarm($0, of: id) })
+        #expect(!AlarmController.isDerivedAlarm(phase, of: other))
+        #expect(!AlarmController.isDerivedAlarm(UUID(), of: id))
+        let started = Date()
+        for _ in 0..<100 { _ = AlarmController.isDerivedAlarm(UUID(), of: id) }
+        let perCall = Date().timeIntervalSince(started) / 100
+        print("F13 isDerivedAlarm cached: \(perCall * 1000) ms per call")
+        #expect(perCall < 0.001)
+    }
+
+    /// Ext F6: a widget tap focuses that timer for an hour, then the widget picks the
+    /// soonest again; a focus saved by an older build (no time) has expired.
+    @Test func widgetFocusLapsesAfterAnHour() {
+        let now = Date()
+        let setAt = now.timeIntervalSince1970
+        #expect(TimerStore.focus("t", setAt: setAt - 60, now: now) == "t")
+        #expect(TimerStore.focus("t", setAt: setAt - TimerStore.widgetFocusHolds - 1, now: now) == nil)
+        #expect(TimerStore.focus("t", setAt: nil, now: now) == nil)
+        #expect(TimerStore.focus(nil, setAt: setAt, now: now) == nil)
+    }
+
+    /// Ext F2: a sequence scheduled days out shows its start time, so its widget reloads
+    /// only after its last entry, never hourly.
+    @Test func aScheduledSequenceWidgetDoesNotReloadHourly() {
+        let now = Date()
+        let pending = TimerPayload.composeSequence(phases: [SequencePhase(label: "Run", duration: 1800)],
+                                                   loopCount: 1, startDate: now.addingTimeInterval(3 * 86400))
+        let snapshots = TimerWidgetSnapshot.timeline(payload: pending, at: now)
+        #expect(snapshots.first?.status == .scheduled)
+        let reload = TimerWidgetSnapshot.reloadDate(for: snapshots)
+        #expect(reload == snapshots.last!.date.addingTimeInterval(1))
+        #expect(reload.timeIntervalSince(now) > 86400)
+    }
 }
 
 /// A value shared with callbacks on other threads (tests).
