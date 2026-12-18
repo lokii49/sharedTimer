@@ -6465,60 +6465,60 @@
         }
       }
     },
-    "Alarm sound · this iPhone" : {
+    "Alarm Sound" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "صوت المنبه · هذا الـ iPhone"
+            "value" : "صوت المنبه"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "অ্যালার্মের শব্দ · এই iPhone"
+            "value" : "অ্যালার্মের শব্দ"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sonido de alarma · este iPhone"
+            "value" : "Sonido de alarma"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Son d’alarme · cet iPhone"
+            "value" : "Son d’alarme"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "अलार्म ध्वनि · यह iPhone"
+            "value" : "अलार्म ध्वनि"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suara alarm · iPhone ini"
+            "value" : "Suara Alarm"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Som do alarme · este iPhone"
+            "value" : "Som do alarme"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Звук будильника · этот iPhone"
+            "value" : "Звук будильника"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "闹钟声音 · 此 iPhone"
+            "value" : "闹钟声音"
           }
         }
       }
@@ -8723,64 +8723,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更换"
-          }
-        }
-      }
-    },
-    "Changes your name" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يغيّر اسمك"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "আপনার নাম বদলায়"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambia tu nombre"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifie votre nom"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आपका नाम बदलता है"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mengubah nama Anda"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Altera seu nome"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Меняет ваше имя"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更改你的名字"
           }
         }
       }
@@ -21233,64 +21175,6 @@
         }
       }
     },
-    "Not set" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "غير محدد"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "সেট করা নেই"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin definir"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non défini"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "सेट नहीं"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Belum diatur"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não definido"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не задано"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未设置"
-          }
-        }
-      }
-    },
     "Not set up yet" : {
       "localizations" : {
         "ar" : {
@@ -27579,60 +27463,60 @@
         }
       }
     },
-    "Rings full-screen in 5 seconds, even with the phone locked." : {
+    "Rings full-screen in 5 seconds, even when locked." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يرن بملء الشاشة خلال 5 ثوانٍ، حتى والهاتف مقفل."
+            "value" : "يرن بملء الشاشة خلال 5 ثوانٍ، حتى والجهاز مقفل."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "৫ সেকেন্ডে ফুল-স্ক্রিনে বাজবে, ফোন লক থাকলেও।"
+            "value" : "৫ সেকেন্ডে ফুল-স্ক্রিনে বাজবে, লক থাকলেও।"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suena a pantalla completa en 5 segundos, incluso con el teléfono bloqueado."
+            "value" : "Suena a pantalla completa en 5 segundos, incluso con el dispositivo bloqueado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sonne en plein écran dans 5 secondes, même téléphone verrouillé."
+            "value" : "Sonne en plein écran dans 5 secondes, même verrouillé."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "5 सेकंड में फ़ुल-स्क्रीन बजता है, फ़ोन लॉक होने पर भी।"
+            "value" : "5 सेकंड में फ़ुल-स्क्रीन बजता है, लॉक होने पर भी।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Berbunyi layar penuh dalam 5 detik, bahkan saat ponsel terkunci."
+            "value" : "Berbunyi layar penuh dalam 5 detik, bahkan saat terkunci."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca em tela cheia em 5 segundos, mesmo com o telefone bloqueado."
+            "value" : "Toca em tela cheia em 5 segundos, mesmo bloqueado."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Зазвонит на весь экран через 5 секунд, даже на заблокированном телефоне."
+            "value" : "Зазвонит на весь экран через 5 секунд, даже на заблокированном устройстве."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "5 秒后全屏响铃，即使手机已锁定。"
+            "value" : "5 秒后全屏响铃，即使已锁定。"
           }
         }
       }
@@ -29953,64 +29837,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "设定时长"
-          }
-        }
-      }
-    },
-    "Sets your name" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يضبط اسمك"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "আপনার নাম সেট করে"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Establece tu nombre"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Définit votre nom"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आपका नाम सेट करता है"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mengatur nama Anda"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Define seu nome"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Задаёт ваше имя"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置你的名字"
           }
         }
       }
@@ -38257,60 +38083,60 @@
         }
       }
     },
-    "Version" : {
+    "Version %@" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الإصدار"
+            "value" : "الإصدار %@"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ভার্সন"
+            "value" : "ভার্সন %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Versión"
+            "value" : "Versión %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Version"
+            "value" : "Version %@"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "वर्शन"
+            "value" : "वर्शन %@"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Versi"
+            "value" : "Versi %@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Versão"
+            "value" : "Versão %@"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Версия"
+            "value" : "Версия %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "版本"
+            "value" : "版本 %@"
           }
         }
       }
@@ -40171,60 +39997,60 @@
         }
       }
     },
-    "Your timers follow you to your iPad and other iPhones signed in to the same iCloud account. Each device rings." : {
+    "Your timers follow you to your other devices signed in to the same iCloud account. Each device rings." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تنتقل مؤقتاتك إلى الـ iPad وأجهزة iPhone الأخرى المسجّلة بنفس حساب iCloud. يرن كل جهاز."
+            "value" : "تنتقل مؤقتاتك إلى أجهزتك الأخرى المسجّلة بنفس حساب iCloud. يرن كل جهاز."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আপনার টাইমার একই iCloud অ্যাকাউন্টে সাইন ইন করা iPad ও অন্য iPhone-এ যায়। প্রতিটি ডিভাইস বাজে।"
+            "value" : "আপনার টাইমার একই iCloud অ্যাকাউন্টে সাইন ইন করা আপনার অন্য ডিভাইসে যায়। প্রতিটি ডিভাইস বাজে।"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus temporizadores te siguen a tu iPad y otros iPhone con la misma cuenta de iCloud. Cada dispositivo suena."
+            "value" : "Tus temporizadores te siguen a tus otros dispositivos con la misma cuenta de iCloud. Cada dispositivo suena."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos minuteurs vous suivent sur votre iPad et vos autres iPhone connectés au même compte iCloud. Chaque appareil sonne."
+            "value" : "Vos minuteurs vous suivent sur vos autres appareils connectés au même compte iCloud. Chaque appareil sonne."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आपके टाइमर उसी iCloud खाते वाले आपके iPad और दूसरे iPhone पर भी दिखते हैं। हर डिवाइस बजता है।"
+            "value" : "आपके टाइमर उसी iCloud खाते वाले आपके दूसरे डिवाइस पर भी दिखते हैं। हर डिवाइस बजता है।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timer Anda ikut ke iPad dan iPhone lain yang masuk dengan akun iCloud yang sama. Setiap perangkat berbunyi."
+            "value" : "Timer Anda ikut ke perangkat lain yang masuk dengan akun iCloud yang sama. Setiap perangkat berbunyi."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seus timers acompanham você no iPad e em outros iPhones com a mesma conta do iCloud. Cada aparelho toca."
+            "value" : "Seus timers acompanham você nos outros aparelhos com a mesma conta do iCloud. Cada aparelho toca."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ваши таймеры появятся на iPad и других iPhone с той же учётной записью iCloud. Звонит каждое устройство."
+            "value" : "Ваши таймеры появятся на других ваших устройствах с той же учётной записью iCloud. Звонит каждое устройство."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的计时器会同步到登录同一 iCloud 账户的 iPad 和其他 iPhone。每台设备都会响铃。"
+            "value" : "你的计时器会同步到登录同一 iCloud 账户的其他设备。每台设备都会响铃。"
           }
         }
       }

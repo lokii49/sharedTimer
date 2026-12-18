@@ -578,7 +578,7 @@ final class sharedTimerUITests: XCTestCase {
             let settings = app.buttons["settingsButton"]
             XCTAssertTrue(settings.waitForExistence(timeout: 10), name)
             settings.tap()
-            XCTAssertTrue(app.buttons["nameRow"].waitForExistence(timeout: 5), name)
+            XCTAssertTrue(app.textFields["nameRow"].waitForExistence(timeout: 5), name)
             sleep(1)
             let top = XCTAttachment(screenshot: app.screenshot()); top.name = "Settings \(name)"; top.lifetime = .keepAlways; add(top)
             for _ in 0..<6 { app.swipeUp() }
@@ -704,7 +704,7 @@ final class sharedTimerUITests: XCTestCase {
         shot("Mine")
 
         app.buttons["Settings"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["nameRow"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["nameRow"].waitForExistence(timeout: 5))
         shot("Settings")
         app.swipeUp()
         shot("Settings, scrolled")
@@ -1019,31 +1019,59 @@ final class sharedTimerUITests: XCTestCase {
     func testSettingsPicksAToneAndShowsAbout() throws {
         let app = XCUIApplication()
         app.launch()
-        let settings = app.buttons["Settings"]
+        let settings = app.buttons["settingsButton"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
-        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        let nameField = app.textFields["nameRow"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Settings"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        // The tone rows are in a Form, created only once scrolled to on a short sheet (on
-        // iPad a swipe on the app's middle misses the sheet: swipe the Form itself).
-        let form = app.collectionViews.element(boundBy: 0)
-        var scrolls = 0
-        while !app.buttons["Marimba"].isHittable && scrolls < 8 { form.swipeUp(velocity: .slow); scrolls += 1 }
+
+        // The name is edited in place and kept on Done (the phone's own name is put back).
+        let originalName = (nameField.value as? String).flatMap { $0 == nameField.placeholderValue ? nil : $0 } ?? ""
+        func setName(_ text: String) {
+            nameField.tap()
+            let current = (nameField.value as? String).flatMap { $0 == nameField.placeholderValue ? nil : $0 } ?? ""
+            nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+        }
+        setName("Robin")
+        app.navigationBars.buttons["Done"].firstMatch.tap()  // not the keyboard's done
+        settings.tap()
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        XCTAssertEqual(nameField.value as? String, "Robin", "the typed name was kept")
+        setName(originalName)
+
+        // Alarm Sound is its own screen, like Clock's.
+        let soundRow = app.buttons["alarmSoundRow"]
+        XCTAssertTrue(soundRow.waitForExistence(timeout: 5))
+        soundRow.tap()
+        XCTAssertTrue(app.navigationBars["Alarm Sound"].waitForExistence(timeout: 5))
+        let tones = ["Classic", "Glass", "Ember", "Dawn", "Chime", "Rise", "Bloom", "Marimba"]
         // Put back whichever tone the phone had (Settings re-arms every alarm with it).
-        let original = ["Classic", "Glass", "Ember", "Dawn", "Chime", "Rise", "Bloom", "Marimba"].first { app.buttons[$0].exists && app.buttons[$0].isSelected } ?? "Classic"
+        let original = tones.first { app.buttons[$0].exists && app.buttons[$0].isSelected } ?? "Classic"
         let other = original == "Glass" ? "Ember" : "Glass"
         let pick = app.buttons[other]
         XCTAssertTrue(pick.exists)
         pick.tap()
         XCTAssertTrue(pick.isSelected)
+        let soundShot = XCTAttachment(screenshot: app.screenshot()); soundShot.name = "Alarm Sound"; soundShot.lifetime = .keepAlways; add(soundShot)
+        app.navigationBars["Alarm Sound"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(soundRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(soundRow.label.contains(other), "the row shows the new sound")
+        soundRow.tap()
+        XCTAssertTrue(app.buttons[original].waitForExistence(timeout: 5))
         app.buttons[original].tap()
         XCTAssertTrue(app.buttons[original].isSelected)
-        while !app.buttons["Privacy Policy"].exists && !app.staticTexts["Privacy Policy"].exists && scrolls < 10 { form.swipeUp(); scrolls += 1 }
+        app.navigationBars["Alarm Sound"].buttons.element(boundBy: 0).tap()
+
+        // About, on the same screen (on iPad's sheet, swipe the Form itself).
+        let form = app.collectionViews.element(boundBy: 0)
+        var scrolls = 0
+        while !app.buttons["Privacy Policy"].exists && !app.staticTexts["Privacy Policy"].exists && scrolls < 6 { form.swipeUp(); scrolls += 1 }
         XCTAssertTrue(app.buttons["Privacy Policy"].exists || app.staticTexts["Privacy Policy"].exists)
-        app.buttons["Done"].tap()
+        app.navigationBars.buttons["Done"].firstMatch.tap()  // not the keyboard's done
     }
 
     @MainActor
