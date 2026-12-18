@@ -4945,6 +4945,64 @@
         }
       }
     },
+    "A celebration ends in fireworks, your message and emoji, for everyone you share it with, at each person's own midnight." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينتهي الاحتفال بألعاب نارية ورسالتك ورموزك التعبيرية، لكل من تشاركه معه، عند منتصف ليله هو."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "উদযাপন শেষ হয় আতশবাজি, আপনার বার্তা আর ইমোজি দিয়ে, যাদের সাথে শেয়ার করেছেন তাদের প্রত্যেকের নিজের মধ্যরাতে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una celebración termina con fuegos artificiales, tu mensaje y tus emojis, para todas las personas con quienes la compartes, a la medianoche de cada una."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une célébration se termine par un feu d’artifice, votre message et vos emoji, pour toutes les personnes avec qui vous la partagez, à leur propre minuit."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "उत्सव आतिशबाज़ी, आपके संदेश और इमोजी के साथ खत्म होता है, हर उस व्यक्ति के लिए जिसके साथ आपने इसे शेयर किया है, उसकी अपनी आधी रात को।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perayaan berakhir dengan kembang api, pesan, dan emoji Anda, untuk semua orang yang Anda bagikan, tepat di tengah malam masing-masing."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma celebração termina com fogos de artifício, sua mensagem e seus emojis, para todos com quem você a compartilha, à meia-noite de cada um."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Праздник заканчивается фейерверком, вашим сообщением и эмодзи — у всех, с кем вы им поделились, в их собственную полночь."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "庆祝倒计时结束时，与你共享的每个人都会看到烟花、你的留言和表情符号，在各自的午夜时分。"
+          }
+        }
+      }
+    },
     "A copy: people who scan this get their own timer. Their changes don't reach anyone, and it won't follow later pauses or extensions." : {
       "localizations" : {
         "ar" : {
@@ -5177,6 +5235,64 @@
         }
       }
     },
+    "A new look" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مظهر جديد"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "নতুন রূপ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nuevo aspecto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nouveau look"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नया रूप"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilan baru"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um novo visual"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый вид"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全新外观"
+          }
+        }
+      }
+    },
     "A quiet notification instead — no ringing." : {
       "localizations" : {
         "ar" : {
@@ -5293,64 +5409,6 @@
         }
       }
     },
-    "A sequence set to start later now shows each phase of a loop, when the whole run ends, and, when its alarms are already set, that they ring even if you don't open Timer again." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يعرض التسلسل المجدول لوقت لاحق الآن كل مرحلة في الدورة، ووقت انتهاء التشغيل كله، وإذا كانت منبهاته مضبوطة بالفعل، فإنه يذكر أنها سترن حتى لو لم تفتح Timer مرة أخرى."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "পরে শুরু হওয়ার জন্য সেট করা সিকোয়েন্স এখন একটি লুপের প্রতিটি ধাপ, পুরো রান কখন শেষ হবে তা দেখায়, আর অ্যালার্ম আগেই সেট থাকলে জানায় যে Timer আবার না খুললেও সেগুলো বাজবে।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una secuencia programada para más tarde ahora muestra cada fase de una vuelta, cuándo termina todo y, si sus alarmas ya están configuradas, que sonarán aunque no vuelvas a abrir Timer."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une séquence prévue pour plus tard montre désormais chaque phase d’une boucle, l’heure de fin de l’ensemble et, si ses alarmes sont déjà réglées, qu’elles sonneront même si vous ne rouvrez pas Timer."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "बाद में शुरू होने वाला सीक्वेंस अब लूप का हर चरण, पूरा रन कब खत्म होगा, और अलार्म पहले से सेट हों तो यह दिखाता है कि Timer दोबारा खोले बिना भी वे बजेंगे।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Urutan yang dijadwalkan untuk nanti kini menampilkan setiap fase dalam satu putaran, kapan seluruhnya selesai, dan, jika alarmnya sudah diatur, bahwa alarm tetap berbunyi meski Anda tidak membuka Timer lagi."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uma sequência agendada para depois agora mostra cada fase de uma volta, quando tudo termina e, se os alarmes já estiverem definidos, que eles tocam mesmo que você não abra o Timer de novo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Последовательность, запланированная на потом, теперь показывает каждую фазу цикла, время окончания всего прогона, а если будильники уже заведены — что они прозвенят, даже если вы больше не откроете Timer."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设为稍后开始的序列现在会显示每轮的各个阶段、整个过程的结束时间；如果闹钟已设好，还会说明即使不再打开 Timer 它们也会响。"
-          }
-        }
-      }
-    },
     "A shared timer changed." : {
       "localizations" : {
         "ar" : {
@@ -5463,64 +5521,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放在屏幕旁的一部闲置 iPhone 或 iPad"
-          }
-        }
-      }
-    },
-    "A tall All Timers widget" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أداة «كل المؤقتات» بحجم طويل"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "লম্বা All Timers উইজেট"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un widget Todos los temporizadores alto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un widget Tous les minuteurs en hauteur"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "लंबा All Timers विजेट"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Widget Semua Timer yang tinggi"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um widget Todos os Timers alto"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Высокий виджет «Все таймеры»"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更高的“所有计时器”小组件"
           }
         }
       }
@@ -9249,6 +9249,122 @@
         }
       }
     },
+    "Christmas" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عيد الميلاد"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বড়দিন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noël"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्रिसमस"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natal"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natal"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рождество"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圣诞节"
+          }
+        }
+      }
+    },
+    "Christmas, your way" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عيد الميلاد على طريقتك"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনার মতো করে বড়দিন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La Navidad, a tu manera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noël, à votre façon"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्रिसमस, आपके अंदाज़ में"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natal dengan cara Anda"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Natal do seu jeito"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рождество по-вашему"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按你的方式过圣诞"
+          }
+        }
+      }
+    },
     "Classic" : {
       "localizations" : {
         "ar" : {
@@ -10463,6 +10579,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没能从中找到阶段。试试“16:8 断食”或“工作 50，休息 10，3 次”。"
+          }
+        }
+      }
+    },
+    "Count down to New Year together" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العدّ التنازلي معًا لرأس السنة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একসাথে নতুন বছরের কাউন্টডাউন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta atrás juntos para el Año Nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comptez ensemble jusqu’au Nouvel An"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साथ मिलकर नए साल की उलटी गिनती करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitung mundur Tahun Baru bersama"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contagem regressiva juntos para o Ano-Novo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встречайте Новый год вместе"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一起倒数迎新年"
           }
         }
       }
@@ -13727,6 +13901,64 @@
         }
       }
     },
+    "Every holiday, birthday and launch" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل عطلة وعيد ميلاد وإطلاق"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতিটি ছুটি, জন্মদিন আর লঞ্চ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada fiesta, cumpleaños y lanzamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque fête, anniversaire et lancement"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर त्योहार, जन्मदिन और लॉन्च"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setiap hari raya, ulang tahun, dan peluncuran"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada feriado, aniversário e lançamento"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Любой праздник, день рождения и запуск"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个节日、生日和发布日"
+          }
+        }
+      }
+    },
     "Every month on day %lld at %@ in %@." : {
       "localizations" : {
         "ar" : {
@@ -15827,6 +16059,64 @@
         }
       }
     },
+    "Happy holidays!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أعياد سعيدة!"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শুভ ছুটির দিন!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Felices fiestas!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joyeuses fêtes !"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "त्योहारों की शुभकामनाएँ!"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selamat berlibur!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boas festas!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С праздниками!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节日快乐！"
+          }
+        }
+      }
+    },
     "Heads-up" : {
       "localizations" : {
         "ar" : {
@@ -16113,6 +16403,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "历史记录"
+          }
+        }
+      }
+    },
+    "Holidays" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العطلات"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ছুটির দিন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiestas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fêtes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "त्योहार"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hari raya"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Festas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Праздники"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "节日"
           }
         }
       }
@@ -18733,6 +19081,64 @@
         }
       }
     },
+    "Make a celebration with your own message and emoji. It rains 🎄🎁⭐ when the moment comes." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ احتفالًا برسالتك ورموزك التعبيرية. وعندما تحين اللحظة، تمطر 🎄🎁⭐."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "নিজের বার্তা আর ইমোজি দিয়ে উদযাপন তৈরি করুন। মুহূর্তটি এলে 🎄🎁⭐ বৃষ্টি হয়।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una celebración con tu propio mensaje y tus emojis. Cuando llega el momento, llueven 🎄🎁⭐."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez une célébration avec votre message et vos emoji. Le moment venu, il pleut des 🎄🎁⭐."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपने संदेश और इमोजी के साथ उत्सव बनाएँ। पल आने पर 🎄🎁⭐ की बारिश होती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buat perayaan dengan pesan dan emoji Anda sendiri. Saat tiba waktunya, turun hujan 🎄🎁⭐."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crie uma celebração com sua própria mensagem e emojis. Quando chega a hora, chovem 🎄🎁⭐."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создайте праздник со своим сообщением и эмодзи. Когда наступит момент, посыплются 🎄🎁⭐."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用你自己的留言和表情符号创建庆祝。时刻来临时，🎄🎁⭐ 会从天而降。"
+          }
+        }
+      }
+    },
     "Manage Sharing" : {
       "localizations" : {
         "ar" : {
@@ -18849,6 +19255,64 @@
         }
       }
     },
+    "Merry Christmas!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عيد ميلاد مجيد!"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শুভ বড়দিন!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Feliz Navidad!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joyeux Noël !"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मेरी क्रिसमस!"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selamat Natal!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feliz Natal!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С Рождеством!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圣诞快乐！"
+          }
+        }
+      }
+    },
     "Message" : {
       "localizations" : {
         "ar" : {
@@ -18961,6 +19425,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "我的"
+          }
+        }
+      }
+    },
+    "Mine, Shared and History each have a tab. Tap + for a timer, countdown, sequence or celebration." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لكل من «مؤقتاتي» و«المشتركة» و«السجل» علامة تبويب. اضغط + لمؤقت أو عدّ تنازلي أو تسلسل أو احتفال."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আমার, শেয়ার করা আর ইতিহাস—প্রত্যেকটির নিজের ট্যাব আছে। টাইমার, কাউন্টডাউন, সিকোয়েন্স বা উদযাপনের জন্য + ট্যাপ করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Míos, Compartidos e Historial tienen cada uno su pestaña. Toca + para un temporizador, una cuenta atrás, una secuencia o una celebración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les miens, Partagés et Historique ont chacun leur onglet. Touchez + pour un minuteur, un compte à rebours, une séquence ou une célébration."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मेरे, साझा और इतिहास, तीनों का अपना टैब है। टाइमर, काउंटडाउन, सीक्वेंस या उत्सव के लिए + पर टैप करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Milikku, Dibagikan, dan Riwayat masing-masing punya tab. Ketuk + untuk timer, hitung mundur, urutan, atau perayaan."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meus, Compartilhados e Histórico têm cada um sua aba. Toque em + para um timer, uma contagem regressiva, uma sequência ou uma celebração."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У «Моих», «Общих» и «Истории» теперь свои вкладки. Нажмите +, чтобы создать таймер, обратный отсчёт, последовательность или праздник."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“我的”“共享”和“历史记录”各有一个标签页。轻点 + 可新建计时器、倒计时、序列或庆祝。"
           }
         }
       }
@@ -21635,64 +22157,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开"
-          }
-        }
-      }
-    },
-    "On iOS 27, the All Timers widget also comes in an extra-large tall size that lists more of your timers at once." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "في iOS 27، تتوفر أداة «كل المؤقتات» أيضًا بحجم طويل كبير جدًا يعرض عددًا أكبر من مؤقتاتك في وقت واحد."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS 27-এ All Timers উইজেট একটি অতিরিক্ত বড় লম্বা আকারেও আসে, যেখানে একসাথে আরও বেশি টাইমার দেখা যায়।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En iOS 27, el widget Todos los temporizadores también tiene un tamaño extragrande vertical que muestra más temporizadores a la vez."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur iOS 27, le widget Tous les minuteurs existe aussi en très grand format vertical, qui affiche plus de minuteurs à la fois."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS 27 पर All Timers विजेट एक बहुत बड़े लंबे आकार में भी आता है, जिसमें एक साथ ज़्यादा टाइमर दिखते हैं।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di iOS 27, widget Semua Timer juga tersedia dalam ukuran tinggi ekstra besar yang menampilkan lebih banyak timer sekaligus."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No iOS 27, o widget Todos os Timers também vem em um tamanho extragrande vertical que mostra mais timers de uma vez."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В iOS 27 виджет «Все таймеры» есть и в очень большом вертикальном размере — в нём видно больше таймеров сразу."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 iOS 27 上，“所有计时器”小组件还提供超大竖向尺寸，可同时列出更多计时器。"
           }
         }
       }
@@ -24617,6 +25081,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "根据你的需求来选，而不是根据屏幕。"
+          }
+        }
+      }
+    },
+    "Pick confetti, fireworks, emoji rain or a calm glow. Birthdays come back every year." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر قصاصات ملونة أو ألعابًا نارية أو مطر رموز تعبيرية أو توهجًا هادئًا. وأعياد الميلاد تعود كل عام."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কনফেটি, আতশবাজি, ইমোজি বৃষ্টি বা শান্ত আভা বেছে নিন। জন্মদিন প্রতি বছর ফিরে আসে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige confeti, fuegos artificiales, lluvia de emojis o un brillo tranquilo. Los cumpleaños vuelven cada año."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez des confettis, un feu d’artifice, une pluie d’emoji ou une lueur douce. Les anniversaires reviennent chaque année."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कॉन्फ़ेटी, आतिशबाज़ी, इमोजी की बारिश या हल्की चमक चुनें। जन्मदिन हर साल लौटकर आते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih konfeti, kembang api, hujan emoji, atau cahaya lembut. Ulang tahun kembali setiap tahun."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha confete, fogos de artifício, chuva de emojis ou um brilho suave. Aniversários voltam todo ano."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите конфетти, фейерверк, дождь из эмодзи или мягкое сияние. Дни рождения повторяются каждый год."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可选彩纸、烟花、表情雨或柔和光晕。生日每年都会再来。"
           }
         }
       }
@@ -29029,60 +29551,60 @@
         }
       }
     },
-    "See a sequence before it starts" : {
+    "See who's on each timer" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "شاهد التسلسل قبل أن يبدأ"
+            "value" : "اعرف من على كل مؤقت"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "শুরুর আগেই সিকোয়েন্স দেখুন"
+            "value" : "প্রতিটি টাইমারে কে আছে দেখুন"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ve una secuencia antes de que empiece"
+            "value" : "Ve quién está en cada temporizador"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voyez une séquence avant qu’elle commence"
+            "value" : "Voyez qui suit chaque minuteur"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "शुरू होने से पहले सीक्वेंस देखें"
+            "value" : "देखें हर टाइमर पर कौन है"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lihat urutan sebelum dimulai"
+            "value" : "Lihat siapa saja di tiap timer"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Veja uma sequência antes de começar"
+            "value" : "Veja quem está em cada timer"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Последовательность — ещё до начала"
+            "value" : "Смотрите, кто в каждом таймере"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开始前就能看清序列"
+            "value" : "查看每个计时器上有谁"
           }
         }
       }
@@ -35469,6 +35991,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "该计时器以“仅查看”方式与你共享，只有其所有者可以更改。"
+          }
+        }
+      }
+    },
+    "The Shared tab shows who you share with, who changed what, and who asks to join." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعرض علامة التبويب «المشتركة» من تشاركه معه، ومن غيّر ماذا، ومن يطلب الانضمام."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেয়ার করা ট্যাবে দেখা যায় আপনি কার সাথে শেয়ার করছেন, কে কী বদলেছে আর কে যোগ দিতে চাইছে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pestaña Compartidos muestra con quién compartes, quién cambió qué y quién pide unirse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’onglet Partagés montre avec qui vous partagez, qui a modifié quoi et qui demande à rejoindre."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साझा टैब में दिखता है कि आप किसके साथ शेयर करते हैं, किसने क्या बदला और कौन जुड़ना चाहता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab Dibagikan menunjukkan dengan siapa Anda berbagi, siapa mengubah apa, dan siapa yang minta bergabung."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A aba Compartilhados mostra com quem você compartilha, quem mudou o quê e quem pede para entrar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Во вкладке «Общие» видно, с кем вы делитесь, кто что изменил и кто просит присоединиться."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“共享”标签页显示你与谁共享、谁改了什么，以及谁请求加入。"
           }
         }
       }

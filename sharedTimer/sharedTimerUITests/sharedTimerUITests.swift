@@ -2022,27 +2022,28 @@ final class sharedTimerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShowWhatsNew"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["See a sequence before it starts"].waitForExistence(timeout: 10))
-        // The label is drawn in capitals; match it case-insensitively.
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current) · 1 of 2")).firstMatch.exists)
-        sleep(8)  // the strip, end time and alarms line have all come in (8 s loop)
-        let page = XCTAttachment(screenshot: app.screenshot())
-        page.name = "What's New page 1"
-        page.lifetime = .keepAlways
-        add(page)
-        app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["A tall All Timers widget"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current) · 2 of 2")).firstMatch.exists)
-        XCTAssertFalse(app.buttons["Continue"].exists)
-        sleep(4)  // all ten rows come in within the first third of the 8 s loop
-        let second = XCTAttachment(screenshot: app.screenshot())
-        second.name = "What's New page 2"
-        second.lifetime = .keepAlways
-        add(second)
+        let titles = ["Count down to New Year together", "Christmas, your way", "Every holiday, birthday and launch",
+                      "A new look", "See who's on each timer"]
+        for (index, title) in titles.enumerated() {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: index == 0 ? 10 : 5), title)
+            // The label is drawn in capitals; match it case-insensitively.
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@",
+                "New in \(WhatsNewVersion.current) · \(index + 1) of \(titles.count)")).firstMatch.exists, title)
+            // Celebration pages count down 3 s and then burst; the room pages come in within 4 s.
+            sleep(4)
+            let page = XCTAttachment(screenshot: app.screenshot())
+            page.name = "What's New page \(index + 1)"
+            page.lifetime = .keepAlways
+            add(page)
+            if index < titles.count - 1 {
+                app.buttons["Continue"].tap()
+            } else {
+                XCTAssertFalse(app.buttons["Continue"].exists)
+            }
+        }
         app.buttons["Start"].tap()
-        XCTAssertTrue(app.navigationBars["Timers"].waitForExistence(timeout: 5) || app.buttons["New"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["See a sequence before it starts"].exists)
-        XCTAssertFalse(app.staticTexts["A tall All Timers widget"].exists)
+        XCTAssertTrue(app.buttons["New"].waitForExistence(timeout: 5) || app.navigationBars["Mine"].waitForExistence(timeout: 5))
+        for title in titles { XCTAssertFalse(app.staticTexts[title].exists, title) }
     }
 
     @MainActor
@@ -2273,7 +2274,7 @@ private extension XCUIElement {
 
 /// The tour's version, kept beside the UI test so a new tour updates both.
 enum WhatsNewVersion {
-    static let current = "1.0.14"
+    static let current = "1.0.15"
 }
 
 extension XCUIElement {
