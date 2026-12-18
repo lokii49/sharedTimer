@@ -1,73 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Glass Room (owner's sign-off 2026-12-17, canvas https://claude.ai/artifact/K3XpwZutjdJD8dSyy1aLt5#page-glass):
-/// the tokens and pieces of the approved boards G1–G13, taken from the mockups' own
-/// source (`GLASS`, `GLASS_LIGHT`, `RING`, `SKY.room`, `SUB`). Every screen of the
-/// redesign draws with these, so a change of look happens here once.
-enum GlassRoom {
-    // MARK: Colors
-
-    /// `SUB`: secondary text on glass.
-    static let sub = Color.white.opacity(0.80)
-    /// Section titles ("ACTIVE").
-    static let sectionInk = Color.white.opacity(0.72)
-    /// The selected tab's icon and label.
-    static let peach = Color(red: 1.0, green: 0.78, blue: 0.62)        // #FFC79E
-    /// The "+" button, the ember ring, the Time's up banner.
-    static let ember = Color(red: 1.0, green: 0.6, blue: 0.32)          // #FF9952
-    static let emberInk = Color(red: 0.165, green: 0.059, blue: 0.008)  // #2A0F02
-    /// The sidebar's selection fill: ember deep enough for white text (about 4.6:1).
-    static let emberDeep = Color(red: 0.76, green: 0.33, blue: 0.12)    // #C2541F
-    static let dusk = Color(red: 0.42, green: 0.62, blue: 0.80)         // #6B9ECC
-    static let night = Color(red: 0.56, green: 0.64, blue: 0.88)        // #8FA2E0
-    static let mist = Color(red: 0.50, green: 0.82, blue: 0.71)         // #7FD1B5
-    static let done = Color(red: 0.73, green: 0.70, blue: 0.77)         // #B9B3C4
-    /// The ring's hole.
-    static let hole = Color(red: 0.086, green: 0.071, blue: 0.122)      // #16121F
-    /// Dark text on a white or ember fill.
-    static let ink = Color(red: 0.10, green: 0.08, blue: 0.125)         // #1A1420
-    static let avatarColors = [ember, dusk, mist, Color(red: 0.79, green: 0.64, blue: 1.0)]
-    /// Pink text of a remove or stop action (G7, G9).
-    static let dangerInk = Color(red: 1, green: 0.71, blue: 0.71)
-
-    /// The ring's color: the timer's sky family (ember under an hour, dusk under a day,
-    /// night beyond), mist while paused, grey once done.
-    static func ringColor(for payload: TimerPayload, at date: Date = Date()) -> Color {
-        if payload.isPaused { return mist }
-        if payload.pausedRemaining == nil && payload.endDate <= date && !payload.isPending(at: date) { return done }
-        return payload.duration < 3600 ? ember : (payload.duration < 86400 ? dusk : night)
-    }
-}
-
-// MARK: - The room
-
-/// `SKY.room`: near-black with a violet glow top-left and a wine glow bottom-right —
-/// CSS `radial-gradient(120% 55% at 15% 0%, #3A1E6B, transparent 60%)` and
-/// `radial-gradient(110% 55% at 100% 100%, #6E2448, transparent 60%)`.
-struct GlassRoomBackground: View {
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            ZStack(alignment: .topLeading) {
-                Color(red: 0.039, green: 0.039, blue: 0.055)
-                glow(Color(red: 0.227, green: 0.118, blue: 0.42), rx: 1.2 * w, ry: 0.55 * h)
-                    .position(x: 0.15 * w, y: 0)
-                glow(Color(red: 0.43, green: 0.14, blue: 0.28), rx: 1.1 * w, ry: 0.55 * h)
-                    .position(x: w, y: h)
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-
-    /// An ellipse of radii `rx`×`ry`, `color` at its centre fading out by 60%.
-    private func glow(_ color: Color, rx: CGFloat, ry: CGFloat) -> some View {
-        EllipticalGradient(stops: [.init(color: color, location: 0), .init(color: color.opacity(0), location: 0.6)],
-                           center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
-            .frame(width: 2 * rx, height: 2 * ry)
-    }
-}
+// Glass Room's app-only pieces; the colors, the room and the ring are in
+// Shared/GlassRoomCore.swift (shared with the widget).
 
 // MARK: - Glass
 
@@ -103,34 +38,6 @@ extension View {
             .textCase(.uppercase)
             .foregroundStyle(GlassRoom.sectionInk)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    }
-}
-
-// MARK: - Ring
-
-/// The progress ring at the head of every card: the time left in the timer's color,
-/// a dark hole with its kind's icon (or ⏸ while paused).
-struct GlassRing: View {
-    let color: Color
-    let fraction: Double
-    let symbol: String
-    var size: CGFloat = 56
-
-    var body: some View {
-        let line = size * 6 / 56
-        ZStack {
-            Circle().stroke(Color.white.opacity(0.14), lineWidth: line)
-            Circle()
-                .trim(from: 0, to: max(0, min(1, fraction)))
-                .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .butt))
-                .rotationEffect(.degrees(-90))
-            Circle().fill(GlassRoom.hole).padding(line)
-            Image(systemName: symbol)
-                .font(.system(size: size * 18 / 56, weight: .semibold))
-                .foregroundStyle(color)
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
@@ -334,12 +241,6 @@ extension GlassRoom {
         var subtitle: String?
     }
 
-    /// "Ends 7:42 PM" from the sky's "ends 7:42 PM": the boards write it in sentence case.
-    static func sentence(_ text: String) -> String {
-        guard let first = text.first else { return text }
-        return String(first).uppercased() + text.dropFirst()
-    }
-
     static func cardText(for payload: TimerPayload, at date: Date, acknowledged: Bool, change: String? = nil) -> CardText {
         var parts: [String] = []
         var text: CardText
@@ -371,17 +272,6 @@ extension GlassRoom {
         return text
     }
 
-    static func symbol(for payload: TimerPayload) -> String {
-        if payload.isPaused { return "pause.fill" }
-        if payload.sequence != nil { return "arrow.triangle.2.circlepath" }
-        return payload.kind == .countdown ? "calendar" : "timer"
-    }
-
-    /// The ring's fill: time left over the whole run; empty while scheduled or done.
-    static func fraction(for payload: TimerPayload, at date: Date) -> Double {
-        if payload.isPending(at: date) { return 0 }
-        return payload.progress(at: date)
-    }
 }
 
 /// A timer's Glass Room card, ticking on its own (each second while it counts, each

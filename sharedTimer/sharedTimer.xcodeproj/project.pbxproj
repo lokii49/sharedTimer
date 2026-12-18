@@ -214,6 +214,7 @@
 				RecentTimersStore.swift,
 				SavedSequence.swift,
 				ShareInvites.swift,
+				GlassRoomCore.swift,
 				TimerAccessoryWidgetView.swift,
 				TimerActivityAttributes.swift,
 				TimerAlarmMetadata.swift,
@@ -232,6 +233,7 @@
 			membershipExceptions = (
 				LiveActivityIntents.swift,
 				RecentTimersStore.swift,
+				GlassRoomCore.swift,
 				TimerAccessoryWidgetView.swift,
 				TimerAlarmMetadata.swift,
 				TimerChoice.swift,
@@ -287,6 +289,7 @@
 				SavedSequence.swift,
 				ShareInvites.swift,
 				Sky.swift,
+				GlassRoomCore.swift,
 				TimerAccessoryWidgetView.swift,
 				TimerActivityAttributes.swift,
 				TimerAlarmMetadata.swift,
