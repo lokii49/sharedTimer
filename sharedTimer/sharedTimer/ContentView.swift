@@ -702,6 +702,21 @@ struct ContentView: View {
         })
     }
 
+    /// G2: the tab's own screen blurs under the New panel, edge to edge. It sits inside
+    /// the tab, so it runs under the system bar like the content does: the bar's glass
+    /// keeps refracting it, × stays in reach, and there's no seam above the bar. A tap
+    /// on it closes the panel.
+    @ViewBuilder private var newPanelBackdrop: some View {
+        if showingNewMenu && tabBarShowing {
+            Rectangle().fill(.ultraThinMaterial)
+                .overlay(Color.black.opacity(0.25))
+                .ignoresSafeArea()
+                .onTapGesture { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
+                .accessibilityHidden(true)
+                .transition(.opacity)
+        }
+    }
+
     private var timerTabs: some View {
         TabView(selection: tabSelection) {
             Tab("Mine", systemImage: "timer", value: AppTab.mine) {
@@ -712,6 +727,7 @@ struct ContentView: View {
                         // 2026-12-18; not reproduced in the simulator).
                         .toolbarVisibility(.visible, for: .tabBar)
                 }
+                .overlay { newPanelBackdrop }
             }
             .accessibilityIdentifier("tab-mine")
             Tab("Shared", systemImage: "person.2", value: AppTab.shared) {
@@ -735,12 +751,14 @@ struct ContentView: View {
                         }
                         .toolbarVisibility(.visible, for: .tabBar)
                 }
+                .overlay { newPanelBackdrop }
             }
             .accessibilityIdentifier("tab-shared")
             Tab("History", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
                 TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) }, onOpen: { openTimerDetails($0) },
                                  onSettings: { showingSettings = true })
                     .toolbarVisibility(.visible, for: .tabBar)
+                    .overlay { newPanelBackdrop }
             }
             .accessibilityIdentifier("tab-history")
             // The system's detached trailing slot (Apple's own apps put Search there).
@@ -754,18 +772,6 @@ struct ContentView: View {
         // The system bar (owner, 2026-12-18, after the custom one felt laggy and had
         // no hold-and-drag): its Liquid Glass, touch-down response and drag between
         // tabs come from iOS.
-        // G2: the screen dims and blurs under the New panel; a tap outside closes it.
-        .overlay {
-            if showingNewMenu && tabBarShowing {
-                // Stops above the bar, so × stays in view and in reach.
-                Rectangle().fill(.ultraThinMaterial).overlay(Color.black.opacity(0.62))
-                    .padding(.bottom, Self.systemTabBarClearance)
-                    .ignoresSafeArea(edges: .top)
-                    .onTapGesture { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
-                    .accessibilityHidden(true)
-                    .transition(.opacity)
-            }
-        }
         // The New panel rises from "+", just above the system bar.
         .overlay(alignment: .bottom) {
             if showingNewMenu && tabBarShowing {

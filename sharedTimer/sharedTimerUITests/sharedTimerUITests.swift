@@ -630,6 +630,24 @@ final class sharedTimerUITests: XCTestCase {
     func testNewPanelClearsTheTabBar() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone's tab bar") }
         defer { XCUIDevice.shared.orientation = .portrait }
+        // The backdrop is the tab's own screen blurred edge to edge, under the bar too:
+        // seen over a seeded History.
+        do {
+            let app = XCUIApplication()
+            app.launchArguments = ["-SeedHistory"]
+            app.launch()
+            XCTAssertTrue(openHistory(app))
+            sleep(1)
+            plusButton(app).tap()
+            XCTAssertTrue(app.buttons["New Timer"].waitForExistence(timeout: 3))
+            sleep(1)
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "New panel over History"; a.lifetime = .keepAlways; add(a)
+            // A tap on the backdrop beside the bar's capsules closes the panel.
+            let f = app.frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.width * 0.5, dy: f.height * 0.2)).tap()
+            XCTAssertTrue(app.buttons["New Timer"].waitForNonExistence(timeout: 3), "a tap outside closes it")
+            app.terminate()
+        }
         for (name, args, landscape) in [("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], false),
                                         ("landscape", [String](), true)] {
             XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
