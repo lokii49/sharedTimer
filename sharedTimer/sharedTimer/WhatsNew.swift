@@ -77,7 +77,7 @@ enum WhatsNew {
     /// 1.0.15: a page per occasion (owner's pick B, 2026-12-18, canvas
     /// https://claude.ai/artifact/4FYzDifvBtn2YMEQ9bBefe): New Year, Christmas (a Custom
     /// celebration: there is no Christmas preset), every other occasion, then the Glass
-    /// Room's tabs and Shared. Each page says what the release notes say.
+    /// Room's tabs and Shared. Write the 1.0.15 release notes to match these pages.
     /// 1.0.14's scheduled-sequence and tall-widget scenes are in git history.
     static let features: [Feature] = [
         Feature(id: 0, title: String(localized: "Count down to New Year together"),
@@ -222,6 +222,9 @@ private struct WhatsNewIllustration: View {
     let art: WhatsNew.Art
     let isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Each time the page comes on screen its story starts from the beginning (a
+    /// celebration counts down from 0:03), instead of wherever the clock happens to be.
+    @State private var anchor = Date()
 
     /// A celebration counts its last three seconds, then plays its effect once
     /// (`CelebrationEffect.length`); the room pages loop every 8 s.
@@ -230,11 +233,11 @@ private struct WhatsNewIllustration: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !isActive)) { context in
-            let seconds = context.date.timeIntervalSinceReferenceDate
+            let seconds = max(0, context.date.timeIntervalSince(anchor))
             let t = reduceMotion ? restingT : (seconds.truncatingRemainder(dividingBy: period)) / period
             // The effect plays from zero of this loop. Floored to the period so it's the
             // same date on every frame of a loop (the effect restarts when it changes).
-            let burst = Date(timeIntervalSinceReferenceDate: (seconds / period).rounded(.down) * period + 3)
+            let burst = anchor.addingTimeInterval((seconds / period).rounded(.down) * period + 3)
             Group {
                 switch art {
                 case .newYear:
@@ -256,6 +259,9 @@ private struct WhatsNewIllustration: View {
                 }
             }
             .frame(width: 260, height: 210)
+        }
+        .onChange(of: isActive, initial: true) { _, active in
+            if active { anchor = Date() }
         }
     }
 }
@@ -303,6 +309,9 @@ private struct CelebrationScene: View {
             if reached && playing {
                 CelebrationEffect(effect: effect, emoji: Celebration.emoji(from: emoji), start: burst)
                     .frame(width: 300, height: 260)
+                    // Fireworks burst in the frame's upper half, where the card sits: lift
+                    // them above it. Rain and confetti fall past the card as they are.
+                    .offset(y: effect == .fireworks ? -70 : 0)
             }
             VStack(spacing: 7) {
                 Text(name).skyLabel(9).opacity(0.8).lineLimit(1)
@@ -338,16 +347,16 @@ private struct NewLookScene: View {
 
     var body: some View {
         let rows: [(name: String, time: String, color: Color, symbol: String, fraction: Double)] = [
-            ("Pasta", String(format: "%d:%02d", (492 - Int(t * 8)) / 60, (492 - Int(t * 8)) % 60), GlassRoom.ember, "timer", 0.62 - 0.08 * t),
-            ("Focus", "21:40", GlassRoom.dusk, "arrow.triangle.2.circlepath", 0.85),
-            (NewCelebrationSheet.values(for: .newYear).name, "13d 4h", GlassRoom.night, "calendar", 0.22)
+            (String(localized: "Pasta"), String(format: "%d:%02d", (492 - Int(t * 8)) / 60, (492 - Int(t * 8)) % 60), GlassRoom.ember, "timer", 0.62 - 0.08 * t),
+            (String(localized: "Focus"), "21:40", GlassRoom.dusk, "arrow.triangle.2.circlepath", 0.85),
+            (NewCelebrationSheet.values(for: .newYear).name, String(localized: "\(13)d \(4)h"), GlassRoom.night, "calendar", 0.22)
         ]
         VStack(spacing: 7) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 let shown = ramp(t, 0.02 + Double(index) * 0.06, 0.1 + Double(index) * 0.06)
                 HStack(spacing: 9) {
                     GlassRing(color: row.color, fraction: row.fraction, symbol: row.symbol, size: 28)
-                    Text(verbatim: row.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Text(row.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     Spacer(minLength: 4)
                     Text(verbatim: row.time).font(.system(size: 17, weight: .light)).monospacedDigit()
                 }
@@ -397,11 +406,11 @@ private struct SharedTabScene: View {
                 HStack {
                     Text(NewCelebrationSheet.values(for: .newYear).name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(verbatim: "13d 4h").font(.system(size: 15, weight: .light)).monospacedDigit()
+                    Text(String(localized: "\(13)d \(4)h")).font(.system(size: 15, weight: .light)).monospacedDigit()
                 }
                 HStack(spacing: 6) {
                     GlassAvatars(initials: ["Y", "M", "S"], size: 18)
-                    Text(String(localized: "\("Mom") extended"))
+                    Text(String(localized: "\(String(localized: "Mom")) extended"))
                         .font(.system(size: 10)).foregroundStyle(GlassRoom.sub).lineLimit(1)
                         .opacity(ramp(t, 0.15, 0.25))
                 }
@@ -409,7 +418,7 @@ private struct SharedTabScene: View {
             .padding(11)
             .glassPane(radius: 16)
             HStack {
-                Text(String(localized: "\("Grandpa") asks to join"))
+                Text(String(localized: "\(String(localized: "Grandpa")) asks to join"))
                     .font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
                 Text("Review").font(.system(size: 11, weight: .semibold)).foregroundStyle(GlassRoom.peach)

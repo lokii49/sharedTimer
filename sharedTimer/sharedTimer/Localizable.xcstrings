@@ -4956,7 +4956,7 @@
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "উদযাপন শেষ হয় আতশবাজি, আপনার বার্তা আর ইমোজি দিয়ে, যাদের সাথে শেয়ার করেছেন তাদের প্রত্যেকের নিজের মধ্যরাতে।"
+            "value" : "উদ্‌যাপন শেষ হয় আতশবাজি, আপনার বার্তা আর ইমোজি দিয়ে, যাদের সাথে শেয়ার করেছেন তাদের প্রত্যেকের নিজের মধ্যরাতে।"
           }
         },
         "es" : {
@@ -4968,13 +4968,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une célébration se termine par un feu d’artifice, votre message et vos emoji, pour toutes les personnes avec qui vous la partagez, à leur propre minuit."
+            "value" : "Une fête se termine par un feu d’artifice, votre message et vos emoji, pour toutes les personnes avec qui vous la partagez, à leur propre minuit."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "उत्सव आतिशबाज़ी, आपके संदेश और इमोजी के साथ खत्म होता है, हर उस व्यक्ति के लिए जिसके साथ आपने इसे शेयर किया है, उसकी अपनी आधी रात को।"
+            "value" : "जश्न आतिशबाज़ी, आपके संदेश और इमोजी के साथ खत्म होता है, हर उस व्यक्ति के लिए जिसके साथ आपने इसे शेयर किया है, उसकी अपनी आधी रात को।"
           }
         },
         "id" : {
@@ -4986,7 +4986,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma celebração termina com fogos de artifício, sua mensagem e seus emojis, para todos com quem você a compartilha, à meia-noite de cada um."
+            "value" : "Uma comemoração termina com fogos de artifício, sua mensagem e seus emojis, para todos com quem você a compartilha, à meia-noite de cada um."
           }
         },
         "ru" : {
@@ -15015,6 +15015,64 @@
         }
       }
     },
+    "Focus" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تركيز"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ফোকাস"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concentración"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concentration"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़ोकस"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foco"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фокус"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专注"
+          }
+        }
+      }
+    },
     "For %@" : {
       "localizations" : {
         "ar" : {
@@ -15823,6 +15881,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "玻璃"
+          }
+        }
+      }
+    },
+    "Grandpa" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جدي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "দাদু"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abuelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papi"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दादाजी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kakek"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vovô"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дедушка"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "爷爷"
           }
         }
       }
@@ -19092,7 +19208,7 @@
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "নিজের বার্তা আর ইমোজি দিয়ে উদযাপন তৈরি করুন। মুহূর্তটি এলে 🎄🎁⭐ বৃষ্টি হয়।"
+            "value" : "নিজের বার্তা আর ইমোজি দিয়ে উদ্‌যাপন তৈরি করুন। মুহূর্তটি এলে 🎄🎁⭐ বৃষ্টি হয়।"
           }
         },
         "es" : {
@@ -19104,13 +19220,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créez une célébration avec votre message et vos emoji. Le moment venu, il pleut des 🎄🎁⭐."
+            "value" : "Créez une fête avec votre message et vos emoji. Le moment venu, il pleut des 🎄🎁⭐."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "अपने संदेश और इमोजी के साथ उत्सव बनाएँ। पल आने पर 🎄🎁⭐ की बारिश होती है।"
+            "value" : "अपने संदेश और इमोजी के साथ जश्न बनाएँ। पल आने पर 🎄🎁⭐ की बारिश होती है।"
           }
         },
         "id" : {
@@ -19122,7 +19238,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crie uma celebração com sua própria mensagem e emojis. Quando chega a hora, chovem 🎄🎁⭐."
+            "value" : "Crie uma comemoração com sua própria mensagem e emojis. Quando chega a hora, chovem 🎄🎁⭐."
           }
         },
         "ru" : {
@@ -19440,7 +19556,7 @@
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আমার, শেয়ার করা আর ইতিহাস—প্রত্যেকটির নিজের ট্যাব আছে। টাইমার, কাউন্টডাউন, সিকোয়েন্স বা উদযাপনের জন্য + ট্যাপ করুন।"
+            "value" : "আমার, শেয়ার করা আর ইতিহাস—প্রত্যেকটির নিজের ট্যাব আছে। টাইমার, কাউন্টডাউন, সিকোয়েন্স বা উদ্‌যাপনের জন্য + ট্যাপ করুন।"
           }
         },
         "es" : {
@@ -19452,13 +19568,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les miens, Partagés et Historique ont chacun leur onglet. Touchez + pour un minuteur, un compte à rebours, une séquence ou une célébration."
+            "value" : "Les miens, Partagés et Historique ont chacun leur onglet. Touchez + pour un minuteur, un compte à rebours, une séquence ou une fête."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "मेरे, साझा और इतिहास, तीनों का अपना टैब है। टाइमर, काउंटडाउन, सीक्वेंस या उत्सव के लिए + पर टैप करें।"
+            "value" : "मेरे, साझा और इतिहास, तीनों का अपना टैब है। टाइमर, काउंटडाउन, सीक्वेंस या जश्न के लिए + पर टैप करें।"
           }
         },
         "id" : {
@@ -19470,7 +19586,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meus, Compartilhados e Histórico têm cada um sua aba. Toque em + para um timer, uma contagem regressiva, uma sequência ou uma celebração."
+            "value" : "Meus, Compartilhados e Histórico têm cada um sua aba. Toque em + para um timer, uma contagem regressiva, uma sequência ou uma comemoração."
           }
         },
         "ru" : {
@@ -19541,6 +19657,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分钟"
+          }
+        }
+      }
+    },
+    "Mom" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أمي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "মা"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mamá"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maman"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मम्मी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ibu"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mãe"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мама"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "妈妈"
           }
         }
       }
@@ -23443,6 +23617,64 @@
         }
       }
     },
+    "Pasta" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "معكرونة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পাস্তা"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pâtes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पास्ता"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasta"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macarrão"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Паста"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "意面"
+          }
+        }
+      }
+    },
     "Paste the link as the page to show. It fills the screen and turns sideways or upright to fit." : {
       "localizations" : {
         "ar" : {
@@ -25102,19 +25334,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige confeti, fuegos artificiales, lluvia de emojis o un brillo tranquilo. Los cumpleaños vuelven cada año."
+            "value" : "Elige confeti, fuegos artificiales, lluvia de emojis o un brillo suave. Los cumpleaños vuelven cada año."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez des confettis, un feu d’artifice, une pluie d’emoji ou une lueur douce. Les anniversaires reviennent chaque année."
+            "value" : "Choisissez des confettis, des feux d’artifice, une pluie d’emojis ou une lueur douce. Les anniversaires reviennent chaque année."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "कॉन्फ़ेटी, आतिशबाज़ी, इमोजी की बारिश या हल्की चमक चुनें। जन्मदिन हर साल लौटकर आते हैं।"
+            "value" : "कॉन्फ़ेटी, आतिशबाज़ी, इमोजी बारिश या शांत चमक चुनें। जन्मदिन हर साल लौटकर आते हैं।"
           }
         },
         "id" : {
