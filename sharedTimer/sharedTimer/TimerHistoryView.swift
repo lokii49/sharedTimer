@@ -111,31 +111,17 @@ struct TimerHistoryView: View {
         Color(red: 0.086, green: 0.071, blue: 0.125).opacity(0.52).overlay(.ultraThinMaterial.opacity(0.5))
     }
 
-    /// G5's List / Stats switch: a glass track, the shown side white.
+    /// G5's List / Stats switch: the system's segmented control.
     private var viewSwitch: some View {
-        HStack(spacing: 0) {
-            switchButton("List", on: !showingStats, id: "historyListButton") { showingStats = false }
-            switchButton("Stats", on: showingStats, id: "statsButton") { showingStats = true }
+        Picker("History", selection: $showingStats) {
+            Text("List").tag(false)
+            Text("Stats").tag(true)
         }
-        .padding(3)
-        .glassPane(radius: 20)
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("historySwitch")
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-    }
-
-    private func switchButton(_ title: LocalizedStringKey, on: Bool, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(on ? .semibold : .medium))
-                .foregroundStyle(on ? GlassRoom.ink : .white)
-                .frame(maxWidth: .infinity, minHeight: 34)
-                .background { if on { Capsule().fill(.white) } }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
-        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
     }
 
     /// G5: each day's runs on one glass panel.

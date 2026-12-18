@@ -210,7 +210,7 @@ struct TimerDetailView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 14)
                                 .frame(minHeight: 34)
-                                .glassPane(radius: 17)
+                                .glassEffect(.regular, in: Capsule())
                                 .accessibilityHint(String(localized: "Only the owner can pause or change this timer."))
                                 .padding(.bottom, 14)
                         } else {
@@ -952,7 +952,7 @@ private extension View {
     func detailPill() -> some View {
         padding(.horizontal, 14)
             .frame(minHeight: 38)
-            .glassPane(radius: 19, light: true)
             .contentShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
     }
 }

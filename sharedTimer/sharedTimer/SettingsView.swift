@@ -2,10 +2,8 @@
 //  SettingsView.swift
 //  sharedTimer
 //
-//  "Sky Stack" Settings (direction B of three pitched mockups, chosen 2026-10-18,
-//  https://claude.ai/artifact/Bne46iEsrKYGREVFPaqoR1): each section is a sky card like
-//  the timer rows. Card skies are fixed per section, never timed, so nothing drains.
-//  Main app only.
+//  Settings: the system's grouped Form over the Glass Room sky (G12; owner, 2026-12-18:
+//  native controls, no painted copies). Main app only.
 //
 
 import AlarmKit
@@ -31,25 +29,37 @@ struct SettingsView: View {
     private enum AlarmTest: Equatable { case idle, counting(until: Date), asking, passed, help, refused, failed }
     @State private var alarmTest = AlarmTest.idle
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dynamicTypeSize) private var settingsTypeSize
 
     private static let privacyURL = URL(string: "https://mirrornotes.org/timer/privacy")!
     private static let supportURL = URL(string: "mailto:hello@mirrornotes.org?subject=Timer%20support")!
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    nameCard
-                    alertsCard
-                    iCloudCard
-                    toneCard
-                    aboutCard
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+            // The system's grouped form over the room's sky (owner, 2026-12-18: native
+            // controls everywhere, not painted copies of them).
+            Form {
+                nameCard
+                alertsCard
+                alarmTestCard
+                iCloudCard
+                toneCard
+                aboutCard
             }
+            // On the Form, not a Section: a Section's modifiers can apply per row.
+            .task(id: scenePhase) { await refreshAlertStatus() }
+            .onChange(of: syncOwnTimers) { _, on in
+                CloudSyncController.syncOwnTimers = on
+                // Off only stops syncing new timers (see CloudSyncController).
+                if on {
+                    CloudSyncController.refetchOwnRecords()
+                    CloudSyncController.adoptAllOwnTimers()
+                }
+            }
+            .sensoryFeedback(.selection, trigger: tone)
+            .scrollContentBackground(.hidden)
             .background(GlassRoomBackground())
+            // The room's accent on the form's controls (links, checkmark, "Not set up yet").
+            .tint(GlassRoom.peach)
             .navigationTitle("Settings")
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
@@ -102,133 +112,130 @@ struct SettingsView: View {
             }
         }
         .onDisappear { stopPreview() }
+        .preferredColorScheme(.dark)
     }
 
     // MARK: Cards
 
     /// G12: one row; the name on the right, tap to set or change it.
     private var nameCard: some View {
-        SettingsCard(colors: Sky.dusk.stops(drain: 0)) {
-            Text("Your name").glassSectionTitle()
+        Section {
             Button {
                 nameInput = name ?? ""
                 editingName = true
             } label: {
-                aboutRow { Text("Shown to people you share with") } trailing: {
+                LabeledContent {
                     Text(name ?? String(localized: "Not set")).lineLimit(1)
+                } label: {
+                    Text("Your name").foregroundStyle(Color.white)
                 }
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier("nameRow")
             .accessibilityHint(name == nil ? "Sets your name" : "Changes your name")
+        } footer: {
+            Text("Shown to people you share timers with. Leave it empty to show “Someone”.")
         }
     }
 
     /// Whether alerts can actually reach the person. Without it, a denied permission
     /// only showed up as a timer that finished quietly.
     private var alertsCard: some View {
-        SettingsCard(colors: Sky.night.stops(drain: 0)) {
-            Text("Alerts").glassSectionTitle()
-            VStack(spacing: 0) {
-                aboutRow { Text("Full-screen alarms") } trailing: {
-                    if alarmsNotAsked {
-                        Button("Not set up yet") {
-                            Task {
-                                _ = try? await AlarmManager.shared.requestAuthorization()
-                                await refreshAlertStatus()
-                            }
-                        }
-                    } else {
-                        Text(alarmsAllowed ? "On" : "Off")
-                    }
-                }
-                Divider().overlay(.white.opacity(0.15))
-                aboutRow { Text("Notifications") } trailing: {
-                    if notificationsNotAsked {
-                        Button("Not set up yet") {
-                            Task {
-                                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-                                await refreshAlertStatus()
-                            }
-                        }
-                    } else {
-                        Text(notificationsAllowed ? "On" : "Off")
-                    }
-                }
+        Section {
+            permissionRow(title: "Full-screen alarms", notAsked: alarmsNotAsked, allowed: alarmsAllowed,
+                          settingsURL: UIApplication.openSettingsURLString) {
+                _ = try? await AlarmManager.shared.requestAuthorization()
             }
-            alarmTestControls
-            if !alarmsAllowed || !notificationsAllowed {
-                Text(alarmsAllowed
-                     ? "Quiet timers and timers shared with you can't alert you while notifications are off."
-                     : "Timers can't ring through silent mode or Focus while full-screen alarms are off.")
-                    .font(.footnote)
-                    .opacity(0.8)
-                if let settings = URL(string: UIApplication.openSettingsURLString) {
-                    Link(destination: settings) {
-                        Text("Open Settings")
-                    }
-                    .buttonStyle(.glassPill)
-                }
+            permissionRow(title: "Notifications", notAsked: notificationsNotAsked, allowed: notificationsAllowed,
+                          settingsURL: UIApplication.openNotificationSettingsURLString) {
+                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            }
+        } header: {
+            Text("Alerts")
+        } footer: {
+            if !alarmsAllowed {
+                Text("Timers can't ring through silent mode or Focus while full-screen alarms are off.")
+            } else if !notificationsAllowed {
+                Text("Quiet timers and timers shared with you can't alert you while notifications are off.")
             }
         }
-        .task(id: scenePhase) { await refreshAlertStatus() }
+    }
+
+    /// A permission's row: "Not set up yet" asks iOS; Off (with a warning) opens Settings.
+    @ViewBuilder
+    private func permissionRow(title: LocalizedStringKey, notAsked: Bool, allowed: Bool, settingsURL: String,
+                               ask: @escaping () async -> Void) -> some View {
+        if notAsked {
+            Button {
+                Task { await ask(); await refreshAlertStatus() }
+            } label: {
+                LabeledContent { Text("Not set up yet") } label: { Text(title).foregroundStyle(Color.white) }
+            }
+        } else if !allowed, let url = URL(string: settingsURL) {
+            Link(destination: url) {
+                LabeledContent {
+                    Label { Text("Off") } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                        .labelStyle(.titleAndIcon)
+                        .foregroundStyle(.orange)
+                } label: { Text(title).foregroundStyle(Color.white) }
+            }
+            .accessibilityHint("Open Settings")
+        } else {
+            LabeledContent { Text("On") } label: { Text(title) }
+        }
+    }
+
+    /// "Test my alarm", its own section so its hint and result read as a footer.
+    private var alarmTestCard: some View {
+        Section {
+            alarmTestControls
+        } footer: {
+            alarmTestFooter
+        }
     }
 
     @ViewBuilder
     private var alarmTestControls: some View {
         switch alarmTest {
-        case .idle, .refused, .failed:
+        case .idle, .refused, .failed, .passed:
             Button(String(localized: "Test my alarm")) { startAlarmTest() }
-                .buttonStyle(.glassPill)
-            // Refused: the card's own "full-screen alarms are off" note below says why.
-            if alarmTest != .refused {
-                Text(alarmTest == .failed
-                     ? String(localized: "The test alarm couldn't be set. Try again.")
-                     : String(localized: "Rings full-screen in 5 seconds, even with the phone locked."))
-                    .font(.footnote)
-                    .opacity(0.8)
-            }
         case .counting(let until):
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let left = Int(max(0, until.timeIntervalSince(context.date)).rounded(.up))
                 Text(left > 0 ? String(localized: "Ringing in \(left)…") : String(localized: "Ringing…"))
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .glassEffect(.regular, in: Capsule())
+                    .font(.body.weight(.semibold))
+                    .monospacedDigit()
                     .accessibilityAddTraits(.updatesFrequently)
             }
         case .asking:
             Text("Did it ring and show full-screen?")
-                .font(.subheadline.weight(.semibold))
-            HStack(spacing: 10) {
-                Button(String(localized: "Yes")) { alarmTest = .passed }
-                    .buttonStyle(.glassPill)
-                Button(String(localized: "No, help me")) {
-                    alarmTest = .help
-                    Task { await refreshAlertStatus() }
-                }
-                .buttonStyle(.glassPill)
+                .font(.body.weight(.semibold))
+            Button(String(localized: "Yes")) { alarmTest = .passed }
+            Button(String(localized: "No, help me")) {
+                alarmTest = .help
+                Task { await refreshAlertStatus() }
             }
-        case .passed:
-            Text("Your alarms ring. You're set.")
-                .font(.footnote)
-                .opacity(0.8)
+        case .help:
+            Button(String(localized: "Try again")) { startAlarmTest() }
+            if alarmsAllowed && notificationsAllowed, let settings = URL(string: UIApplication.openSettingsURLString) {
+                Link(destination: settings) { Text("Open Settings") }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var alarmTestFooter: some View {
+        switch alarmTest {
+        case .idle: Text("Rings full-screen in 5 seconds, even with the phone locked.")
+        case .failed: Text("The test alarm couldn't be set. Try again.")
+        // Refused: the Alerts footer above says full-screen alarms are off.
+        case .refused, .counting, .asking: EmptyView()
+        case .passed: Text("Your alarms ring. You're set.")
         case .help:
             // Nothing here can tell why a permitted alarm stayed quiet, so it says what is
-            // known and offers what can be checked (the sound is the card below).
+            // known and offers what can be checked (the sound is below).
             Text(alarmsAllowed && notificationsAllowed
                  ? String(localized: "Both are on, so Timer is allowed to ring. Check the alarm sound below, then try again.")
-                 : String(localized: "Turn on what's off below, then try again."))
-                .font(.footnote)
-                .opacity(0.8)
-            HStack(spacing: 10) {
-                Button(String(localized: "Try again")) { startAlarmTest() }
-                    .buttonStyle(.glassPill)
-                if alarmsAllowed && notificationsAllowed, let settings = URL(string: UIApplication.openSettingsURLString) {
-                    Link(destination: settings) { Text("Open Settings") }
-                        .buttonStyle(.glassPill)
-                }
-            }
+                 : String(localized: "Turn on what's off above, then try again."))
         }
     }
 
@@ -259,24 +266,15 @@ struct SettingsView: View {
     /// person to their other devices on the same iCloud account. Off by default:
     /// each device arms its own alarm, so each one rings.
     private var iCloudCard: some View {
-        SettingsCard(colors: Sky.dusk.stops(drain: 0.3)) {
-            Text("iCloud").glassSectionTitle()
+        Section {
             Toggle(isOn: $syncOwnTimers) {
-                Text("Sync with iCloud").font(.subheadline.weight(.semibold))
+                Text("Sync with iCloud")
             }
-            // System green when on, like Settings: a white tint vanished against the sky.
-            .tint(.green)
+            .tint(.green)  // like Settings
+        } header: {
+            Text("iCloud")
+        } footer: {
             Text("Your timers follow you to your iPad and other iPhones signed in to the same iCloud account. Each device rings.")
-                .font(.footnote)
-                .opacity(0.8)
-        }
-        .onChange(of: syncOwnTimers) { _, on in
-            CloudSyncController.syncOwnTimers = on
-            // Off only stops syncing new timers (see CloudSyncController).
-            if on {
-                CloudSyncController.refetchOwnRecords()
-                CloudSyncController.adoptAllOwnTimers()
-            }
         }
     }
 
@@ -289,55 +287,51 @@ struct SettingsView: View {
     }
 
     private var toneCard: some View {
-        SettingsCard(colors: Sky.ember.stops(drain: 0)) {
-            Text("Alarm sound · this iPhone").glassSectionTitle()
-            FlowChips(tones: AlarmTone.allCases, selected: $tone) { play($0) }
+        // Like Clock's sound list: a row per tone, a checkmark on the chosen one, and a
+        // tap plays it (again, on the chosen one).
+        Section {
+            ForEach(AlarmTone.allCases) { option in
+                let isSelected = option == tone
+                Button {
+                    if isSelected { play(option) } else { tone = option }
+                } label: {
+                    HStack {
+                        Text(option.title).foregroundStyle(Color.white)
+                        Spacer()
+                        if isSelected {
+                            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(option.title)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityHint(isSelected ? "Plays it again" : "Selects and plays this tone")
+            }
+        } header: {
+            Text("Alarm sound · this iPhone")
+        } footer: {
             Text("People you share with hear their own choice.")
-                .font(.footnote)
-                .opacity(0.75)
         }
     }
 
     private var aboutCard: some View {
-        SettingsCard(colors: Sky.overcast) {
-            Text("About").glassSectionTitle()
-            VStack(spacing: 0) {
-                aboutRow { Text("Version") } trailing: { Text(Self.versionText).monospacedDigit() }
-                Divider().overlay(.white.opacity(0.15))
-                Link(destination: Self.privacyURL) {
-                    aboutRow { Text("Privacy Policy") } trailing: { Image(systemName: "arrow.up.right") }
-                }
-                Divider().overlay(.white.opacity(0.15))
-                Button { showingWhatsNew = true } label: {
-                    aboutRow { Text("What's New") } trailing: { Text("Replay") }
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Takes the tour of this version again")
-                Divider().overlay(.white.opacity(0.15))
-                Link(destination: Self.supportURL) {
-                    aboutRow { Text("Support") } trailing: { Text(verbatim: "hello@mirrornotes.org") }
-                }
-                .accessibilityHint("Writes an email to hello@mirrornotes.org")
+        Section {
+            LabeledContent { Text(Self.versionText).monospacedDigit() } label: { Text("Version") }
+            Link(destination: Self.privacyURL) {
+                LabeledContent { Image(systemName: "arrow.up.right") } label: { Text("Privacy Policy").foregroundStyle(Color.white) }
             }
+            Button { showingWhatsNew = true } label: {
+                LabeledContent { Text("Replay") } label: { Text("What's New").foregroundStyle(Color.white) }
+            }
+            .accessibilityHint("Takes the tour of this version again")
+            Link(destination: Self.supportURL) {
+                LabeledContent { Text(verbatim: "hello@mirrornotes.org").lineLimit(1).minimumScaleFactor(0.5) } label: { Text("Support").foregroundStyle(Color.white) }
+            }
+            .accessibilityHint("Writes an email to hello@mirrornotes.org")
+        } header: {
+            Text("About")
         }
-    }
-
-    private func aboutRow<L: View, T: View>(@ViewBuilder _ leading: () -> L, @ViewBuilder trailing: () -> T) -> some View {
-        // Side by side; at accessibility sizes the value goes under its name.
-        let layout = settingsTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout())
-        return layout {
-            leading()
-            if !settingsTypeSize.isAccessibilitySize { Spacer() }
-            trailing().opacity(0.8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .font(.body)
-        .foregroundStyle(.white)
-        .padding(.vertical, 10)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
     }
 
     private static var versionText: String {
@@ -380,101 +374,5 @@ struct SettingsView: View {
             guard !AudioSessionLease.heldByStream() else { return }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
-    }
-}
-
-/// A fixed sky behind one Settings section — SkyCard's shape without the timer.
-private struct SettingsCard<Content: View>: View {
-    let colors: [Color]
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            content
-        }
-        .foregroundStyle(.white)
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        // G12: glass on the room, not a sky per section. `colors` stays for the
-        // call sites (and a later accent), unused for now.
-        .glassPane(radius: 22)
-    }
-}
-
-/// Tone chips, wrapping line by line like G12 (one per line when only one fits).
-private struct FlowChips: View {
-    let tones: [AlarmTone]
-    @Binding var selected: AlarmTone
-    let onReplay: (AlarmTone) -> Void
-
-    var body: some View {
-        ChipFlow(spacing: 8) { chips }
-    }
-
-    @ViewBuilder private var chips: some View {
-        ForEach(tones) { tone in
-            let isSelected = tone == selected
-            Button {
-                if isSelected { onReplay(tone) } else { selected = tone }
-            } label: {
-                // G12: words only; white when picked.
-                Text(tone.title)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .foregroundStyle(isSelected ? Color(red: 0.23, green: 0.08, blue: 0.19) : .white)
-                .background(isSelected ? AnyShapeStyle(.white.opacity(0.92)) : AnyShapeStyle(.white.opacity(0.12)), in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(isSelected ? 0 : 0.18)))
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-            .accessibilityHint(isSelected ? "Plays it again" : "Selects and plays this tone")
-        }
-    }
-}
-
-/// Lays chips out left to right, starting a new line when the next one doesn't fit.
-private struct ChipFlow: Layout {
-    var spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
-        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
-        let width = rows.map(\.width).max() ?? 0
-        return CGSize(width: proposal.width ?? width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in arrange(width: bounds.width, subviews: subviews) {
-            var x = bounds.minX
-            for index in row.indices {
-                let size = subviews[index].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height))
-                x += min(size.width, bounds.width) + spacing
-            }
-            y += row.height + spacing
-        }
-    }
-
-    private struct Row { var indices: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
-
-    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
-        var rows: [Row] = []
-        var current = Row()
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil))
-            let chip = min(size.width, width)
-            let needed = current.indices.isEmpty ? chip : current.width + spacing + chip
-            if !current.indices.isEmpty && needed > width {
-                rows.append(current)
-                current = Row()
-            }
-            current.width = current.indices.isEmpty ? chip : current.width + spacing + chip
-            current.height = max(current.height, size.height)
-            current.indices.append(index)
-        }
-        if !current.indices.isEmpty { rows.append(current) }
-        return rows
     }
 }

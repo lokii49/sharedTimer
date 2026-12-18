@@ -313,8 +313,7 @@ struct PeopleShareSection: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
-            .background(Capsule().fill(.white.opacity(0.14)))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.28)))
+            .glassEffect(.regular.interactive(), in: Capsule())
             .lineLimit(1)
             // Past this "Can change" broke over two lines inside the pill.
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)

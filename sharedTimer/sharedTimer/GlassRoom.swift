@@ -426,89 +426,43 @@ extension LiveGlassCard where Below == EmptyView {
 
 // MARK: - Tab bar
 
-/// G1's bar: a glass pill with the three tabs, the selected one lit in peach, and the
-/// orange "+" beside it. Icons only at accessibility sizes (G6).
-struct GlassTabBar: View {
-    @Binding var selection: AppTab
-    /// G2: "+" opens the glass New panel above the bar and turns into ×.
-    @Binding var newOpen: Bool
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The selected tab's glass pill slides between tabs, as in the system bar.
-    @Namespace private var pill
+/// G2: the New panel. Four big choices (Celebration joins when it's built, stage 9),
+/// then three small ones. Laid over the dimmed screen, just above the tab bar.
+/// One big choice on real glass: a tinted icon, its name and a line under it. The New
+/// panel's rows, and the empty Mine tab's (with their own identifiers).
+struct GlassChoiceRow: View {
+    let item: GlassNewMenu.Item
+    var identifier: String?
 
     var body: some View {
-        let large = typeSize.isAccessibilitySize
-        let height: CGFloat = large ? 68 : 62
-        HStack(spacing: 10) {
-            HStack(spacing: 4) {
-                tab(.mine, "Mine", "timer", large: large)
-                tab(.shared, "Shared", "person.2", large: large)
-                tab(.history, "History", "clock.arrow.circlepath", large: large)
-            }
-            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: selection)
-            .padding(.horizontal, 7)
-            .frame(height: height)
-            .glassPane(radius: height / 2)
-            Button {
-                withAnimation(GlassMotion.panel(reduceMotion)) { newOpen.toggle() }
-            } label: {
-                Image(systemName: newOpen ? "xmark" : "plus")
-                    .font(.system(size: large ? 28 : 24, weight: .bold))
-                    .contentTransition(.symbolEffect(.replace.magic(fallback: .downUp.byLayer)))
-                    .foregroundStyle(newOpen ? .white : GlassRoom.emberInk)
-                    .frame(width: height, height: height)
-                    .background(Circle().fill(newOpen ? Color(red: 0.31, green: 0.24, blue: 0.29) : GlassRoom.ember))
-                    .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.3), radius: 12, y: 8)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(GlassPressStyle(scale: 0.92))
-            .accessibilityLabel(newOpen ? Text("Close") : Text("New"))
-            .accessibilityIdentifier("newButton")
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .sensoryFeedback(.selection, trigger: selection)
-        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: newOpen)
-    }
-
-    private func tab(_ value: AppTab, _ title: LocalizedStringKey, _ symbol: String, large: Bool) -> some View {
-        let on = selection == value
-        // The tab's content swaps at once (a tap there mid-crossfade was lost, and
-        // Apple's bar doesn't fade it); only the pill below glides.
-        return Button {
-            if newOpen { withAnimation(GlassMotion.panel(reduceMotion)) { newOpen = false } }
-            selection = value
-        } label: {
-            VStack(spacing: 2) {
-                Image(systemName: symbol).font(.system(size: large ? 26 : 19, weight: .semibold))
-                if !large { Text(title).font(.system(size: 11, weight: .semibold)) }
-            }
-            .foregroundStyle(on ? GlassRoom.peach : .white.opacity(0.82))
-            .frame(maxWidth: .infinity)
-            .frame(height: large ? 54 : 48)
-            .background {
-                if on {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(0.14))
-                        .matchedGeometryEffect(id: "selectedTab", in: pill)
+        Button(action: item.action) {
+            HStack(spacing: 14) {
+                Image(systemName: item.symbol)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(GlassRoom.emberInk)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(item.tint))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).font(.body.weight(.semibold))
+                    if let detail = item.detail {
+                        Text(detail).font(.footnote).foregroundStyle(GlassRoom.sub)
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .contentShape(Rectangle())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minHeight: 66)
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(GlassPressStyle())
-        .accessibilityLabel(Text(title))
-        .accessibilityIdentifier("tab-\(value)")
-        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
-        .accessibilityShowsLargeContentViewer {
-            Label(title, systemImage: symbol)
-        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier ?? item.id)
     }
 }
 
-/// G2: the New panel. Four big choices (Celebration joins when it's built, stage 9),
-/// then three small ones. Laid over the dimmed screen, just above the tab bar.
 struct GlassNewMenu: View {
     struct Item: Identifiable {
         let id: String
@@ -533,36 +487,15 @@ struct GlassNewMenu: View {
         .onAppear { focused = big.first?.id }
     }
 
+    // Each choice is its own piece of Liquid Glass, grouped in one container so they
+    // render and respond together (no glass laid on glass).
     private var panel: some View {
+        GlassEffectContainer(spacing: 10) {
         VStack(spacing: 10) {
             ForEach(big) { item in
-                Button(action: item.action) {
-                    HStack(spacing: 14) {
-                        Image(systemName: item.symbol)
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(GlassRoom.emberInk)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(item.tint))
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title).font(.body.weight(.semibold))
-                            if let detail = item.detail {
-                                Text(detail).font(.footnote).foregroundStyle(GlassRoom.sub)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .frame(minHeight: 66)
-                    .glassPane(radius: 20, light: true)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(GlassPressStyle(scale: 0.97))
-                .accessibilityIdentifier(item.id)
-                .accessibilityFocused($focused, equals: item.id)
+                GlassChoiceRow(item: item)
+                    .accessibilityFocused($focused, equals: item.id)
             }
-            Rectangle().fill(.white.opacity(0.14)).frame(height: 1).padding(.vertical, 2).accessibilityHidden(true)
             let tiles = ForEach(small) { item in
                 Button(action: item.action) {
                     VStack(spacing: 6) {
@@ -571,10 +504,10 @@ struct GlassNewMenu: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 76)
                     .padding(.horizontal, 6)
-                    .glassPane(radius: 18, light: true)
-                    .contentShape(Rectangle())
+                    .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
-                .buttonStyle(GlassPressStyle())
+                .buttonStyle(.plain)
                 .accessibilityIdentifier(item.id)
             }
             if typeSize.isAccessibilitySize {
@@ -583,9 +516,8 @@ struct GlassNewMenu: View {
                 HStack(spacing: 8) { tiles }
             }
         }
+        }
         .foregroundStyle(.white)
-        .padding(14)
-        .glassPane(radius: 28)
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -604,34 +536,6 @@ enum GlassMotion {
     static func card(_ reduceMotion: Bool) -> Animation { reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.45) }
 }
 
-/// The press feel Apple's own controls have: a slight shrink that springs back,
-/// none under Reduce Motion (the dim alone says it was pressed).
-struct PressFeel: ViewModifier {
-    let pressed: Bool
-    var scale: CGFloat = 0.96
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(pressed && !reduceMotion ? scale : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.7), value: pressed)
-    }
-}
-
-extension View {
-    func pressFeel(_ pressed: Bool, scale: CGFloat = 0.96) -> some View { modifier(PressFeel(pressed: pressed, scale: scale)) }
-}
-
-/// A plain button with the press feel: tab bar items, the New panel's tiles, cards.
-struct GlassPressStyle: ButtonStyle {
-    var scale: CGFloat = 0.96
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .pressFeel(configuration.isPressed, scale: scale)
-    }
-}
-
 /// G7's primary action: a white capsule with dark text ("Pause", "Done").
 struct GlassPrimaryPill: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -640,10 +544,9 @@ struct GlassPrimaryPill: ButtonStyle {
             .foregroundStyle(GlassRoom.ink)
             .padding(.horizontal, 26)
             .frame(minHeight: 52)
-            .background(Capsule().fill(.white.opacity(configuration.isPressed ? 0.8 : 1)))
-            .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
             .contentShape(Capsule())
-            .pressFeel(configuration.isPressed)
+            // Real Liquid Glass, tinted white: iOS gives it the touch response.
+            .glassEffect(.regular.tint(.white.opacity(0.92)).interactive(), in: Capsule())
     }
 }
 
@@ -655,10 +558,8 @@ struct GlassDarkPill: ButtonStyle {
             .foregroundStyle(.white)
             .padding(.horizontal, 24)
             .frame(minHeight: 52)
-            .background(Capsule().fill(Color(red: 0.1, green: 0.07, blue: 0.11).opacity(configuration.isPressed ? 0.6 : 0.85)))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.2)))
             .contentShape(Capsule())
-            .pressFeel(configuration.isPressed)
+            .glassEffect(.regular.interactive(), in: Capsule())
     }
 }
 
@@ -670,9 +571,7 @@ struct GlassDangerPill: ButtonStyle {
             .foregroundStyle(GlassRoom.dangerInk)
             .padding(.horizontal, 22)
             .frame(minHeight: 44)
-            .background(Capsule().fill(Color(red: 0.25, green: 0.1, blue: 0.11).opacity(configuration.isPressed ? 0.6 : 0.82)))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.16)))
             .contentShape(Capsule())
-            .pressFeel(configuration.isPressed)
+            .glassEffect(.regular.tint(.red.opacity(0.35)).interactive(), in: Capsule())
     }
 }

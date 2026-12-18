@@ -31,6 +31,10 @@ struct NewCelebrationSheet: View {
     @State private var message = ""
     @State private var emojiText = ""
     @State private var effect: Celebration.Effect = .confetti
+    /// A tap on an effect plays it here, once, so the person sees what friends will see
+    /// (owner, 2026-12-18). Nil when nothing is playing.
+    @State private var effectPreview: Date?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var alarm = false
     @State private var photoData: Data?
     @State private var photoItem: PhotosPickerItem?
@@ -161,6 +165,7 @@ struct NewCelebrationSheet: View {
                             ForEach(Celebration.Effect.allCases) { option in
                                 chip(Self.effectTitle(option), selected: effect == option) {
                                     withAnimation(.snappy(duration: 0.25)) { effect = option }
+                                    effectPreview = Date()
                                 }
                                 .accessibilityIdentifier("effect-\(option.rawValue)")
                             }
@@ -188,6 +193,23 @@ struct NewCelebrationSheet: View {
             // scroll edge effect) instead of running under the pill (G10).
             .safeAreaBar(edge: .bottom) { startButton }
             .background(GlassRoomBackground())
+            // The picked effect, played over the form exactly as the moment plays it. It
+            // takes no touches and VoiceOver skips it; Reduce Motion shows its resting
+            // frame briefly instead.
+            .overlay {
+                if let effectPreview {
+                    CelebrationEffect(effect: effect, emoji: Celebration.emoji(from: emojiText), start: effectPreview)
+                        .id(effectPreview)
+                        .ignoresSafeArea()
+                        .transition(.opacity)
+                        .task(id: effectPreview) {
+                            try? await Task.sleep(for: .seconds(reduceMotion ? 1.5 : CelebrationEffect.length))
+                            if self.effectPreview == effectPreview {
+                                withAnimation(.easeOut(duration: 0.4)) { self.effectPreview = nil }
+                            }
+                        }
+                }
+            }
             .navigationTitle("New Celebration")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

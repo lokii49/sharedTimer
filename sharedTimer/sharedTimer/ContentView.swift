@@ -360,10 +360,23 @@ struct ContentView: View {
     /// Wide enough for G13's three columns (an 11-inch iPad in landscape is 1180).
     static let wideSplitWidth: CGFloat = 1000
 
+    /// How far toasts and the New panel sit above the bottom safe area on iPhone, to
+    /// clear the system's floating tab bar.
+    static let systemTabBarClearance: CGFloat = 70
+
+    /// "+" in the bar's detached trailing circle: iOS 27's prominent role, else the
+    /// search slot (iOS 26 detaches that one).
+    static var newTabRole: TabRole {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) { return .prominent }
+        #endif
+        return .search
+    }
+
     /// G13's middle column: the list the sidebar picked.
     @ViewBuilder private var regularContent: some View {
         switch selectedTab {
-        case .mine:
+        case .mine, .new:
             columnContent
         case .shared:
             SharedRoomView(timers: timers, snapshot: sharedSnapshot, loaded: sharedLoaded,
@@ -399,7 +412,7 @@ struct ContentView: View {
         switch tab {
         case .mine: return path.last
         case .shared: return sharedPath.last
-        case .history: return nil
+        case .history, .new: return nil
         }
     }
 
@@ -498,8 +511,17 @@ struct ContentView: View {
             // made while it animated out dropped From Calendar's nested import sheet.
             { showingNewMenu = false; action() }
         }
-        return GlassNewMenu(
-            big: [
+        return GlassNewMenu(big: newChoices(pick), small: [
+                .init(id: "Days Since…", title: "Days Since", symbol: "flag", action: pick { showingNewDaysSince = true }),
+                .init(id: "Stopwatch", title: "Stopwatch", symbol: "stopwatch", action: pick { showingStopwatch = true }),
+                .init(id: "From Calendar", title: "From Calendar", symbol: "calendar",
+                      action: pick { openNew(.countdown, fromCalendar: true) })
+            ])
+    }
+
+    /// The four big things to make: the New panel's rows and the empty Mine tab's.
+    private func newChoices(_ pick: (@escaping () -> Void) -> () -> Void) -> [GlassNewMenu.Item] {
+        [
                 .init(id: "New Timer", title: "Timer", detail: "A length: 8 min, 1 h 30 m", symbol: "timer", tint: GlassRoom.ember,
                       action: pick { openNew(.timer) }),
                 .init(id: "New Countdown", title: "Countdown", detail: "To a date and time", symbol: "calendar", tint: GlassRoom.dusk,
@@ -508,13 +530,7 @@ struct ContentView: View {
                       tint: GlassRoom.night, action: pick { showingNewSequence = true }),
                 .init(id: "New Celebration", title: "Celebration", detail: "Counts to a moment, then celebrates", symbol: "rays",
                       tint: Color(red: 1, green: 0.78, blue: 0.42), action: pick { showingNewCelebration = true })
-            ],
-            small: [
-                .init(id: "Days Since…", title: "Days Since", symbol: "flag", action: pick { showingNewDaysSince = true }),
-                .init(id: "Stopwatch", title: "Stopwatch", symbol: "stopwatch", action: pick { showingStopwatch = true }),
-                .init(id: "From Calendar", title: "From Calendar", symbol: "calendar",
-                      action: pick { openNew(.countdown, fromCalendar: true) })
-            ])
+        ]
     }
 
     /// Every sheet, alert and notification the list answered, attached above the tabs:
@@ -673,14 +689,31 @@ struct ContentView: View {
     }
 
     /// Glass Room stage 1: Mine (the list as it was), Shared, History.
+    /// The system bar's selection: "+" opens (or closes) the New panel and never
+    /// becomes the selected tab, so the bar's pill stays on the tab in front.
+    private var tabSelection: Binding<AppTab> {
+        Binding(get: { selectedTab }, set: { tab in
+            if tab == .new {
+                withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu.toggle() }
+            } else {
+                if showingNewMenu { showingNewMenu = false }
+                selectedTab = tab
+            }
+        })
+    }
+
     private var timerTabs: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: tabSelection) {
             Tab("Mine", systemImage: "timer", value: AppTab.mine) {
                 NavigationStack(path: $navigationPath) {
                     columnContent
+                        // Each tab's root asks for the bar outright: a detail hides it, and
+                        // the bar was seen gone on the 14 Pro after one closed (owner,
+                        // 2026-12-18; not reproduced in the simulator).
+                        .toolbarVisibility(.visible, for: .tabBar)
                 }
-                .toolbar(.hidden, for: .tabBar)
             }
+            .accessibilityIdentifier("tab-mine")
             Tab("Shared", systemImage: "person.2", value: AppTab.shared) {
                 NavigationStack(path: $sharedPath) {
                     SharedRoomView(timers: timers, snapshot: sharedSnapshot, loaded: sharedLoaded,
@@ -700,39 +733,49 @@ struct ContentView: View {
                                     .accessibilityLabel("Settings")
                             }
                         }
+                        .toolbarVisibility(.visible, for: .tabBar)
                 }
-                .toolbar(.hidden, for: .tabBar)
             }
+            .accessibilityIdentifier("tab-shared")
             Tab("History", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
                 TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) }, onOpen: { openTimerDetails($0) },
                                  onSettings: { showingSettings = true })
-                    .toolbar(.hidden, for: .tabBar)
+                    .toolbarVisibility(.visible, for: .tabBar)
             }
+            .accessibilityIdentifier("tab-history")
+            // The system's detached trailing slot (Apple's own apps put Search there).
+            Tab(value: AppTab.new, role: Self.newTabRole) {
+                Color.clear
+            } label: {
+                Label(showingNewMenu ? "Close" : "New", systemImage: showingNewMenu ? "xmark" : "plus")
+            }
+            .accessibilityIdentifier("newButton")
         }
-        // G1: the app's own glass bar with "+" beside it (owner's pick, 2026-12-17: the
-        // system bar can't hold a separate button before iOS 27).
+        // The system bar (owner, 2026-12-18, after the custom one felt laggy and had
+        // no hold-and-drag): its Liquid Glass, touch-down response and drag between
+        // tabs come from iOS.
         // G2: the screen dims and blurs under the New panel; a tap outside closes it.
         .overlay {
             if showingNewMenu && tabBarShowing {
+                // Stops above the bar, so × stays in view and in reach.
                 Rectangle().fill(.ultraThinMaterial).overlay(Color.black.opacity(0.62))
-                    .ignoresSafeArea()
+                    .padding(.bottom, Self.systemTabBarClearance)
+                    .ignoresSafeArea(edges: .top)
                     .onTapGesture { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
                     .accessibilityHidden(true)
                     .transition(.opacity)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if tabBarShowing {
-                VStack(spacing: 10) {
-                    if showingNewMenu {
-                        glassNewMenu
-                            .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
-                    }
-                    GlassTabBar(selection: $selectedTab, newOpen: $showingNewMenu)
-                }
-                .accessibilityAction(.escape) { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
+        // The New panel rises from "+", just above the system bar.
+        .overlay(alignment: .bottom) {
+            if showingNewMenu && tabBarShowing {
+                glassNewMenu
+                    .padding(.bottom, Self.systemTabBarClearance)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
+                    .accessibilityAction(.escape) { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
             }
         }
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: showingNewMenu)
         .onChange(of: tabBarShowing) { _, showing in if !showing { showingNewMenu = false } }
         .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet() }
         .sheet(isPresented: $showingPickToShare) {
@@ -874,7 +917,7 @@ struct ContentView: View {
             }
             // Above the iPhone's tab bar (the overlay sits outside the tabs); a detail
             // screen hides the bar.
-            .padding(.bottom, tabBarShowing ? 76 : 0)
+            .padding(.bottom, tabBarShowing ? Self.systemTabBarClearance : 0)
         }
         .animation(GlassMotion.toast(reduceMotion), value: undoableDeletion?.id)
         .animation(GlassMotion.toast(reduceMotion), value: ownerDeletedLabel)
@@ -1104,9 +1147,9 @@ struct ContentView: View {
         TimerSpotlightIndex.shared.requestRefresh()
     }
 
-    /// The empty room holds one deep-night sky, waiting.
-    /// C7 · A (1.0.7 mockup): one tile per kind, each opening its existing sheet, plus
-    /// one-tap starts — Recent timers, or a few presets on a fresh install.
+    /// The empty room: the same four choices as the New panel, on glass (owner,
+    /// 2026-12-18), plus one-tap starts — Recent timers, or a few presets on a fresh
+    /// install.
     private var emptyState: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -1114,18 +1157,20 @@ struct ContentView: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.bottom, 4)
-                EmptyStateTile(title: "Timer", detail: "Minutes and seconds. Rings when it ends.", sample: "08:00",
-                               colors: Sky.ember.stops(drain: 0.2)) { openNew(.timer) }
-                EmptyStateTile(title: "Countdown", detail: "To a date. Birthdays, trips, launches.", sample: "12d",
-                               colors: Sky.night.stops(drain: 0.2)) { openNew(.countdown) }
-                EmptyStateTile(title: "Sequence", detail: "Phases on a loop. Pomodoro, fasting.", sample: "25 · 5",
-                               colors: Sky.dusk.stops(drain: 0.2)) { showingNewSequence = true }
+                GlassEffectContainer(spacing: 10) {
+                    VStack(spacing: 10) {
+                        ForEach(newChoices { $0 }) { item in
+                            GlassChoiceRow(item: item, identifier: "empty-" + item.id)
+                        }
+                    }
+                }
 
                 let recents = RecentTimersStore.all()
                 Text(recents.isEmpty ? "Quick start" : "Recent")
                     .skyLabel(11)
                     .foregroundStyle(Sky.roomInk)
                     .padding(.top, 10)
+                GlassEffectContainer(spacing: 8) {
                 ChipFlowLayout(spacing: 8) {
                     if recents.isEmpty {
                         ForEach([3.0, 5, 10, 25], id: \.self) { minutes in
@@ -1142,6 +1187,7 @@ struct ContentView: View {
                             }
                         }
                     }
+                }
                 }
                 Text("Timers shared with you in Messages show up here too.")
                     .font(.footnote)
@@ -1163,10 +1209,11 @@ struct ContentView: View {
                 title
             }
             .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(.white.opacity(0.14), in: Capsule())
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
             .foregroundStyle(.white)
+            .contentShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityHint("Starts right away")
@@ -1213,7 +1260,7 @@ struct ContentView: View {
                     .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.81))
                     .padding(.horizontal, 16)
                     .frame(minHeight: 36)
-                    .background(Capsule().fill(GlassRoom.emberInk))
+                    .background(Capsule().fill(GlassRoom.emberInk))  // solid on the glass banner
             }
             .buttonStyle(.plain)
         }
@@ -1221,7 +1268,7 @@ struct ContentView: View {
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(GlassRoom.ember.opacity(0.92)))
+        .glassEffect(.regular.tint(GlassRoom.ember.opacity(0.9)), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
     }
@@ -2360,44 +2407,6 @@ struct LiveSkyCard: View {
     }
 }
 
-/// A kind tile on the empty list (C7 · A): the kind's sky, its name, one line about
-/// it and a sample of what its digits look like.
-private struct EmptyStateTile: View {
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-    let sample: String
-    let colors: [Color]
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).skyLabel(12)
-                    Text(detail).font(.footnote).opacity(0.9)
-                }
-                Spacer(minLength: 8)
-                Text(verbatim: sample)
-                    .skyDigits(28, weight: .regular)
-                    .lineLimit(1)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(.white)
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(SkyCornerScrim())
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
 /// N5: the tag filter row above the list — All, then this phone's tags. Long-press a
 /// tag to rename or delete it. Own view: ContentView.body is at the type-checker limit.
 private struct TagFilterBar: View {
@@ -2411,6 +2420,7 @@ private struct TagFilterBar: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
+            GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 chip(String(localized: "All"), on: selection == nil) { selection = nil }
                 ForEach(tags) { tag in
@@ -2420,6 +2430,7 @@ private struct TagFilterBar: View {
                             Button(role: .destructive) { deleting = tag } label: { Label("Delete Tag", systemImage: "trash") }
                         }
                 }
+            }
             }
             .padding(.horizontal, 4)
         }
@@ -2443,9 +2454,10 @@ private struct TagFilterBar: View {
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
-                // G1: the chosen tag white, the others light glass.
-                .background { if on { Capsule().fill(.white) } else { Color.clear.glassPane(radius: 18, light: true) } }
                 .foregroundStyle(on ? GlassRoom.ink : .white)
+                .contentShape(Capsule())
+                // G1: the chosen tag white glass, the others clear glass.
+                .glassEffect(on ? .regular.tint(.white.opacity(0.92)).interactive() : .regular.interactive(), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -2564,6 +2576,9 @@ private struct GlassSidebar<NewMenu: View>: View {
 
 enum AppTab: Hashable {
     case mine, shared, history
+    /// iPhone's "+": the system bar's detached trailing slot. Never a selection —
+    /// `ContentView.tabSelection` turns a tap on it into the New panel.
+    case new
 }
 
 /// The zoom from a Mine card into its timer screen (iPhone). iPad selects into the
