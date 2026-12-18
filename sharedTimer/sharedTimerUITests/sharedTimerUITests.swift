@@ -1309,12 +1309,16 @@ final class sharedTimerUITests: XCTestCase {
         // In a List, a row whose buttons have no style of their own fires them all on a
         // tap anywhere in the row. Tap the parts of rows that aren't buttons: nothing
         // may happen (no answer sent, no alert, no sheet).
-        for text in ["Rita asks to join", "Jo", "Lee", "Removed it"] {
+        for text in ["Rita asks to join", "Jo", "Lee", "Removed it", "For Grandma", "Sam"] {
             let element = app.staticTexts[text].firstMatch
             guard scrollPeople(app, to: element) else { XCTFail("\(text) not reachable"); continue }
             element.tap()
             XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1.5), "a tap on \(text) raised an alert")
             XCTAssertFalse(app.navigationBars["Invite Someone"].exists, "a tap on \(text) opened Invite")
+            // A rights or "…" menu opened by the row tap.
+            XCTAssertFalse(app.buttons["Cancel Invite"].exists, "a tap on \(text) opened its … menu")
+            // The pills speak as "What they can do": "Can change" is a button only in the open menu.
+            XCTAssertFalse(app.buttons["Can change"].exists, "a tap on \(text) opened a rights menu")
             XCTAssertTrue(app.staticTexts["Rita asks to join"].exists, "a tap on \(text) answered Rita's request")
         }
         // A fired answer fails here (no iCloud) and says so within its 8 s timeout.
