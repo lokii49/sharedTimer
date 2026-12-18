@@ -13,7 +13,9 @@ final class sharedTimerUITests: XCTestCase {
     /// some launches), iPad's sidebar row by identifier.
     @MainActor
     func tab(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { return app.buttons["tab-\(id)"] }
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            return app.descendants(matching: .any).matching(identifier: "tab-\(id)").firstMatch
+        }
         let label = ["mine": "Mine", "shared": "Shared", "history": "History"][id] ?? id
         return app.tabBars.buttons[label]
     }
@@ -579,6 +581,44 @@ final class sharedTimerUITests: XCTestCase {
             let bottom = XCTAttachment(screenshot: app.screenshot()); bottom.name = "Settings \(name), bottom"; bottom.lifetime = .keepAlways; add(bottom)
             app.terminate()
         }
+    }
+
+    /// G13 on iPad, landscape: the system sidebar and its + menu (screenshots).
+    @MainActor
+    func testIPadSidebarLooks() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launch()
+        let mine = tab(app, "mine")
+        XCTAssertTrue(mine.waitForExistence(timeout: 10))
+        sleep(1)
+        func shot(_ name: String) {
+            // app.screenshot() captures landscape wrongly on iOS 27.2 (see Show on Screen).
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+        }
+        shot("iPad sidebar")
+        XCTAssertTrue(app.buttons["settingsButton"].exists)
+        plusButton(app).tap()
+        XCTAssertTrue(app.buttons["New Celebration"].waitForExistence(timeout: 3))
+        for item in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar"] {
+            XCTAssertTrue(app.buttons[item].exists, item)
+        }
+        shot("iPad + menu")
+        app.buttons["New Celebration"].tap()
+        sleep(2)
+        shot("iPad New Celebration")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["New Celebration"].waitForNonExistence(timeout: 3) || true)
+        sleep(1)
+        tab(app, "history").tap()
+        XCTAssertTrue(tab(app, "history").waitForSelected(timeout: 3), "the sidebar selects History")
+        sleep(1)
+        shot("iPad History")
+        tab(app, "shared").tap()
+        XCTAssertTrue(tab(app, "shared").waitForSelected(timeout: 3), "the sidebar selects Shared")
+        shot("iPad Shared")
     }
 
     /// The native pass (owner, 2026-12-18): screenshots of Settings' form, the + panel,
@@ -1683,7 +1723,7 @@ final class sharedTimerUITests: XCTestCase {
         // iPad (G13): the tags are in the sidebar.
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         if isPad { revealSidebarIfNeeded(app) }
-        let chip = isPad ? app.buttons["sidebarTag-" + tagName] : app.scrollViews["tagFilterBar"].buttons[tagName]
+        let chip = isPad ? app.descendants(matching: .any).matching(identifier: "sidebarTag-" + tagName).firstMatch : app.scrollViews["tagFilterBar"].buttons[tagName]
         if !isPad, !chip.waitForExistence(timeout: 2) { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.tap()

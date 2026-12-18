@@ -819,7 +819,6 @@ struct ContentView: View {
                                      onPicked: { if !wideSplit { columnVisibility = .doubleColumn } },
                                      onRename: renameTag, onDelete: deleteTag) { newMenuItems }
                             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 300)
-                            .toolbar(.hidden, for: .navigationBar)
                     } content: {
                         regularContent
                             .toolbar {
@@ -2467,7 +2466,8 @@ private struct TagFilterBar: View {
 /// The iPhone's tabs (Glass Room). Mine is everything on this phone.
 /// G13: the iPad sidebar — the app's name and an orange +, the three tabs with
 /// counts, this phone's tags (a tap filters Mine; long-press to rename or delete),
-/// and Settings at the foot.
+/// and Settings at the foot. The system's sidebar list (owner, 2026-12-18: native,
+/// not a painted copy): its glass, selection, badges and keyboard focus.
 private struct GlassSidebar<NewMenu: View>: View {
     @Binding var selection: AppTab
     @Binding var tagFilter: String?
@@ -2484,61 +2484,62 @@ private struct GlassSidebar<NewMenu: View>: View {
     @State private var renameText = ""
     @State private var deleting: TimerTag?
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("Timer").font(.title2.weight(.bold))
-                Spacer()
-                Menu { newMenu() } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(GlassRoom.emberInk)
-                        .frame(width: 44, height: 44)
-                        .background(Circle().fill(GlassRoom.ember))
-                }
-                .accessibilityLabel("New")
-                .accessibilityIdentifier("newButton")
+    enum Item: Hashable { case tab(AppTab), tag(String) }
+
+    private var listSelection: Binding<Item?> {
+        Binding(get: {
+            if selection == .mine, let tagFilter { return .tag(tagFilter) }
+            return .tab(selection)
+        }, set: { item in
+            switch item {
+            case .tab(let tab)?: selection = tab; tagFilter = nil
+            case .tag(let id)?: selection = .mine; tagFilter = id
+            case nil: return
             }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 14)
-            item(.mine, "Mine", "timer", count: mineCount, on: selection == .mine && tagFilter == nil) { tagFilter = nil }
-            item(.shared, "Shared", "person.2", count: sharedCount, on: selection == .shared) { tagFilter = nil }
-            item(.history, "History", "clock.arrow.circlepath", count: nil, on: selection == .history) { tagFilter = nil }
+            onPicked()
+        })
+    }
+
+    var body: some View {
+        List(selection: listSelection) {
+            Section {
+                row(.mine, "Mine", "timer", count: mineCount)
+                row(.shared, "Shared", "person.2", count: sharedCount)
+                row(.history, "History", "clock.arrow.circlepath", count: nil)
+            }
             if !tags.isEmpty {
-                Text("Tags").glassSectionTitle().padding(.horizontal, 12).padding(.top, 18).padding(.bottom, 4)
-                    .accessibilityAddTraits(.isHeader)
-                ScrollView {
-                    VStack(spacing: 4) {
-                        ForEach(tags) { tag in
-                            row(title: Text(verbatim: tag.name), symbol: "tag", count: tagCount(tag.id),
-                                on: selection == .mine && tagFilter == tag.id) {
-                                selection = .mine
-                                tagFilter = tagFilter == tag.id ? nil : tag.id
-                                onPicked()
-                            }
+                Section("Tags") {
+                    ForEach(tags) { tag in
+                        Label { Text(verbatim: tag.name) } icon: { Image(systemName: "tag") }
+                            .badge(tagCount(tag.id))
+                            .tag(Item.tag(tag.id))
                             .accessibilityIdentifier("sidebarTag-" + tag.name)
                             .contextMenu {
                                 Button { renameText = tag.name; renaming = tag } label: { Label("Rename…", systemImage: "pencil") }
                                 Button(role: .destructive) { deleting = tag } label: { Label("Delete Tag", systemImage: "trash") }
                             }
-                        }
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
             }
-            Spacer(minLength: 12)
-            row(title: Text("Settings"), symbol: "gearshape", count: nil, on: false, action: onSettings)
-                .accessibilityIdentifier("settingsButton")
         }
-        .foregroundStyle(.white)
-        // Like a tab bar: at accessibility sizes "Mine" broke into "Min / e" in a
-        // 260-point column. Large Content Viewer still shows each row big.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .padding(12)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .glassPane(radius: 24)
-        .padding(12)
-        .background(GlassRoomBackground())
+        .listStyle(.sidebar)
+        .tint(GlassRoom.emberDeep)
+        .navigationTitle(Text("Timer"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu { newMenu() } label: { Image(systemName: "plus") }
+                    .buttonStyle(.glassProminent)
+                    .tint(GlassRoom.ember)
+                    .accessibilityLabel("New")
+                    .accessibilityIdentifier("newButton")
+            }
+            ToolbarItem(placement: .bottomBar) {
+                Button(action: onSettings) {
+                    Label("Settings", systemImage: "gearshape").labelStyle(.titleAndIcon)
+                }
+                .accessibilityIdentifier("settingsButton")
+            }
+        }
         .alert("Rename Tag", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $renameText)
             Button("Save") { if let tag = renaming { onRename(tag, renameText) }; renaming = nil }
@@ -2549,28 +2550,11 @@ private struct GlassSidebar<NewMenu: View>: View {
         }
     }
 
-    private func item(_ tab: AppTab, _ title: LocalizedStringKey, _ symbol: String, count: Int?, on: Bool, extra: @escaping () -> Void) -> some View {
-        row(title: Text(title), symbol: symbol, count: count, on: on) { selection = tab; extra(); onPicked() }
+    private func row(_ tab: AppTab, _ title: LocalizedStringKey, _ symbol: String, count: Int?) -> some View {
+        Label(title, systemImage: symbol)
+            .badge(count ?? 0)
+            .tag(Item.tab(tab))
             .accessibilityIdentifier("tab-\(tab)")
-    }
-
-    private func row(title: Text, symbol: String, count: Int?, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 24).accessibilityHidden(true)
-                title.font(.body.weight(.semibold)).lineLimit(2)
-                Spacer(minLength: 6)
-                if let count, count > 0 { Text("\(count)").font(.subheadline).monospacedDigit().foregroundStyle(GlassRoom.sub) }
-            }
-            .foregroundStyle(on ? GlassRoom.peach : .white)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background { if on { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.14)) } }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
-        .accessibilityShowsLargeContentViewer { Label { title } icon: { Image(systemName: symbol) } }
     }
 }
 

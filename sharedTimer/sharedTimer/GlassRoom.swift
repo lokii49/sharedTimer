@@ -17,6 +17,8 @@ enum GlassRoom {
     /// The "+" button, the ember ring, the Time's up banner.
     static let ember = Color(red: 1.0, green: 0.6, blue: 0.32)          // #FF9952
     static let emberInk = Color(red: 0.165, green: 0.059, blue: 0.008)  // #2A0F02
+    /// The sidebar's selection fill: ember deep enough for white text (about 4.6:1).
+    static let emberDeep = Color(red: 0.76, green: 0.33, blue: 0.12)    // #C2541F
     static let dusk = Color(red: 0.42, green: 0.62, blue: 0.80)         // #6B9ECC
     static let night = Color(red: 0.56, green: 0.64, blue: 0.88)        // #8FA2E0
     static let mist = Color(red: 0.50, green: 0.82, blue: 0.71)         // #7FD1B5
