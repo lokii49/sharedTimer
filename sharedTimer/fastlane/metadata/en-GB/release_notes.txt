@@ -1,5 +1,4 @@
-• See a sequence before it starts: a sequence set to start later now shows each phase of a loop, when the whole run ends, and, when its alarms are already set, that they ring even if you don't open Timer again.
-• A tall All Timers widget: on iOS 27, the All Timers widget also comes in an extra-large tall size that lists more of your timers at once.
-• Sharing in Messages: deleting, undoing, accepting and resending a shared timer are more careful about what reaches the people you share with.
-• Calendar import: when Calendar access is off, it says where in Settings to turn it on.
+• Celebrations: count down to New Year, Christmas, a birthday, a holiday or a launch. When the moment comes, your message and emoji appear with fireworks, confetti, emoji rain or a calm glow, for everyone you share it with, at each person's own midnight if you like. Birthdays and Christmas come back every year.
+• A new look: Mine, Shared and History each have a tab, and + starts a timer, countdown, sequence or celebration.
+• See who's on each timer: the Shared tab shows who joined, the last change and who is asking to join.
 • Plus smaller fixes.

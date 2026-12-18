@@ -1,5 +1,4 @@
-• Ve una secuencia antes de que empiece: una secuencia programada para más tarde ahora muestra cada fase de una vuelta, cuándo termina todo y, si sus alarmas ya están configuradas, que sonarán aunque no vuelvas a abrir Timer.
-• Un widget Todos los temporizadores alto: en iOS 27, el widget también tiene un tamaño extragrande vertical que muestra más temporizadores a la vez.
-• Compartir en Mensajes: eliminar, deshacer, aceptar y reenviar un temporizador compartido cuidan mejor lo que llega a las personas con quienes lo compartes.
-• Importar del Calendario: si el acceso al Calendario está desactivado, indica dónde activarlo en Ajustes.
-• Y otras pequeñas correcciones.
+• Celebraciones: cuenta atrás para Año Nuevo, Navidad, un cumpleaños, unas fiestas o un lanzamiento. Cuando llega el momento, tu mensaje y tus emojis aparecen con fuegos artificiales, confeti, lluvia de emojis o un brillo suave, para todas las personas con quienes lo compartes y, si quieres, a la medianoche de cada una. Los cumpleaños y la Navidad vuelven cada año.
+• Un nuevo aspecto: Míos, Compartidos e Historial tienen cada uno su pestaña, y + inicia un temporizador, una cuenta atrás, una secuencia o una celebración.
+• Ve quién está en cada temporizador: la pestaña Compartidos muestra quién se unió, el último cambio y quién pide unirse.
+• Y otras correcciones.

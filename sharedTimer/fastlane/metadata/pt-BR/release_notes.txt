@@ -1,5 +1,4 @@
-• Veja uma sequência antes de começar: uma sequência agendada para depois agora mostra cada fase de uma volta, quando tudo termina e, se os alarmes já estiverem definidos, que eles tocam mesmo que você não abra o Timer de novo.
-• Um widget Todos os Timers alto: no iOS 27, o widget também vem em um tamanho extragrande vertical que mostra mais timers de uma vez.
-• Compartilhar no Mensagens: apagar, desfazer, aceitar e reenviar um timer compartilhado cuidam melhor do que chega às pessoas com quem você compartilha.
-• Importar do Calendário: se o acesso ao Calendário estiver desativado, o app diz onde ativá-lo nos Ajustes.
-• E outras pequenas correções.
+• Celebrações: faça a contagem regressiva para o Ano-Novo, o Natal, um aniversário, as festas ou um lançamento. Quando chega o momento, sua mensagem e seus emojis aparecem com fogos de artifício, confete, chuva de emojis ou um brilho suave, para todos com quem você compartilha e, se quiser, à meia-noite de cada um. Aniversários e o Natal voltam todo ano.
+• Um novo visual: Meus, Compartilhados e Histórico têm cada um sua aba, e + inicia um timer, uma contagem regressiva, uma sequência ou uma celebração.
+• Veja quem está em cada timer: a aba Compartilhados mostra quem entrou, a última mudança e quem está pedindo para entrar.
+• E outras correções.
