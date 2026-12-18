@@ -74,7 +74,10 @@ struct ShareTimerSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // iPad: full height only. Its half-height sheet (compact inside, so the size
+        // class can't tell) didn't scroll its list or grow from a drag on it, so Invite
+        // Someone and Stop Sharing were out of reach (iOS 27.2 simulator, portrait).
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
         .sheet(item: $cloudShare) { item in
             CloudSharingView(item: item, title: payload.label) {
                 CloudSyncController.didStopSharing(timerID: payload.id)

@@ -45,8 +45,12 @@ final class sharedTimerUITests: XCTestCase {
         let list = app.collectionViews["peopleList"]
         for _ in 0..<attempts {
             if element.exists && element.isHittable { return true }
-            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            from.press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+            // Drag inside the part of the list that's on screen: on iPad the half-height
+            // sheet runs past the bottom edge, and a drag starting there scrolls nothing.
+            let visible = list.frame.intersection(app.windows.firstMatch.frame)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let from = origin.withOffset(CGVector(dx: visible.midX, dy: visible.minY + visible.height * 0.75))
+            from.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: visible.midX, dy: visible.minY + visible.height * 0.4)))
         }
         return element.exists && element.isHittable
     }
