@@ -1080,6 +1080,57 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Not Now"].firstMatch.tap()
     }
 
+    /// A widget tap for another timer while a detail screen is open must show that timer
+    /// (owner, 2026-12-18): the path went [A] → [B], but iPhone's destination kept the
+    /// same view, and TimerDetailView's own @State copy of A stayed on screen.
+    @MainActor
+    func testWidgetLinkReplacesAnOpenDetailScreen() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone's pushed detail") }
+        let app = XCUIApplication()
+        func shareURL(_ id: String, _ label: String, seconds: TimeInterval) throws -> URL {
+            var share = URLComponents(string: "https://mirrornotes.org/timer")!
+            share.queryItems = [
+                URLQueryItem(name: "id", value: id),
+                URLQueryItem(name: "label", value: label),
+                URLQueryItem(name: "end", value: String(Date().addingTimeInterval(seconds).timeIntervalSince1970)),
+                URLQueryItem(name: "dur", value: String(Int(seconds))),
+                URLQueryItem(name: "kind", value: "timer"),
+                URLQueryItem(name: "alarm", value: "0"),
+                URLQueryItem(name: "vib", value: "0")
+            ]
+            return try XCTUnwrap(share.url)
+        }
+        func add(_ url: URL) {
+            app.open(url)
+            let addButton = app.buttons["Add to My Timers"]
+            XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+            addButton.tap()
+            if app.alerts.buttons["Not Now"].waitForExistence(timeout: 1) { app.alerts.buttons["Not Now"].tap() }
+        }
+        let suffix = UUID().uuidString.prefix(4)
+        let finishedID = UUID().uuidString, liveID = UUID().uuidString
+        let finishedLabel = "Swap Done \(suffix)", liveLabel = "Swap Live \(suffix)"
+        let finishedLink = try XCTUnwrap(URL(string: "sharedtimer://timer/" + finishedID))
+        let liveLink = try XCTUnwrap(URL(string: "sharedtimer://timer/" + liveID))
+        widgetTestURL = liveLink
+        add(try shareURL(liveID, liveLabel, seconds: 600))
+        add(try shareURL(finishedID, finishedLabel, seconds: 4))
+        sleep(5)  // the second one has finished
+
+        app.open(finishedLink)
+        XCTAssertTrue(app.staticTexts[finishedLabel].waitForExistence(timeout: 10), "the finished timer's screen is up")
+        // Opened by the system into the running app, as a widget tap is.
+        XCUIDevice.shared.system.open(liveLink)
+        XCTAssertTrue(app.staticTexts[liveLabel].waitForExistence(timeout: 10), "the widget's timer is shown")
+        XCTAssertFalse(app.staticTexts[finishedLabel].exists, "the finished timer's screen stayed")
+        XCTAssertTrue(app.buttons["Pause"].exists, "the live timer's controls are shown")
+
+        // Remove the finished one here; tearDown removes the live one.
+        app.open(finishedLink)
+        let delete = app.buttons["Delete"]
+        if delete.waitForExistence(timeout: 5) { delete.tap() }
+    }
+
     /// iPad: the detail column sits beside the list and keeps its own copy. A Pause from
     /// the list's swipe must reach it — before 1.0.8 the column kept showing the timer
     /// running, and its +1:00 saved that running copy back, silently un-pausing it.

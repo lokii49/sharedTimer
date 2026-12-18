@@ -427,6 +427,9 @@ struct ContentView: View {
             timerList
             .navigationDestination(for: String.self) { timerID in
                 detailDestination(timerID)
+                    // A fresh detail for each timer, as on iPad: a link replacing the
+                    // path ([A] → [B], a widget tap) otherwise kept A's @State copy.
+                    .id(timerID)
                     .modifier(CardZoomDestination(id: timerID, namespace: cardZoom, enabled: !isRegular && !reduceMotion))
             }
             // The tab's own name, on iPhone and in iPad's middle column (G13).
@@ -687,6 +690,7 @@ struct ContentView: View {
                                    zoom: reduceMotion ? nil : cardZoom)
                         .navigationDestination(for: String.self) { timerID in
                             detailDestination(timerID)
+                                .id(timerID)
                                 .modifier(CardZoomDestination(id: SharedRoom.zoomID(timerID), namespace: cardZoom, enabled: !reduceMotion))
                         }
                         .navigationTitle(Text("Shared"))
