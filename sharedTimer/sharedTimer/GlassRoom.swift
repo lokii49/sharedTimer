@@ -148,7 +148,7 @@ struct GlassCard<Below: View>: View {
         .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { photoLayer }
-        .glassPane()
+        .modifier(CardSurface(real: GlassRoom.realGlassCards))
     }
 
     @ViewBuilder private func spoken<V: View>(_ content: V) -> some View {
@@ -309,6 +309,89 @@ struct LiveGlassCard<Below: View>: View {
         }
     }
 }
+
+/// A card's glass: the painted pane, or real Liquid Glass (`GlassRoom.realGlassCardsKey`).
+/// The photo layer sits above either, as it did on the pane.
+private struct CardSurface: ViewModifier {
+    let real: Bool
+
+    func body(content: Content) -> some View {
+        if real {
+            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        } else {
+            content.glassPane()
+        }
+    }
+}
+
+extension GlassRoom {
+    static let realGlassCardsKey = "realGlassCards"
+    /// Real Liquid Glass behind Mine's and Shared's cards instead of the painted pane:
+    /// off until it's measured on a device (every card redraws each second, and glass on
+    /// every list row costs frames). `-realGlassCards YES` turns it on for a launch;
+    /// read once (`bool(forKey:)` takes the launch argument's "YES").
+    static let realGlassCards = UserDefaults.standard.bool(forKey: realGlassCardsKey)
+}
+
+#if DEBUG || GLASS_BENCH
+/// `-GlassBench <n>`: n Mine cards made up in memory (never stored, armed or synced),
+/// ticking each second in Mine's own List, to measure painted against real glass on a
+/// device (`-realGlassCards YES`). DEBUG, or a Release build with `GLASS_BENCH` for the
+/// measurement.
+struct GlassBenchView: View {
+    let count: Int
+    private let start = Date()
+
+    private var payloads: [TimerPayload] {
+        (0..<count).map { i in
+            let minutes = Double(5 + i * 7)
+            var p = TimerPayload(id: "bench-\(i)", label: ["Pasta", "Laundry", "Focus", "Tea", "Bread proof"][i % 5] + " \(i + 1)",
+                                 endDate: start.addingTimeInterval(minutes * 60), duration: minutes * 60 + 120, kind: i % 4 == 3 ? .countdown : .timer)
+            if i % 6 == 5 { p = p.paused(at: start) }
+            return p
+        }
+    }
+
+    private static let photo: UIImage = {
+        let size = CGSize(width: 600, height: 300)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            let colors = [UIColor.systemOrange.cgColor, UIColor.systemPink.cgColor, UIColor.systemTeal.cgColor] as CFArray
+            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: nil)!
+            context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+        }
+    }()
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        GlassCard(title: "Photo card", symbol: "timer", ringColor: GlassRoom.ember,
+                                  fraction: 0.6, time: Duration.seconds(Int(start.addingTimeInterval(900).timeIntervalSince(context.date))).formatted(.time(pattern: .minuteSecond)),
+                                  subtitle: "Ends soon", photo: Self.photo, below: { EmptyView() })
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    ForEach(payloads) { payload in
+                        LiveGlassCard(payload: payload)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    }
+                } header: {
+                    Text("Active").glassSectionTitle()
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .accessibilityIdentifier("glassBench")
+            .background(GlassRoomBackground())
+            .navigationTitle(GlassRoom.realGlassCards ? "Real glass" : "Painted")
+        }
+    }
+}
+#endif
 
 extension LiveGlassCard where Below == EmptyView {
     init(payload: TimerPayload, tags: [String] = [], shared: Bool = false, change: SharedRoom.LastChange? = nil) {
