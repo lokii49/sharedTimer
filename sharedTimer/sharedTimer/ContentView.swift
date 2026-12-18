@@ -775,7 +775,8 @@ struct ContentView: View {
                     .accessibilityAction(.escape) { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
             }
         }
-        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: showingNewMenu)
+        // On opening only: a pick or a detail opening closes it too, without a tap here.
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: showingNewMenu) { _, open in open }
         .onChange(of: tabBarShowing) { _, showing in if !showing { showingNewMenu = false } }
         .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet() }
         .sheet(isPresented: $showingPickToShare) {
@@ -858,6 +859,9 @@ struct ContentView: View {
             sharedSnapshot = await Task.detached(priority: .userInitiated) { SharedRoom.Snapshot.load(for: current) }.value
             sharedLoaded = true
         }
+        // iPhone's New panel lives on the tabs, which aren't on screen in the regular
+        // layout: a Split View resize must not bring it back open later.
+        .onChange(of: isRegular) { _, _ in showingNewMenu = false }
         .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.permissionsChanged)) { _ in sharedReloads += 1 }
         .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { _ in sharedReloads += 1 }
         .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.revertedToServer)) { _ in sharedReloads += 1 }
@@ -2527,15 +2531,21 @@ private struct GlassSidebar<NewMenu: View>: View {
         .navigationTitle(Text("Timer"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu { newMenu() } label: { Image(systemName: "plus") }
-                    .buttonStyle(.glassProminent)
+                // G13's filled ember circle.
+                Menu { newMenu() } label: { Image(systemName: "plus").fontWeight(.semibold) }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.circle)
                     .tint(GlassRoom.ember)
                     .accessibilityLabel("New")
                     .accessibilityIdentifier("newButton")
             }
             ToolbarItem(placement: .bottomBar) {
+                // G13 names it: a bar shows a Label's icon alone, so both are drawn.
                 Button(action: onSettings) {
-                    Label("Settings", systemImage: "gearshape").labelStyle(.titleAndIcon)
+                    HStack(spacing: 8) {
+                        Image(systemName: "gearshape")
+                        Text("Settings")
+                    }
                 }
                 .accessibilityIdentifier("settingsButton")
             }

@@ -24,7 +24,7 @@ final class sharedTimerUITests: XCTestCase {
     /// is open), the sidebar's + on iPad.
     @MainActor
     func plusButton(_ app: XCUIApplication) -> XCUIElement {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { return app.buttons["newButton"] }
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return app.buttons["newButton"].firstMatch }
         return app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", ["New", "Close"])).firstMatch
     }
 
@@ -500,7 +500,7 @@ final class sharedTimerUITests: XCTestCase {
     }
 
     /// The owner's path: a timer made from "+", opened, paused, left by slow and
-    /// cancelled swipes, and one finishing while its screen is open.
+    /// cancelled swipes, deleting from its screen, and the stopwatch.
     @MainActor
     func testTabBarComesBackOnTheNewTimerPath() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone's tab bar") }
@@ -613,7 +613,7 @@ final class sharedTimerUITests: XCTestCase {
         sleep(2)
         shot("iPad New Celebration")
         app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["New Celebration"].waitForNonExistence(timeout: 3) || true)
+        XCTAssertTrue(app.navigationBars["New Celebration"].waitForNonExistence(timeout: 3), "the sheet closed")
         sleep(1)
         tab(app, "history").tap()
         XCTAssertTrue(tab(app, "history").waitForSelected(timeout: 3), "the sidebar selects History")
@@ -711,7 +711,9 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["effect-confetti"].tap()
         usleep(1_200_000)
         shot("Effect preview: confetti")
-        XCTAssertTrue(app.buttons["effect-confetti"].isHittable, "the preview takes no touches")
+        // The preview lets touches through: a tap reaches the chip under it.
+        app.buttons["effect-fireworks"].tap()
+        XCTAssertTrue(app.buttons["effect-fireworks"].waitForSelected(timeout: 2), "the preview takes no touches")
         app.buttons["Cancel"].firstMatch.tap()
     }
 
@@ -1006,8 +1008,7 @@ final class sharedTimerUITests: XCTestCase {
         screenshot.name = "Settings"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        // The tone chips are a lazy grid since there are eight: on a short sheet (iPad)
-        // they aren't created until scrolled to.
+        // The tone rows are in a Form, created only once scrolled to on a short sheet.
         var scrolls = 0
         while !app.buttons["Classic"].exists && scrolls < 6 { app.swipeUp(); scrolls += 1 }
         // Put back whichever tone the phone had (Settings re-arms every alarm with it).

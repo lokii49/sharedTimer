@@ -82,6 +82,9 @@ struct GlassRing: View {
     let fraction: Double
     let symbol: String
     var size: CGFloat = 56
+    /// A widget's tinted Home Screen and StandBy night draw by opacity: an opaque hole
+    /// would become a solid disc over the icon there, so it's left out.
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         let line = size * 6 / 56
@@ -91,10 +94,14 @@ struct GlassRing: View {
                 .trim(from: 0, to: max(0, min(1, fraction)))
                 .stroke(color, style: StrokeStyle(lineWidth: line, lineCap: .butt))
                 .rotationEffect(.degrees(-90))
-            Circle().fill(GlassRoom.hole).padding(line)
+                .widgetAccentable()
+            if renderingMode == .fullColor {
+                Circle().fill(GlassRoom.hole).padding(line)
+            }
             Image(systemName: symbol)
                 .font(.system(size: size * 18 / 56, weight: .semibold))
                 .foregroundStyle(color)
+                .widgetAccentable()
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -143,16 +150,17 @@ struct GlassLiveRing: View {
                     ProgressView(timerInterval: interval, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                         .progressViewStyle(.circular)
                         .tint(color)
+                        .widgetAccentable()
                     Image(systemName: GlassRoom.symbol(for: shown))
                         .font(.system(size: size * 0.36, weight: .semibold))
                         .foregroundStyle(color)
+                        .widgetAccentable()
                 }
                 .frame(width: size, height: size)
             } else {
                 GlassRing(color: color, fraction: snapshot.progress, symbol: GlassRoom.symbol(for: shown), size: size)
             }
         }
-        .widgetAccentable()
         .accessibilityHidden(true)
     }
 }
