@@ -54,50 +54,15 @@ struct ShareTimerSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    // G9: the owner's People sheet is titled with the timer and carries
-                    // Screen in its Copy / QR / Screen row, so no sky card above it.
-                    if !showsPeople {
-                        SkyCard(payload: payload, date: Date())
-                            .padding(.horizontal, 20)
-
-                        DisplayModeSetup(payload: payload)
-                    }
-
-                    // D11 · B: only during a FaceTime call, never for a view-only share —
-                    // nor one already shared live through iCloud: its owner's device
-                    // ignores changes arriving from the call (CloudKit is authoritative
-                    // there), so a call member's Pause would only pause their own copy.
-                    if sharePlay.isEligible && !TimerStore.isReadOnly(id: payload.id)
-                        && CloudLinkStore.get(timerID: payload.id)?.isShared != true {
-                        Button {
-                            Task { await sharePlay.start(payload) }
-                        } label: {
-                            Label(sharePlay.sharedTimerID == payload.id ? "Shared with the Call" : "Start SharePlay", systemImage: "shareplay")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassPill)
-                        .disabled(sharePlay.sharedTimerID == payload.id)
-                        .padding(.horizontal, 20)
-                    }
-
-                    if isOwnerView {
-                        if newest().linkCarriesWholeSequence {
-                            PeopleShareSection(payload: payload, current: newest, previewImage: previewImage)
-                        } else {
-                            TooLongToShareNote()
-                            // Shared before this check existed: People and Stop Sharing stay.
-                            if CloudLinkStore.get(timerID: payload.id)?.shareRecordName != nil {
-                                PeopleShareSection(payload: payload, current: newest, previewImage: previewImage)
-                            }
-                        }
-                    } else {
-                        participantSection
-                    }
+            Group {
+                if showsPeople {
+                    // The owner's People sheet is one real List (PeopleShareSection), with
+                    // SharePlay and the too-long note as its first rows.
+                    PeopleShareSection(payload: payload, current: newest, previewImage: previewImage,
+                                       leading: peopleLeading)
+                } else {
+                    scrollingBody
                 }
-                .padding(.top, 26)
-                .padding(.bottom, 20)
             }
             .background(GlassRoomBackground())
             .navigationTitle(showsPeople ? Text("People · \(payload.label)") : Text(verbatim: ""))
@@ -131,6 +96,61 @@ struct ShareTimerSheet: View {
                 previewImage = renderPreview()
             }
         }
+    }
+
+    /// Everything but the owner's People: the sky card, Show on Screen's setup, and the
+    /// participant's links, scrolling.
+    private var scrollingBody: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                SkyCard(payload: payload, date: Date())
+                    .padding(.horizontal, 20)
+
+                DisplayModeSetup(payload: payload)
+
+                // D11 · B: only during a FaceTime call, never for a view-only share —
+                // nor one already shared live through iCloud: its owner's device
+                // ignores changes arriving from the call (CloudKit is authoritative
+                // there), so a call member's Pause would only pause their own copy.
+                if sharePlay.isEligible && !TimerStore.isReadOnly(id: payload.id)
+                    && CloudLinkStore.get(timerID: payload.id)?.isShared != true {
+                    sharePlayButton
+                        .padding(.horizontal, 20)
+                }
+
+                if isOwnerView {
+                    // Not People: a sequence too long to share, never shared.
+                    TooLongToShareNote()
+                } else {
+                    participantSection
+                }
+            }
+            .padding(.top, 26)
+            .padding(.bottom, 20)
+        }
+    }
+
+    /// SharePlay (during a call) and the too-long note, above People.
+    private var peopleLeading: AnyView? {
+        let note = !newest().linkCarriesWholeSequence
+        let call = sharePlay.isEligible && !TimerStore.isReadOnly(id: payload.id)
+            && CloudLinkStore.get(timerID: payload.id)?.isShared != true
+        guard note || call else { return nil }
+        return AnyView(VStack(spacing: 12) {
+            if call { sharePlayButton }
+            if note { TooLongToShareNote() }
+        })
+    }
+
+    private var sharePlayButton: some View {
+        Button {
+            Task { await sharePlay.start(payload) }
+        } label: {
+            Label(sharePlay.sharedTimerID == payload.id ? "Shared with the Call" : "Start SharePlay", systemImage: "shareplay")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassPill)
+        .disabled(sharePlay.sharedTimerID == payload.id)
     }
 
     @ViewBuilder

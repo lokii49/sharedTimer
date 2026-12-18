@@ -262,9 +262,8 @@ struct NewCelebrationSheet: View {
                 .foregroundStyle(selected ? GlassRoom.ink : .white)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 34)
-                .background(Capsule().fill(selected ? Color.white : Color.white.opacity(0.14)))
-                .overlay(Capsule().strokeBorder(.white.opacity(selected ? 0 : 0.28)))
                 .contentShape(Capsule())
+                .glassEffect(selected ? .regular.tint(.white.opacity(0.92)).interactive() : .regular.interactive(), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -296,8 +295,7 @@ struct NewCelebrationSheet: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 36)
-                    .background(Capsule().fill(Color.white.opacity(0.14)))
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.28)))
+                    .glassEffect(.regular.interactive(), in: Capsule())
             }
             .accessibilityIdentifier("celebrationPhoto")
         }

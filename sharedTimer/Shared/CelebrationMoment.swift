@@ -147,11 +147,9 @@ private struct MomentGlassButton: ButtonStyle {
             .foregroundStyle(.white)
             .padding(.horizontal, 20)
             .frame(minHeight: 48)
-            .background(Capsule().fill(.white.opacity(configuration.isPressed ? 0.24 : 0.14)))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.4)))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
             .contentShape(Capsule())
+            // Real Liquid Glass: iOS gives it the touch response.
+            .glassEffect(.regular.interactive(), in: Capsule())
     }
 }
 
@@ -163,10 +161,8 @@ private struct MomentDoneButton: ButtonStyle {
             .foregroundStyle(Color(red: 0.165, green: 0.07, blue: 0.25))
             .padding(.horizontal, 24)
             .frame(minHeight: 48)
-            .background(Capsule().fill(.white.opacity(configuration.isPressed ? 0.8 : 1)))
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
             .contentShape(Capsule())
+            .glassEffect(.regular.tint(.white.opacity(0.95)).interactive(), in: Capsule())
     }
 }
 

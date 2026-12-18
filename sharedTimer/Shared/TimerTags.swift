@@ -223,8 +223,8 @@ struct TagChipsPicker: View {
                             .lineLimit(1)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
-                            .background(on ? Color.white.opacity(0.9) : .white.opacity(0.14), in: Capsule())
                             .foregroundStyle(on ? Color.black : .white)
+                            .glassEffect(on ? .regular.tint(.white.opacity(0.9)).interactive() : .regular.interactive(), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -240,8 +240,8 @@ struct TagChipsPicker: View {
                         .fixedSize()
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.35)))
                         .foregroundStyle(.white)
+                        .glassEffect(.regular.interactive(), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("newTagButton")

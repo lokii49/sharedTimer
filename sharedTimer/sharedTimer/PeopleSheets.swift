@@ -17,6 +17,9 @@ struct PeopleShareSection: View {
     /// The copy to build links from (newest stored).
     let current: () -> TimerPayload
     let previewImage: Image?
+    /// What the share sheet shows above People (SharePlay, the too-long note): this
+    /// view is the sheet's whole list, so it takes them as its first rows.
+    var leading: AnyView? = nil
 
     private enum LoadState: Equatable {
         case loading
@@ -37,12 +40,23 @@ struct PeopleShareSection: View {
     @State private var showingScreen = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// The sheet's whole body: a real inset-grouped list (the system draws People's rows,
+    /// as Settings does), with the actions on clear rows between its sections. Every
+    /// button in a row carries its own style: a default-style button in a List row fires
+    /// on a tap anywhere in the row, and every one in it fires.
     var body: some View {
-        VStack(spacing: 16) {
+        List {
+            if let leading {
+                Section { leading.clearListRow() }
+            }
             switch state {
             case .loading:
-                ProgressView("Checking who has it…")
-                    .padding(.vertical, 12)
+                Section {
+                    ProgressView("Checking who has it…")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .clearListRow()
+                }
             case .failed:
                 failedCard
             case .loaded(.notShared):
@@ -52,17 +66,24 @@ struct PeopleShareSection: View {
             case .loaded(.everyone(let access, let joined, let url)):
                 everyoneCard(access: access, joined: joined, url: url)
             }
-            copySection
+            Section { copySection }
             if isShared {
-                // No destructive role here: it paints the text system red over the
-                // board's pink. The confirmation it opens carries the role.
-                Button("Stop Sharing") { confirmingStop = true }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(GlassRoom.dangerInk)
-                    .padding(.top, 4)
+                Section {
+                    // No destructive role here: it paints the text system red over the
+                    // board's pink. The confirmation it opens carries the role.
+                    Button("Stop Sharing") { confirmingStop = true }
+                        .buttonStyle(.borderless)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(GlassRoom.dangerInk)
+                        .frame(maxWidth: .infinity)
+                        .clearListRow()
+                }
             }
         }
-        .padding(.horizontal, 20)
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .listSectionSpacing(14)
+        .accessibilityIdentifier("peopleList")
         .task { await reload() }
         .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { note in
             guard note.object as? String == payload.id else { return }
@@ -147,28 +168,34 @@ struct PeopleShareSection: View {
 
     @ViewBuilder
     private func peopleList(_ people: [ShareInvites.Person]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let listed = people.filter { $0.status != .asked }
+        let tints = Self.tints(for: people)
+        Section {
+            if listed.isEmpty {
+                ownerRow(name: nil, tint: GlassRoom.avatarColors[0])
+            }
+            ForEach(listed) { person in
+                row(person, tint: tints[person.id])
+            }
+        } header: {
             Text("People")
                 .glassSectionTitle()
-            let listed = people.filter { $0.status != .asked }
-            let tints = Self.tints(for: people)
-            VStack(spacing: 0) {
-                if listed.isEmpty {
-                    ownerRow(name: nil, tint: GlassRoom.avatarColors[0])
-                }
-                ForEach(Array(listed.enumerated()), id: \.element.id) { index, person in
-                    if index > 0 || listed.isEmpty { Divider().overlay(Color.white.opacity(0.08)) }
-                    row(person, tint: tints[person.id])
-                }
-            }
-            .glassPane(radius: 20)
         }
 
         // G9: each request is its own peach card under the list.
         ForEach(people.filter { $0.status == .asked }) { person in
-            requestCard(person)
+            Section {
+                requestCard(person)
+                    .listRowBackground(GlassRoom.peach.opacity(0.16))
+            }
         }
 
+        Section {
+            inviteButton.clearListRow()
+        }
+    }
+
+    private var inviteButton: some View {
         Button {
             inviting = InviteDraft(label: "", access: .viewOnly, replacing: nil)
         } label: {
@@ -265,9 +292,7 @@ struct PeopleShareSection: View {
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(GlassRoom.peach.opacity(0.16)))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(GlassRoom.peach.opacity(0.35)))
+        .padding(.vertical, 6)
     }
 
     @ViewBuilder private func requestButtons(person: ShareInvites.Person, requesterID rid: String) -> some View {
@@ -277,6 +302,7 @@ struct PeopleShareSection: View {
         Button("Let Them Change") { Task { await run(person.id) { await ShareInvites.approve(rid, access: .canChange, in: current()) != .failed } } }
             .buttonStyle(.glassPill).controlSize(.small)
         Button("Don't Allow") { Task { await run(person.id) { await ShareInvites.deny(rid, in: current()) != .failed } } }
+            .buttonStyle(.borderless)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(GlassRoom.dangerInk)
             .padding(.horizontal, 12)
@@ -366,8 +392,9 @@ struct PeopleShareSection: View {
         return String(localized: "Anyone on it now loses it until you invite them again, each with their own rights. The old link stops working.")
     }
 
+    @ViewBuilder
     private func everyoneCard(access: CloudSyncController.ShareAccess?, joined: Int, url: URL?) -> some View {
-        VStack(spacing: 12) {
+        Section {
             VStack(alignment: .leading, spacing: 6) {
                 Label("Everyone on this link", systemImage: "link")
                     .font(.headline)
@@ -382,10 +409,10 @@ struct PeopleShareSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .glassPane(radius: 20)
+            .padding(.vertical, 6)
             .accessibilityElement(children: .combine)
-
+        }
+        Section {
             if let url {
                 let copy = current()
                 ShareLink(item: copy.url(liveShare: url), subject: Text(copy.label), message: Text(copy.shareMessage),
@@ -393,6 +420,7 @@ struct PeopleShareSection: View {
                     Label("Share Link…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassPill)
+                .clearListRow()
             }
             Button {
                 confirmingSwitch = true
@@ -404,6 +432,7 @@ struct PeopleShareSection: View {
             }
             .buttonStyle(.glassPill)
             .disabled(switching)
+            .clearListRow()
         }
     }
 
@@ -417,8 +446,9 @@ struct PeopleShareSection: View {
 
     // MARK: iCloud unreachable
 
+    @ViewBuilder
     private var failedCard: some View {
-        VStack(spacing: 12) {
+        Section {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Couldn't reach iCloud", systemImage: "icloud.slash")
                     .font(.headline)
@@ -428,16 +458,18 @@ struct PeopleShareSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+            .padding(.vertical, 6)
             .accessibilityElement(children: .combine)
-
+            .listRowBackground(Color.orange.opacity(0.14))
+        }
+        Section {
             Button {
                 Task { await reload() }
             } label: {
                 Text("Try Again").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassPill)
+            .clearListRow()
 
             // A share from before invites, last link known: offer it, saying what's known.
             if CloudLinkStore.get(timerID: payload.id)?.isShared == true, let cached = CloudLinkStore.shareURL(timerID: payload.id) {
@@ -447,10 +479,12 @@ struct PeopleShareSection: View {
                     Text("Share the Last Link").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassPill)
+                .clearListRow()
                 Label(CloudLinkStore.isShareViewOnly(timerID: payload.id) ? "Last link · only you can change it" : "Last link · couldn't check who can change it",
                       systemImage: "icloud")
                     .font(.footnote)
                     .foregroundStyle(Sky.roomInk)
+                    .clearListRow()
             }
         }
     }
@@ -497,9 +531,13 @@ struct PeopleShareSection: View {
             .accessibilityIdentifier("ShowOnScreen")
         }
         .buttonStyle(.glassPill)
+        // In a List a Label gets the list's wide icon column ("Screen" truncated to
+        // "Scr…"): icon and title side by side, as outside one.
+        .labelStyle(PillLabelStyle())
         // One line each: "Screen" broke into "Scre / en" in a third of the width.
         .lineLimit(1)
         .minimumScaleFactor(0.75)
+        .clearListRow()
 
         if showingCopy, let image = QRCode.image(for: snapshot) {
             Image(uiImage: image)
@@ -511,6 +549,8 @@ struct PeopleShareSection: View {
                 .background(.white, in: RoundedRectangle(cornerRadius: 16))
                 .accessibilityLabel("QR code for \(payload.label)")
                 .transition(.opacity)
+                .frame(maxWidth: .infinity)
+                .clearListRow()
         }
 
         Text(isEveryoneShare
@@ -521,6 +561,27 @@ struct PeopleShareSection: View {
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
+            // A row inset of 0 clipped the first glyph of each line.
+            .padding(.horizontal, 4)
+            .clearListRow()
+    }
+}
+
+private struct PillLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
+private extension View {
+    /// A row with no card behind it (People's actions between its sections).
+    func clearListRow() -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
     }
 }
 
@@ -542,8 +603,7 @@ private struct PersonRow<Trailing: View>: View {
                 HStack(spacing: 12) { avatar; text }
                 trailing()
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.vertical, 2)
         } else {
             HStack(spacing: 12) {
                 avatar
@@ -551,8 +611,6 @@ private struct PersonRow<Trailing: View>: View {
                 Spacer(minLength: 8)
                 trailing().fixedSize()
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
         }
     }
 

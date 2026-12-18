@@ -38,6 +38,19 @@ final class sharedTimerUITests: XCTestCase {
         return true
     }
 
+    /// People is a real List: rows below the sheet's edge aren't built until scrolled
+    /// to. Drags the list up until `element` is on screen.
+    @MainActor @discardableResult
+    func scrollPeople(_ app: XCUIApplication, to element: XCUIElement, attempts: Int = 8) -> Bool {
+        let list = app.collectionViews["peopleList"]
+        for _ in 0..<attempts {
+            if element.exists && element.isHittable { return true }
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            from.press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+        }
+        return element.exists && element.isHittable
+    }
+
     /// iPad in portrait folds the sidebar (tabs, +, Settings) away behind Show Sidebar.
     @MainActor
     func revealSidebarIfNeeded(_ app: XCUIApplication) {
@@ -1226,6 +1239,7 @@ final class sharedTimerUITests: XCTestCase {
         }
     }
 
+    @MainActor
     func testShareSheetPeopleAndFallbacks() throws {
         #if targetEnvironment(simulator)
         let app = XCUIApplication()
@@ -1282,15 +1296,32 @@ final class sharedTimerUITests: XCTestCase {
         // People: each person with their own rights.
         openShareSheet(seed: "-SeedPeople", "people")
         XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["For Grandma"].exists)
-        XCTAssertTrue(app.staticTexts["Removed it"].exists)
-        XCTAssertTrue(app.staticTexts["Let in · not joined yet"].exists)
-        XCTAssertTrue(app.buttons["Let Them View"].exists)
-        XCTAssertTrue(app.buttons["Invite Again"].exists)
         shot("People")
-        app.swipeUp()
-        XCTAssertTrue(app.buttons["Stop Sharing"].waitForExistence(timeout: 3))
+        // In list order: rows below the sheet's edge are built as they scroll in.
+        XCTAssertTrue(scrollPeople(app, to: app.staticTexts["For Grandma"]))
+        XCTAssertTrue(scrollPeople(app, to: app.staticTexts["Let in · not joined yet"]))
+        XCTAssertTrue(scrollPeople(app, to: app.staticTexts["Removed it"]))
+        XCTAssertTrue(app.buttons["Invite Again"].exists)
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["Let Them View"]))
+        XCTAssertTrue(app.buttons["Let Them Change"].exists)
+        XCTAssertTrue(app.buttons["Don't Allow"].exists)
+        shot("People, requests")
+        // In a List, a row whose buttons have no style of their own fires them all on a
+        // tap anywhere in the row. Tap the parts of rows that aren't buttons: nothing
+        // may happen (no answer sent, no alert, no sheet).
+        for text in ["Rita asks to join", "Jo", "Lee", "Removed it"] {
+            let element = app.staticTexts[text].firstMatch
+            guard scrollPeople(app, to: element) else { XCTFail("\(text) not reachable"); continue }
+            element.tap()
+            XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1.5), "a tap on \(text) raised an alert")
+            XCTAssertFalse(app.navigationBars["Invite Someone"].exists, "a tap on \(text) opened Invite")
+            XCTAssertTrue(app.staticTexts["Rita asks to join"].exists, "a tap on \(text) answered Rita's request")
+        }
+        // A fired answer fails here (no iCloud) and says so within its 8 s timeout.
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 9), "a row tap sent an answer")
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["Stop Sharing"]))
         shot("People, bottom")
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["InviteSomeone"]))
         app.buttons["InviteSomeone"].tap()
         XCTAssertTrue(app.textFields["InviteName"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["SendInvite"].exists)
@@ -1301,8 +1332,8 @@ final class sharedTimerUITests: XCTestCase {
         // A refusal no retry can fix says why, with no Try Again (owner's pick, 2026-12-17).
         // The refusal is forced by a DEBUG-simulator switch: reaching it for real needs a race.
         openShareSheet(seed: "-SeedPeople", "people", extra: ["-ForceInviteOutcome", "notOwner"])
-        XCTAssertTrue(app.staticTexts["For Grandma"].waitForExistence(timeout: 10))
-        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["InviteSomeone"]))
         app.buttons["InviteSomeone"].tap()
         XCTAssertTrue(app.buttons["SendInvite"].waitForExistence(timeout: 5))
         app.buttons["SendInvite"].tap()

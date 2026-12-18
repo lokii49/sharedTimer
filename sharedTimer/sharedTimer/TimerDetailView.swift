@@ -673,8 +673,8 @@ struct TimerDetailView: View {
             .padding(.leading, isParticipant ? 14 : 6)
             .padding(.trailing, 14)
             .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(red: 0.17, green: 0.08, blue: 0.16).opacity(0.55)))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.18)))
+            // Real glass, like the note and tag pills beside it.
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .padding(.horizontal, 24)
             .accessibilityElement(children: .combine)
         }
@@ -725,7 +725,10 @@ struct TimerDetailView: View {
         .foregroundStyle(.white)
         .padding(20)
         .frame(maxWidth: 460)
-        .glassPane(radius: 28)
+        // Real glass, darkened a little so the white words hold over a bright sky or
+        // photo. Its buttons are the system's solid ones: glass buttons on a glass card
+        // would be glass on glass.
+        .glassEffect(.regular.tint(GlassRoom.hole.opacity(0.35)), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .padding(.horizontal, 20)
     }
 
@@ -734,24 +737,28 @@ struct TimerDetailView: View {
             Button { replayingCelebration = true } label: {
                 Label("Play again", systemImage: "sparkles")
             }
-            .buttonStyle(GlassDarkPill())
+            .finishCardSecondary()
             .accessibilityIdentifier("celebrationReplay")
         }
         if alarm.isPlaying || vibration.isVibrating {
-            Button("Stop") {
+            Button {
                 alarm.stop()
                 vibration.stop()
                 TimerStore.acknowledgeFinish(id: payload.id)
+            } label: {
+                Text("Stop").foregroundStyle(GlassRoom.ink)
             }
-            .buttonStyle(GlassPrimaryPill())
+            .finishCardPrimary()
         } else if overtime != nil {
-            Button("Done") { finishOvertime() }
-                .buttonStyle(GlassPrimaryPill())
+            Button { finishOvertime() } label: {
+                Text("Done").foregroundStyle(GlassRoom.ink)
+            }
+            .finishCardPrimary()
         }
         Button { repeatTimer() } label: {
             Label("Repeat", systemImage: "arrow.clockwise")
         }
-        .buttonStyle(GlassDarkPill())
+        .finishCardSecondary()
         .disabled(readOnly)
         .opacity(readOnly ? 0.45 : 1)
     }
@@ -954,5 +961,25 @@ private extension View {
             .frame(minHeight: 38)
             .contentShape(Capsule())
             .glassEffect(.regular.interactive(), in: Capsule())
+    }
+}
+
+/// G11's buttons on the glass finish card: the system's own capsules, solid (a glass
+/// button on the glass card would be glass on glass).
+private extension View {
+    func finishCardPrimary() -> some View {
+        buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .tint(.white)
+            .fontWeight(.semibold)
+    }
+
+    func finishCardSecondary() -> some View {
+        buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .tint(.white)
+            .fontWeight(.semibold)
     }
 }

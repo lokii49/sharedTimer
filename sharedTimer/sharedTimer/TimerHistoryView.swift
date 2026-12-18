@@ -106,11 +106,6 @@ struct TimerHistoryView: View {
         }
     }
 
-    /// G5's grouped glass panel, row by row (a List row can't take `.glassPane`).
-    private static var rowGlass: some View {
-        Color(red: 0.086, green: 0.071, blue: 0.125).opacity(0.52).overlay(.ultraThinMaterial.opacity(0.5))
-    }
-
     /// G5's List / Stats switch: the system's segmented control.
     private var viewSwitch: some View {
         Picker("History", selection: $showingStats) {
@@ -164,7 +159,6 @@ struct TimerHistoryView: View {
                 row
             }
         }
-        .listRowBackground(Self.rowGlass)
         .listRowSeparatorTint(.white.opacity(0.1))
         .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 10))
         // No full swipe: Forget is a tap after the swipe, with Undo after.
@@ -183,7 +177,6 @@ struct TimerHistoryView: View {
         return List {
             ForEach(current) { entry in
                 HistoryRow(entry: entry, action: action(for: entry))
-                    .listRowBackground(Self.rowGlass)
                     .listRowSeparatorTint(.white.opacity(0.1))
                     .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 10))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -301,14 +294,16 @@ struct HistoryRow: View {
                     .fixedSize()
             }
             if let action {
+                // The system's round bordered button: it fires on its own tap only, never
+                // the row's (rows use the system's grouped background, as Settings does).
                 Button(action: action.run) {
                     Image(systemName: action.systemImage)
-                        .font(.system(size: 17, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .glassPane(radius: 22, light: true)
-                        .contentShape(Circle())
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 30, height: 30)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .tint(.white)
                 .accessibilityLabel(Text(action.title))
             }
         }
