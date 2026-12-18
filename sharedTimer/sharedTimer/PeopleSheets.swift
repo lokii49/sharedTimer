@@ -310,7 +310,8 @@ struct PeopleShareSection: View {
     }
 
     private func ownerRow(name: String?, tint: Color?) -> some View {
-        let shown = name ?? DisplayNameStore.name
+        let shown = ShareInvites.ownerShownName(live: name, remembered: ShareInvites.OwnICloudName.get(),
+                                                typed: DisplayNameStore.name)
         return PersonRow(initial: shown.flatMap { $0.first.map(String.init) } ?? String(localized: "You").first.map(String.init), tint: tint,
                          title: shown.map { String(localized: "\($0) (you)") } ?? String(localized: "You"),
                          subtitle: String(localized: "Owner")) { EmptyView() }
@@ -818,7 +819,7 @@ struct AskToJoinSheet: View {
                         .padding(.horizontal, 20)
                 }
                 VStack(spacing: 8) {
-                    Text(sent ? "Asked to join" : "Someone else joined with this link")
+                    Text(sent ? "Asked to join" : "Ask to join")
                         .font(.title3.weight(.semibold))
                         .multilineTextAlignment(.center)
                     Text(sent ? String(localized: "Waiting for \(owner). It shows up in your timers when they let you in.")

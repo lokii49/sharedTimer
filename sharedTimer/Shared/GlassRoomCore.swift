@@ -112,6 +112,7 @@ extension GlassRoom {
     static func symbol(for payload: TimerPayload) -> String {
         if payload.isPaused { return "pause.fill" }
         if payload.sequence != nil { return "arrow.triangle.2.circlepath" }
+        if payload.celebration != nil { return "sparkles" }
         return payload.kind == .countdown ? "calendar" : "timer"
     }
 

@@ -5,6 +5,39 @@ import SwiftUI
 
 /// Glass Room cards (G1): what a timer's card says, and its ring.
 struct GlassRoomTests {
+    /// The ring's symbol says the type: timer, countdown, sequence, and a celebration
+    /// (a countdown underneath) its own sparkles; paused wins.
+    @Test func aCelebrationsRingShowsSparkles() {
+        let now = Date()
+        let party = TimerPayload.composeCelebration(label: "New Year", target: now.addingTimeInterval(86_400 * 3),
+                                                    message: "Happy New Year!", emoji: ["🎆"], effect: .fireworks,
+                                                    floating: false, yearly: false, alarmEnabled: false, from: nil, at: now)
+        #expect(GlassRoom.symbol(for: party) == "sparkles")
+        #expect(GlassRoom.symbol(for: party.paused(at: now)) == "pause.fill")
+        let countdown = TimerPayload(id: "c", label: "Trip", endDate: now.addingTimeInterval(86_400), duration: 86_400, kind: .countdown)
+        #expect(GlassRoom.symbol(for: countdown) == "calendar")
+        #expect(GlassRoom.symbol(for: TimerPayload(id: "t", label: "Tea", endDate: now.addingTimeInterval(60), duration: 60)) == "timer")
+    }
+
+    /// Both Lock Screen cards carry the celebration mark: sparkles on it, the kind's
+    /// symbol without it (cards and alarms from older builds decode with none).
+    @Test func lockScreenCardsShowSparklesForACelebration() throws {
+        #expect(TimerKind.countdown.symbolName(celebration: true) == "sparkles")
+        #expect(TimerKind.countdown.symbolName(celebration: nil) == "calendar")
+        #expect(TimerKind.timer.symbolName(celebration: false) == "timer")
+
+        let party = TimerAlarmMetadata(timerID: "p", label: "New Year", kind: .countdown, isCelebration: true)
+        #expect(party.symbolName == "sparkles")
+        let older = try JSONDecoder().decode(TimerAlarmMetadata.self,
+                                             from: Data(#"{"timerID":"c","label":"Trip","kind":"countdown"}"#.utf8))
+        #expect(older.isCelebration == nil && older.symbolName == "calendar")
+
+        let state = try JSONDecoder().decode(TimerActivityAttributes.ContentState.self,
+                                             from: JSONEncoder().encode(TimerActivityAttributes.ContentState(
+                                                endDate: Date(), pausedRemaining: nil, kind: .countdown, celebration: true)))
+        #expect(state.celebration == true)
+    }
+
     @Test func aRunningTimerSaysWhenItEndsInSentenceCase() {
         let now = Date()
         let payload = TimerPayload(id: "t", label: "Pasta", endDate: now.addingTimeInterval(402), duration: 1080)

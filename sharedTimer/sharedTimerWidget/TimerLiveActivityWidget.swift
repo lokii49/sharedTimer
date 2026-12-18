@@ -28,7 +28,7 @@ struct TimerLiveActivityWidget: Widget {
                     // Tapping the card opens that timer's details.
                     .widgetURL(TimerAppLink.url(for: context.attributes.timerID))
             } small: {
-                SmallActivityTile(label: liveLabel(context), symbol: liveKind(context).symbolName,
+                SmallActivityTile(label: liveLabel(context), symbol: liveSymbol(context),
                                   sky: Sky.gradient(endDate: liveState(context).endDate, pausedRemaining: liveState(context).pausedRemaining)) {
                     liveActivityRemainingText(liveState(context))
                 }
@@ -37,7 +37,7 @@ struct TimerLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(liveLabel(context), systemImage: liveKind(context).symbolName)
+                    Label(liveLabel(context), systemImage: liveSymbol(context))
                         .font(.headline)
                         .lineLimit(1)
                 }
@@ -65,7 +65,7 @@ struct TimerLiveActivityWidget: Widget {
                     }
                 }
             } compactLeading: {
-                Image(systemName: liveKind(context).symbolName)
+                Image(systemName: liveSymbol(context))
                     .foregroundStyle(liveKind(context).accentColor)
             } compactTrailing: {
                 NarrowIslandAware {
@@ -80,7 +80,7 @@ struct TimerLiveActivityWidget: Widget {
                     compactRing(context)
                 }
             } minimal: {
-                Image(systemName: liveKind(context).symbolName)
+                Image(systemName: liveSymbol(context))
                     .foregroundStyle(liveKind(context).accentColor)
             }
             .widgetURL(TimerAppLink.url(for: context.attributes.timerID))
@@ -114,6 +114,11 @@ private func liveLabel(_ context: ActivityViewContext<TimerActivityAttributes>) 
 
 private func liveKind(_ context: ActivityViewContext<TimerActivityAttributes>) -> TimerKind {
     liveState(context).kind ?? context.attributes.kind
+}
+
+/// The kind's symbol, or sparkles for a celebration.
+private func liveSymbol(_ context: ActivityViewContext<TimerActivityAttributes>) -> String {
+    liveKind(context).symbolName(celebration: liveState(context).celebration)
 }
 
 private struct LockScreenTimerView: View {

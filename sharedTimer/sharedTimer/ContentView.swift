@@ -499,7 +499,7 @@ struct ContentView: View {
         Button {
             showingNewCelebration = true
         } label: {
-            Label("Celebration", systemImage: "rays")
+            Label("Celebration", systemImage: "sparkles")
         }
         .accessibilityIdentifier("New Celebration")
     }
@@ -528,7 +528,7 @@ struct ContentView: View {
                       action: pick { openNew(.countdown) }),
                 .init(id: "New Sequence", title: "Sequence", detail: "Phases in a loop: work, break", symbol: "arrow.triangle.2.circlepath",
                       tint: GlassRoom.night, action: pick { showingNewSequence = true }),
-                .init(id: "New Celebration", title: "Celebration", detail: "Counts to a moment, then celebrates", symbol: "rays",
+                .init(id: "New Celebration", title: "Celebration", detail: "Counts to a moment, then celebrates", symbol: "sparkles",
                       tint: Color(red: 1, green: 0.78, blue: 0.42), action: pick { showingNewCelebration = true })
         ]
     }

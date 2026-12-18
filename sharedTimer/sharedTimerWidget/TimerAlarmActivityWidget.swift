@@ -21,6 +21,7 @@ struct TimerAlarmActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AlarmAttributes<TimerAlarmMetadata>.self) { context in
             let kind = context.attributes.metadata?.kind ?? .timer
+            let symbol = context.attributes.metadata?.symbolName ?? kind.symbolName
             // The timer's own photo behind the card (owner's pick, 2026-11-28): then it
             // reads as dark, like the sky cards, instead of the system background.
             let photoID = context.attributes.metadata.map(\.timerID).flatMap { TimerCardPhoto.exists(for: $0) ? $0 : nil }
@@ -30,7 +31,7 @@ struct TimerAlarmActivityWidget: Widget {
             // Full width to the label, wrapping up to 2 lines, fixes that.
             ActivityFamilySwitch {
             VStack(alignment: .leading, spacing: 4) {
-                Label(context.attributes.metadata?.label ?? String(localized: "Timer"), systemImage: kind.symbolName)
+                Label(context.attributes.metadata?.label ?? String(localized: "Timer"), systemImage: symbol)
                     .font(.headline)
                     .lineLimit(2)
                     .minimumScaleFactor(0.8)
@@ -58,16 +59,17 @@ struct TimerAlarmActivityWidget: Widget {
             .widgetURL(context.attributes.metadata.map { TimerAppLink.url(for: $0.timerID) })
             } small: {
                 SmallActivityTile(label: context.attributes.metadata?.label ?? String(localized: "Timer"),
-                                  symbol: kind.symbolName, sky: alarmSky(context.state)) {
+                                  symbol: symbol, sky: alarmSky(context.state)) {
                     alarmCountdownText(context.state)
                 }
             }
             .activityBackgroundTint(photoID == nil ? nil : Color.clear)
         } dynamicIsland: { context in
             let kind = context.attributes.metadata?.kind ?? .timer
+            let symbol = context.attributes.metadata?.symbolName ?? kind.symbolName
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(context.attributes.metadata?.label ?? String(localized: "Timer"), systemImage: kind.symbolName)
+                    Label(context.attributes.metadata?.label ?? String(localized: "Timer"), systemImage: symbol)
                         .font(.headline)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
@@ -90,7 +92,7 @@ struct TimerAlarmActivityWidget: Widget {
                     }
                 }
             } compactLeading: {
-                Image(systemName: kind.symbolName)
+                Image(systemName: symbol)
                     .foregroundStyle(kind.accentColor)
             } compactTrailing: {
                 NarrowIslandAware {
@@ -104,7 +106,7 @@ struct TimerAlarmActivityWidget: Widget {
                     alarmRing(context.state, span: context.attributes.metadata?.span, tint: kind.accentColor)
                 }
             } minimal: {
-                Image(systemName: kind.symbolName)
+                Image(systemName: symbol)
                     .foregroundStyle(kind.accentColor)
             }
             .keylineTint(kind.accentColor)

@@ -795,6 +795,8 @@ enum AlarmController {
             // A view-only alert has a different second button; a permission change must
             // re-create kept alarms.
             + (TimerStore.isReadOnly(id: payload.id) ? "|viewonly" : "")
+            // A celebration's card shows sparkles: re-create kept alarms armed without it.
+            + (payload.celebration != nil ? "|party" : "")
     }
 
     /// No recorded signature (an alarm scheduled before this existed) counts as a
@@ -1345,7 +1347,8 @@ enum AlarmController {
                 sequenceCaption: payload.sequenceCaption,
                 phaseIndex: payload.sequenceGlobalIndex,
                 isFinalPhase: payload.sequence == nil ? nil : isFinalSequencePhase,
-                span: payload.span
+                span: payload.span,
+                isCelebration: payload.celebration != nil ? true : nil
             ),
             tintColor: payload.kind.accentColor
         )

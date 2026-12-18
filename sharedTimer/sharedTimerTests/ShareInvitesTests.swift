@@ -17,6 +17,35 @@ struct ShareInvitesTests {
 
     private let owner = Member(id: "own", isOwner: true, status: .accepted, access: .canChange, name: "Lokesh")
 
+    /// People's owner row: iCloud's name for the owner when the share gives it, else the
+    /// one it last gave (iCloud leaves it out at times, and there's no share before the
+    /// first invite), else the typed display name, else plain "You".
+    @Test func theOwnerRowFallsBackToTheLastICloudNameThenTheTypedOne() {
+        #expect(ShareInvites.ownerShownName(live: "Alex", remembered: "Old", typed: "Sam") == "Alex")
+        #expect(ShareInvites.ownerShownName(live: nil, remembered: "Alex", typed: "Sam") == "Alex")
+        #expect(ShareInvites.ownerShownName(live: " ", remembered: nil, typed: "Sam") == "Sam")
+        #expect(ShareInvites.ownerShownName(live: nil, remembered: nil, typed: nil) == nil)
+    }
+
+    /// The name is remembered for this account only: blank names are ignored and an
+    /// iCloud account change forgets it.
+    @Test func theOwnICloudNameIsRememberedAndForgotten() {
+        let saved = ShareInvites.OwnICloudName.defaults
+        let suite = "own-name-\(UUID().uuidString)"
+        ShareInvites.OwnICloudName.defaults = UserDefaults(suiteName: suite)
+        defer {
+            UserDefaults().removePersistentDomain(forName: suite)
+            ShareInvites.OwnICloudName.defaults = saved
+        }
+        #expect(ShareInvites.OwnICloudName.get() == nil)
+        ShareInvites.OwnICloudName.remember("Alex")
+        ShareInvites.OwnICloudName.remember(nil)
+        ShareInvites.OwnICloudName.remember("  ")
+        #expect(ShareInvites.OwnICloudName.get() == "Alex")
+        ShareInvites.OwnICloudName.forget()
+        #expect(ShareInvites.OwnICloudName.get() == nil)
+    }
+
     @Test func ownerFirstThenMembersInOrderWithTypedNames() {
         var memory = ShareInvites.Memory()
         memory.labels["g"] = "Grandma"

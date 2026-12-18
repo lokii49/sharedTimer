@@ -349,7 +349,7 @@ private struct NewLookScene: View {
         let rows: [(name: String, time: String, color: Color, symbol: String, fraction: Double)] = [
             (String(localized: "Pasta"), String(format: "%d:%02d", (492 - Int(t * 8)) / 60, (492 - Int(t * 8)) % 60), GlassRoom.ember, "timer", 0.62 - 0.08 * t),
             (String(localized: "Focus"), "21:40", GlassRoom.dusk, "arrow.triangle.2.circlepath", 0.85),
-            (NewCelebrationSheet.values(for: .newYear).name, String(localized: "\(13)d \(4)h"), GlassRoom.night, "calendar", 0.22)
+            (NewCelebrationSheet.values(for: .newYear).name, String(localized: "\(13)d \(4)h"), GlassRoom.night, "sparkles", 0.22)
         ]
         VStack(spacing: 7) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in

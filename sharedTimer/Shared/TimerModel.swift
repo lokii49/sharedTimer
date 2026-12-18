@@ -958,6 +958,11 @@ extension TimerKind {
     var symbolName: String {
         self == .countdown ? "calendar" : "timer"
     }
+
+    /// A celebration (a countdown underneath) shows sparkles; nil or false keeps the kind's.
+    func symbolName(celebration: Bool?) -> String {
+        celebration == true ? "sparkles" : symbolName
+    }
 }
 
 /// Paused state accent — system yellow, distinct from both kind accents.

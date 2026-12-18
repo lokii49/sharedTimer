@@ -142,7 +142,9 @@ struct TimerAccessoryWidgetView: View {
         case .finished: return "checkmark"
         case .scheduled: return "calendar.badge.clock"
         case .paused: return "pause.fill"
-        case .running: return snapshot.payload?.kind == .countdown ? "calendar" : "timer"
+        case .running:
+            if snapshot.payload?.celebration != nil { return "sparkles" }
+            return snapshot.payload?.kind == .countdown ? "calendar" : "timer"
         }
     }
 

@@ -302,7 +302,34 @@ enum ShareInvites {
         }
     }
 
+    /// The name People's owner row shows: iCloud's for the owner when this share gives
+    /// it, else the last one iCloud gave (it leaves the name out at times, and a timer not
+    /// shared yet has no share to ask), else the typed display name; nil shows "You".
+    static func ownerShownName(live: String?, remembered: String?, typed: String?) -> String? {
+        [live, remembered, typed].compactMap { $0 }
+            .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// This account's own name as iCloud last gave it on one of its shares (the owner
+    /// participant). One value for the account, never synced; an account change forgets it.
+    enum OwnICloudName {
+        static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+        private static let key = "ownICloudName.v1"
+
+        static func get() -> String? { defaults?.string(forKey: key) }
+
+        static func remember(_ name: String?) {
+            guard let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  get() != name else { return }
+            defaults?.set(name, forKey: key)
+        }
+
+        static func forget() { defaults?.removeObject(forKey: key) }
+    }
+
     static func mode(of share: CKShare, timerID: String) async -> Mode {
+        // Only an owner's own shares come here (`load` and the owner's pull).
+        OwnICloudName.remember(members(of: share).first(where: \.isOwner)?.name)
         if share.publicPermission != .none {
             let joined = share.participants.filter { $0.role != .owner && $0.acceptanceStatus == .accepted }.count
             if let url = share.url { CloudLinkStore.setShareURL(url, timerID: timerID) }

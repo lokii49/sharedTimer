@@ -169,7 +169,7 @@ struct AskToJoinView: View {
 
     private var title: String {
         switch step {
-        case .ask, .sending: String(localized: "Someone else joined with this link")
+        case .ask, .sending: String(localized: "Ask to join")
         case .waiting: String(localized: "Waiting for \(owner)")
         case .failed: String(localized: "Couldn't send the request")
         }

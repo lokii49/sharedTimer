@@ -314,7 +314,7 @@ struct NewCelebrationSheet: View {
                 onCreate(payload)
                 dismiss()
             } label: {
-                Label("Start", systemImage: "rays")
+                Label("Start", systemImage: "sparkles")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(GlassPrimaryPill())
