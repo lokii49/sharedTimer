@@ -190,6 +190,25 @@ struct CelebrationTests {
         #expect(NewCelebrationSheet.Preset.allCases == [.newYear, .christmas, .birthday, .holidays, .launch, .custom])
     }
 
+    /// The Christmas preset made in London is midnight on 25 December on a Pune clock,
+    /// and after it passes, next year's is too.
+    @Test func christmasMadeInOneZoneIsMidnightInTheReaders() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = london
+        let values = NewCelebrationSheet.values(for: .christmas, at: now, calendar: calendar)
+        let made = TimerPayload.composeCelebration(label: values.name, target: values.target, message: values.message,
+                                                   emoji: Celebration.emoji(from: values.emoji), effect: values.effect,
+                                                   floating: values.floating, yearly: values.yearly, alarmEnabled: false,
+                                                   from: nil, timeZone: london, at: now)
+        let inPune = made.advancedSequence(at: now, timeZone: pune)
+        #expect(inPune.endDate == date("2026-12-24T18:30:00Z"))
+        #expect(inPune.advancedSequence(at: now, timeZone: pune).endDate == inPune.endDate)
+        // 00:30 on the 25th in Pune, still the 24th in London: Pune's has passed.
+        let after = inPune.advancedSequence(at: date("2026-12-24T19:00:00Z"), timeZone: pune)
+        #expect(after.endDate == date("2027-12-24T18:30:00Z"))
+        #expect(made.advancedSequence(at: date("2026-12-24T19:00:00Z"), timeZone: london).endDate == date("2026-12-25T00:00:00Z"))
+    }
+
     @MainActor @Test func nextYearMovesAOneOffOnAYearAndItsMessage() throws {
         var made = newYear(zone: .current)
         made.endDate = Date().addingTimeInterval(-60)
