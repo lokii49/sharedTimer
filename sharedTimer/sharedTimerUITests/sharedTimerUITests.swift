@@ -1027,9 +1027,11 @@ final class sharedTimerUITests: XCTestCase {
         screenshot.name = "Settings"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        // The tone rows are in a Form, created only once scrolled to on a short sheet.
+        // The tone rows are in a Form, created only once scrolled to on a short sheet (on
+        // iPad a swipe on the app's middle misses the sheet: swipe the Form itself).
+        let form = app.collectionViews.element(boundBy: 0)
         var scrolls = 0
-        while !app.buttons["Classic"].exists && scrolls < 6 { app.swipeUp(); scrolls += 1 }
+        while !app.buttons["Marimba"].isHittable && scrolls < 8 { form.swipeUp(velocity: .slow); scrolls += 1 }
         // Put back whichever tone the phone had (Settings re-arms every alarm with it).
         let original = ["Classic", "Glass", "Ember", "Dawn", "Chime", "Rise", "Bloom", "Marimba"].first { app.buttons[$0].exists && app.buttons[$0].isSelected } ?? "Classic"
         let other = original == "Glass" ? "Ember" : "Glass"
@@ -1039,7 +1041,7 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(pick.isSelected)
         app.buttons[original].tap()
         XCTAssertTrue(app.buttons[original].isSelected)
-        while !app.buttons["Privacy Policy"].exists && !app.staticTexts["Privacy Policy"].exists && scrolls < 10 { app.swipeUp(); scrolls += 1 }
+        while !app.buttons["Privacy Policy"].exists && !app.staticTexts["Privacy Policy"].exists && scrolls < 10 { form.swipeUp(); scrolls += 1 }
         XCTAssertTrue(app.buttons["Privacy Policy"].exists || app.staticTexts["Privacy Policy"].exists)
         app.buttons["Done"].tap()
     }
