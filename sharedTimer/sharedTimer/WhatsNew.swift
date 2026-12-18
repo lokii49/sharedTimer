@@ -44,6 +44,14 @@ enum WhatsNew {
     static func consumeLaunchPresentation(defaults: UserDefaults = .standard) -> Bool {
         if ProcessInfo.processInfo.arguments.contains(forceShowArgument) { return true }
         let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        #if DEBUG
+        // A UI test's `-Seed…` argument writes the store before this runs, so a fresh
+        // install would read as an update and the tour would cover the test.
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-Seed") }) {
+            defaults.set(current, forKey: seenVersionKey)
+            return false
+        }
+        #endif
         let show = shouldShow(seenVersion: defaults.string(forKey: seenVersionKey),
                               currentVersion: current,
                               // Data the Clip or Messages wrote before the app was ever
