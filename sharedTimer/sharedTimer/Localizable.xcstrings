@@ -19081,64 +19081,6 @@
         }
       }
     },
-    "Minutes and seconds. Rings when it ends." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "دقائق وثوانٍ. يرن عند الانتهاء."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "মিনিট ও সেকেন্ড। শেষ হলে বাজে।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minutos y segundos. Suena al terminar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minutes et secondes. Sonne à la fin."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "मिनट और सेकंड। खत्म होने पर बजता है।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menit dan detik. Berbunyi saat selesai."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Minutos e segundos. Toca ao terminar."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Минуты и секунды. Звонит в конце."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "分钟和秒。结束时响铃。"
-          }
-        }
-      }
-    },
     "Month" : {
       "localizations" : {
         "ar" : {
@@ -24431,64 +24373,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "循环的阶段：工作、休息"
-          }
-        }
-      }
-    },
-    "Phases on a loop. Pomodoro, fasting." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مراحل متكررة. بومودورو، صيام."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "লুপে পর্ব। পোমোডোরো, উপবাস।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fases en bucle. Pomodoro, ayuno."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Des phases en boucle. Pomodoro, jeûne."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "लूप में चरण। पोमोडोरो, उपवास।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fase berulang. Pomodoro, puasa."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fases em ciclo. Pomodoro, jejum."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Этапы по кругу. Помодоро, голодание."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "循环的阶段。番茄钟、断食。"
           }
         }
       }
@@ -31755,64 +31639,6 @@
         }
       }
     },
-    "Shown to people you share with" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يظهر لمن تشاركهم"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "যাদের সাথে শেয়ার করেন তাদের দেখানো হয়"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo ven las personas con quienes compartes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Visible par les personnes avec qui vous partagez"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "जिनसे आप शेयर करते हैं उन्हें दिखता है"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ditampilkan ke orang yang Anda ajak berbagi"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrado a quem você compartilha"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Видно тем, с кем вы делитесь"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示给你共享的人"
-          }
-        }
-      }
-    },
     "Since" : {
       "localizations" : {
         "ar" : {
@@ -37329,64 +37155,6 @@
         }
       }
     },
-    "To a date. Birthdays, trips, launches." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حتى تاريخ معيّن. أعياد ميلاد، رحلات، إطلاقات."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "একটি তারিখ পর্যন্ত। জন্মদিন, ভ্রমণ, লঞ্চ।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasta una fecha. Cumpleaños, viajes, lanzamientos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jusqu’à une date. Anniversaires, voyages, lancements."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "किसी तारीख तक। जन्मदिन, यात्राएँ, लॉन्च।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menuju tanggal. Ulang tahun, perjalanan, peluncuran."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Até uma data. Aniversários, viagens, lançamentos."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "До даты. Дни рождения, поездки, запуски."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "倒数到某个日期。生日、旅行、发布。"
-          }
-        }
-      }
-    },
     "To get it back later, ask the owner." : {
       "localizations" : {
         "ar" : {
@@ -38195,64 +37963,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开启上方已关闭的项目，然后再试一次。"
-          }
-        }
-      }
-    },
-    "Turn on what's off below, then try again." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "فعّل ما هو متوقف أدناه، ثم حاول مجددًا."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "নিচে যা বন্ধ আছে তা চালু করুন, তারপর আবার চেষ্টা করুন।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activa lo que está desactivado abajo y vuelve a intentarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activez ce qui est désactivé ci-dessous, puis réessayez."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "नीचे जो बंद है उसे चालू करें, फिर दोबारा कोशिश करें।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktifkan yang nonaktif di bawah, lalu coba lagi."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ative o que está desativado abaixo e tente de novo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Включите то, что выключено ниже, и попробуйте снова."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开启下方已关闭的项目，然后再试一次。"
           }
         }
       }

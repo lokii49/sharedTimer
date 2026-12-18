@@ -371,9 +371,13 @@ struct GlassNewMenu: View {
     @AccessibilityFocusState private var focused: String?
 
     var body: some View {
+        // At its ideal height, or the glass container reports a flexible one and always
+        // "fits": at accessibility sizes and in landscape the tiles went under the tab bar.
         ViewThatFits(in: .vertical) {
-            panel
-            ScrollView { panel }.scrollBounceBehavior(.basedOnSize)
+            panel.fixedSize(horizontal: false, vertical: true)
+            ScrollView { panel.padding(.vertical, 8) }
+                .scrollBounceBehavior(.basedOnSize)
+                .accessibilityIdentifier("newPanelScroll")
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .onAppear { focused = big.first?.id }

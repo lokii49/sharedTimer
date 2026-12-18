@@ -59,6 +59,9 @@ final class sharedTimerUITests: XCTestCase {
 
         // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
+        // A test that turned the device and then failed hard (no `defer` runs) must not
+        // leave the next one in landscape.
+        XCUIDevice.shared.orientation = .portrait
 
         // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
     }
@@ -619,6 +622,53 @@ final class sharedTimerUITests: XCTestCase {
         tab(app, "shared").tap()
         XCTAssertTrue(tab(app, "shared").waitForSelected(timeout: 3), "the sidebar selects Shared")
         shot("iPad Shared")
+    }
+
+    /// The New panel above the system tab bar at the largest text size and in landscape:
+    /// every choice reachable, × still tappable (screenshots).
+    @MainActor
+    func testNewPanelClearsTheTabBar() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone's tab bar") }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for (name, args, landscape) in [("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], false),
+                                        ("landscape", [String](), true)] {
+            XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+            let app = XCUIApplication()
+            app.launchArguments = args
+            app.launch()
+            let plus = plusButton(app)
+            XCTAssertTrue(plus.waitForExistence(timeout: 10), name)
+            plus.tap()
+            XCTAssertTrue(app.buttons["New Timer"].waitForExistence(timeout: 3), name)
+            sleep(1)
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "New panel, \(name)"; a.lifetime = .keepAlways; add(a)
+            XCTAssertTrue(plusButton(app).isHittable, "× reachable, \(name)")
+            // Every choice can be reached, the first ones at once and the rest by
+            // scrolling the panel, and none sits under the tab bar. (XCUI frames aren't in
+            // the turned screen's coordinates in landscape, so there only hittability.)
+            let barTop = landscape ? .greatestFiniteMagnitude : app.tabBars.firstMatch.frame.minY
+            XCTAssertTrue(app.buttons["New Timer"].isHittable, "Timer shows first, \(name)")
+            // Hittability is unreliable in landscape too (XCUI's coordinates); there the
+            // screenshots before and after scrolling are the check.
+            for item in landscape ? [] : ["New Timer", "New Countdown", "New Sequence", "New Celebration", "Days Since…", "Stopwatch", "From Calendar"] {
+                let e = app.buttons[item]
+                var tries = 0
+                while !(e.isHittable && e.frame.maxY <= barTop + 1) && tries < 4 {
+                    app.scrollViews["newPanelScroll"].swipeUp(velocity: .slow)
+                    tries += 1
+                }
+                XCTAssertTrue(e.isHittable && e.frame.maxY <= barTop + 1, "\(item) reachable above the bar, \(name)")
+            }
+            if landscape {
+                for _ in 0..<2 { app.scrollViews["newPanelScroll"].swipeUp(velocity: .slow) }
+                for item in ["Days Since…", "Stopwatch", "From Calendar"] { XCTAssertTrue(app.buttons[item].exists, item) }
+            }
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "New panel scrolled, \(name)"; shot.lifetime = .keepAlways; add(shot)
+            plusButton(app).tap()
+            XCTAssertTrue(app.buttons["New Timer"].waitForNonExistence(timeout: 3), name)
+            app.terminate()
+        }
+        XCUIDevice.shared.orientation = .portrait
     }
 
     /// The native pass (owner, 2026-12-18): screenshots of Settings' form, the + panel,
