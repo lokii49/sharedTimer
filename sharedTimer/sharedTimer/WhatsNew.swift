@@ -75,8 +75,8 @@ enum WhatsNew {
     }
 
     /// 1.0.15: a page per occasion (owner's pick B, 2026-12-18, canvas
-    /// https://claude.ai/artifact/4FYzDifvBtn2YMEQ9bBefe): New Year, Christmas (a Custom
-    /// celebration: there is no Christmas preset), every other occasion, then the Glass
+    /// https://claude.ai/artifact/4FYzDifvBtn2YMEQ9bBefe): New Year, Christmas and
+    /// Holidays (their own presets since 2026-12-18; the scenes read them), every other occasion, then the Glass
     /// Room's tabs and Shared. Write the 1.0.15 release notes to match these pages.
     /// 1.0.14's scheduled-sequence and tall-widget scenes are in git history.
     static let features: [Feature] = [
@@ -243,15 +243,15 @@ private struct WhatsNewIllustration: View {
                 case .newYear:
                     let values = NewCelebrationSheet.values(for: .newYear)
                     CelebrationScene(t: t, period: period, name: values.name, message: values.message,
-                                     emoji: values.emoji, effect: .fireworks, burst: burst, playing: isActive)
+                                     emoji: values.emoji, effect: values.effect, burst: burst, playing: isActive)
                 case .christmas:
-                    CelebrationScene(t: t, period: period, name: String(localized: "Christmas"),
-                                     message: String(localized: "Merry Christmas!"), emoji: "🎄🎁⭐",
-                                     effect: .emojiRain, burst: burst, playing: isActive)
+                    let values = NewCelebrationSheet.values(for: .christmas)
+                    CelebrationScene(t: t, period: period, name: values.name, message: values.message,
+                                     emoji: values.emoji, effect: values.effect, burst: burst, playing: isActive)
                 case .holidays:
-                    CelebrationScene(t: t, period: period, name: String(localized: "Holidays"),
-                                     message: String(localized: "Happy holidays!"), emoji: "✨🕯️🎉",
-                                     effect: .confetti, burst: burst, playing: isActive)
+                    let values = NewCelebrationSheet.values(for: .holidays)
+                    CelebrationScene(t: t, period: period, name: values.name, message: values.message,
+                                     emoji: values.emoji, effect: values.effect, burst: burst, playing: isActive)
                 case .newLook:
                     NewLookScene(t: t)
                 case .sharedTab:

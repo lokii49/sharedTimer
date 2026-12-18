@@ -791,6 +791,45 @@ final class sharedTimerUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Christmas and Holidays sit among the presets and fill in their own values; the six
+    /// chips wrap at the largest text and in Arabic (screenshots).
+    @MainActor
+    func testCelebrationPresetsIncludeChristmasAndHolidays() throws {
+        #if targetEnvironment(simulator)
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone layout") }
+        for (look, args) in [("default", [String]()),
+                             ("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]),
+                             ("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])] {
+            let app = XCUIApplication()
+            app.launchArguments = args
+            app.launch()
+            // The tab bar's "+" is labelled in the app's language ("جديد" in Arabic).
+            let plus = app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", ["New", "جديد"])).firstMatch
+            XCTAssertTrue(plus.waitForExistence(timeout: 10), "+ (\(look))")
+            plus.tap()
+            let item = app.buttons["New Celebration"].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            item.tap()
+            let christmas = app.buttons["preset-christmas"]
+            XCTAssertTrue(christmas.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["preset-holidays"].exists)
+            christmas.tap()
+            if look == "default" {
+                XCTAssertEqual(app.textFields["celebrationMessage"].value as? String, "Merry Christmas!")
+                XCTAssertEqual(app.textFields["celebrationName"].value as? String, "Christmas")
+            }
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Christmas preset, \(look)"; shot.lifetime = .keepAlways; add(shot)
+            app.buttons["preset-holidays"].tap()
+            if look == "default" {
+                XCTAssertEqual(app.textFields["celebrationMessage"].value as? String, "Happy holidays!")
+            }
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("Simulator-only")
+        #endif
+    }
+
     /// Glass Room stage 9 (G10 and the moment): New Celebration from "+", presets fill
     /// the words; a seeded celebration reaching zero covers the app with its moment
     /// (Play again, Done), and Done leaves it finished, not shown again.

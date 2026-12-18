@@ -159,6 +159,37 @@ struct CelebrationTests {
         #expect(!NewCelebrationSheet.values(for: .launch, at: now, calendar: calendar).floating)
     }
 
+    /// Christmas is the next 25 December strictly after now, every year; Holidays is a
+    /// date the person picks. New Year and Christmas read the Gregorian year whatever
+    /// calendar the phone uses (a Japanese calendar said "Happy New Year 9!").
+    @Test func christmasAndHolidayPresets() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = london
+        let christmas = { (now: String) in NewCelebrationSheet.values(for: .christmas, at: date(now), calendar: calendar) }
+        #expect(christmas("2026-12-24T23:59:00Z").target == date("2026-12-25T00:00:00Z"))
+        #expect(christmas("2026-12-25T00:00:00Z").target == date("2027-12-25T00:00:00Z"))
+        #expect(christmas("2026-12-25T10:00:00Z").target == date("2027-12-25T00:00:00Z"))
+        #expect(christmas("2026-12-26T09:00:00Z").target == date("2027-12-25T00:00:00Z"))
+        let merry = christmas("2026-12-18T12:00:00Z")
+        #expect(merry.name == String(localized: "Christmas"))
+        #expect(merry.message == String(localized: "Merry Christmas!"))
+        #expect(merry.emoji == "🎄🎁⭐" && merry.effect == .emojiRain)
+        #expect(merry.floating && merry.yearly)
+
+        let holidays = NewCelebrationSheet.values(for: .holidays, at: now, calendar: calendar)
+        #expect(holidays.name == String(localized: "Holidays") && holidays.message == String(localized: "Happy holidays!"))
+        #expect(holidays.emoji == "✨🕯️🎉" && holidays.floating && !holidays.yearly)
+        #expect(holidays.target > now)
+        #expect(NewCelebrationSheet.values(for: .newYear, at: now, calendar: calendar).effect == .fireworks)
+
+        var japanese = Calendar(identifier: .japanese)
+        japanese.timeZone = london
+        #expect(NewCelebrationSheet.values(for: .newYear, at: now, calendar: japanese).target == date("2027-01-01T00:00:00Z"))
+        #expect(NewCelebrationSheet.values(for: .newYear, at: now, calendar: japanese).message.contains("2027"))
+        #expect(NewCelebrationSheet.values(for: .christmas, at: now, calendar: japanese).target == date("2026-12-25T00:00:00Z"))
+        #expect(NewCelebrationSheet.Preset.allCases == [.newYear, .christmas, .birthday, .holidays, .launch, .custom])
+    }
+
     @MainActor @Test func nextYearMovesAOneOffOnAYearAndItsMessage() throws {
         var made = newYear(zone: .current)
         made.endDate = Date().addingTimeInterval(-60)

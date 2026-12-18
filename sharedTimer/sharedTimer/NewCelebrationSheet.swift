@@ -7,12 +7,14 @@ import SwiftUI
 /// the person's tone end it (P3), and the photo stays on this phone (P4).
 struct NewCelebrationSheet: View {
     enum Preset: String, CaseIterable, Identifiable {
-        case newYear, birthday, launch, custom
+        case newYear, christmas, birthday, holidays, launch, custom
         var id: String { rawValue }
         var title: LocalizedStringKey {
             switch self {
             case .newYear: "New Year"
+            case .christmas: "Christmas"
             case .birthday: "Birthday"
+            case .holidays: "Holidays"
             case .launch: "Launch"
             case .custom: "Custom"
             }
@@ -48,22 +50,39 @@ struct NewCelebrationSheet: View {
         _emojiText = State(initialValue: values.emoji)
         _floating = State(initialValue: values.floating)
         _yearly = State(initialValue: values.yearly)
+        _effect = State(initialValue: values.effect)
     }
 
     struct Values: Equatable {
         var name: String, target: Date, message: String, emoji: String, floating: Bool, yearly: Bool
+        var effect: Celebration.Effect = .confetti
     }
 
     /// What each preset fills in, read on `calendar` at `date`.
     static func values(for preset: Preset, at date: Date = Date(), calendar: Calendar = .current) -> Values {
         let today = calendar.startOfDay(for: date)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
+        // New Year and Christmas are Gregorian dates whatever calendar the phone shows.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let thisYear = gregorian.component(.year, from: date)
         switch preset {
         case .newYear:
-            let year = calendar.component(.year, from: date) + 1
-            let midnight = calendar.date(from: DateComponents(year: year, month: 1, day: 1))!
+            let year = thisYear + 1
+            let midnight = gregorian.date(from: DateComponents(year: year, month: 1, day: 1))!
             return Values(name: String(localized: "New Year"), target: midnight,
-                          message: String(localized: "Happy New Year \(String(year))!"), emoji: "🎆🥂✨", floating: true, yearly: false)
+                          message: String(localized: "Happy New Year \(String(year))!"), emoji: "🎆🥂✨", floating: true, yearly: false,
+                          effect: .fireworks)
+        case .christmas:
+            // The next 25 December strictly after now: on the day itself, next year's.
+            let thisOne = gregorian.date(from: DateComponents(year: thisYear, month: 12, day: 25))!
+            let target = thisOne > date ? thisOne : gregorian.date(from: DateComponents(year: thisYear + 1, month: 12, day: 25))!
+            return Values(name: String(localized: "Christmas"), target: target,
+                          message: String(localized: "Merry Christmas!"), emoji: "🎄🎁⭐", floating: true, yearly: true,
+                          effect: .emojiRain)
+        case .holidays:
+            return Values(name: String(localized: "Holidays"), target: tomorrow,
+                          message: String(localized: "Happy holidays!"), emoji: "✨🕯️🎉", floating: true, yearly: false)
         case .birthday:
             return Values(name: String(localized: "Birthday"), target: tomorrow,
                           message: String(localized: "Happy birthday!"), emoji: "🎂🎈🎉", floating: true, yearly: true)
@@ -80,6 +99,7 @@ struct NewCelebrationSheet: View {
         let values = Self.values(for: next)
         name = values.name; target = values.target; message = values.message
         emojiText = values.emoji; floating = values.floating; yearly = values.yearly
+        effect = values.effect
     }
 
     private var isMidnight: Bool {
