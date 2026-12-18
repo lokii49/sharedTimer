@@ -458,6 +458,7 @@ final class sharedTimerUITests: XCTestCase {
             XCTAssertTrue(card.waitForExistence(timeout: 5))
             card.tap()
             XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5), "the detail opened")
+            XCTAssertTrue(tab(app, "history").waitForNonExistence(timeout: 3), "no tab bar on a detail (G7)")
             sleep(1)
         }
         func barIsBack(_ how: String) {

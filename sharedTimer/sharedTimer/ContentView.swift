@@ -423,7 +423,7 @@ struct ContentView: View {
 
     @ViewBuilder private func detailDestination(_ timerID: String) -> some View {
         detailScreen(timerID)
-            .toolbar(isRegular ? .automatic : .hidden, for: .tabBar)
+            .toolbarVisibility(isRegular ? .automatic : .hidden, for: .tabBar)
     }
 
     @ViewBuilder private func detailScreen(_ timerID: String) -> some View {
@@ -722,10 +722,11 @@ struct ContentView: View {
             Tab("Mine", systemImage: "timer", value: AppTab.mine) {
                 NavigationStack(path: $navigationPath) {
                     columnContent
-                        // Each tab's root asks for the bar outright: a detail hides it, and
-                        // the bar was seen gone on the 14 Pro after one closed (owner,
-                        // 2026-12-18; not reproduced in the simulator).
-                        .toolbarVisibility(.visible, for: .tabBar)
+                        // Each tab's root decides the bar outright from its own path: shown
+                        // at the root, hidden under a detail. The bar was seen gone on the
+                        // 14 Pro after a detail closed (owner, 2026-12-18; not reproduced in
+                        // the simulator); a plain `.visible` here also showed it on details.
+                        .toolbarVisibility(navigationPath.isEmpty ? .visible : .hidden, for: .tabBar)
                 }
                 .overlay { newPanelBackdrop }
             }
@@ -749,7 +750,7 @@ struct ContentView: View {
                                     .accessibilityLabel("Settings")
                             }
                         }
-                        .toolbarVisibility(.visible, for: .tabBar)
+                        .toolbarVisibility(sharedPath.isEmpty ? .visible : .hidden, for: .tabBar)
                 }
                 .overlay { newPanelBackdrop }
             }
