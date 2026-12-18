@@ -326,17 +326,19 @@ private struct CardSurface: ViewModifier {
 
 extension GlassRoom {
     static let realGlassCardsKey = "realGlassCards"
-    /// Real Liquid Glass behind Mine's and Shared's cards instead of the painted pane:
-    /// off until it's measured on a device (every card redraws each second, and glass on
-    /// every list row costs frames). `-realGlassCards YES` turns it on for a launch;
-    /// read once (`bool(forKey:)` takes the launch argument's "YES").
-    static let realGlassCards = UserDefaults.standard.bool(forKey: realGlassCardsKey)
+    /// Real Liquid Glass behind Mine's and Shared's cards (owner, 2026-12-18), not the
+    /// painted pane: on the 14 Pro it scrolled with fewer hitches (0–3 vs 15–22 per five
+    /// fast scrolls of 21 cards) at the same idle CPU; the pane's per-card shadow was the
+    /// cost. `-realGlassCards NO` brings the pane back for a launch (comparisons). Read once.
+    /// (`bool(forKey:)`, not `as? Bool`: a launch argument arrives as the string "NO".)
+    static let realGlassCards = UserDefaults.standard.object(forKey: realGlassCardsKey) == nil
+        || UserDefaults.standard.bool(forKey: realGlassCardsKey)
 }
 
 #if DEBUG || GLASS_BENCH
 /// `-GlassBench <n>`: n Mine cards made up in memory (never stored, armed or synced),
 /// ticking each second in Mine's own List, to measure painted against real glass on a
-/// device (`-realGlassCards YES`). DEBUG, or a Release build with `GLASS_BENCH` for the
+/// device (`-realGlassCards NO` for the painted pane). DEBUG, or a Release build with `GLASS_BENCH` for the
 /// measurement.
 struct GlassBenchView: View {
     let count: Int

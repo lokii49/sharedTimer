@@ -338,8 +338,12 @@ final class sharedTimerUITests: XCTestCase {
         let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch
         XCTAssertTrue(pick.waitForExistence(timeout: 5))
         pick.tap()
-        // People for that timer (the simulator has no iCloud, so it offers a copy).
-        XCTAssertTrue(app.buttons["SendCopy"].waitForExistence(timeout: 15))
+        // A fresh install asks for a name at the first share.
+        if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+        // People for that timer (the simulator has no iCloud, so it offers a copy). Its
+        // rows are built as they scroll in.
+        XCTAssertTrue(app.collectionViews["peopleList"].waitForExistence(timeout: 15))
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["SendCopy"]))
         app.buttons["Done"].firstMatch.tap()
         } else {
             XCTContext.runActivity(named: "Shared tab not empty: Share a Timer flow not checked") { _ in }
