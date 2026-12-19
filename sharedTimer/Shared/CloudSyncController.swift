@@ -792,6 +792,9 @@ enum CloudSyncController {
                 CloudLinkStore.setPushOwed(timerID: id, action: nil)
                 continue
             }
+            // Removed with Undo still offered: kept owed, so an Undo brings the change back
+            // with it (re-audit, sync #5).
+            if stored[id] == nil, CloudLinkStore.isUndoPending(timerID: id) { continue }
             // An owed upload (`adoptOwnTimer`, made offline) has no link yet.
             guard let payload = stored[id], CloudLinkStore.get(timerID: id) != nil || (action == "added" && syncOwnTimers) else {
                 CloudLinkStore.setPushOwed(timerID: id, action: nil)

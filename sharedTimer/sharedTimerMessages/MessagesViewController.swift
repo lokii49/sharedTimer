@@ -184,7 +184,7 @@ class MessagesViewController: MSMessagesAppViewController {
               let invite = StagedInvites.take(link: share),
               let payload = TimerStore.loadAll().first(where: { $0.id == invite.timerID }) else { return }
         ShareInvites.abandonInvite(invite.participantID, of: payload)
-        Task { _ = await ShareInvites.remove(invite.participantID, from: payload) }
+        Task { _ = await ShareInvites.withdraw(invite.participantID, from: payload) }
     }
 
     override func didSelect(_ message: MSMessage, conversation: MSConversation) {
@@ -435,6 +435,10 @@ class MessagesViewController: MSMessagesAppViewController {
                                        finishAcknowledged: TimerStore.isFinishAcknowledged(id: deleted.id))
         deletedHere.insert(deleted.id, bubble: activeConversation?.selectedMessage?.url)
         leftMessageURL = activeConversation?.selectedMessage?.url
+        // Marked before the delete is seen elsewhere: the app in front (iPad Split View)
+        // tore the alarm down at once for a removal it didn't know Undo still covered
+        // (re-audit, sync #4).
+        if !(link?.isOwner == true && link?.isShared == true) { CloudLinkStore.setUndoPending(timerID: deleted.id, true) }
         TimerStore.delete(id: deleted.id)
         CloudSyncController.postStoreChangedAcrossProcesses()
         NotificationScheduler.cancel(id: deleted.id)
@@ -850,12 +854,12 @@ class MessagesViewController: MSMessagesAppViewController {
         ShareInvites.abandonInvite(attempt.participantID, of: payload)
         Task {
             if case .link(_, let participantID) = await attempt.outcome(timeout: 60) {
-                _ = await ShareInvites.remove(participantID, from: payload)
+                _ = await ShareInvites.withdraw(participantID, from: payload)
                 return
             }
             let found = await ShareInvites.withTimeout(10) { await ShareInvites.inviteLink(for: payload, participantID: attempt.participantID) }
             if case .link? = found {
-                _ = await ShareInvites.remove(attempt.participantID, from: payload)
+                _ = await ShareInvites.withdraw(attempt.participantID, from: payload)
             }
         }
     }

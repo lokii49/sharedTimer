@@ -862,7 +862,7 @@ struct InviteSheet: View {
                 // alone forgot the "Removed it" row only on a cancel (sharing #5).
                 if chosen || completed { picked = true; onSent(true) }
                 guard !picked, Self.cancelsInvite(activityChosen: chosen, completed: completed), let participantID else { return }
-                Task { _ = await ShareInvites.withTimeout(8) { await ShareInvites.remove(participantID, from: copy) } }
+                Task { _ = await ShareInvites.withTimeout(8) { await ShareInvites.withdraw(participantID, from: copy) } }
             }
             .ignoresSafeArea()
         }

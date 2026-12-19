@@ -910,6 +910,35 @@ enum ShareInvites {
         return saved != nil
     }
 
+    /// An invite never sent (a deleted bubble, Cancel, nothing picked in the share
+    /// sheet) is taken back; when it was the share's only person, the share goes too, or
+    /// the timer read as shared with nobody on it ("Delete for Everyone", "You share",
+    /// no first-invite card; re-audit, sync #2).
+    static func withdraw(_ participantID: String, from payload: TimerPayload) async -> Bool {
+        let saved = await modifyShare(payload) { share in
+            guard let participant = share.participants.first(where: { $0.participantID == participantID }) else { return false }
+            share.removeParticipant(participant)
+            return true
+        }.share
+        guard let saved else { return false }
+        MemoryStore.update(payload.id) { memory in
+            memory.labels[participantID] = nil
+            memory.joined[participantID] = nil
+            memory.lastAccess[participantID] = nil
+        }
+        if Self.leftEmpty(saved, memory: ShareInviteMemoryStore.get(payload.id)) {
+            _ = await stopSharing(payload)
+        }
+        return true
+    }
+
+    /// Pure: nobody on the share but its owner, nobody asking, and nothing this phone
+    /// remembers about it (an invite still being made, a "Removed it" row).
+    static func leftEmpty(_ share: CKShare, memory: ShareInviteMemory) -> Bool {
+        share.participants.allSatisfy { $0.role == .owner } && share.requesters.isEmpty
+            && memory.labels.isEmpty && memory.pendingInvites.isEmpty && memory.joined.isEmpty && memory.removed.isEmpty
+    }
+
     /// Clears a "Removed it" row (its invite is already cancelled).
     static func forgetRemoved(_ participantID: String, in timerID: String) {
         MemoryStore.update(timerID) { memory in
@@ -1157,6 +1186,12 @@ enum ShareInvites {
                 var entries = (defaults?.data(forKey: key)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
                 entries[timerID] = entry
                 if let data = try? JSONEncoder().encode(entries) { defaults?.set(data, forKey: key) }
+                // Asked again: an earlier Stop Waiting no longer applies, or a slow retry
+                // of the first ask left the share this ask joined (re-audit, sync #3).
+                if entry != nil, var stopped = defaults?.dictionary(forKey: stoppedKey) as? [String: Double],
+                   stopped.removeValue(forKey: timerID) != nil {
+                    defaults?.set(stopped, forKey: stoppedKey)
+                }
             }
         }
     }

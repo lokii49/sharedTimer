@@ -488,6 +488,36 @@ import UserNotifications
         #expect(SettingsView.rearmsForTone(party))
     }
 
+    /// Re-audit sync #2: a share is dropped after a withdrawn invite only when nobody's
+    /// on it and this phone remembers nothing else about it.
+    @Test func aWithdrawnFirstInviteLeavesNoEmptyShare() {
+        let share = CKShare(rootRecord: CKRecord(recordType: "Timer"))
+        #expect(ShareInvites.leftEmpty(share, memory: ShareInviteMemory()))
+        var other = ShareInviteMemory()
+        other.pendingInvites["p2"] = Date().timeIntervalSince1970
+        #expect(!ShareInvites.leftEmpty(share, memory: other))
+        var removed = ShareInviteMemory()
+        removed.removed["p3"] = "Grandma"
+        #expect(!ShareInvites.leftEmpty(share, memory: removed))
+    }
+
+    /// Re-audit sync #3: asking again clears an earlier Stop Waiting.
+    @Test func askingAgainClearsAnEarlierStopWaiting() throws {
+        let suite = "askAgain-\(UUID().uuidString)"
+        let real = ShareInvites.PendingRequests.defaults
+        ShareInvites.PendingRequests.defaults = UserDefaults(suiteName: suite)
+        defer {
+            ShareInvites.PendingRequests.defaults = real
+            UserDefaults().removePersistentDomain(forName: suite)
+        }
+        let started = Date()
+        ShareInvites.PendingRequests.stopWaiting(timerID: "t", now: started.addingTimeInterval(1))
+        #expect(ShareInvites.PendingRequests.stoppedWaiting(timerID: "t", since: started))
+        let url = try #require(URL(string: "https://www.icloud.com/share/0x"))
+        ShareInvites.PendingRequests.set(.init(shareURL: url, label: "T", ownerName: nil, askedAt: Date()), timerID: "t")
+        #expect(!ShareInvites.PendingRequests.stoppedWaiting(timerID: "t", since: started))
+    }
+
     /// E1 M1: a share made on another device (People's read finds it) opens no invite
     /// card; a share nobody's on, or a read that failed, does; never while loading.
     @Test func theFirstInviteWaitsForTheShare() {
