@@ -69,4 +69,58 @@ struct Audit1016Tests {
         let texts = [ShareInvites.ICloudProblem.noAccount, .restricted, .notReady].map { ShareInvites.failureText(for: $0) } + [ShareInvites.failureText(for: nil)]
         #expect(Set(texts).count == 4)
     }
+
+    /// C3: a sequence starting in five days gets an entry at every midnight before it,
+    /// so the widget never says "Tomorrow" on the start's own morning.
+    @Test func scheduledWidgetRollsOverEveryMidnightBeforeTheStart() {
+        let now = Date()
+        let cal = Calendar.current
+        let start = cal.date(byAdding: .hour, value: 7, to: cal.date(byAdding: .day, value: 5, to: cal.startOfDay(for: now))!)!
+        let payload = TimerPayload.composeSequence(phases: [SequencePhase(label: "Work", duration: 60)], loopCount: 1, startDate: start)
+        let dates = TimerWidgetSnapshot.timeline(payload: payload, at: now).map(\.date)
+        for day in 1...5 {
+            #expect(dates.contains(cal.date(byAdding: .day, value: day, to: cal.startOfDay(for: now))!))
+        }
+        #expect(dates.contains(start))
+    }
+
+    /// C5: a repeating countdown stays in Spotlight past its current occurrence.
+    @MainActor @Test func repeatingCountdownStaysSearchable() throws {
+        let now = date("2026-12-19T20:00:00Z")
+        let yearly = TimerPayload.composeAnnual(label: "Birthday", targetDate: date("2026-12-20T17:00:00Z"), timeZone: la, frequency: .yearly, at: now)
+        let entry = try #require(TimerSpotlightIndex.entries(from: [yearly], at: now).first)
+        #expect(entry.expirationDate == .distantFuture)
+    }
+
+    /// C7: no undo is offered for Add Time on a repeating countdown (Remove Time refuses it).
+    @Test func addTimeOnARepeatOffersNoUndo() {
+        let now = date("2026-12-19T20:00:00Z")
+        let yearly = TimerPayload.composeAnnual(label: "Birthday", targetDate: date("2026-12-20T17:00:00Z"), timeZone: la, frequency: .yearly, at: now)
+        #expect(!TimerIntentActions.canUndo(.extend(minutes: 5), on: yearly))
+        #expect(TimerIntentActions.canUndo(.extend(minutes: 5), on: TimerPayload(label: "Tea", duration: 300)))
+        #expect(TimerIntentActions.canUndo(.pause, on: yearly))
+    }
+
+    /// C9: a Watch tap that crossed a phase boundary is refused, not applied to the next phase.
+    @Test func watchCommandForAnEndedPhaseIsRefused() {
+        let start = Date().addingTimeInterval(-90)
+        let phases = [SequencePhase(label: "Work", duration: 60), SequencePhase(label: "Rest", duration: 300)]
+        let seq = TimerPayload.composeSequence(phases: phases, loopCount: 1, startDate: start)
+        let shownEnd = start.addingTimeInterval(60)                    // "Work", as the watch showed it
+        let now = seq.advancedSequence()                               // "Rest" by now
+        #expect(!WatchCommandCheck.matchesShownOccurrence(now, shownEnd: shownEnd))
+        #expect(WatchCommandCheck.matchesShownOccurrence(now, shownEnd: now.endDate))
+        let plain = TimerPayload(label: "Tea", duration: 300)
+        #expect(WatchCommandCheck.matchesShownOccurrence(plain, shownEnd: plain.endDate.addingTimeInterval(-60)))
+    }
+
+    /// C10: Siri's suggestions put the timer with the least time left first, paused ones included.
+    @Test func siriSuggestionsSortByTimeLeft() {
+        let now = Date()
+        // Paused a day ago with an hour left: its stored end is long past.
+        let paused = TimerPayload(id: "p", label: "Paused", endDate: now.addingTimeInterval(-82800), duration: 7200, pausedRemaining: 3600)
+        let soon = TimerPayload(id: "s", label: "Soon", endDate: now.addingTimeInterval(120), duration: 300)
+        let choices = TimerChoiceQuery.choices(from: [paused, soon], at: now)
+        #expect(choices.map(\.label) == ["Soon", "Paused"])
+    }
 }

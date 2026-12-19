@@ -189,6 +189,14 @@ enum WatchSyncController {
                 guard !existing.isFinished else { reject(); return }
                 // Shared with this phone as view only: the owner alone can change it.
                 guard !TimerStore.isReadOnly(id: id) else { reject(); return }
+                // A sequence phase or yearly occurrence the watch wasn't showing (it moved
+                // on while the tap travelled): the change landed on the next one (audit
+                // C9). Rejected, and the watch gets the real state. Older watch builds
+                // send no end.
+                if let shown = message["end"] as? Double,
+                   !WatchCommandCheck.matchesShownOccurrence(existing, shownEnd: Date(timeIntervalSince1970: shown)) {
+                    reject(); return
+                }
                 let action: String
                 let updated: TimerPayload
                 switch op {
@@ -242,4 +250,14 @@ enum WatchSyncController {
 /// background<->active transitions, not while staying active).
 extension Notification.Name {
     static let externalTimerStoreChange = Notification.Name("externalTimerStoreChange")
+}
+
+enum WatchCommandCheck {
+    /// False when a sequence or repeating countdown is now on a different occurrence than
+    /// the one whose end the watch showed. Plain timers always match (an extend made
+    /// elsewhere is still the same timer).
+    static func matchesShownOccurrence(_ current: TimerPayload, shownEnd: Date) -> Bool {
+        guard current.sequence != nil || current.recurrence != nil, !current.isPaused else { return true }
+        return abs(current.endDate.timeIntervalSince(shownEnd)) < 1
+    }
 }

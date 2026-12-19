@@ -73,12 +73,19 @@ enum TimerIntentActions {
     }
 
     static func perform(timerID: String, mutation: Mutation) async throws -> TimerPayload {
+        try await performChange(timerID: timerID, mutation: mutation).payload
+    }
+
+    /// As `perform`, also saying whether anything changed: Pause on a paused timer
+    /// (Resume on a running one) changes nothing, and must not offer an undo that would
+    /// do the opposite (audit 2026-12-19, C4).
+    static func performChange(timerID: String, mutation: Mutation) async throws -> (payload: TimerPayload, changed: Bool) {
         // Use the ID only: a saved Shortcut's entity name/state can be days old.
         let stored = TimerStore.loadAll().first { $0.id == timerID }
         guard !TimerStore.isReadOnly(id: timerID) else { throw TimerIntentError.timerReadOnly }
         let updated = try updated(stored, mutation: mutation)
-        if case .pause = mutation, stored?.isPaused == true { return updated }
-        if case .resume = mutation, stored?.isPaused == false { return updated }
+        if case .pause = mutation, stored?.isPaused == true { return (updated, false) }
+        if case .resume = mutation, stored?.isPaused == false { return (updated, false) }
         TimerStore.save(updated)
         // Reserved with the save, sent after arming (S1, see `reservePush`).
         let push = CloudSyncController.reservePush(updated, action: mutation.action)
@@ -96,7 +103,14 @@ enum TimerIntentActions {
         // and Spotlight's wait can run to its timeout.
         await push.send()
         await TimerSpotlightIndex.shared.refreshAwaiting()
-        return updated
+        return (updated, true)
+    }
+
+    /// Whether an undo can reverse `mutation` on `payload`: Remove Time refuses a
+    /// repeating countdown, so undoing Add Time on one did nothing (C7).
+    static func canUndo(_ mutation: Mutation, on payload: TimerPayload) -> Bool {
+        if case .extend = mutation { return payload.recurrence == nil }
+        return true
     }
 
     static func spokenTime(_ seconds: Double) -> String {

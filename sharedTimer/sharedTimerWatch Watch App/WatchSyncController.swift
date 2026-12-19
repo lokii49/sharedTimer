@@ -123,7 +123,8 @@ final class WatchSyncController: NSObject, ObservableObject, WCSessionDelegate {
         // in the phone's WCD logs ("delegate does not implement delegate method") when this
         // was nil. A real closure here selects the matching selector.
         let generation = contextGeneration
-        WCSession.default.sendMessage(["id": id, "op": op], replyHandler: { [weak self] reply in
+        // The end it showed: a tap at a phase change must not land on the next phase.
+        WCSession.default.sendMessage(["id": id, "op": op, "end": before.endDate.timeIntervalSince1970], replyHandler: { [weak self] reply in
             // The phone rejected it (finished, scheduled, gone): undo. It also pushes
             // its real state, which lands separately.
             guard reply["ok"] as? Bool == false else {

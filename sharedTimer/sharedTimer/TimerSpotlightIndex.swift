@@ -168,7 +168,10 @@ final class TimerSpotlightIndex: NSObject, CSSearchableIndexDelegate {
                 description = String(localized: "\(type) · Ends \(payload.endDate.formatted(date: .abbreviated, time: .shortened))")
             }
             let expiry: Date
-            if payload.isPaused && !finished {
+            // A repeating countdown never finishes: it left search 24 h after the
+            // occurrence it was indexed at, though it goes on (audit C5). The index is
+            // refreshed on every change and foreground, which moves this along.
+            if (payload.isPaused && !finished) || payload.recurrence != nil {
                 expiry = .distantFuture
             } else {
                 let phases = payload.sequence.map { $0.phases.count * $0.loopCount } ?? 1

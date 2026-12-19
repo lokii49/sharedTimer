@@ -109,6 +109,10 @@ enum TimerStore {
     /// foreground only, with a complete store (see the caller).
     static func pruneIDSets(keeping timerIDs: Set<String>) {
         withWriteLock {
+            // Read again under the lock: a timer saved by another process after the
+            // caller's read had its fresh flag dropped (audit C8).
+            guard let stored = loadAllIfComplete() else { return }
+            let timerIDs = timerIDs.union(stored.map(\.id))
             for key in [acknowledgedFinishKey, alarmKitArmedKey, readOnlyKey] {
                 let ids = defaults?.stringArray(forKey: key) ?? []
                 let kept = ids.filter { timerIDs.contains($0) }

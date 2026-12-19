@@ -1430,7 +1430,12 @@ struct ContentView: View {
         // withheld while pending, and without this it would only appear on the next
         // background/foreground cycle.
         let justStarted = timers.filter { pendingIDs.contains($0.id) && !$0.isPending(at: date) }
-        if !justStarted.isEmpty { TimerSpotlightIndex.shared.requestRefresh() }
+        if !justStarted.isEmpty {
+            TimerSpotlightIndex.shared.requestRefresh()
+            // The Watch leaves pending sequences out; it showed nothing until the next
+            // change (audit C6).
+            WatchSyncController.pushCurrentState()
+        }
         // Assigned only on change: these drive the list's re-evaluation now that it has
         // no TimelineView of its own.
         let nowPending = Set(timers.filter { $0.isPending(at: date) }.map(\.id))
