@@ -24,6 +24,8 @@ class MessagesViewController: MSMessagesAppViewController {
     /// still in flight, must not bring it back. In the App Group, not memory: iOS ends
     /// the extension often, and the still-selected bubble then re-saved the timer,
     /// re-armed it and re-joined the share (audit 2026-12-19, W3).
+    /// Kept per bubble (its link), so a newer bubble of the same timer (an update, a
+    /// Repeat) opens it again (cross-check N1).
     private let deletedHere = PersistedIDSet(key: "messagesDeletedHere.v1")
     /// Timers this session showed from the store. One that has left the store when
     /// Messages comes back was deleted elsewhere (the app, Siri, a remote delete): the
@@ -164,15 +166,16 @@ class MessagesViewController: MSMessagesAppViewController {
         }
         if let payload = TimerPayload.from(url: conversation.selectedMessage?.url) {
             // Deleted or removed here earlier this session: don't save it back.
-            if deletedHere.contains(payload.id) && !TimerStore.loadAll().contains(where: { $0.id == payload.id }) {
+            let bubble = conversation.selectedMessage?.url
+            if deletedHere.contains(payload.id, bubble: bubble) && !TimerStore.loadAll().contains(where: { $0.id == payload.id }) {
                 return presentComposeView()
             }
             let existing = TimerStore.loadAll().first { $0.id == payload.id }
-            if existing == nil && shownStored.contains(payload.id) {
-                deletedHere.insert(payload.id)
+            if existing == nil && shownStored.contains(payload.id, bubble: bubble) {
+                deletedHere.insert(payload.id, bubble: bubble)
                 return presentComposeView()
             }
-            shownStored.insert(payload.id)
+            shownStored.insert(payload.id, bubble: bubble)
             // A newer re-shared plain link updates the copy we have (CloudKit-linked
             // timers stay with sync) — same rule as the main app's handleIncoming.
             let adoptLink = existing.map { CloudLinkStore.get(timerID: payload.id) == nil && $0.shouldAdopt(payload) } ?? false
@@ -294,7 +297,7 @@ class MessagesViewController: MSMessagesAppViewController {
                 // Removed here while the accept was in flight (there was no link yet, so
                 // the removal couldn't leave the share): leave it now instead of
                 // bringing the timer back.
-                if self?.deletedHere.contains(authoritative.id) == true {
+                if self?.deletedHere.containsAny(authoritative.id) == true {
                     // Inside its Undo window: the removal is final now (Undo would bring
                     // back an unlinked copy), so the toast goes too (owner's call, #5).
                     if self?.pendingRemoval?.payload.id == authoritative.id {
@@ -352,7 +355,7 @@ class MessagesViewController: MSMessagesAppViewController {
                                        alarmKitArmed: TimerStore.isAlarmKitArmed(id: deleted.id),
                                        reminders: TimerReminders.get(deleted.id),
                                        finishAcknowledged: TimerStore.isFinishAcknowledged(id: deleted.id))
-        deletedHere.insert(deleted.id)
+        deletedHere.insert(deleted.id, bubble: activeConversation?.selectedMessage?.url)
         leftMessageURL = activeConversation?.selectedMessage?.url
         TimerStore.delete(id: deleted.id)
         NotificationScheduler.cancel(id: deleted.id)
@@ -693,9 +696,18 @@ class MessagesViewController: MSMessagesAppViewController {
                 self.present(alert, animated: true)
                 return
             case .timerUnavailable:
-                // Deleted, or being deleted or accepted elsewhere: nothing to send.
+                // Deleted, or being deleted or accepted elsewhere: nothing to send. Still
+                // stored (an accept or a delete in flight): end the send and say so, or
+                // Share stayed dead until the extension restarted (cross-check N3).
                 guard let self else { return }
-                _ = self.newestForRetry(payload)
+                guard self.newestForRetry(payload) != nil else { return }
+                self.endSendWithoutSending()
+                guard self.presentedViewController == nil, self.view.window != nil else { return }
+                let alert = UIAlertController(title: String(localized: "Not sent"),
+                                              message: String(localized: "This timer is being changed elsewhere. Try again in a moment."),
+                                              preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))
+                self.present(alert, animated: true)
                 return
             default: break
             }
@@ -950,36 +962,3 @@ private struct RemovalSnapshot {
     var leavesShare = false
 }
 
-/// A set of timer ids kept in the App Group for two weeks (at most 500, newest kept),
-/// so it outlives the extension's process.
-final class PersistedIDSet {
-    private let key: String
-    private let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
-    private static let lifetime: TimeInterval = 14 * 86400
-
-    init(key: String) { self.key = key }
-
-    private func load(now: Date = Date()) -> [String: Double] {
-        let all = (defaults?.dictionary(forKey: key) as? [String: Double]) ?? [:]
-        return all.filter { $0.value > now.timeIntervalSince1970 - Self.lifetime }
-    }
-
-    private func save(_ all: [String: Double]) {
-        let kept = all.count > 500 ? Dictionary(uniqueKeysWithValues: all.sorted { $0.value > $1.value }.prefix(500).map { ($0.key, $0.value) }) : all
-        defaults?.set(kept, forKey: key)
-    }
-
-    func contains(_ id: String) -> Bool { load()[id] != nil }
-
-    func insert(_ id: String) {
-        var all = load()
-        all[id] = Date().timeIntervalSince1970
-        save(all)
-    }
-
-    func remove(_ id: String) {
-        var all = load()
-        guard all.removeValue(forKey: id) != nil else { return }
-        save(all)
-    }
-}

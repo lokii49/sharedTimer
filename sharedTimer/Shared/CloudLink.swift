@@ -568,3 +568,65 @@ final class AppGroupLock: NSLocking, @unchecked Sendable {
         threads.unlock()
     }
 }
+
+/// Timer ids Messages keeps in the App Group for two weeks (at most 500, newest kept),
+/// so they outlive the extension's process. Each is kept for the bubble (its link) it
+/// was seen through: a bubble still selected when Messages comes back is the same link,
+/// while a newer bubble of the same timer (an update, a Repeat) is a new one and opens it
+/// again (cross-check N1). Without a bubble it covers every bubble of the timer.
+final class PersistedIDSet {
+    private let key: String
+    private let defaults: UserDefaults?
+    private static let lifetime: TimeInterval = 14 * 86400
+    private static let lock = AppGroupLock("PersistedIDSet")
+
+    init(key: String, defaults: UserDefaults? = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")) {
+        self.key = key
+        self.defaults = defaults
+    }
+
+    /// "id" alone (older builds, or no bubble) matches every bubble of it.
+    static func entryKey(_ id: String, bubble: URL?) -> String {
+        bubble.map { id + "\n" + $0.absoluteString } ?? id
+    }
+
+    static func matches(_ entry: String, id: String, bubble: URL?) -> Bool {
+        entry == id || (bubble != nil && entry == entryKey(id, bubble: bubble))
+    }
+
+    private func load(now: Date = Date()) -> [String: Double] {
+        let all = (defaults?.dictionary(forKey: key) as? [String: Double]) ?? [:]
+        return all.filter { $0.value > now.timeIntervalSince1970 - Self.lifetime }
+    }
+
+    private func save(_ all: [String: Double]) {
+        let kept = all.count > 500 ? Dictionary(uniqueKeysWithValues: all.sorted { $0.value > $1.value }.prefix(500).map { ($0.key, $0.value) }) : all
+        defaults?.set(kept, forKey: key)
+    }
+
+    func contains(_ id: String, bubble: URL?) -> Bool {
+        load().keys.contains { Self.matches($0, id: id, bubble: bubble) }
+    }
+
+    /// Any bubble of it.
+    func containsAny(_ id: String) -> Bool {
+        load().keys.contains { $0 == id || $0.hasPrefix(id + "\n") }
+    }
+
+    func insert(_ id: String, bubble: URL?, now: Date = Date()) {
+        Self.lock.lock(); defer { Self.lock.unlock() }
+        var all = load(now: now)
+        all[Self.entryKey(id, bubble: bubble)] = now.timeIntervalSince1970
+        save(all)
+    }
+
+    /// Every bubble of it.
+    func remove(_ id: String) {
+        Self.lock.lock(); defer { Self.lock.unlock() }
+        var all = load()
+        let before = all.count
+        all = all.filter { $0.key != id && !$0.key.hasPrefix(id + "\n") }
+        guard all.count != before else { return }
+        save(all)
+    }
+}

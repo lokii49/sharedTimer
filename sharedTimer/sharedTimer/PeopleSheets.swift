@@ -98,10 +98,11 @@ struct PeopleShareSection: View {
                 if let replacing = draft.replacing { ShareInvites.forgetRemoved(replacing, in: payload.id) }
                 Task { await reload(quietly: true) }
             }
+            .inAppAlarmStop()
         }
         // Here, not on the Copy / QR / Screen row: a sheet takes its presenter's
         // environment, and the row's one-line limit and pill style broke Show on Screen.
-        .sheet(isPresented: $showingScreen) { ShowOnScreenSheet(payload: payload) }
+        .sheet(isPresented: $showingScreen) { ShowOnScreenSheet(payload: payload).inAppAlarmStop() }
         .sheet(item: $activity) { items in
             ActivityView(items: items.items).ignoresSafeArea()
         }
@@ -202,8 +203,9 @@ struct PeopleShareSection: View {
     }
 
     /// Known here without iCloud: no share on the link and no invite this phone made.
-    static func opensInviteFirst(link: CloudLink?, hasInviteMemory: Bool, fits: Bool) -> Bool {
-        fits && link?.shareRecordName == nil && !hasInviteMemory
+    /// Never for a copy still joining someone else's share (cross-check N2).
+    static func opensInviteFirst(link: CloudLink?, hasInviteMemory: Bool, fits: Bool, joiningElsewhere: Bool = false) -> Bool {
+        fits && link?.shareRecordName == nil && !hasInviteMemory && !joiningElsewhere
     }
 
     static func hasInvites(_ memory: ShareInviteMemory) -> Bool {
@@ -215,11 +217,13 @@ struct PeopleShareSection: View {
         offeredFirstInvite = true
         guard Self.opensInviteFirst(link: CloudLinkStore.get(timerID: payload.id),
                                     hasInviteMemory: Self.hasInvites(ShareInviteMemoryStore.get(payload.id)),
-                                    fits: current().linkCarriesWholeSequence) else { return }
+                                    fits: current().linkCarriesWholeSequence,
+                                    joiningElsewhere: ShareInvites.isJoiningElsewhere(timerID: payload.id)) else { return }
         // After the share sheet has settled: a sheet presented while its parent
         // animates in is dropped.
         try? await Task.sleep(for: .milliseconds(450))
-        guard inviting == nil else { return }
+        // Not over something the person opened meanwhile (Copy, QR, Show on Screen).
+        guard inviting == nil, activity == nil, !showingScreen, !showingCopy, !confirmingStop else { return }
         inviting = InviteDraft(label: "", access: .viewOnly, replacing: nil, firstShare: true)
     }
 

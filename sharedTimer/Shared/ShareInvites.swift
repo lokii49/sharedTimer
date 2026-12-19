@@ -620,14 +620,24 @@ enum ShareInvites {
     /// before and after the save (audit 2026-12-17, H1/H3): an invite that landed after a
     /// delete brought the deleted timer back for this person and the invitee, and one
     /// made while an accept was in flight forked the timer into a second record.
-    static func mayInvite(stored: Bool, pendingDelete: Bool, acceptInFlight: Bool) -> Bool {
-        stored && !pendingDelete && !acceptInFlight
+    /// Nor while this phone is still trying to join someone else's share of it (an accept
+    /// to retry, or a request to join): an invite then made this person's own share under
+    /// that id, and the retry, seeing a link, never joined the real one (cross-check N2).
+    static func mayInvite(stored: Bool, pendingDelete: Bool, acceptInFlight: Bool, joiningElsewhere: Bool = false) -> Bool {
+        stored && !pendingDelete && !acceptInFlight && !joiningElsewhere
+    }
+
+    /// An unlinked copy this phone is still trying to join: someone else's timer.
+    static func isJoiningElsewhere(timerID: String) -> Bool {
+        CloudLinkStore.get(timerID: timerID) == nil
+            && (CloudLinkStore.acceptRetries()[timerID] != nil || PendingRequests.all()[timerID] != nil)
     }
 
     private static func mayInvite(timerID: String) -> Bool {
         mayInvite(stored: TimerStore.loadAll().contains(where: { $0.id == timerID }),
                   pendingDelete: CloudLinkStore.pendingDeletes().contains(where: { $0.timerID == timerID }),
-                  acceptInFlight: CloudLinkStore.isAcceptInFlight(timerID: timerID))
+                  acceptInFlight: CloudLinkStore.isAcceptInFlight(timerID: timerID),
+                  joiningElsewhere: isJoiningElsewhere(timerID: timerID))
     }
 
     private static func addInvite(_ invite: CKShare.Participant, to payload: TimerPayload) async -> InviteOutcome {

@@ -137,7 +137,7 @@ struct DisplayModeSetup: View {
         .accessibilityIdentifier("ShowOnScreen")
         .padding(.horizontal, 20)
         .sheet(isPresented: $showing) {
-            ShowOnScreenSheet(payload: payload)
+            ShowOnScreenSheet(payload: payload).inAppAlarmStop()
         }
     }
 }

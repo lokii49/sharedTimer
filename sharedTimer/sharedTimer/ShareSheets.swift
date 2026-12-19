@@ -41,7 +41,9 @@ struct ShareTimerSheet: View {
     init(payload: TimerPayload) {
         self.payload = payload
         let link = CloudLinkStore.get(timerID: payload.id)
-        _isOwnerView = State(initialValue: link == nil || link?.isOwner == true)
+        // A copy still joining someone else's share isn't this person's to invite to
+        // (cross-check N2): it gets the participant's view, a copy to send.
+        _isOwnerView = State(initialValue: (link == nil && !ShareInvites.isJoiningElsewhere(timerID: payload.id)) || link?.isOwner == true)
     }
 
     /// The owner's People list is what the sheet shows (not the too-long note alone).

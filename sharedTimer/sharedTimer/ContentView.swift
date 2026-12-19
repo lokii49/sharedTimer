@@ -551,15 +551,18 @@ struct ContentView: View {
         content
             // On the tabs, not the Mine list: + opens these from any tab, and a moment
             // can come while History or Shared is in front.
-            .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet() }
+            // Every presentation carries the in-app Stop: a timer ringing without AlarmKit
+            // is silenced only by it, and a sheet covered the list's banner (A6).
+            .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet().inAppAlarmStop() }
             // Here, not on the iPhone tabs only: iPad's Shared column never mounts those,
             // so its Share a Timer and How invites work did nothing (audit 2026-12-19, A1).
-            .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet() }
+            .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet().inAppAlarmStop() }
             .sheet(isPresented: $showingPickToShare) {
                 PickTimerToShareSheet(timers: timers.filter { !$0.isFinished && !(SharedRoom.side(of: sharedSnapshot.links[$0.id]) == .withYou) }) { payload in
                     // After the picker has gone: a sheet presented while another closes is dropped.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { withDisplayName { sharingPayload = payload } }
                 }
+                .inAppAlarmStop()
             }
             .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView().inAppAlarmStop() }
             .fullScreenCover(isPresented: Binding(get: { openDaysSinceID != nil }, set: { if !$0 { openDaysSinceID = nil } })) {
@@ -603,6 +606,7 @@ struct ContentView: View {
                         timers = TimerStore.loadAll()
                     }
                     .ignoresSafeArea()
+                    .inAppAlarmStop()
                 }
             }
             .sheet(item: $customExtendPayload) { payload in
@@ -610,6 +614,7 @@ struct ContentView: View {
                     // The newest copy: the row's may be seconds old by now.
                     if let current = timers.first(where: { $0.id == payload.id }), !current.isFinished { extend(current, by: interval) }
                 }
+                .inAppAlarmStop()
             }
             .sheet(isPresented: $showingNewSequence) {
                 NewSequenceSheet { payload in
@@ -705,9 +710,10 @@ struct ContentView: View {
                     },
                     onDismiss: { incomingPayload = nil }
                 )
+                .inAppAlarmStop()
             }
             .sheet(item: $accessRequest, onDismiss: { refreshWaitingRequests() }) { ask in
-                AskToJoinSheet(request: ask.request, preview: ask.preview)
+                AskToJoinSheet(request: ask.request, preview: ask.preview).inAppAlarmStop()
             }
             .onReceive(NotificationCenter.default.publisher(for: ShareInvites.openPeopleRequested)) { note in
                 guard let id = note.object as? String else { return }

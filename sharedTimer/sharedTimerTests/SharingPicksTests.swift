@@ -24,6 +24,23 @@ struct SharingPicksTests {
         #expect(!PeopleShareSection.opensInviteFirst(link: nil, hasInviteMemory: true, fits: true))
         // A sequence too long to share: People's note says so instead.
         #expect(!PeopleShareSection.opensInviteFirst(link: nil, hasInviteMemory: false, fits: false))
+        // A copy still joining someone else's share (cross-check N2).
+        #expect(!PeopleShareSection.opensInviteFirst(link: nil, hasInviteMemory: false, fits: true, joiningElsewhere: true))
+    }
+
+    /// N2: no invite while this phone is still joining someone else's share of the timer.
+    @Test func noInviteWhileJoiningSomeoneElsesShare() {
+        #expect(!ShareInvites.mayInvite(stored: true, pendingDelete: false, acceptInFlight: false, joiningElsewhere: true))
+        let id = "n2-" + UUID().uuidString
+        #expect(!ShareInvites.isJoiningElsewhere(timerID: id))
+        let url = URL(string: "https://www.icloud.com/share/n2")!
+        ShareInvites.PendingRequests.set(.init(shareURL: url, label: "Pasta", ownerName: nil, askedAt: Date()), timerID: id)
+        defer { ShareInvites.PendingRequests.set(nil, timerID: id) }
+        #expect(ShareInvites.isJoiningElsewhere(timerID: id))
+        // Once joined (a link), it's that share's timer: People decides as before.
+        CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "z", zoneOwnerName: "_other", isOwner: false, shareRecordName: "s"))
+        defer { CloudLinkStore.remove(timerID: id) }
+        #expect(!ShareInvites.isJoiningElsewhere(timerID: id))
     }
 
     @Test func inviteMemoryCountsOnlyInvites() {
@@ -89,5 +106,30 @@ struct SharingPicksTests {
         CloudLinkStore.noteGoneShares(["t2": "Focus"], now: now)
         CloudLinkStore.noteGoneShares(["t2": "Focus"], now: now)
         #expect(CloudLinkStore.takeGoneShares(now: now) == ["Focus"])
+    }
+
+    // MARK: Cross-check N1 — Messages' remembered bubbles
+
+    @Test func aNewerBubbleOfARemovedTimerOpensAgain() throws {
+        let defaults = try #require(UserDefaults(suiteName: "persisted-id-set-test"))
+        defaults.removePersistentDomain(forName: "persisted-id-set-test")
+        let set = PersistedIDSet(key: "k", defaults: defaults)
+        let old = URL(string: "https://mirrornotes.org/timer?id=a&upd=1")!
+        let newer = URL(string: "https://mirrornotes.org/timer?id=a&upd=2")!
+        set.insert("a", bubble: old)
+        // The still-selected bubble stays shut...
+        #expect(set.contains("a", bubble: old))
+        // ...a newer bubble of the same timer opens it again.
+        #expect(!set.contains("a", bubble: newer))
+        #expect(set.containsAny("a"))
+        #expect(!set.containsAny("ab"))
+        // Without a bubble (or from an older build), every bubble is covered.
+        set.insert("b", bubble: nil)
+        #expect(set.contains("b", bubble: newer))
+        set.remove("a")
+        #expect(!set.containsAny("a"))
+        // Two weeks, then forgotten.
+        set.insert("c", bubble: old, now: Date().addingTimeInterval(-15 * 86400))
+        #expect(!set.contains("c", bubble: old))
     }
 }

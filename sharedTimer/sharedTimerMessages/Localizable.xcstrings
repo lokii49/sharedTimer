@@ -3025,16 +3025,16 @@
     },
     "Ask Again" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "再次请求"
+            "value" : "اطلب مجددًا"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "फिर से पूछें"
+            "value" : "আবার জিজ্ঞেস করুন"
           }
         },
         "es" : {
@@ -3043,22 +3043,22 @@
             "value" : "Volver a pedir"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اطلب مجددًا"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Redemander"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আবার জিজ্ঞেস করুন"
+            "value" : "फिर से पूछें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minta Lagi"
           }
         },
         "pt-BR" : {
@@ -3073,10 +3073,10 @@
             "value" : "Попросить снова"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Minta Lagi"
+            "value" : "再次请求"
           }
         }
       }
@@ -4127,16 +4127,16 @@
     },
     "Couldn't reach iCloud. Check your connection, then try again." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法连接 iCloud。请检查网络连接后重试。"
+            "value" : "تعذّر الوصول إلى iCloud. تحقق من اتصالك، ثم حاول مرة أخرى."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud तक नहीं पहुंच सके। अपना कनेक्शन जांचें, फिर दोबारा कोशिश करें।"
+            "value" : "iCloud-এ পৌঁছানো যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
           }
         },
         "es" : {
@@ -4145,22 +4145,22 @@
             "value" : "No se pudo conectar con iCloud. Comprueba la conexión e inténtalo de nuevo."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر الوصول إلى iCloud. تحقق من اتصالك، ثم حاول مرة أخرى."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de joindre iCloud. Vérifiez votre connexion, puis réessayez."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud-এ পৌঁছানো যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+            "value" : "iCloud तक नहीं पहुंच सके। अपना कनेक्शन जांचें, फिर दोबारा कोशिश करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat menghubungi iCloud. Periksa koneksi Anda, lalu coba lagi."
           }
         },
         "pt-BR" : {
@@ -4175,10 +4175,10 @@
             "value" : "Не удалось связаться с iCloud. Проверьте подключение и попробуйте снова."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak dapat menghubungi iCloud. Periksa koneksi Anda, lalu coba lagi."
+            "value" : "无法连接 iCloud。请检查网络连接后重试。"
           }
         }
       }
@@ -6529,16 +6529,16 @@
     },
     "iCloud can't be used on this device (Screen Time or a profile restricts it)." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此设备无法使用 iCloud（受屏幕使用时间或描述文件限制）。"
+            "value" : "لا يمكن استخدام iCloud على هذا الجهاز (يقيّده مدة استخدام الجهاز أو ملف تعريف)."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इस डिवाइस पर iCloud इस्तेमाल नहीं हो सकता (स्क्रीन टाइम या कोई प्रोफ़ाइल इसे रोकता है)।"
+            "value" : "এই ডিভাইসে iCloud ব্যবহার করা যাবে না (স্ক্রিন টাইম বা কোনো প্রোফাইল এটি সীমিত করে)।"
           }
         },
         "es" : {
@@ -6547,22 +6547,22 @@
             "value" : "No se puede usar iCloud en este dispositivo (lo restringe Tiempo de uso o un perfil)."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يمكن استخدام iCloud على هذا الجهاز (يقيّده مدة استخدام الجهاز أو ملف تعريف)."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud ne peut pas être utilisé sur cet appareil (Temps d’écran ou un profil le restreint)."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এই ডিভাইসে iCloud ব্যবহার করা যাবে না (স্ক্রিন টাইম বা কোনো প্রোফাইল এটি সীমিত করে)।"
+            "value" : "इस डिवाइस पर iCloud इस्तेमाल नहीं हो सकता (स्क्रीन टाइम या कोई प्रोफ़ाइल इसे रोकता है)।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud tidak dapat digunakan di perangkat ini (dibatasi oleh Durasi Layar atau profil)."
           }
         },
         "pt-BR" : {
@@ -6577,26 +6577,26 @@
             "value" : "iCloud нельзя использовать на этом устройстве (ограничено Экранным временем или профилем)."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud tidak dapat digunakan di perangkat ini (dibatasi oleh Durasi Layar atau profil)."
+            "value" : "此设备无法使用 iCloud（受屏幕使用时间或描述文件限制）。"
           }
         }
       }
     },
     "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud 响应较慢。邀请可能仍在创建中：点按“重试”，它一到就会发送。"
+            "value" : "iCloud بطيء. ربما لا تزال الدعوة في الطريق: “إعادة المحاولة” يرسلها فور وصولها."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud धीमा है। आमंत्रण शायद अभी रास्ते में है: “फिर से कोशिश करें” उसके आते ही उसे भेज देगा।"
+            "value" : "iCloud ধীরে চলছে। আমন্ত্রণটি হয়তো এখনো আসছে: “আবার চেষ্টা করুন” এটি এলেই পাঠিয়ে দেবে।"
           }
         },
         "es" : {
@@ -6605,22 +6605,22 @@
             "value" : "iCloud va lento. Puede que la invitación aún esté en camino: Reintentar la envía en cuanto llegue."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud بطيء. ربما لا تزال الدعوة في الطريق: “إعادة المحاولة” يرسلها فور وصولها."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud est lent. L’invitation est peut-être encore en route : Réessayer l’envoie dès qu’elle arrive."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud ধীরে চলছে। আমন্ত্রণটি হয়তো এখনো আসছে: “আবার চেষ্টা করুন” এটি এলেই পাঠিয়ে দেবে।"
+            "value" : "iCloud धीमा है। आमंत्रण शायद अभी रास्ते में है: “फिर से कोशिश करें” उसके आते ही उसे भेज देगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud lambat. Undangan mungkin masih dalam perjalanan: Coba Lagi akan mengirimnya begitu tiba."
           }
         },
         "pt-BR" : {
@@ -6635,26 +6635,26 @@
             "value" : "iCloud отвечает медленно. Приглашение, возможно, ещё в пути: «Повторить попытку» отправит его, как только оно появится."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud lambat. Undangan mungkin masih dalam perjalanan: Coba Lagi akan mengirimnya begitu tiba."
+            "value" : "iCloud 响应较慢。邀请可能仍在创建中：点按“重试”，它一到就会发送。"
           }
         }
       }
     },
     "iCloud isn't ready yet. Try again in a minute." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud 尚未就绪。请稍后再试。"
+            "value" : "iCloud غير جاهز بعد. حاول مرة أخرى بعد دقيقة."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud अभी तैयार नहीं है। एक मिनट में फिर कोशिश करें।"
+            "value" : "iCloud এখনো প্রস্তুত নয়। এক মিনিট পরে আবার চেষ্টা করুন।"
           }
         },
         "es" : {
@@ -6663,22 +6663,22 @@
             "value" : "iCloud aún no está listo. Inténtalo de nuevo en un minuto."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud غير جاهز بعد. حاول مرة أخرى بعد دقيقة."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud n’est pas encore prêt. Réessayez dans une minute."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud এখনো প্রস্তুত নয়। এক মিনিট পরে আবার চেষ্টা করুন।"
+            "value" : "iCloud अभी तैयार नहीं है। एक मिनट में फिर कोशिश करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud belum siap. Coba lagi dalam satu menit."
           }
         },
         "pt-BR" : {
@@ -6693,10 +6693,10 @@
             "value" : "iCloud ещё не готов. Попробуйте через минуту."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud belum siap. Coba lagi dalam satu menit."
+            "value" : "iCloud 尚未就绪。请稍后再试。"
           }
         }
       }
@@ -10717,16 +10717,16 @@
     },
     "Sign in to iCloud in Settings to share timers." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“设置”中登录 iCloud 以共享计时器。"
+            "value" : "سجّل الدخول إلى iCloud في الإعدادات لمشاركة المؤقتات."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "टाइमर शेयर करने के लिए सेटिंग्स में iCloud में साइन इन करें।"
+            "value" : "টাইমার শেয়ার করতে সেটিংসে iCloud-এ সাইন ইন করুন।"
           }
         },
         "es" : {
@@ -10735,22 +10735,22 @@
             "value" : "Inicia sesión en iCloud en Ajustes para compartir temporizadores."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سجّل الدخول إلى iCloud في الإعدادات لمشاركة المؤقتات."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connectez-vous à iCloud dans Réglages pour partager des minuteurs."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "টাইমার শেয়ার করতে সেটিংসে iCloud-এ সাইন ইন করুন।"
+            "value" : "टाइमर शेयर करने के लिए सेटिंग्स में iCloud में साइन इन करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masuk ke iCloud di Pengaturan untuk berbagi timer."
           }
         },
         "pt-BR" : {
@@ -10765,10 +10765,10 @@
             "value" : "Войдите в iCloud в Настройках, чтобы делиться таймерами."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Masuk ke iCloud di Pengaturan untuk berbagi timer."
+            "value" : "请在“设置”中登录 iCloud 以共享计时器。"
           }
         }
       }
@@ -11297,16 +11297,16 @@
     },
     "Stop Waiting" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停止等待"
+            "value" : "توقّف عن الانتظار"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इंतज़ार बंद करें"
+            "value" : "অপেক্ষা বন্ধ করুন"
           }
         },
         "es" : {
@@ -11315,22 +11315,22 @@
             "value" : "Dejar de esperar"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "توقّف عن الانتظار"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrêter d’attendre"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "অপেক্ষা বন্ধ করুন"
+            "value" : "इंतज़ार बंद करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berhenti Menunggu"
           }
         },
         "pt-BR" : {
@@ -11345,10 +11345,10 @@
             "value" : "Не ждать"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Berhenti Menunggu"
+            "value" : "停止等待"
           }
         }
       }
@@ -11929,6 +11929,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "与你朋友看到的内容一致"
+          }
+        }
+      }
+    },
+    "This timer is being changed elsewhere. Try again in a moment." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجري تغيير هذا المؤقت في مكان آخر. حاول مرة أخرى بعد قليل."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই টাইমারটি অন্য কোথাও বদলানো হচ্ছে। একটু পরে আবার চেষ্টা করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este temporizador se está cambiando en otro lugar. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce minuteur est en cours de modification ailleurs. Réessayez dans un instant."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह टाइमर कहीं और बदला जा रहा है। थोड़ी देर में फिर से कोशिश करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer ini sedang diubah di tempat lain. Coba lagi sebentar lagi."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este timer está sendo alterado em outro lugar. Tente de novo daqui a pouco."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот таймер сейчас изменяется в другом месте. Повторите попытку чуть позже."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此计时器正在其他地方更改。请稍后再试。"
           }
         }
       }
@@ -13211,16 +13269,16 @@
     },
     "Without iCloud, Timer can only send a copy, and whoever gets a copy can change their own version." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有 iCloud，Timer 只能发送副本，收到副本的人可以更改自己的版本。"
+            "value" : "بدون iCloud، لا يمكن لـ Timer إلا إرسال نسخة، ويمكن لمن يتلقاها تغيير نسخته الخاصة."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud के बिना, Timer सिर्फ़ एक कॉपी भेज सकता है, और जिसे कॉपी मिलती है वह अपना संस्करण बदल सकता है।"
+            "value" : "iCloud ছাড়া Timer শুধু একটি কপি পাঠাতে পারে, আর যিনি কপি পান তিনি নিজের সংস্করণ বদলাতে পারেন।"
           }
         },
         "es" : {
@@ -13229,22 +13287,22 @@
             "value" : "Sin iCloud, Timer solo puede enviar una copia, y quien la reciba puede cambiar su propia versión."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بدون iCloud، لا يمكن لـ Timer إلا إرسال نسخة، ويمكن لمن يتلقاها تغيير نسخته الخاصة."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans iCloud, Timer ne peut envoyer qu’une copie, et la personne qui la reçoit peut modifier sa propre version."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud ছাড়া Timer শুধু একটি কপি পাঠাতে পারে, আর যিনি কপি পান তিনি নিজের সংস্করণ বদলাতে পারেন।"
+            "value" : "iCloud के बिना, Timer सिर्फ़ एक कॉपी भेज सकता है, और जिसे कॉपी मिलती है वह अपना संस्करण बदल सकता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanpa iCloud, Timer hanya bisa mengirim salinan, dan penerima salinan dapat mengubah versinya sendiri."
           }
         },
         "pt-BR" : {
@@ -13259,10 +13317,10 @@
             "value" : "Без iCloud Timer может отправить только копию, и получатель сможет менять свою версию."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tanpa iCloud, Timer hanya bisa mengirim salinan, dan penerima salinan dapat mengubah versinya sendiri."
+            "value" : "没有 iCloud，Timer 只能发送副本，收到副本的人可以更改自己的版本。"
           }
         }
       }
