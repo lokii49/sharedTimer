@@ -309,6 +309,10 @@ struct TimerRunningView: View {
             Task { @MainActor in
                 // After the sheet's dismissal has finished, or the cover is dropped too.
                 try? await Task.sleep(for: .milliseconds(450))
+                // Only if still due: a sheet left open past the hour showed it late, and
+                // a deleted timer's moment came back (audit, celebrations #4).
+                guard TimerStore.celebrationMomentStillDue(moment),
+                      moment.recurrence != nil || !TimerStore.isFinishAcknowledged(id: moment.id) else { return }
                 celebrating = moment
             }
         }

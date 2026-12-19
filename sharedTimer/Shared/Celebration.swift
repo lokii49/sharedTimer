@@ -28,6 +28,12 @@ struct Celebration: Codable, Equatable {
     var zone: String?
     /// Who made it (their display name when they made it), shown as "From Sam".
     var from: String?
+    /// The day it was set for (Gregorian month and day, on its own clock). A one-off on
+    /// 29 Feb shown on 28 Feb in a common year went on to 28 Feb for good with Next year;
+    /// this keeps the 29th for the next leap year (1.0.16). Older copies have none and
+    /// keep moving from the shown day.
+    var anchorMonth: Int?
+    var anchorDay: Int?
 
     static let maxMessageBytes = 280
     static let maxEmoji = 3
@@ -53,6 +59,17 @@ struct Celebration: Codable, Equatable {
         floating = try container.decodeIfPresent(Bool.self, forKey: .floating) ?? false
         zone = try container.decodeIfPresent(String.self, forKey: .zone)
         from = try container.decodeIfPresent(String.self, forKey: .from)
+        anchorMonth = try? container.decodeIfPresent(Int.self, forKey: .anchorMonth)
+        anchorDay = try? container.decodeIfPresent(Int.self, forKey: .anchorDay)
+    }
+
+    /// Sets the anchor to `date` read on `timeZone`'s Gregorian clock.
+    mutating func anchor(on date: Date, in timeZone: TimeZone) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        anchorMonth = parts.month
+        anchorDay = parts.day
     }
 
     var isValid: Bool {
@@ -60,6 +77,8 @@ struct Celebration: Codable, Equatable {
               emoji.allSatisfy({ $0.count == 1 && $0.utf8.count <= 32 }),
               (from?.utf8.count ?? 0) <= Self.maxFromBytes else { return false }
         if let zone { guard zone.utf8.count <= 128, TimeZone(identifier: zone) != nil else { return false } }
+        if let anchorMonth, !(1...12).contains(anchorMonth) { return false }
+        if let anchorDay, !(1...31).contains(anchorDay) { return false }
         return !floating || zone != nil
     }
 
@@ -180,8 +199,10 @@ extension TimerPayload {
             payload = TimerPayload(id: UUID().uuidString, label: label, endDate: min(target, latestEnd), duration: max(1, target.timeIntervalSince(date)),
                                    kind: .countdown, alarmEnabled: alarmEnabled, vibrationEnabled: false, updatedAt: date)
         }
-        payload.celebration = Celebration(message: message, emoji: emoji, effect: effect, floating: floating,
-                                          zone: timeZone.identifier, from: from)
+        var celebration = Celebration(message: message, emoji: emoji, effect: effect, floating: floating,
+                                      zone: timeZone.identifier, from: from)
+        celebration.anchor(on: target, in: timeZone)
+        payload.celebration = celebration
         return payload
     }
 }

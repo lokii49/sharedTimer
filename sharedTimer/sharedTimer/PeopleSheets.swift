@@ -771,6 +771,10 @@ struct InviteSheet: View {
                         // Its own reason, not "iCloud didn't answer" for all of them (holes L2).
                         Label(failure == .notOwner ? String(localized: "Only the timer's owner can invite people. People who get its link ask the owner to join.")
                               : failure == .everyoneShare ? String(localized: "This timer is shared the older way, with the same rights for everyone. Tap Give People Different Rights… first.")
+                              // A copy still joining someone's share isn't deleted: say what it is
+                              // (sharing audit #6).
+                              : failure == .timerUnavailable && CloudLinkStore.isJoiningSomeoneElses(timerID: payload.id)
+                                ? String(localized: "You asked to join this timer. Once you're in, only its owner can invite people.")
                               : failure == .timerUnavailable ? String(localized: "This timer was deleted, or is being changed elsewhere. Close this and try again.")
                               : slow ? String(localized: "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives.")
                               : ShareInvites.failureText(for: iCloudProblem),

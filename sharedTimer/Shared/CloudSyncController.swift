@@ -1959,6 +1959,15 @@ enum CloudSyncController {
         return link.isOwner || link.zoneName != zoneID.zoneName || link.zoneOwnerName != zoneID.ownerName
     }
 
+    /// Whether a deleted zone held this link. In this person's own database the zone is
+    /// theirs whatever owner name it carries: CloudKit may write it as `__defaultOwner__`
+    /// or as the account's record name, and an exact match let a purged zone keep its
+    /// links (sync audit #12). A shared zone matches its owner exactly. Pure.
+    static func zone(_ zoneID: CKRecordZone.ID, holds link: CloudLink, isPrivate: Bool) -> Bool {
+        guard zoneID.zoneName == link.zoneName else { return false }
+        return isPrivate ? link.isOwner : (!link.isOwner && link.zoneOwnerName == zoneID.ownerName)
+    }
+
     /// A private-zone deletion applies only to a timer this device owns a link for:
     /// with Sync off another device's deletion of its own copy must not delete this
     /// device's timer, and a participant's stray-copy cleanup must not remove the share.
@@ -2510,9 +2519,9 @@ enum CloudSyncController {
     final class PullBatch: @unchecked Sendable {
         private let lock = NSLock()
         /// `tokenGeneration` when this pull began.
-        let startGeneration = CloudSyncController.tokenGeneration.withLock { $0 }
+        let startGeneration = CloudSyncController.currentTokenGeneration()
         /// False once tokens were cleared from outside while this pull ran (Y6).
-        var mayCommitTokens: Bool { CloudSyncController.tokenGeneration.withLock { $0 } == startGeneration }
+        var mayCommitTokens: Bool { CloudSyncController.currentTokenGeneration() == startGeneration }
         private var bases: [String: CKRecord] = [:]
         private var tokens: [String: CKServerChangeToken] = [:]
 
@@ -2642,7 +2651,7 @@ enum CloudSyncController {
                 var deletedIDs: [String] = []
                 if !deletedZoneIDs.isEmpty {
                     for (timerID, link) in CloudLinkStore.all()
-                    where deletedZoneIDs.contains(where: { $0.zoneName == link.zoneName && $0.ownerName == link.zoneOwnerName }) {
+                    where deletedZoneIDs.contains(where: { zone($0, holds: link, isPrivate: scope == .owner) }) {
                         deletedIDs.append(timerID)
                         // Removed at the commit, with the deletions handed over: removed here,
                         // a pull overtaken as stuck handed nothing over and left the timers as
@@ -3195,11 +3204,17 @@ enum CloudSyncController {
     /// refused write): a pull already running saved its tokens back over the cleared
     /// ones at its commit, so nothing was refetched (audit 2026-12-19, Y6). A pull's own
     /// expired-token recovery doesn't bump it.
-    static let tokenGeneration = OSAllocatedUnfairLock<Int>(initialState: 0)
-    static func tokensClearedFromOutside() { tokenGeneration.withLock { $0 += 1 } }
+    /// In the App Group, like the tokens: a clear in Messages (a refused write) and a pull
+    /// in the app are different processes, and a per-process count let the app's pull
+    /// save its tokens back over Messages' clear (sync audit #10).
+    private static let tokenGenerationKey = "tokenGeneration.v1"
+    static func currentTokenGeneration() -> Int { groupDefaults?.integer(forKey: tokenGenerationKey) ?? 0 }
+    static func tokensClearedFromOutside() {
+        groupDefaults?.set(currentTokenGeneration() &+ 1, forKey: tokenGenerationKey)
+    }
     /// Held by a clear from outside a pull and by a pull's token commit, so neither
-    /// lands inside the other (cross-check Y6).
-    static let tokenWrites = NSLock()
+    /// lands inside the other (cross-check Y6), in any process.
+    static let tokenWrites = AppGroupLock("TokenWrites")
     static func clearingTokensFromOutside(_ clear: () -> Void) {
         tokenWrites.withLock {
             tokensClearedFromOutside()

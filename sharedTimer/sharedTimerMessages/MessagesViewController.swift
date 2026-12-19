@@ -96,6 +96,9 @@ class MessagesViewController: MSMessagesAppViewController {
         Self.debugLog("willBecomeActive selected=\(conversation.selectedMessage.flatMap { TimerPayload.from(url: $0.url)?.id.prefix(8) } ?? "nil") session=\(conversation.selectedMessage?.session.map { "\($0.hash)|\($0)" } ?? "nil")")
         #endif
         presentView(for: conversation)
+        // A change that failed to send (offline, iCloud busy), here or in the app, goes
+        // now rather than waiting for the app's list to open (sync audit #3).
+        CloudSyncController.retryOwedPushes()
         // The compose screen's lists (running timers, saved sequences) were loaded once;
         // a timer started in the app since then was missing, inviting a second copy.
         NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil)
@@ -513,6 +516,10 @@ class MessagesViewController: MSMessagesAppViewController {
         let appAlarmStillRight = action == "edited" && TimerStore.isAlarmKitArmed(id: payload.id)
             && !TimerStore.finishMoved(from: prior, to: payload)
         TimerStore.save(payload)
+        // Reserved with the save, as the app's changes are: the arming below takes a
+        // moment, and an app pull in it stored the older server copy over this change
+        // (sync audit #8).
+        let push = action != "sequenceAdvanced" ? CloudSyncController.reservePush(payload, action: action) : nil
         // Timer in front (Split View on iPad, a slide-over) kept its old copy and a tap
         // there pushed it back over this change (audit 2026-12-19, Y10).
         CloudSyncController.postStoreChangedAcrossProcesses()
@@ -535,8 +542,8 @@ class MessagesViewController: MSMessagesAppViewController {
                 LiveActivityController.start(for: payload)
             }
         }
-        if action != "sequenceAdvanced" {
-            CloudSyncController.pushUp(payload, action: action)
+        if let push {
+            push.open()
             stageAttributionText(for: payload, action: action)
         }
     }
@@ -737,6 +744,7 @@ class MessagesViewController: MSMessagesAppViewController {
                 return
             }
             guard self.presentedViewController == nil, self.view.window != nil else {
+                Self.abandon(stillPending, of: payload)
                 return self.endSendWithoutSending()
             }
             // A timeout is not a failure: the invite may still land (audit M3). A failure
@@ -757,20 +765,32 @@ class MessagesViewController: MSMessagesAppViewController {
             alert.addAction(UIAlertAction(title: String(localized: "Send a Copy Anyway"), style: .default) { [weak self] _ in
                 guard let newest = self?.newestForRetry(payload) else { return }
                 self?.deliver(payload: newest, mode: mode, shareURL: nil, conversation: conversation)
-                // An invite still on its way would land unnamed with a link nobody has:
-                // cancel it when it does.
-                if timedOut, let stillPending {
-                    Task {
-                        if case .link(_, let participantID) = await stillPending.outcome(timeout: 60) {
-                            _ = await ShareInvites.remove(participantID, from: newest)
-                        }
-                    }
-                }
+                // An invite still on its way, or one whose save landed though it reported
+                // a failure, would sit with a link nobody has: cancel it (sharing #7).
+                Self.abandon(stillPending, of: newest)
             })
             alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
+                Self.abandon(stillPending, of: payload)
                 self?.endSendWithoutSending()
             })
             self.present(alert, animated: true)
+        }
+    }
+
+    /// An invite this send gave up on: cancelled once it lands (within a minute), or at
+    /// once if a "failed" save landed after all. Left, it sat in People as "not opened
+    /// yet" with a working link nobody has (sharing audit #7).
+    private static func abandon(_ attempt: ShareInvites.InviteAttempt?, of payload: TimerPayload) {
+        guard let attempt else { return }
+        Task {
+            if case .link(_, let participantID) = await attempt.outcome(timeout: 60) {
+                _ = await ShareInvites.remove(participantID, from: payload)
+                return
+            }
+            let found = await ShareInvites.withTimeout(10) { await ShareInvites.inviteLink(for: payload, participantID: attempt.participantID) }
+            if case .link? = found {
+                _ = await ShareInvites.remove(attempt.participantID, from: payload)
+            }
         }
     }
 

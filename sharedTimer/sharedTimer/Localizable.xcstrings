@@ -42610,6 +42610,64 @@
         }
       }
     },
+    "You asked to join this timer. Once you're in, only its owner can invite people." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已请求加入这个计时器。加入后，只有它的所有者可以邀请他人。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपने इस टाइमर में शामिल होने का अनुरोध किया है। शामिल होने के बाद, केवल इसका मालिक लोगों को आमंत्रित कर सकता है।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pediste unirte a este temporizador. Cuando estés dentro, solo su propietario puede invitar a otras personas."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طلبت الانضمام إلى هذا المؤقت. بعد انضمامك، يمكن لمالكه فقط دعوة الآخرين."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez demandé à rejoindre ce minuteur. Une fois dedans, seul son propriétaire peut inviter d’autres personnes."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনি এই টাইমারে যোগ দিতে চেয়েছেন। যোগ দেওয়ার পর, শুধু এর মালিক অন্যদের আমন্ত্রণ জানাতে পারেন।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você pediu para entrar neste timer. Depois que entrar, só o dono pode convidar outras pessoas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы попросили присоединиться к этому таймеру. После этого приглашать людей сможет только его владелец."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamu meminta bergabung ke timer ini. Setelah bergabung, hanya pemiliknya yang bisa mengundang orang lain."
+          }
+        }
+      }
+    },
     "You can change this later from People." : {
       "localizations" : {
         "ar" : {

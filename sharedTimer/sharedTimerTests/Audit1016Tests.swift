@@ -353,6 +353,18 @@ import UserNotifications
         #expect(!CloudSyncController.ignoresSharedZoneChange(link: nil, zoneID: zone))
     }
 
+    /// Sync audit #12: a purged own zone removes its links whichever owner name CloudKit
+    /// gives it; a shared zone matches its owner exactly.
+    @Test func aDeletedZoneMatchesItsLinksByScope() {
+        let own = CloudLink(timerID: "t", recordName: "t", zoneName: "Timers", zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil)
+        let joined = CloudLink(timerID: "u", recordName: "u", zoneName: "Timers", zoneOwnerName: "_other", isOwner: false, shareRecordName: "s")
+        #expect(CloudSyncController.zone(CKRecordZone.ID(zoneName: "Timers", ownerName: "_me"), holds: own, isPrivate: true))
+        #expect(!CloudSyncController.zone(CKRecordZone.ID(zoneName: "Timers", ownerName: "_me"), holds: joined, isPrivate: true))
+        #expect(CloudSyncController.zone(CKRecordZone.ID(zoneName: "Timers", ownerName: "_other"), holds: joined, isPrivate: false))
+        #expect(!CloudSyncController.zone(CKRecordZone.ID(zoneName: "Timers", ownerName: "_third"), holds: joined, isPrivate: false))
+        #expect(!CloudSyncController.zone(CKRecordZone.ID(zoneName: "Other", ownerName: "_other"), holds: joined, isPrivate: false))
+    }
+
     /// Alarms audit #2: a card the app ended (AlarmKit took a phase) may come back.
     @Test func aCardTheAppEndedMayBeRequestedAgain() {
         let payload = TimerPayload(id: "card-\(UUID().uuidString)", label: "Rest", endDate: Date().addingTimeInterval(300), duration: 300)

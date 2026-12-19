@@ -392,6 +392,8 @@ struct TimerPayload: Codable, Identifiable {
             }
             copy.endDate = end
             copy.duration = max(1, end.timeIntervalSince(start))
+            // A new day picked: Next year follows it.
+            copy.celebration?.anchor(on: targetDate, in: timeZone)
         }
         if kind == .countdown, let change = repeatFrequency, change != copy.recurrence?.frequency {
             if let frequency = change {

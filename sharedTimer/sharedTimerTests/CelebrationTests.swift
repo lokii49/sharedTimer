@@ -384,6 +384,37 @@ struct CelebrationTests {
         #expect(!CelebrationMomentView.hasCity(TimeZone(identifier: "Etc/GMT+5")!))
     }
 
+    /// A leap-day one-off: Next year from a common year's 28 Feb comes back to 29 Feb in
+    /// the next leap year; the time of day stays. Copies from before the anchor keep the
+    /// old rule.
+    @Test func nextYearReturnsToALeapDay() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = utc
+        let made = ISO8601DateFormatter().date(from: "2027-12-01T00:00:00Z")!
+        let target = ISO8601DateFormatter().date(from: "2028-02-29T18:30:00Z")!
+        var leap = TimerPayload.composeCelebration(label: "Leap", target: target, message: "Leap 2028", emoji: [], effect: .confetti,
+                                                   floating: false, yearly: false, alarmEnabled: false, from: nil, timeZone: utc, at: made)
+        #expect(leap.celebration?.anchorMonth == 2 && leap.celebration?.anchorDay == 29)
+        func next(_ p: TimerPayload) throws -> TimerPayload {
+            try #require(ContentView.celebrationNextYear(p, at: p.endDate.addingTimeInterval(60), timeZone: utc))
+        }
+        leap = try next(leap)                                       // 2029-02-28
+        #expect(calendar.dateComponents([.year, .month, .day, .hour, .minute], from: leap.endDate)
+                == DateComponents(year: 2029, month: 2, day: 28, hour: 18, minute: 30))
+        leap = try next(leap)                                       // 2030
+        leap = try next(leap)                                       // 2031
+        leap = try next(leap)                                       // 2032
+        #expect(calendar.dateComponents([.year, .month, .day], from: leap.endDate) == DateComponents(year: 2032, month: 2, day: 29))
+        #expect(leap.celebration?.message == "Leap 2032")
+        // It survives the envelope.
+        let celebration = try #require(leap.celebration)
+        let data = try #require(Celebration.encode(celebration))
+        #expect(Celebration.decode(data)?.anchorDay == 29)
+        // No anchor (made before 1.0.16): a year on from the shown day.
+        #expect(ContentView.nextYearTarget(after: ISO8601DateFormatter().date(from: "2029-02-28T10:00:00Z")!, anchorMonth: nil, anchorDay: nil, calendar: calendar)
+                == ISO8601DateFormatter().date(from: "2030-02-28T10:00:00Z"))
+    }
+
     /// Audit, celebrations #6: the New Celebration footer's city is in the reader's
     /// language, and a zone with no city has none.
     @Test func theCityIsInTheReadersLanguage() {

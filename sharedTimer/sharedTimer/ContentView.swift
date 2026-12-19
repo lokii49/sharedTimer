@@ -1448,7 +1448,9 @@ struct ContentView: View {
         calendar.timeZone = timeZone
         let shown = payload.projectedCelebration(in: timeZone)
         guard var celebration = shown.celebration, shown.recurrence == nil, shown.sequence == nil,
-              let target = calendar.date(byAdding: .year, value: 1, to: shown.endDate), target > date else { return nil }
+              let target = Self.nextYearTarget(after: shown.endDate, anchorMonth: celebration.anchorMonth,
+                                               anchorDay: celebration.anchorDay, calendar: calendar),
+              target > date else { return nil }
         var next = shown.edited(label: shown.label, alarmEnabled: shown.alarmEnabled, vibrationEnabled: shown.vibrationEnabled,
                                 targetDate: target, at: date, timeZone: timeZone)
         let year = String(calendar.component(.year, from: shown.endDate))
@@ -1458,6 +1460,20 @@ struct ContentView: View {
         celebration.zone = next.celebration?.zone ?? celebration.zone
         next.celebration = celebration
         return next
+    }
+
+    /// A year on from `end`, on the day it was set for when known: 29 Feb comes back in
+    /// a leap year after a common year's 28 Feb. The time of day stays. Pure.
+    static func nextYearTarget(after end: Date, anchorMonth: Int?, anchorDay: Int?, calendar: Calendar) -> Date? {
+        guard let anchorMonth, let anchorDay else { return calendar.date(byAdding: .year, value: 1, to: end) }
+        var parts = calendar.dateComponents([.year, .hour, .minute, .second], from: end)
+        parts.year = (parts.year ?? 0) + 1
+        parts.month = anchorMonth
+        parts.day = 1
+        guard let first = calendar.date(from: parts),
+              let length = calendar.range(of: .day, in: .month, for: first)?.count else { return nil }
+        parts.day = min(anchorDay, length)
+        return calendar.date(from: parts)
     }
 
     /// Next year on the moment: from the newest stored copy (a rename or toggle pulled
@@ -2381,6 +2397,14 @@ struct ContentView: View {
                 DispatchQueue.main.async {
                     ShareInvites.PendingRequests.endRetry(timerID: id)
                     guard let payload else { return }
+                    // Stop Waiting was tapped while this retry ran: the join went through
+                    // on iCloud, so it's left again and the copy stays as it was (sharing
+                    // audit, also noted).
+                    guard ShareInvites.PendingRequests.all()[id] != nil else {
+                        CloudSyncController.pushDelete(id: id)
+                        refreshWaitingRequests()
+                        return
+                    }
                     ShareInvites.PendingRequests.set(nil, timerID: id)
                     refreshWaitingRequests()
                     declinedShareIDs.remove(id)

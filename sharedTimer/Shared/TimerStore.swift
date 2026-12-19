@@ -268,6 +268,15 @@ enum TimerStore {
         }
     }
 
+    /// A moment that waited (for a sheet to close) is still shown: within the hour of its
+    /// end, not shown here meanwhile, and the timer still stored (audit, celebrations #4;
+    /// the app and Messages).
+    static func celebrationMomentStillDue(_ moment: TimerPayload, at date: Date = Date()) -> Bool {
+        date.timeIntervalSince(moment.endDate) < TimerPayload.overtimeLimit
+            && !isCelebrationSeen(id: moment.id, end: moment.endDate)
+            && loadAll().contains(where: { $0.id == moment.id })
+    }
+
     /// Caller holds the write lock.
     private static func forgetCelebrationMoments(id: String) {
         let seen = defaults?.stringArray(forKey: seenMomentsKey) ?? []
