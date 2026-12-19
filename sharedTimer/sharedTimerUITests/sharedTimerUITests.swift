@@ -999,6 +999,50 @@ final class sharedTimerUITests: XCTestCase {
         #endif
     }
 
+    /// Re-audit HIGH: a sequence phase ringing in the app while its own screen is open.
+    /// That screen has moved on to the next phase (no Stop of its own), so the banner's
+    /// Stop must stay. With the banner hidden there, nothing on screen could silence it.
+    @MainActor
+    func testARingingSequenceKeepsAStopOnItsOwnScreen() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        let label = "Ring seq \(id.prefix(4))"
+        let phases: [[String: Any]] = [
+            ["label": label, "kind": "timer", "duration": 25, "alarmEnabled": false, "vibrationEnabled": true],
+            ["label": "Quiet next", "kind": "timer", "duration": 300, "alarmEnabled": false, "vibrationEnabled": false]
+        ]
+        let envelope: [String: Any] = ["version": 1, "sequence": ["phases": phases, "loopCount": 1, "phaseIndex": 0, "loopIndex": 0]]
+        let json = try JSONSerialization.data(withJSONObject: envelope)
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(25).timeIntervalSince1970)), URLQueryItem(name: "dur", value: "25"),
+            URLQueryItem(name: "kind", value: "timer"), URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "1"),
+            URLQueryItem(name: "seq", value: String(data: json, encoding: .utf8))
+        ]
+        widgetTestURL = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        XCTAssertTrue(addButton.waitForNonExistence(timeout: 5))
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        let stop = app.buttons["Stop"]
+        XCTAssertFalse(stop.exists)
+        XCTAssertTrue(stop.waitForExistence(timeout: 40), "a Stop shows on the ringing sequence's own screen")
+        XCTAssertTrue(app.staticTexts["Quiet next"].firstMatch.exists, "the screen has moved on to the next phase")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Sequence ringing on its own screen"; shot.lifetime = .keepAlways; add(shot)
+        stop.tap()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 5))
+        #else
+        throw XCTSkip("In-app ring needs AlarmKit off (simulator)")
+        #endif
+    }
+
     /// Glass Room stage 1: the 1 s tick lives above the tabs, so a timer that ends while
     /// History is in front still rings in-app (AlarmKit is off on the simulator) and its
     /// banner's Stop shows there, over the tab bar.

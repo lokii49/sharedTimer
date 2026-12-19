@@ -94,6 +94,8 @@ struct TwoDeviceClashTests {
         case "layer-accept": await layerAccept()
         case "invite-changes": await inviteChanges(mark: false)
         case "links-check": await linksCheck()
+        case "owner-pause": try await ownerPause()
+        case "follow": try await follow()
         case "base-join": try await baseJoin()
         case "base-change": try await baseChange()
         case "base-extend": try await baseExtend()
@@ -991,6 +993,44 @@ struct TwoDeviceClashTests {
     //               the owner's change), pushed by the app's pushUp; the owner's Vibrate must
     //               survive and the end move 5 min
     // invite-deleted (owner): a timer deleted here gets no invite and no record
+
+    /// owner-pause (owner): CLASH_TIMER_ID paused through the app's own push.
+    private func ownerPause() async throws {
+        let id = try #require(env["CLASH_TIMER_ID"])
+        let link = try #require(CloudLinkStore.get(timerID: id))
+        let server = try #require(await serverPayload(link))
+        // Pause only (device runs execute each test twice; a toggle resumed it again).
+        let paused = server.isPaused ? server : server.paused()
+        TimerStore.save(paused)
+        if !server.isPaused { await CloudSyncController.pushUpAwaiting(paused, action: "paused") }
+        let after = try #require(await serverPayload(link))
+        print("CLASH_OWNER_PAUSE paused=\(after.isPaused) upd=\(after.updatedAt?.timeIntervalSince1970 ?? 0)")
+        #expect(after.isPaused == paused.isPaused)
+    }
+
+    /// follow (participant, after owner-pause): the app's own pull brings the owner's
+    /// change in. Pins `ignoresSharedZoneChange` against the owner name CloudKit really
+    /// gives a joined zone (re-audit; the spelling was never seen on two phones).
+    private func follow() async throws {
+        let id = try #require(env["CLASH_TIMER_ID"])
+        let link = try #require(CloudLinkStore.get(timerID: id))
+        let server = try #require(await serverPayload(link))
+        let before = TimerStore.loadAll().first { $0.id == id }
+        let (updated, deleted): ([TimerPayload], [String]) = await withCheckedContinuation { continuation in
+            CloudSyncController.pullChanges { updated, deleted in continuation.resume(returning: (updated, deleted)) }
+        }
+        // Handled as the app's own pull handles them (this host shares the installed
+        // app's store, tokens and bases): every copy saved, every deletion applied, or
+        // the committed tokens would skip them for the app. Arming waits for its launch.
+        TimerStore.save(contentsOf: updated)
+        for gone in deleted { TimerStore.delete(id: gone) }
+        let stored = TimerStore.loadAll().first { $0.id == id }
+        // The real test: the owner's pause arrives through the shared-zone filter.
+        print("CLASH_FOLLOW inPull=\(updated.contains { $0.id == id }) beforePaused=\(before.map { "\($0.isPaused)" } ?? "missing") serverPaused=\(server.isPaused) storedPaused=\(stored.map { "\($0.isPaused)" } ?? "missing") pulled=\(updated.count) deleted=\(deleted.count) owner=\(link.zoneOwnerName.hasPrefix("_") ? "record-name" : link.zoneOwnerName)")
+        // The installed app may have pulled it first (a push woke it): then `inPull` is
+        // false and the stored copy alone shows the filter let it through.
+        #expect(stored?.isPaused == server.isPaused)
+    }
 
     private func baseJoin() async throws {
         await diagnose()

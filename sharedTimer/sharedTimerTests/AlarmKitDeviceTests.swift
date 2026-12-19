@@ -1245,7 +1245,9 @@ final class AlarmKitDeviceTests {
         let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
         #expect(await waitForRinging([id]))
         try? AlarmManager.shared.countdown(id: id)  // what the alert's Repeat does
-        try? await Task.sleep(for: .milliseconds(500))
+        // Past `justFired`'s 10 s after the end, so the zero-crossing guard can't be
+        // what keeps it: only the panel-Repeat rule is tested (re-audit).
+        try? await Task.sleep(for: .seconds(11))
         var renamed = payload
         renamed.label = "Panel repeat test 2"
         await AlarmController.rescheduleAwaiting(for: renamed)
@@ -1270,6 +1272,25 @@ final class AlarmKitDeviceTests {
         renamed.label = "Zero crossing test 2"
         await AlarmController.rescheduleAwaiting(for: renamed)
         #expect(await waitForRinging([id], seconds: 4), "a re-arm at the end cancelled the alarm")
+        await tearDown()
+    }
+
+    /// Probe (prints only): the state AlarmKit reports a few hundredths after the end,
+    /// the moment the zero-crossing guard (alarms audit #4) is for.
+    @Test func zeroCrossingStateProbe() async {
+        var seen: [String] = []
+        for round in 0..<15 {
+            let end = Date().addingTimeInterval(2)
+            let payload = TimerPayload(id: UUID().uuidString, label: "Probe \(round)", endDate: end, duration: 2)
+            created.append(payload)
+            TimerStore.save(payload)
+            await AlarmController.rescheduleAwaiting(for: payload)
+            let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 0.02))
+            seen.append(alarmsByID()[id].map { "\($0.state)" } ?? "gone")
+            try? AlarmManager.shared.cancel(id: id)
+        }
+        print("ZERO_CROSSING states=\(seen.joined(separator: ","))")
         await tearDown()
     }
 
