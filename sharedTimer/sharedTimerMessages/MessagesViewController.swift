@@ -237,13 +237,14 @@ class MessagesViewController: MSMessagesAppViewController {
                         }
                     }
                     guard !changes.isEmpty || !deletedIDs.isEmpty else { return }
-                    CloudSyncController.postStoreChangedAcrossProcesses()
                     for id in deletedIDs {
                         TimerStore.delete(id: id)
                         NotificationScheduler.cancel(id: id)
                         TimerReminders.cancel(id: id)
                         LiveActivityController.end(id: id)
                     }
+                    // After the deletions, so the app never reloads a timer about to go (Y10).
+                    CloudSyncController.postStoreChangedAcrossProcesses()
                     NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil)
                 }
             }

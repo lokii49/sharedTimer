@@ -205,10 +205,51 @@ struct Audit1016Tests {
     /// Y6: a pull that began before tokens were cleared doesn't save its tokens back.
     @Test func tokensClearedDuringAPullStayCleared() {
         let batch = CloudSyncController.PullBatch()
-        let before = batch.startGeneration
+        #expect(batch.mayCommitTokens)
         CloudSyncController.tokensClearedFromOutside()
-        #expect(CloudSyncController.tokenGeneration.withLock { $0 } != before)
-        #expect(CloudSyncController.PullBatch().startGeneration == CloudSyncController.tokenGeneration.withLock { $0 })
+        #expect(!batch.mayCommitTokens)
+        #expect(CloudSyncController.PullBatch().mayCommitTokens)
+    }
+
+    /// Y8: iCloud full is retried later (owed), not dropped.
+    @Test func iCloudFullIsOwed() {
+        #expect(CloudSyncController.pushFailureIsRetryable(CKError(.quotaExceeded)))
+    }
+
+    /// Y12: the owner's own write refused for permission is owed; a participant's isn't
+    /// (it turns view-only instead).
+    @Test func ownerRefusalIsOwedParticipantsIsNot() {
+        let owner = "y12-owner-" + UUID().uuidString, guest = "y12-guest-" + UUID().uuidString
+        defer { CloudLinkStore.remove(timerID: owner); CloudLinkStore.remove(timerID: guest) }
+        CloudLinkStore.set(CloudLink(timerID: owner, recordName: owner, zoneName: "SharedTimers", zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil))
+        CloudLinkStore.set(CloudLink(timerID: guest, recordName: guest, zoneName: "SharedTimers", zoneOwnerName: "_sam", isOwner: false, shareRecordName: nil))
+        let plain = CKError(.permissionFailure)
+        let partial = CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [CKRecord.ID(recordName: owner): CKError(.permissionFailure)]])
+        #expect(CloudSyncController.ownerWriteRefused(plain, timerID: owner))
+        #expect(CloudSyncController.ownerWriteRefused(partial, timerID: owner))
+        #expect(!CloudSyncController.ownerWriteRefused(plain, timerID: guest))
+        #expect(!CloudSyncController.ownerWriteRefused(CKError(.networkFailure), timerID: owner))
+    }
+
+    /// Y11: a deleted zone's links go only when the pull commits.
+    @Test func goneLinksWaitForTheCommit() {
+        let id = "y11-" + UUID().uuidString
+        defer { CloudLinkStore.remove(timerID: id) }
+        CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: "_sam", isOwner: false, shareRecordName: nil))
+        let batch = CloudSyncController.PullBatch()
+        batch.noteGoneLink(id)
+        #expect(CloudLinkStore.get(timerID: id) != nil)
+        batch.removeGoneLinks()
+        #expect(CloudLinkStore.get(timerID: id) == nil)
+    }
+
+    /// Y9: an unlisted zone is gone only when CloudKit says so.
+    @Test func unlistedZoneIsGoneOnlyWhenCloudKitSaysSo() {
+        #expect(CloudSyncController.zoneFetchVerdict(CKError(.zoneNotFound), succeeded: false) == .gone)
+        #expect(CloudSyncController.zoneFetchVerdict(CKError(.userDeletedZone), succeeded: false) == .gone)
+        #expect(CloudSyncController.zoneFetchVerdict(nil, succeeded: true) == .exists)
+        #expect(CloudSyncController.zoneFetchVerdict(CKError(.networkUnavailable), succeeded: false) == .unknown)
+        #expect(CloudSyncController.zoneFetchVerdict(CKError(.requestRateLimited), succeeded: false) == .unknown)
     }
 
     /// Y9: a shared zone a from-scratch fetch no longer lists is noticed as gone.

@@ -13214,7 +13214,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有 iCloud，“计时器”只能发送副本，收到副本的人可以更改自己的版本。"
+            "value" : "没有 iCloud，Timer 只能发送副本，收到副本的人可以更改自己的版本。"
           }
         },
         "hi" : {
@@ -13226,7 +13226,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin iCloud, Temporizador solo puede enviar una copia, y quien la reciba puede cambiar su propia versión."
+            "value" : "Sin iCloud, Timer solo puede enviar una copia, y quien la reciba puede cambiar su propia versión."
           }
         },
         "ar" : {
@@ -13238,7 +13238,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sans iCloud, Minuteur ne peut envoyer qu’une copie, et la personne qui la reçoit peut modifier sa propre version."
+            "value" : "Sans iCloud, Timer ne peut envoyer qu’une copie, et la personne qui la reçoit peut modifier sa propre version."
           }
         },
         "bn" : {
@@ -13256,7 +13256,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Без iCloud «Таймер» может отправить только копию, и получатель сможет менять свою версию."
+            "value" : "Без iCloud Timer может отправить только копию, и получатель сможет менять свою версию."
           }
         },
         "id" : {

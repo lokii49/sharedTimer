@@ -2279,6 +2279,8 @@ enum CloudSyncController {
         private let lock = NSLock()
         /// `tokenGeneration` when this pull began.
         let startGeneration = CloudSyncController.tokenGeneration.withLock { $0 }
+        /// False once tokens were cleared from outside while this pull ran (Y6).
+        var mayCommitTokens: Bool { CloudSyncController.tokenGeneration.withLock { $0 } == startGeneration }
         private var bases: [String: CKRecord] = [:]
         private var tokens: [String: CKServerChangeToken] = [:]
 
@@ -2326,7 +2328,7 @@ enum CloudSyncController {
         func commit(basesFor ids: Set<String>, tokens saveTokens: Bool = true) {
             let (bases, tokens) = lock.withLock { (self.bases, self.tokens) }
             for (id, record) in bases where ids.contains(id) { SyncBase.store(record, timerID: id) }
-            guard saveTokens, CloudSyncController.tokenGeneration.withLock({ $0 }) == startGeneration else { return }
+            guard saveTokens, mayCommitTokens else { return }
             for (key, token) in tokens { CloudSyncController.saveToken(token, key: key) }
         }
 
@@ -2383,51 +2385,95 @@ enum CloudSyncController {
             }
 
             // From scratch, CloudKit lists the zones that exist and reports no deletions:
-            // a zone that went while this phone had no token (a share stopped during an
-            // account change or a token reset) was never noticed, and its links stayed
-            // frozen (audit 2026-12-19, Y9). Every linked zone of this scope it didn't
-            // list is gone. The app's pull only (peeks never drop anything).
-            // Shared zones only: an owner's own zone going is rare and costly to misread.
-            if previousToken == nil, !peek, scope == .participant {
-                for zone in Self.sharedZonesMissing(listed: changedZoneIDs, links: Array(CloudLinkStore.all().values))
-                where !deletedZoneIDs.contains(zone) {
+            // a shared zone that went while this phone had no token (a share stopped
+            // during an account change or a token reset) was never noticed, and its links
+            // stayed frozen (audit 2026-12-19, Y9). A linked shared zone it didn't list is
+            // asked about directly, and is gone only if CloudKit says so. The app's pull
+            // only (peeks never drop anything); never a link being accepted or undone.
+            let unlisted = (previousToken == nil && !peek && scope == .participant)
+                ? Self.sharedZonesMissing(listed: changedZoneIDs, links: CloudLinkStore.all().values.filter {
+                    !CloudLinkStore.isAcceptInFlight(timerID: $0.timerID) && !CloudLinkStore.isUndoPending(timerID: $0.timerID)
+                  }).filter { !deletedZoneIDs.contains($0) }
+                : []
+            confirmZonesGone(unlisted, in: database) { gone, sure in
+                for zone in gone {
                     log("pullChanges(\(scope.rawValue)): linked zone \(zone.zoneName) no longer exists")
                     deletedZoneIDs.append(zone)
                 }
-            }
-            // A fully-deleted zone means every timer that lived in it is gone —
-            // reconcile by scanning CloudLinkStore for any link pointing at that zone.
-            var deletedIDs: [String] = []
-            if !deletedZoneIDs.isEmpty {
-                for (timerID, link) in CloudLinkStore.all()
-                where deletedZoneIDs.contains(where: { $0.zoneName == link.zoneName && $0.ownerName == link.zoneOwnerName }) {
-                    deletedIDs.append(timerID)
-                    // Removed at the commit, with the deletions handed over: removed here,
-                    // a pull overtaken as stuck handed nothing over and left the timers as
-                    // unlinked copies (audit 2026-12-19, Y11).
-                    if !peek { batch.noteGoneLink(timerID) }
+                // A fully-deleted zone means every timer that lived in it is gone —
+                // reconcile by scanning CloudLinkStore for any link pointing at that zone.
+                var deletedIDs: [String] = []
+                if !deletedZoneIDs.isEmpty {
+                    for (timerID, link) in CloudLinkStore.all()
+                    where deletedZoneIDs.contains(where: { $0.zoneName == link.zoneName && $0.ownerName == link.zoneOwnerName }) {
+                        deletedIDs.append(timerID)
+                        // Removed at the commit, with the deletions handed over: removed here,
+                        // a pull overtaken as stuck handed nothing over and left the timers as
+                        // unlinked copies (audit 2026-12-19, Y11).
+                        if !peek { batch.noteGoneLink(timerID) }
+                    }
                 }
-            }
 
-            let markChecked = {
-                guard batch.checksOwnerSharing, scope == .owner else { return }
-                DispatchQueue.main.async { ownerSharingChecked = true }
-            }
-            guard !changedZoneIDs.isEmpty else {
-                if !peek { batch.saveToken(databaseToken, key: tokenKey) }
-                markChecked()
-                completion([], deletedIDs)
-                return
-            }
-            fetchZoneChanges(changedZoneIDs, database: database, peek: peek, ignoringTokens: ignoringTokens, batch: batch) { updated, deleted, complete in
-                if complete && !peek {
-                    batch.saveToken(databaseToken, key: tokenKey)
+                let markChecked = {
+                    guard batch.checksOwnerSharing, scope == .owner else { return }
+                    DispatchQueue.main.async { ownerSharingChecked = true }
                 }
-                if complete { markChecked() }
-                completion(updated, deletedIDs + deleted)
+                guard !changedZoneIDs.isEmpty else {
+                    if !peek && sure { batch.saveToken(databaseToken, key: tokenKey) }
+                    markChecked()
+                    completion([], deletedIDs)
+                    return
+                }
+                fetchZoneChanges(changedZoneIDs, database: database, peek: peek, ignoringTokens: ignoringTokens, batch: batch) { updated, deleted, complete in
+                    if complete && !peek && sure {
+                        batch.saveToken(databaseToken, key: tokenKey)
+                    }
+                    if complete { markChecked() }
+                    completion(updated, deletedIDs + deleted)
+                }
             }
         }
         database.add(dbOp)
+    }
+
+    /// Asks CloudKit about each zone: `gone` holds those it reports missing or deleted;
+    /// `sure` is false when any answer was something else (offline, throttled), so the
+    /// caller keeps its database token and asks again next pull.
+    private static func confirmZonesGone(_ zones: [CKRecordZone.ID], in database: CKDatabase, completion: @escaping (_ gone: [CKRecordZone.ID], _ sure: Bool) -> Void) {
+        guard !zones.isEmpty else { return completion([], true) }
+        let operation = CKFetchRecordZonesOperation(recordZoneIDs: zones)
+        let found = OSAllocatedUnfairLock(initialState: (gone: [CKRecordZone.ID](), sure: true))
+        operation.perRecordZoneResultBlock = { zoneID, result in
+            found.withLock { state in
+                let verdict: ZoneVerdict
+                switch result {
+                case .success: verdict = .exists
+                case .failure(let error): verdict = zoneFetchVerdict(error as? CKError, succeeded: false)
+                }
+                switch verdict {
+                case .gone: state.gone.append(zoneID)
+                case .exists: break
+                case .unknown: state.sure = false
+                }
+            }
+        }
+        operation.fetchRecordZonesResultBlock = { result in
+            let state = found.withLock { $0 }
+            if case .failure(let error) = result, state.gone.isEmpty, (error as? CKError)?.code != .partialFailure {
+                return completion([], false)
+            }
+            completion(state.gone, state.sure)
+        }
+        database.add(operation)
+    }
+
+    enum ZoneVerdict: Equatable { case gone, exists, unknown }
+    static func zoneFetchVerdict(_ error: CKError?, succeeded: Bool) -> ZoneVerdict {
+        if succeeded { return .exists }
+        switch error?.code {
+        case .zoneNotFound?, .userDeletedZone?, .unknownItem?: return .gone
+        default: return .unknown
+        }
     }
 
     /// Shared zones participant links point at that a from-scratch fetch of the shared
