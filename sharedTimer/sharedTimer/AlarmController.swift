@@ -354,8 +354,10 @@ enum AlarmController {
         derivedUUID("\(timerID)#annual.\(year).\(slot)")
     }
     /// Slots an occurrence in `year` may use: two for yearly (an extension over New
-    /// Year's Eve puts two in one year), one per armed occurrence otherwise.
-    static let annualSlotsPerYear = 8
+    /// Year's Eve puts two in one year), one per armed occurrence otherwise, plus one
+    /// for the occurrence still ringing, which keeps its slot: with eight, a ringing daily
+    /// alarm left the eighth date unarmed (audit 2026-12-19, AL5).
+    static let annualSlotsPerYear = 9
     static func annualSlotIDs(timerID: String, year: Int, frequency: AnnualRecurrence.Frequency) -> [UUID] {
         (0..<(frequency == .yearly ? 2 : annualSlotsPerYear)).map { annualAlarmID(timerID: timerID, year: year, slot: $0) }
     }

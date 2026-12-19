@@ -34,7 +34,7 @@ enum LiveActivityController {
             Task { await existing.update(content(for: payload)) }
             return
         }
-        guard shouldRequest(payload) else { return }
+        guard shouldRequest(payload), CardMemory.mayRequest(payload) else { return }
         request(payload)
     }
 
@@ -62,7 +62,7 @@ enum LiveActivityController {
             await existing.update(content(for: payload))
             return
         }
-        guard shouldRequest(payload) else { return }
+        guard shouldRequest(payload), CardMemory.mayRequest(payload) else { return }
         request(payload)
     }
 
@@ -143,6 +143,7 @@ enum LiveActivityController {
         }
         do {
             _ = try Activity.request(attributes: attributes, content: content(for: payload))
+            CardMemory.noteRequested(payload)
         } catch {
             print("SharedTimer live activity start error: \(error)")
         }
@@ -269,5 +270,42 @@ enum LiveActivityController {
         let quiet = payload.upcomingSequencePhases(limit: 5).dropFirst()
             .prefix { !ringingHaveAlarmKitCard || (!$0.phase.alarmEnabled && !$0.phase.vibrationEnabled) }
         return quiet.map { TimerActivityAttributes.Phase(label: TimerPayload.clampedLabel($0.phase.label, maxBytes: 120), kind: $0.phase.kind, endDate: $0.endDate) }
+    }
+}
+
+/// Which run of a timer last got a custom card, so a card the person swiped away isn't
+/// requested again for the same run: every foreground re-armed quiet repeating
+/// countdowns, and every launch every quiet timer, and each brought it back (audit
+/// 2026-12-19, AL4). A new run (Repeat, Resume, Extend, the next occurrence) may get
+/// one; so may the same run 8 hours on, when iOS has ended the first card itself.
+enum CardMemory {
+    static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+    private static let key = "liveCardRequested.v1"
+    static let systemLifetime: TimeInterval = 8 * 3600
+
+    /// The run a card shows: a sequence's whole run (its final end), a paused timer's
+    /// time left, otherwise the end.
+    static func runKey(_ payload: TimerPayload, at date: Date = Date()) -> String {
+        if let left = payload.pausedRemaining { return "p\(Int(left.rounded()))" }
+        if let sequence = payload.sequence {
+            let total = sequence.phases.count * sequence.loopCount
+            let last = payload.upcomingSequencePhases(limit: max(1, total)).last?.endDate ?? payload.endDate
+            return "s\(Int(last.timeIntervalSince1970.rounded()))"
+        }
+        return "e\(Int(payload.endDate.timeIntervalSince1970.rounded()))"
+    }
+
+    static func mayRequest(_ payload: TimerPayload, at date: Date = Date()) -> Bool {
+        guard let entry = (defaults?.dictionary(forKey: key) as? [String: [String: Any]])?[payload.id],
+              entry["run"] as? String == runKey(payload, at: date),
+              let at = entry["at"] as? Double else { return true }
+        return date.timeIntervalSince1970 - at >= systemLifetime
+    }
+
+    static func noteRequested(_ payload: TimerPayload, at date: Date = Date()) {
+        var all = (defaults?.dictionary(forKey: key) as? [String: [String: Any]]) ?? [:]
+        all = all.filter { (($0.value["at"] as? Double) ?? 0) > date.timeIntervalSince1970 - 7 * 86400 }
+        all[payload.id] = ["run": runKey(payload, at: date), "at": date.timeIntervalSince1970]
+        defaults?.set(all, forKey: key)
     }
 }

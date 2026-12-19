@@ -123,4 +123,47 @@ struct Audit1016Tests {
         let choices = TimerChoiceQuery.choices(from: [paused, soon], at: now)
         #expect(choices.map(\.label) == ["Soon", "Paused"])
     }
+
+    /// AL4: a swiped-away quiet card isn't requested again for the same run; a new run
+    /// (Repeat, Resume, Extend) or the same run 8 h on (iOS ended it) may get one.
+    @Test func dismissedCardStaysDismissedForTheSameRun() {
+        let saved = CardMemory.defaults
+        CardMemory.defaults = UserDefaults(suiteName: "Audit1016.CardMemory.\(UUID().uuidString)")
+        defer { CardMemory.defaults = saved }
+        let now = Date()
+        let quiet = TimerPayload(label: "Tea", duration: 600, alarmEnabled: false, vibrationEnabled: false)
+        #expect(CardMemory.mayRequest(quiet, at: now))
+        CardMemory.noteRequested(quiet, at: now)
+        #expect(!CardMemory.mayRequest(quiet, at: now.addingTimeInterval(60)))
+        #expect(CardMemory.mayRequest(quiet.extended(by: 60), at: now.addingTimeInterval(60)))
+        #expect(CardMemory.mayRequest(quiet.repeated(at: now.addingTimeInterval(60)), at: now.addingTimeInterval(60)))
+        #expect(CardMemory.mayRequest(quiet.paused(at: now.addingTimeInterval(60)), at: now.addingTimeInterval(60)))
+        #expect(CardMemory.mayRequest(quiet, at: now.addingTimeInterval(CardMemory.systemLifetime)))
+        // A sequence keeps one run across its phases.
+        let seq = TimerPayload.composeSequence(phases: [SequencePhase(label: "A", duration: 60), SequencePhase(label: "B", duration: 60)], loopCount: 1)
+        CardMemory.noteRequested(seq, at: now)
+        #expect(!CardMemory.mayRequest(seq.advancedSequence(at: now.addingTimeInterval(70)), at: now.addingTimeInterval(70)))
+    }
+
+    /// AL5: a daily alarm still ringing keeps its slot and all eight upcoming dates are armed.
+    @Test func ringingDailySlotLeavesRoomForEightDates() {
+        let ids = AlarmController.annualSlotIDs(timerID: "daily", year: 2026, frequency: .daily)
+        let base = date("2026-12-01T17:00:00Z")
+        let dates = (1...8).map { base.addingTimeInterval(Double($0) * 86400) }
+        let existing: [UUID: AlarmController.AnnualSlot] = [ids[0]: .init(keptDate: nil, isAlerting: true)]
+        let planned = AlarmController.planAnnualSlots(dates: dates, existing: existing) { _ in ids }
+        #expect(planned.count == 8)
+        #expect(!planned.contains { $0.1 == ids[0] })
+    }
+
+    /// AL8: a daily countdown's heads-ups cover tomorrow's occurrence too, with their own ids.
+    @Test func repeatRemindersCoverTheNextOccurrence() {
+        let now = date("2026-12-19T15:00:00Z")
+        let daily = TimerPayload.composeAnnual(label: "Pills", targetDate: date("2026-12-19T17:00:00Z"), timeZone: la, frequency: .daily, at: now)
+        let planned = TimerReminders.planned(for: daily, choices: [.oneHour], at: now)
+        #expect(planned.map(\.fire) == [date("2026-12-19T16:00:00Z"), date("2026-12-20T16:00:00Z")])
+        #expect(Set(planned.map { TimerReminders.identifier(daily.id, $0.reminder, occurrence: $0.occurrence) }).count == 2)
+        // A plain timer stays one run.
+        #expect(TimerReminders.planned(for: TimerPayload(label: "Tea", duration: 600), choices: [.fiveMinutes], at: Date()).count == 1)
+    }
 }

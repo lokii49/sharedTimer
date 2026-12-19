@@ -159,8 +159,34 @@ enum TimerReminders {
         }
     }
 
-    static func identifier(_ timerID: String, _ reminder: TimerReminder) -> String {
-        "\(timerID).reminder.\(reminder.rawValue)"
+    static func identifier(_ timerID: String, _ reminder: TimerReminder, occurrence: Int = 0) -> String {
+        occurrence == 0 ? "\(timerID).reminder.\(reminder.rawValue)" : "\(timerID).reminder.\(reminder.rawValue).\(occurrence)"
+    }
+
+    /// A repeating countdown's reminders cover its next occurrence too: planned for the
+    /// current one only, a closed app gave the next one none (audit 2026-12-19, AL8).
+    static let occurrencesAhead = 2
+
+    /// The runs reminders are planned for: this one, and for a repeat the next.
+    static func runs(of payload: TimerPayload, at date: Date) -> [TimerPayload] {
+        guard payload.recurrence != nil, !payload.isPaused else { return [payload] }
+        let ends = payload.upcomingAnnualDates(limit: occurrencesAhead, at: date)
+        guard ends.first.map({ abs($0.timeIntervalSince(payload.endDate)) < 1 }) == true else { return [payload] }
+        var result = [payload]
+        for index in ends.indices.dropFirst() {
+            var next = payload
+            next.duration = ends[index].timeIntervalSince(ends[index - 1])
+            next.endDate = ends[index]
+            result.append(next)
+        }
+        return result
+    }
+
+    /// Every reminder to add for `payload`, with its occurrence index.
+    static func planned(for payload: TimerPayload, choices: Set<TimerReminder>, at date: Date) -> [(reminder: TimerReminder, occurrence: Int, run: TimerPayload, fire: Date)] {
+        runs(of: payload, at: date).enumerated().flatMap { index, run in
+            choices.compactMap { reminder in reminder.fireDate(for: run, at: date).map { (reminder, index, run, $0) } }
+        }
     }
 
     private static let lock = NSLock()
@@ -172,21 +198,21 @@ enum TimerReminders {
     /// later sync or cancel for the same timer makes a still-waiting one do nothing.
     static func sync(_ payload: TimerPayload, at date: Date = Date()) {
         cancel(id: payload.id)
-        let planned = get(payload.id).compactMap { reminder in reminder.fireDate(for: payload, at: date).map { (reminder, $0) } }
+        let planned = planned(for: payload, choices: get(payload.id), at: date)
         guard !planned.isEmpty else { return }
         let generation = UUID()
         lock.lock(); generations[payload.id] = generation; lock.unlock()
-        let id = payload.id, label = payload.label, end = payload.endDate
+        let id = payload.id, label = payload.label
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
             // The check and the adds under one lock (as NotificationScheduler does): a
             // `cancel` (delete) between them left the heads-ups pending.
             lock.lock(); defer { lock.unlock() }
             guard granted, generations[id] == generation else { return }
-            for (reminder, fire) in planned {
-                let wait = fire.timeIntervalSinceNow
+            for item in planned {
+                let wait = item.fire.timeIntervalSinceNow
                 guard wait > 0 else { continue }
-                center.add(request(id, reminder, label: label, end: end, wait: wait))
+                center.add(request(id, item.reminder, label: label, end: item.run.endDate, wait: wait, occurrence: item.occurrence))
             }
         }
     }
@@ -215,11 +241,10 @@ enum TimerReminders {
         guard lock.withLock({ generations[payload.id] == generation }) else { return }
         guard status != .notDetermined else { return sync(payload, at: date) }
         guard status == .authorized || status == .provisional || status == .ephemeral else { return }
-        let requests = get(payload.id).compactMap { reminder -> UNNotificationRequest? in
-            guard let fire = reminder.fireDate(for: payload, at: date) else { return nil }
-            let wait = fire.timeIntervalSinceNow
+        let requests = planned(for: payload, choices: get(payload.id), at: date).compactMap { item -> UNNotificationRequest? in
+            let wait = item.fire.timeIntervalSinceNow
             guard wait > 0 else { return nil }
-            return request(payload.id, reminder, label: payload.label, end: payload.endDate, wait: wait)
+            return request(payload.id, item.reminder, label: payload.label, end: item.run.endDate, wait: wait, occurrence: item.occurrence)
         }
         guard !requests.isEmpty else { return }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -234,7 +259,7 @@ enum TimerReminders {
         }
     }
 
-    private static func request(_ id: String, _ reminder: TimerReminder, label: String, end: Date, wait: TimeInterval) -> UNNotificationRequest {
+    private static func request(_ id: String, _ reminder: TimerReminder, label: String, end: Date, wait: TimeInterval, occurrence: Int = 0) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = label
         content.body = String(localized: "\(reminder.body) · ends \(end.formatted(date: .omitted, time: .shortened))")
@@ -242,13 +267,13 @@ enum TimerReminders {
         content.userInfo["timerID"] = id
         content.filterCriteria = NotificationScheduler.headsUpCriteria
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, wait), repeats: false)
-        return UNNotificationRequest(identifier: identifier(id, reminder), content: content, trigger: trigger)
+        return UNNotificationRequest(identifier: identifier(id, reminder, occurrence: occurrence), content: content, trigger: trigger)
     }
 
     static func cancel(id: String) {
         lock.lock(); generations[id] = nil; lock.unlock()
         UNUserNotificationCenter.current().removePendingNotificationRequests(
-            withIdentifiers: TimerReminder.allCases.map { identifier(id, $0) })
+            withIdentifiers: TimerReminder.allCases.flatMap { reminder in (0..<occurrencesAhead).map { identifier(id, reminder, occurrence: $0) } })
     }
 
     /// Drops pending reminders whose timer is no longer stored — deleted somewhere that
