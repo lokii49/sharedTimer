@@ -417,6 +417,15 @@ import UserNotifications
         #expect(result.people.contains { $0.id == "p2" })
     }
 
+    /// E1 M1: a share made on another device (People's read finds it) opens no invite
+    /// card; a share nobody's on, or a read that failed, does; never while loading.
+    @Test func theFirstInviteWaitsForTheShare() {
+        #expect(PeopleShareSection.firstInviteAfterLoad(.loaded(.notShared)))
+        #expect(!PeopleShareSection.firstInviteAfterLoad(.loaded(.invites([]))))
+        #expect(!PeopleShareSection.firstInviteAfterLoad(.loading))
+        #expect(PeopleShareSection.firstInviteAfterLoad(.failed))
+    }
+
     /// Sharing audit: only Stop Waiting (not an expiry) tells a running retry to leave.
     @Test func onlyStopWaitingMarksARetryToLeave() {
         let id = "stop-\(UUID().uuidString)"

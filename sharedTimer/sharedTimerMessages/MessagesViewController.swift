@@ -141,6 +141,21 @@ class MessagesViewController: MSMessagesAppViewController {
     }
     #endif
 
+    /// Invites made for a bubble, by their link, until it's sent or taken back.
+    private var invitesByLink: [String: (timerID: String, participantID: String)] = [:]
+
+    /// The person deleted a staged bubble instead of sending it: an invite it carried
+    /// would sit unopened in People with a working link nobody has (sharing audit #7).
+    /// A plain text link reports nothing either way (Messages' limit).
+    override func didCancelSending(_ message: MSMessage, conversation: MSConversation) {
+        guard let url = message.url,
+              let share = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "ckshare" })?.value,
+              let invite = invitesByLink.removeValue(forKey: share),
+              let payload = TimerStore.loadAll().first(where: { $0.id == invite.timerID }) else { return }
+        ShareInvites.abandonInvite(invite.participantID, of: payload)
+        Task { _ = await ShareInvites.remove(invite.participantID, from: payload) }
+    }
+
     override func didSelect(_ message: MSMessage, conversation: MSConversation) {
         #if DEBUG
         Self.debugLog("didSelect message=\(TimerPayload.from(url: message.url)?.id.prefix(8) ?? "nil") conversationSelected=\(conversation.selectedMessage.flatMap { TimerPayload.from(url: $0.url)?.id.prefix(8) } ?? "nil")")
@@ -683,7 +698,9 @@ class MessagesViewController: MSMessagesAppViewController {
                 lookup: { id in await ShareInvites.withTimeout(6) { await ShareInvites.inviteLink(for: payload, participantID: id) } ?? .unreachable },
                 start: { ShareInvites.startInvite(for: payload, access: access, label: nil) })
             switch outcome {
-            case .link(let made, _): url = made
+            case .link(let made, let participantID):
+                url = made
+                self?.invitesByLink[made.absoluteString] = (payload.id, participantID)
             case .everyoneShare:
                 // Shared before invites: its own link, as before (switching removes
                 // everyone on it, so that stays an explicit choice in the app). Its

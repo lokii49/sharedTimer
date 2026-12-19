@@ -302,11 +302,13 @@ enum CloudLinkStore {
     /// a pause made offline stayed on this phone only, and the next pull put the
     /// server's copy over it (audit 2026-12-17, S2). While owed, pulls leave the stored
     /// copy alone; the app re-sends it on its next pull (`retryOwedPushes`), through the
-    /// usual merge. Expires after a day, so a push that can't go doesn't hold the
-    /// timer's pulls back for ever.
+    /// usual merge. Each failed retry renews it; untouched, it expires after a week, so
+    /// a push that can't go doesn't hold the timer's pulls back for ever. (A day lost a
+    /// change made offline when Timer wasn't opened again within it: the pull then put
+    /// the server's copy over it.)
     private static let pushOwedKey = "cloudPushOwed"
     private static let pushOwedActionKey = "cloudPushOwedAction"
-    static let pushOwedLifetime: TimeInterval = 86_400
+    static let pushOwedLifetime: TimeInterval = 7 * 86_400
 
     static func setPushOwed(timerID: String, action: String?, now: Date = Date()) {
         setMark(pushOwedKey, timerID: timerID, action != nil, lifetime: pushOwedLifetime, now: now)

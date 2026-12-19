@@ -64,6 +64,7 @@ enum TimerStore {
                 if finishMoved(from: prior, to: payload) {
                     clearAcknowledgedFinish(id: payload.id)
                 }
+                noteCelebrationRunEnded(prior: prior, saved: payload)
             }
             persist(all, storeWasComplete: complete)
         }
@@ -84,6 +85,7 @@ enum TimerStore {
             all.removeAll { $0.id == payload.id }
             all.append(Self.keepingExtraTime(of: current, in: payload))
             if finishMoved(from: current, to: payload) { clearAcknowledgedFinish(id: payload.id) }
+            noteCelebrationRunEnded(prior: current, saved: payload)
             persist(all, storeWasComplete: complete)
             saved = true
         }
@@ -300,10 +302,29 @@ enum TimerStore {
         if kept.count != seen.count { defaults?.set(kept, forKey: seenMomentsKey) }
     }
 
+    /// The end of a repeating celebration's run that the store has since moved on to its
+    /// next occurrence (the rederive, any process): an extended run ended later than its
+    /// rule's time, and once moved on only the rule's time was known, so the moment
+    /// shown on opening said the rule's time (audit, celebrations caption). The last one
+    /// per timer, for the hour a moment can still show. Caller holds the write lock.
+    private static let celebrationRunEndsKey = "celebrationRunEnds.v1"
+    private static func noteCelebrationRunEnded(prior: TimerPayload?, saved: TimerPayload, now: Date = Date()) {
+        guard let prior, prior.celebration != nil, prior.recurrence != nil, !prior.isPaused,
+              prior.endDate <= now, saved.endDate > prior.endDate.addingTimeInterval(1) else { return }
+        var ends = (defaults?.dictionary(forKey: celebrationRunEndsKey) as? [String: Double]) ?? [:]
+        ends = ends.filter { now.timeIntervalSince1970 - $0.value < TimerPayload.overtimeLimit }
+        ends[prior.id] = prior.endDate.timeIntervalSince1970
+        defaults?.set(ends, forKey: celebrationRunEndsKey)
+    }
+
+    static func celebrationRunEnd(id: String) -> Date? {
+        ((defaults?.dictionary(forKey: celebrationRunEndsKey) as? [String: Double])?[id]).map { Date(timeIntervalSince1970: $0) }
+    }
+
     /// The celebration moment to show for `payload` when it's opened at `date`: one that
     /// ended within the hour, not yet shown on this phone and, for a one-off, not stopped.
     static func unseenCelebrationMoment(_ payload: TimerPayload, at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload? {
-        guard let moment = payload.recentCelebrationMoment(at: date, timeZone: timeZone),
+        guard let moment = payload.recentCelebrationMoment(at: date, timeZone: timeZone, runEnd: celebrationRunEnd(id: payload.id)),
               !isCelebrationSeen(id: moment.id, end: moment.endDate,
                                  after: moment.recurrence == nil ? 0 : TimerPayload.overtimeLimit) else { return nil }
         if moment.recurrence == nil, isFinishAcknowledged(id: moment.id) { return nil }

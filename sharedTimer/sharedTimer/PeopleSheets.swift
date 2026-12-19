@@ -21,7 +21,7 @@ struct PeopleShareSection: View {
     /// view is the sheet's whole list, so it takes them as its first rows.
     var leading: AnyView? = nil
 
-    private enum LoadState: Equatable {
+    enum LoadState: Equatable {
         case loading
         case failed
         case loaded(ShareInvites.Mode)
@@ -214,6 +214,16 @@ struct PeopleShareSection: View {
         fits && link?.shareRecordName == nil && !hasInviteMemory && !joiningElsewhere
     }
 
+    /// After People read the share: the card only for a share nobody is on. A read that
+    /// failed (offline) still offers it, as before; the invite then says what's wrong.
+    static func firstInviteAfterLoad(_ state: LoadState) -> Bool {
+        switch state {
+        case .loaded(let mode): return mode == .notShared
+        case .loading: return false
+        default: return true
+        }
+    }
+
     static func hasInvites(_ memory: ShareInviteMemory) -> Bool {
         !memory.labels.isEmpty || !memory.pendingInvites.isEmpty || !memory.joined.isEmpty || !memory.removed.isEmpty
     }
@@ -228,6 +238,16 @@ struct PeopleShareSection: View {
         // After the share sheet has settled: a sheet presented while its parent
         // animates in is dropped.
         try? await Task.sleep(for: .milliseconds(450))
+        // In iCloud already: a share made on another of this person's devices isn't on
+        // this phone's link until a pull, so wait for People's own read of the share
+        // and open the card only if nobody's on it (E1 M1).
+        if CloudLinkStore.get(timerID: payload.id) != nil {
+            let waitUntil = Date().addingTimeInterval(9)
+            while state == .loading, Date() < waitUntil, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            guard Self.firstInviteAfterLoad(state) else { return }
+        }
         // Not over something the person opened meanwhile (Copy, QR, Show on Screen).
         guard inviting == nil, activity == nil, !showingScreen, !showingCopy, !confirmingStop else { return }
         inviting = InviteDraft(label: "", access: .viewOnly, replacing: nil, firstShare: true)
@@ -774,7 +794,7 @@ struct InviteSheet: View {
                               // A copy still joining someone's share isn't deleted: say what it is
                               // (sharing audit #6).
                               : failure == .timerUnavailable && CloudLinkStore.isJoiningSomeoneElses(timerID: payload.id)
-                                ? String(localized: "You asked to join this timer. Once you're in, only its owner can invite people.")
+                                ? String(localized: "You're joining this timer. Once you're in, only its owner can invite people.")
                               : failure == .timerUnavailable ? String(localized: "This timer was deleted, or is being changed elsewhere. Close this and try again.")
                               : slow ? String(localized: "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives.")
                               : ShareInvites.failureText(for: iCloudProblem),

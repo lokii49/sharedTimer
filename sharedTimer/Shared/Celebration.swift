@@ -158,7 +158,9 @@ extension TimerPayload {
     /// copy may already count to the next). Only an occurrence after the last change to
     /// the timer (`updatedAt`): a daily one made at 10:10 never had a 10:00 moment. The
     /// result is this copy with its `endDate` at that moment. Pure.
-    func recentCelebrationMoment(at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload? {
+    /// `runEnd`: the real end of the run the store moved on from (`TimerStore.celebrationRunEnd`),
+    /// later than the rule's time when it was extended or resumed.
+    func recentCelebrationMoment(at date: Date = Date(), timeZone: TimeZone = .current, runEnd: Date? = nil) -> TimerPayload? {
         guard celebration != nil, sequence == nil, !isPaused else { return nil }
         let shown = projectedCelebration(in: timeZone)
         guard let rule = shown.recurrence else {
@@ -172,7 +174,12 @@ extension TimerPayload {
         // again at the real end (cross-check).
         if let ruleEnd = rule.nextDate(after: since.addingTimeInterval(-1)),
            let following = rule.nextDate(after: ruleEnd), shown.endDate >= following.addingTimeInterval(-1) {
-            candidates.append(ruleEnd)
+            // The run's real end when known: the same occurrence, moved by an extend.
+            if let runEnd, runEnd >= ruleEnd.addingTimeInterval(-1), runEnd < following {
+                candidates.append(runEnd)
+            } else {
+                candidates.append(ruleEnd)
+            }
         }
         guard let end = candidates.filter({ $0 > since && $0 <= date }).max(),
               end > (updatedAt ?? .distantPast) else { return nil }

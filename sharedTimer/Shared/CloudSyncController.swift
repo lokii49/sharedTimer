@@ -743,7 +743,7 @@ enum CloudSyncController {
              .accountTemporarilyUnavailable, .serverRecordChanged, .notAuthenticated, .operationCancelled, .serverResponseLost:
             return true
         case .quotaExceeded:
-            // iCloud full: the change waits (owed, up to a day) until space is freed,
+            // iCloud full: the change waits (owed, renewed by each retry) until space is freed,
             // instead of being dropped without a word (audit 2026-12-19, Y8).
             log("push refused: iCloud storage is full")
             return true
@@ -3207,10 +3207,18 @@ enum CloudSyncController {
     /// In the App Group, like the tokens: a clear in Messages (a refused write) and a pull
     /// in the app are different processes, and a per-process count let the app's pull
     /// save its tokens back over Messages' clear (sync audit #10).
-    private static let tokenGenerationKey = "tokenGeneration.v1"
-    static func currentTokenGeneration() -> Int { groupDefaults?.integer(forKey: tokenGenerationKey) ?? 0 }
+    /// A file, not defaults: another process's defaults can be read from a cache a
+    /// moment old, and a file read is always the latest write.
+    private static let tokenGenerationURL = FileManager.default
+        .containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer")?
+        .appendingPathComponent("tokenGeneration")
+    static func currentTokenGeneration() -> Int {
+        guard let url = tokenGenerationURL, let data = try? Data(contentsOf: url) else { return 0 }
+        return Int(String(decoding: data, as: UTF8.self)) ?? 0
+    }
     static func tokensClearedFromOutside() {
-        groupDefaults?.set(currentTokenGeneration() &+ 1, forKey: tokenGenerationKey)
+        guard let url = tokenGenerationURL else { return }
+        try? Data(String(currentTokenGeneration() &+ 1).utf8).write(to: url, options: .atomic)
     }
     /// Held by a clear from outside a pull and by a pull's token commit, so neither
     /// lands inside the other (cross-check Y6), in any process.

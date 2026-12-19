@@ -415,6 +415,22 @@ struct CelebrationTests {
                 == ISO8601DateFormatter().date(from: "2030-02-28T10:00:00Z"))
     }
 
+    /// Audit, celebrations caption: an extended run that ended with the app closed shows
+    /// its real end on opening, not the rule's time; without it known, the rule's.
+    @Test func aMissedExtendedMomentShowsItsRealEnd() throws {
+        let rule = Date().addingTimeInterval(-30 * 60)
+        let made = rule.addingTimeInterval(-86400)
+        let party = TimerPayload.composeCelebration(label: "Party", target: rule, message: "", emoji: [], effect: .confetti,
+                                                    floating: false, yearly: true, alarmEnabled: false, from: nil, at: made)
+        let movedOn = party.advancedRecurrence(at: rule.addingTimeInterval(11 * 60))
+        #expect(movedOn.endDate > rule.addingTimeInterval(86400))
+        let realEnd = rule.addingTimeInterval(10 * 60)
+        let shown = try #require(movedOn.recentCelebrationMoment(at: Date(), runEnd: realEnd))
+        #expect(abs(shown.endDate.timeIntervalSince(realEnd)) < 1)
+        let ruleOnly = try #require(movedOn.recentCelebrationMoment(at: Date()))
+        #expect(abs(ruleOnly.endDate.timeIntervalSince(rule)) < 1)
+    }
+
     /// The anchor is read on the celebration's own clock: a fixed one made in Tokyo for
     /// 1 Jan, Next year read in New York, lands a year on, not a day.
     @Test func nextYearAcrossZonesIsAYear() throws {
