@@ -678,6 +678,11 @@ class MessagesViewController: MSMessagesAppViewController {
                 })
                 self.present(alert, animated: true)
                 return
+            case .timerUnavailable:
+                // Deleted, or being deleted or accepted elsewhere: nothing to send.
+                guard let self else { return }
+                _ = self.newestForRetry(payload)
+                return
             default: break
             }
             guard let self else { return }
@@ -688,9 +693,14 @@ class MessagesViewController: MSMessagesAppViewController {
             guard self.presentedViewController == nil, self.view.window != nil else {
                 return self.endSendWithoutSending()
             }
+            // A timeout is not a failure: the invite may still land (audit M3). A failure
+            // says what to do (sign in, connection), not only "iCloud didn't answer".
+            let timedOut: Bool = { if case .timedOut = outcome { true } else { false } }()
+            let reason = timedOut ? String(localized: "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives.")
+                : ShareInvites.failureText(for: await ShareInvites.iCloudProblem())
             let alert = UIAlertController(
                 title: String(localized: "Couldn't make the invite"),
-                message: String(localized: "iCloud didn't answer. Without it, Timer can only send a copy, and whoever gets a copy can change their own version."),
+                message: reason + "\n\n" + String(localized: "Without iCloud, Timer can only send a copy, and whoever gets a copy can change their own version."),
                 preferredStyle: .alert
             )
             // Both send the timer as it is now, not as it was at Send (owner's call, #7).
@@ -701,6 +711,15 @@ class MessagesViewController: MSMessagesAppViewController {
             alert.addAction(UIAlertAction(title: String(localized: "Send a Copy Anyway"), style: .default) { [weak self] _ in
                 guard let newest = self?.newestForRetry(payload) else { return }
                 self?.deliver(payload: newest, mode: mode, shareURL: nil, conversation: conversation)
+                // An invite still on its way would land unnamed with a link nobody has:
+                // cancel it when it does.
+                if timedOut, let stillPending {
+                    Task {
+                        if case .link(_, let participantID) = await stillPending.outcome(timeout: 60) {
+                            _ = await ShareInvites.remove(participantID, from: newest)
+                        }
+                    }
+                }
             })
             alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
                 self?.endSendWithoutSending()

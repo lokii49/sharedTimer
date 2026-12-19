@@ -367,51 +367,61 @@ struct AddSharedTimerSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
-                SkyCard(payload: payload, date: Date())
+            // Scrolls, with the choice pinned below: at the largest text sizes, and on
+            // iPad's half sheet, Add sat below the visible edge (audit 2026-12-19, A2).
+            ScrollView {
+                VStack(spacing: 18) {
+                    SkyCard(payload: payload, date: Date())
+                        .padding(.horizontal, 20)
+
+                    VStack(spacing: 6) {
+                        Text(payload.recurrence != nil ? "Shared yearly countdown from a link" : payload.sequence == nil ? "Shared timer from a link" : "Shared sequence from a link")
+                            .font(.subheadline)
+                            .foregroundStyle(Sky.roomInk)
+                        if let sequence = payload.sequence {
+                            Text("Phases: \(sequence.phases.count) · Loops: \(sequence.loopCount)")
+                                .font(.footnote).foregroundStyle(Sky.roomInk)
+                        } else if payload.kind == .timer {
+                            Text("Ends at \(payload.endDate.formatted(date: .omitted, time: .shortened))")
+                                .font(.footnote)
+                                .foregroundStyle(Sky.roomInk)
+                        } else {
+                            Text("Counting down to \(TimeFormat.targetDate(payload.endDate))")
+                                .font(.footnote)
+                                .foregroundStyle(Sky.roomInk)
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+                }
+                .padding(.top, 26)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 12) {
+                    Button {
+                        onAdd(payload)
+                    } label: {
+                        Text("Add to My Timers")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassPill)
                     .padding(.horizontal, 20)
 
-                VStack(spacing: 6) {
-                    Text(payload.recurrence != nil ? "Shared yearly countdown from a link" : payload.sequence == nil ? "Shared timer from a link" : "Shared sequence from a link")
-                        .font(.subheadline)
-                        .foregroundStyle(Sky.roomInk)
-                    if let sequence = payload.sequence {
-                        Text("Phases: \(sequence.phases.count) · Loops: \(sequence.loopCount)")
-                            .font(.footnote).foregroundStyle(Sky.roomInk)
-                    } else if payload.kind == .timer {
-                        Text("Ends at \(payload.endDate.formatted(date: .omitted, time: .shortened))")
-                            .font(.footnote)
-                            .foregroundStyle(Sky.roomInk)
-                    } else {
-                        Text("Counting down to \(TimeFormat.targetDate(payload.endDate))")
-                            .font(.footnote)
-                            .foregroundStyle(Sky.roomInk)
+                    Button("Not Now") {
+                        onDismiss()
                     }
+                    .font(.footnote)
+                    .foregroundStyle(Sky.roomInk)
                 }
-
-                Spacer()
-
-                Button {
-                    onAdd(payload)
-                } label: {
-                    Text("Add to My Timers")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassPill)
-                .padding(.horizontal, 20)
-
-                Button("Not Now") {
-                    onDismiss()
-                }
-                .font(.footnote)
-                .foregroundStyle(Sky.roomInk)
+                .padding(.top, 8)
                 .padding(.bottom, 16)
             }
-            .padding(.top, 26)
             .background(GlassRoomBackground())
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium])
+        // iPad: full height (its half sheet is compact inside and cut the column off).
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
     }
 }
 

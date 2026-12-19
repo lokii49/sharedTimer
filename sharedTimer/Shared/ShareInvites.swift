@@ -193,6 +193,34 @@ enum ShareInvites {
         /// No answer in time. The invite may still land: retry with `inviteURL(for:participantID:)`
         /// before creating another, so one person doesn't get two.
         case timedOut(participantID: String)
+        /// The timer was deleted, or is being deleted or accepted from a link, so no
+        /// invite was made. iCloud was never asked (it was blamed, audit M7).
+        case timerUnavailable
+    }
+
+    /// Why iCloud can't be used right now, from the account itself, so a failure says
+    /// what to do instead of "iCloud didn't answer" (audit M2/E5).
+    enum ICloudProblem: Equatable {
+        case noAccount, restricted, notReady
+    }
+
+    static func iCloudProblem() async -> ICloudProblem? {
+        switch try? await CKContainer(identifier: "iCloud.com.lokesh.sharedTimer").accountStatus() {
+        case .noAccount?: .noAccount
+        case .restricted?: .restricted
+        case .temporarilyUnavailable?: .notReady
+        default: nil
+        }
+    }
+
+    /// What to say when sharing didn't work, with what to do next.
+    static func failureText(for problem: ICloudProblem?) -> String {
+        switch problem {
+        case .noAccount?: String(localized: "Sign in to iCloud in Settings to share timers.")
+        case .restricted?: String(localized: "iCloud can't be used on this device (Screen Time or a profile restricts it).")
+        case .notReady?: String(localized: "iCloud isn't ready yet. Try again in a minute.")
+        case nil: String(localized: "Couldn't reach iCloud. Check your connection, then try again.")
+        }
     }
 
     private final class OnceFlag: @unchecked Sendable {
@@ -412,7 +440,7 @@ enum ShareInvites {
             switch saved[share.recordID] {
             case .success(let record)?: return record as? CKShare
             case .failure(let error)?: CloudSyncController.log("ShareInvites.save share failed: \(error)"); return nil
-            case nil: return nil
+            case nil: CloudSyncController.log("ShareInvites.save: no result for the share"); return nil
             }
         } catch {
             CloudSyncController.log("ShareInvites.save failed: \(error)")
@@ -451,6 +479,7 @@ enum ShareInvites {
             } catch let error as CKError where error.code == .unknownItem {
                 return .nothing
             } catch {
+                CloudSyncController.log("ShareInvites.modifyShare(\(payload.id)) read failed: \(error)")
                 return .failed
             }
             guard let share = found, change(share) else { return .nothing }
@@ -538,7 +567,7 @@ enum ShareInvites {
             let outcome = await previous.outcome(timeout: timeout)
             switch outcome {
             case .timedOut: return (outcome, previous)
-            case .link, .everyoneShare, .notOwner: return (outcome, nil)
+            case .link, .everyoneShare, .notOwner, .timerUnavailable: return (outcome, nil)
             case .failed:
                 if let url = await lookup(previous.participantID) { return (.link(url, participantID: previous.participantID), nil) }
             }
@@ -549,7 +578,7 @@ enum ShareInvites {
         // A failure too: its save may have reached iCloud after all, so Try Again looks
         // the invite up by its id before making another (holes L3).
         case .timedOut, .failed: return (outcome, attempt)
-        case .link, .everyoneShare, .notOwner: return (outcome, nil)
+        case .link, .everyoneShare, .notOwner, .timerUnavailable: return (outcome, nil)
         }
     }
 
@@ -569,7 +598,10 @@ enum ShareInvites {
     }
 
     private static func addInvite(_ invite: CKShare.Participant, to payload: TimerPayload) async -> InviteOutcome {
-        guard mayInvite(timerID: payload.id) else { return .failed }
+        guard mayInvite(timerID: payload.id) else {
+            CloudSyncController.log("ShareInvites.addInvite(\(payload.id)): timer deleted, being deleted or accepted")
+            return .timerUnavailable
+        }
         var saved: CKShare?
         var existing: CKRecord?
         if let link = CloudLinkStore.get(timerID: payload.id) {
@@ -578,11 +610,13 @@ enum ShareInvites {
                 let (record, found) = try await ownerRecordAndShare(link)
                 if let found {
                     guard found.publicPermission == .none else { return .everyoneShare }
-                    saved = await modifyShare(payload) { share in
-                        share.addParticipant(invite)
-                        return true
-                    }.share
-                    guard let saved, let url = saved.oneTimeURL(for: invite.participantID) else { return .failed }
+                    // One read, then the save (`modifyShare` reads again only after a
+                    // conflict): five round trips used most of the 8 s (audit L2).
+                    saved = await addToShare(found, invite: invite, payload: payload)
+                    guard let saved, let url = saved.oneTimeURL(for: invite.participantID) else {
+                        CloudSyncController.log("ShareInvites.addInvite(\(payload.id)): no link for the invite on the saved share")
+                        return .failed
+                    }
                     return .link(url, participantID: invite.participantID)
                 }
                 existing = record
@@ -608,8 +642,27 @@ enum ShareInvites {
         }
         let share = newPrivateShare(for: record, label: uploaded.label)
         share.addParticipant(invite)
+        // Marked in flight until it's linked: a pull in the save window linked the new
+        // record and stored the uploaded copy over a pause made meanwhile (audit H2).
+        CloudLinkStore.setPushInFlight(timerID: payload.id, true)
+        var linkedPush = false
+        defer { if !linkedPush { CloudLinkStore.setPushInFlight(timerID: payload.id, false) } }
         saved = await save(share, extra: [record])
-        guard let saved, let url = saved.oneTimeURL(for: invite.participantID) else { return .failed }
+        if saved == nil {
+            // The save's answer can be lost after iCloud took it (a dropped connection),
+            // and a share left by such an earlier try makes iCloud refuse this one. Both
+            // read as "couldn't make the invite" while the timer was shared after all
+            // (seen 2026-12-18): read what iCloud has (audit S0).
+            switch await landedShare(for: record.recordID, invite: invite, payload: payload) {
+            case .ours(let share): saved = share
+            case .everyone: return .everyoneShare
+            case .none: break
+            }
+        }
+        guard let saved, let url = saved.oneTimeURL(for: invite.participantID) else {
+            if saved != nil { CloudSyncController.log("ShareInvites.addInvite(\(payload.id)): no link for the invite on the new share") }
+            return .failed
+        }
         // Deleted, or joined to someone's share, while the save was on its way: take the
         // record (and with it the share) back instead of linking it (H1/H3). A link that
         // is someone else's share is never replaced.
@@ -624,7 +677,7 @@ enum ShareInvites {
             } else {
                 _ = try? await database.modifyRecords(saving: [], deleting: [saved.recordID])
             }
-            return .failed
+            return .timerUnavailable
         }
         CloudLinkStore.clearLeft(timerID: payload.id)
         CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: record.recordID.recordName,
@@ -637,17 +690,86 @@ enum ShareInvites {
         if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }),
            !CloudSyncController.changedFields(from: uploaded, to: stored, at: Date()).isEmpty {
             CloudSyncController.pushUp(stored, action: "updated")
+            linkedPush = true  // the push's queue keeps the mark until it settles
         }
         return .link(url, participantID: invite.participantID)
     }
 
+    /// Adds `invite` to the owner's share just read; once more from a fresh read after a
+    /// conflict.
+    private static func addToShare(_ share: CKShare, invite: CKShare.Participant, payload: TimerPayload) async -> CKShare? {
+        share.addParticipant(invite)
+        if let saved = await save(share) {
+            rememberSummary(of: saved, timerID: payload.id)
+            notifyChanged(payload.id)
+            return saved
+        }
+        return await modifyShare(payload) { fresh in
+            if fresh.participants.contains(where: { $0.participantID == invite.participantID }) { return true }
+            fresh.addParticipant(invite)
+            return true
+        }.share
+    }
+
+    private enum LandedShare { case ours(CKShare), everyone, none }
+
+    /// After a save of a new record and share that reported failure: the share iCloud has
+    /// on that record now. Ours (the save landed after all), or one an earlier try left,
+    /// which gets this invite added; an older "everyone" share is reported as such.
+    private static func landedShare(for recordID: CKRecord.ID, invite: CKShare.Participant, payload: TimerPayload) async -> LandedShare {
+        guard let record = try? await database.record(for: recordID), let shareID = record.share?.recordID,
+              let share = try? await database.record(for: shareID) as? CKShare else {
+            CloudSyncController.log("ShareInvites.landedShare(\(payload.id)): nothing on iCloud")
+            return .none
+        }
+        if share.participants.contains(where: { $0.participantID == invite.participantID }) {
+            CloudSyncController.log("ShareInvites.landedShare(\(payload.id)): the save had landed")
+            return .ours(share)
+        }
+        guard share.publicPermission == .none else { return .everyone }
+        CloudSyncController.log("ShareInvites.landedShare(\(payload.id)): an earlier try's share; adding this invite")
+        guard let added = await addToShareUnlinked(share, invite: invite) else { return .none }
+        return .ours(added)
+    }
+
+    private static func addToShareUnlinked(_ share: CKShare, invite: CKShare.Participant) async -> CKShare? {
+        share.addParticipant(invite)
+        return await save(share)
+    }
+
     /// The link of an invite nobody has used yet, to send it again. nil once it's claimed.
     static func inviteURL(for payload: TimerPayload, participantID: String) async -> URL? {
-        guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner,
-              let (_, found) = try? await ownerRecordAndShare(link), let share = found,
+        if case .link(let url) = await inviteLink(for: payload, participantID: participantID) { return url }
+        return nil
+    }
+
+    enum InviteLink: Equatable {
+        case link(URL)
+        /// Someone opened it, or it was cancelled.
+        case used
+        /// iCloud couldn't be read: nothing is known about the invite.
+        case unreachable
+    }
+
+    /// As `inviteURL`, telling "someone opened it" from "iCloud didn't answer": a
+    /// resend while offline said the invite had been used, and the owner cancelled a
+    /// good one (audit M4).
+    static func inviteLink(for payload: TimerPayload, participantID: String) async -> InviteLink {
+        guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner else { return .used }
+        let found: CKShare?
+        do {
+            found = try await ownerRecordAndShare(link).1
+        } catch let error as CKError where error.code == .unknownItem {
+            return .used
+        } catch {
+            CloudSyncController.log("ShareInvites.inviteLink(\(payload.id)) read failed: \(error)")
+            return .unreachable
+        }
+        guard let share = found,
               let participant = share.participants.first(where: { $0.participantID == participantID }),
-              participant.acceptanceStatus == .pending, !isClaimed(participant) else { return nil }
-        return share.oneTimeURL(for: participantID)
+              participant.acceptanceStatus == .pending, !isClaimed(participant),
+              let url = share.oneTimeURL(for: participantID) else { return .used }
+        return .link(url)
     }
 
     /// Switches what one person can do. They see it at once.

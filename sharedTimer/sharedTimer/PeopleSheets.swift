@@ -138,7 +138,9 @@ struct PeopleShareSection: View {
     private var isShared: Bool {
         switch state {
         case .loaded(.everyone): true
-        case .loaded(.invites(let people)): people.contains { $0.status != .owner }
+        // A share with only its owner left (the last invite cancelled) is still shared:
+        // Stop Sharing is the way back (it was hidden, audit H4).
+        case .loaded(.invites): true
         default: false
         }
     }
@@ -160,7 +162,7 @@ struct PeopleShareSection: View {
         busy.insert(id)
         let ok = await ShareInvites.withTimeout(8) { await change() } ?? false
         busy.remove(id)
-        if !ok { problem = String(localized: "iCloud didn't answer. Try again in a moment.") }
+        if !ok { problem = ShareInvites.failureText(for: await ShareInvites.iCloudProblem()) }
         await reload(quietly: true)
     }
 
@@ -363,10 +365,11 @@ struct PeopleShareSection: View {
     /// Sends an unused invite again. Gone (someone joined meanwhile): the list re-reads.
     private func resend(_ person: ShareInvites.Person) async {
         busy.insert(person.id)
-        let url = await ShareInvites.withTimeout(8) { await ShareInvites.inviteURL(for: current(), participantID: person.id) } ?? nil
+        let found = await ShareInvites.withTimeout(8) { await ShareInvites.inviteLink(for: current(), participantID: person.id) } ?? .unreachable
         busy.remove(person.id)
-        guard let url else {
-            problem = String(localized: "That invite can't be sent again. Someone may have opened it.")
+        guard case .link(let url) = found else {
+            problem = found == .used ? String(localized: "That invite can't be sent again. Someone may have opened it.")
+                : ShareInvites.failureText(for: await ShareInvites.iCloudProblem())
             await reload(quietly: true)
             return
         }
@@ -666,7 +669,13 @@ struct InviteSheet: View {
     @State private var slow = false
     /// Why the last try didn't give a link (a wrong reason was shown for all, holes L2).
     @State private var failure: ShareInvites.InviteOutcome?
+    @State private var iCloudProblem: ShareInvites.ICloudProblem?
     @State private var activity: ActivityItems?
+    /// The rights the attempt in `pending` was made with: changed after a failure, the
+    /// invite that turns up is switched to the new rights (the picker used to lock).
+    @State private var pendingAccess: CloudSyncController.ShareAccess?
+    @State private var delivered: String?
+    @State private var shared = false
 
     init(payload: TimerPayload, current: @escaping () -> TimerPayload, draft: InviteDraft, onSent: @escaping () -> Void) {
         self.payload = payload
@@ -696,17 +705,18 @@ struct InviteSheet: View {
                 } footer: {
                     Text("You can change this later from People.")
                 }
-                // An invite on its way already carries these rights.
-                .disabled(pending != nil)
+                // An invite that may still be on its way carries these rights.
+                .disabled(sending || (pending != nil && slow))
                 Section {
                     Label("This link is for one person: the first to open it joins. Send it to them directly.", systemImage: "person")
                         .font(.footnote)
                     if failed {
                         // Its own reason, not "iCloud didn't answer" for all of them (holes L2).
-                        Label(failure == .notOwner ? "Only the timer's owner can invite people. People who get its link ask the owner to join."
-                              : failure == .everyoneShare ? "This timer is shared the older way, with the same rights for everyone. Tap Give People Different Rights… first."
-                              : slow ? "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives."
-                              : "Couldn't make the invite. iCloud didn't answer.",
+                        Label(failure == .notOwner ? String(localized: "Only the timer's owner can invite people. People who get its link ask the owner to join.")
+                              : failure == .everyoneShare ? String(localized: "This timer is shared the older way, with the same rights for everyone. Tap Give People Different Rights… first.")
+                              : failure == .timerUnavailable ? String(localized: "This timer was deleted, or is being changed elsewhere. Close this and try again.")
+                              : slow ? String(localized: "iCloud is slow. The invite may still be on its way: Try Again sends it once it arrives.")
+                              : ShareInvites.failureText(for: iCloudProblem),
                               systemImage: failure == .notOwner || failure == .everyoneShare ? "person.crop.circle.badge.exclamationmark" : "icloud.slash")
                             .font(.footnote)
                             .foregroundStyle(.orange)
@@ -737,10 +747,16 @@ struct InviteSheet: View {
         }
         .presentationDetents([.large])
         .sheet(item: $activity, onDismiss: {
+            // Cancelled without sending: the invite would sit in People as "not opened
+            // yet" with a working link nobody has (audit E2). Cancel it.
+            if !shared, let delivered {
+                let copy = current()
+                Task { _ = await ShareInvites.withTimeout(8) { await ShareInvites.remove(delivered, from: copy) } }
+            }
             onSent()
             dismiss()
         }) { items in
-            ActivityView(items: items.items).ignoresSafeArea()
+            ActivityView(items: items.items) { completed in shared = shared || completed }.ignoresSafeArea()
         }
     }
 
@@ -765,7 +781,7 @@ struct InviteSheet: View {
     /// the timer has an older "everyone" share, which no retry changes.
     static func offersRetry(after outcome: ShareInvites.InviteOutcome?) -> Bool {
         switch outcome {
-        case .notOwner, .everyoneShare: false
+        case .notOwner, .everyoneShare, .timerUnavailable: false
         default: true
         }
     }
@@ -774,25 +790,38 @@ struct InviteSheet: View {
         sending = true
         defer { sending = false }
         let copy = current()
+        let chosen = access
+        let earlier = pending.map { ($0.participantID, pendingAccess ?? chosen) }
         let (outcome, stillPending) = await ShareInvites.sendInvite(
             retrying: pending, timeout: 8,
             lookup: { id in await ShareInvites.withTimeout(8) { await ShareInvites.inviteURL(for: copy, participantID: id) } ?? nil },
-            start: { ShareInvites.startInvite(for: copy, access: access, label: label) })
+            start: { ShareInvites.startInvite(for: copy, access: chosen, label: label) })
+        func rights(of participantID: String) -> CloudSyncController.ShareAccess {
+            earlier?.0 == participantID ? earlier!.1 : chosen
+        }
+        pendingAccess = stillPending.map { rights(of: $0.participantID) }
         pending = stillPending
         if case .timedOut = outcome { slow = true } else { slow = false }
         failure = outcome
-        if case .link(let url, _) = outcome {
-            deliver(url, copy)
+        iCloudProblem = outcome == .failed ? await ShareInvites.iCloudProblem() : nil
+        if case .link(let url, let participantID) = outcome {
+            // An earlier try that turned up was made with other rights: switch it.
+            if rights(of: participantID) != chosen {
+                _ = await ShareInvites.withTimeout(8) { await ShareInvites.setAccess(chosen, for: participantID, in: copy) }
+            }
+            deliver(url, copy, participantID: participantID)
         } else {
             failed = true
         }
     }
 
-    private func deliver(_ url: URL, _ copy: TimerPayload) {
+    private func deliver(_ url: URL, _ copy: TimerPayload, participantID: String) {
         failed = false
         failure = nil
         pending = nil
+        pendingAccess = nil
         slow = false
+        delivered = participantID
         activity = ActivityItems(items: [copy.shareMessage, copy.url(liveShare: url)])
     }
 }
@@ -807,67 +836,97 @@ struct AskToJoinSheet: View {
     @State private var sending = false
     @State private var sent = false
     @State private var failed = false
+    @State private var failureReason: ShareInvites.ICloudProblem?
 
     private var owner: String { request.ownerName ?? String(localized: "the owner") }
     private var label: String { request.label.isEmpty ? (preview?.label ?? "") : request.label }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
-                if let preview {
-                    SkyCard(payload: preview, date: Date())
-                        .padding(.horizontal, 20)
-                }
-                VStack(spacing: 8) {
-                    Text(sent ? "Asked to join" : "Ask to join")
-                        .font(.title3.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                    Text(sent ? String(localized: "Waiting for \(owner). It shows up in your timers when they let you in.")
-                              : String(localized: "Each invite to “\(label)” is for one person. Ask \(owner) to let you in; they choose what you can do."))
-                        .font(.subheadline)
-                        .foregroundStyle(Sky.roomInk)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if failed {
-                        Label("Couldn't send the request. iCloud didn't answer.", systemImage: "icloud.slash")
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
+            // Scrolls with the buttons pinned below (it ran off a half sheet at the
+            // largest text sizes and on iPad; audit 2026-12-19, A3).
+            ScrollView {
+                VStack(spacing: 18) {
+                    if let preview {
+                        SkyCard(payload: preview, date: Date())
+                            .padding(.horizontal, 20)
                     }
-                }
-                .padding(.horizontal, 28)
-                Spacer()
-                if sent {
-                    Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }
-                        .buttonStyle(.glassPill)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 16)
-                } else {
-                    Button {
-                        Task { await ask() }
-                    } label: {
-                        Group { if sending { ProgressView() } else { Text(failed ? "Try Again" : "Ask to Join") } }
-                            .frame(maxWidth: .infinity)
+                    VStack(spacing: 8) {
+                        Text(sent ? "Asked to join" : "Ask to join")
+                            .font(.title3.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                        Text(sent ? String(localized: "Waiting for \(owner). It shows up in your timers when they let you in.")
+                                  : String(localized: "Each invite to “\(label)” is for one person. Ask \(owner) to let you in; they choose what you can do."))
+                            .font(.subheadline)
+                            .foregroundStyle(Sky.roomInk)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if sent {
+                            // Nothing tells the asker about a refusal, so asking again
+                            // stays possible (it waited two weeks with no way out).
+                            Text("Not heard back? Ask again, or stop waiting.")
+                                .font(.footnote)
+                                .foregroundStyle(Sky.roomInk.opacity(0.8))
+                                .multilineTextAlignment(.center)
+                        }
+                        if failed {
+                            Label(ShareInvites.failureText(for: failureReason), systemImage: "icloud.slash")
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                        }
                     }
-                    .buttonStyle(.glassPill)
-                    .disabled(sending)
-                    .padding(.horizontal, 20)
-                    Button("Not Now") { dismiss() }
+                    .padding(.horizontal, 28)
+                }
+                .padding(.top, 26)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 12) {
+                    if sent {
+                        Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }
+                            .buttonStyle(.glassPill)
+                            .padding(.horizontal, 20)
+                        HStack(spacing: 24) {
+                            Button { Task { await ask() } } label: {
+                                if sending { ProgressView() } else { Text("Ask Again") }
+                            }
+                            .disabled(sending)
+                            Button("Stop Waiting") {
+                                ShareInvites.PendingRequests.set(nil, timerID: request.timerID)
+                                dismiss()
+                            }
+                        }
                         .font(.footnote)
                         .foregroundStyle(Sky.roomInk)
-                        .padding(.bottom, 16)
+                    } else {
+                        Button {
+                            Task { await ask() }
+                        } label: {
+                            Group { if sending { ProgressView() } else { Text(failed ? "Try Again" : "Ask to Join") } }
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassPill)
+                        .disabled(sending)
+                        .padding(.horizontal, 20)
+                        Button("Not Now") { dismiss() }
+                            .font(.footnote)
+                            .foregroundStyle(Sky.roomInk)
+                    }
                 }
+                .padding(.top, 8)
+                .padding(.bottom, 16)
             }
-            .padding(.top, 26)
             .background(GlassRoomBackground())
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
         .onAppear { sent = ShareInvites.PendingRequests.all()[request.timerID] != nil }
     }
 
     private func ask() async {
         sending = true
-        let ok = await ShareInvites.withTimeout(10) { await ShareInvites.requestAccess(request.shareURL) } ?? false
+        failureReason = await ShareInvites.iCloudProblem()
+        let ok = failureReason == nil ? await ShareInvites.withTimeout(10) { await ShareInvites.requestAccess(request.shareURL) } ?? false : false
         sending = false
         failed = !ok
         guard ok else { return }
@@ -885,9 +944,15 @@ struct ActivityItems: Identifiable {
 /// The system share sheet for a link made on demand (`ShareLink` needs it up front).
 struct ActivityView: UIViewControllerRepresentable {
     let items: [Any]
+    /// Whether something was done with the items (false: the sheet was cancelled).
+    var onComplete: ((Bool) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let onComplete {
+            controller.completionWithItemsHandler = { _, completed, _, _ in onComplete(completed) }
+        }
+        return controller
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

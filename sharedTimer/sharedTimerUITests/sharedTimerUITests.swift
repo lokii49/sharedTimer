@@ -288,7 +288,6 @@ final class sharedTimerUITests: XCTestCase {
     @MainActor
     func testSharedTabShowsWhoIsOnEachTimer() throws {
         #if targetEnvironment(simulator)
-        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad has no tabs yet") }
         let app = XCUIApplication()
         let tag = UUID().uuidString.prefix(4)
         let ownID = UUID().uuidString, joinedID = UUID().uuidString
@@ -761,7 +760,6 @@ final class sharedTimerUITests: XCTestCase {
     /// closes it; From Calendar opens New Countdown straight into Import from Calendar.
     @MainActor
     func testPlusMenuOffersEveryNewThing() throws {
-        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad keeps its toolbar menu until stage 7") }
         let app = XCUIApplication()
         app.launch()
         let plus = plusButton(app)
@@ -898,7 +896,6 @@ final class sharedTimerUITests: XCTestCase {
     @MainActor
     func testATimerEndingWhileHistoryShowsStillRings() throws {
         #if targetEnvironment(simulator)
-        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad has no tabs yet") }
         let app = XCUIApplication()
         let id = UUID().uuidString
         let label = "Tab tick \(id.prefix(4))"

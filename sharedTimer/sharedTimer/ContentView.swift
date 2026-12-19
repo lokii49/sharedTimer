@@ -540,6 +540,15 @@ struct ContentView: View {
             // On the tabs, not the Mine list: + opens these from any tab, and a moment
             // can come while History or Shared is in front.
             .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet() }
+            // Here, not on the iPhone tabs only: iPad's Shared column never mounts those,
+            // so its Share a Timer and How invites work did nothing (audit 2026-12-19, A1).
+            .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet() }
+            .sheet(isPresented: $showingPickToShare) {
+                PickTimerToShareSheet(timers: timers.filter { !$0.isFinished && !(SharedRoom.side(of: sharedSnapshot.links[$0.id]) == .withYou) }) { payload in
+                    // After the picker has gone: a sheet presented while another closes is dropped.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { withDisplayName { sharingPayload = payload } }
+                }
+            }
             .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView() }
             .fullScreenCover(isPresented: Binding(get: { openDaysSinceID != nil }, set: { if !$0 { openDaysSinceID = nil } })) {
                 if let id = openDaysSinceID { DaysSinceDetail(itemID: id) }
@@ -786,13 +795,6 @@ struct ContentView: View {
         // On opening only: a pick or a detail opening closes it too, without a tap here.
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: showingNewMenu) { _, open in open }
         .onChange(of: tabBarShowing) { _, showing in if !showing { showingNewMenu = false } }
-        .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet() }
-        .sheet(isPresented: $showingPickToShare) {
-            PickTimerToShareSheet(timers: timers.filter { !$0.isFinished && !(SharedRoom.side(of: sharedSnapshot.links[$0.id]) == .withYou) }) { payload in
-                // After the picker has gone: a sheet presented while another closes is dropped.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { withDisplayName { sharingPayload = payload } }
-            }
-        }
         // Every deep link and Open sets the path: show it on Mine.
         .onChange(of: navigationPath) { _, path in
             // One detail screen per timer: the other tab's is popped. iPad shows it in
@@ -985,8 +987,11 @@ struct ContentView: View {
             if SceneDelegate.pendingSpotlightIdentifier != nil || SceneDelegate.pendingShortcutType != nil {
                 deepLinkArrived = true
             }
-            presentWhatsNewIfNeeded()
-            if !showingWhatsNew && !deepLinkArrived { presentMissedCelebration() }
+            // The tour is set 0.6 s later, so `showingWhatsNew` was always false here: a
+            // missed moment covered first, dropped the tour, and the tour was marked seen.
+            // With a tour coming, the moment waits until it closes.
+            let touring = presentWhatsNewIfNeeded()
+            if !touring && !deepLinkArrived { presentMissedCelebration() }
             if let identifier = SceneDelegate.pendingSpotlightIdentifier {
                 SceneDelegate.pendingSpotlightIdentifier = nil
                 openSpotlightTimer(identifier)
@@ -1120,7 +1125,7 @@ struct ContentView: View {
         .sheet(isPresented: $showingSettings) {
             SettingsView()
         }
-        .fullScreenCover(isPresented: $showingWhatsNew) {
+        .fullScreenCover(isPresented: $showingWhatsNew, onDismiss: { if !deepLinkArrived { presentMissedCelebration() } }) {
             WhatsNewView { showingWhatsNew = false }
         }
     }
@@ -1137,11 +1142,14 @@ struct ContentView: View {
 
     /// Cold launch only (onAppear). Waits a beat so a link delivered right after
     /// launch can claim the screen first; the version is marked seen either way.
-    private func presentWhatsNewIfNeeded() {
-        guard WhatsNew.consumeLaunchPresentation() else { return }
+    /// True when the tour is about to show.
+    @discardableResult
+    private func presentWhatsNewIfNeeded() -> Bool {
+        guard WhatsNew.consumeLaunchPresentation() else { return false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             if !deepLinkArrived { showingWhatsNew = true }
         }
+        return true
     }
 
     private func openSpotlightTimer(_ identifier: String) {

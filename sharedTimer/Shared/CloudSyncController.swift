@@ -2789,7 +2789,11 @@ enum CloudSyncController {
     /// the only diagnostic surface CloudKit failures have — Xcode's own console is the
     /// only place to see it, so when live sync doesn't work, filter the console on
     /// "CloudSync:" first.
+    /// The unified log (Console, sysdiagnose), not only Xcode's console: an invite that
+    /// failed on a production phone left nothing to read (audit 2026-12-19, S0). Ids and
+    /// CloudKit errors only; it stays on the device.
+    private static let logger = Logger(subsystem: "com.lokesh.sharedTimer", category: "CloudSync")
     static func log(_ message: String) {
-        print("CloudSync: \(message)")
+        logger.notice("\(message, privacy: .public)")
     }
 }
