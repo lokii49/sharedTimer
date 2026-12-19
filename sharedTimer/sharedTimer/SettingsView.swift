@@ -84,14 +84,20 @@ struct SettingsView: View {
             // sequence phase), and only the alarm/notification — not TimerArming's
             // Live Activity step, which re-requested quiet cards the person had
             // swiped away although the tone never applies to them.
-            for payload in TimerStore.loadAll().map({ $0.advancedSequence() })
-            where !payload.isExpired && (payload.alarmEnabled || payload.celebration != nil
-                                         || payload.sequence?.phases.contains(where: \.alarmEnabled) == true) {
+            for payload in TimerStore.loadAll().map({ $0.advancedSequence() }) where Self.rearmsForTone(payload) {
                 AlarmController.reschedule(for: payload)
             }
         }
         .onDisappear { saveName(); stopPreview() }
         .preferredColorScheme(.dark)
+    }
+
+    /// A tone change re-arms this timer: not ringing or over, and it can sound a tone
+    /// (alarm on now or on a later phase, or a celebration, whose quiet notification uses
+    /// the tone too — audit AL6). Pure.
+    static func rearmsForTone(_ payload: TimerPayload) -> Bool {
+        !payload.isExpired && (payload.alarmEnabled || payload.celebration != nil
+                               || payload.sequence?.phases.contains(where: \.alarmEnabled) == true)
     }
 
     // MARK: Cards

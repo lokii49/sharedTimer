@@ -464,6 +464,30 @@ import UserNotifications
         }
     }
 
+    /// C4, through the intent's own path: Pause on a paused timer changes nothing, so
+    /// no undo (which would resume it) is offered; nothing is saved either.
+    @Test func siriPauseOnAPausedTimerChangesNothing() async throws {
+        let paused = TimerPayload(id: "c4-\(UUID().uuidString)", label: "C4", endDate: Date().addingTimeInterval(300), duration: 300).paused()
+        TimerStore.save(paused)
+        defer { TimerStore.delete(id: paused.id) }
+        let (_, changed) = try await TimerIntentActions.performChange(timerID: paused.id, mutation: .pause)
+        #expect(!changed)
+        #expect(TimerStore.loadAll().first { $0.id == paused.id }?.updatedAt == paused.updatedAt)
+    }
+
+    /// AL6: a tone change re-arms a quiet celebration (its notification uses the tone),
+    /// never a quiet plain timer or one that's over.
+    @Test func toneChangeRearmsTheTimersThatCanSoundIt() {
+        let quiet = TimerPayload(id: "q", label: "Q", endDate: Date().addingTimeInterval(300), duration: 300, alarmEnabled: false, vibrationEnabled: true)
+        #expect(!SettingsView.rearmsForTone(quiet))
+        let loud = TimerPayload(id: "l", label: "L", endDate: Date().addingTimeInterval(300), duration: 300)
+        #expect(SettingsView.rearmsForTone(loud))
+        #expect(!SettingsView.rearmsForTone(TimerPayload(id: "o", label: "O", endDate: Date().addingTimeInterval(-5), duration: 300)))
+        let party = TimerPayload.composeCelebration(label: "P", target: Date().addingTimeInterval(600), message: "", emoji: [], effect: .confetti,
+                                                    floating: false, yearly: false, alarmEnabled: false, from: nil)
+        #expect(SettingsView.rearmsForTone(party))
+    }
+
     /// E1 M1: a share made on another device (People's read finds it) opens no invite
     /// card; a share nobody's on, or a read that failed, does; never while loading.
     @Test func theFirstInviteWaitsForTheShare() {
