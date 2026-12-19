@@ -1151,6 +1151,44 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// Cross-check X2: with Timer open, the tick re-arms a daily repeat at its zero
+    /// crossing, when AlarmKit may still list the firing alarm as scheduled. Its slot was
+    /// handed the next date and the alert cancelled. Vibrate-only (silent tone).
+    @MainActor
+    @Test func reArmAtARepeatsEndKeepsItsAlert() async throws {
+        let end = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 + 6).rounded())
+        let before = Set(alarmsByID().keys)
+        let payload = TimerPayload.composeAnnual(label: "Repeat zero crossing", targetDate: end, timeZone: .gmt, frequency: .daily,
+                                                 alarmEnabled: false, vibrationEnabled: true)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let firing = try #require(alarmsByID().first { _, alarm in
+            if case .fixed(let date)? = alarm.schedule { return abs(date.timeIntervalSince(end)) < 1 }
+            return false
+        }?.key)
+        try await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 0.02))
+        let advanced = payload.advancedSequence()
+        #expect(advanced.endDate > end.addingTimeInterval(3600))
+        TimerStore.save(advanced)
+        await AlarmController.rescheduleAwaiting(for: advanced)
+        var rang = false
+        for _ in 0..<30 {
+            if alarmsByID()[firing]?.state == .alerting { rang = true; break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(rang, "the repeat's alert was cancelled by the re-arm")
+        // The next day is still armed.
+        let fixed = alarmsByID().values.compactMap { alarm -> Date? in
+            guard case .fixed(let date)? = alarm.schedule else { return nil }
+            return date
+        }
+        #expect(fixed.contains { abs($0.timeIntervalSince(advanced.endDate)) < 1 })
+        // Every alarm this test made (the repeat arms eight days ahead).
+        for id in Set(alarmsByID().keys).subtracting(before) { try? AlarmManager.shared.cancel(id: id) }
+        await tearDown()
+    }
+
     // MARK: Buttons on a ringing alert (1.0.9)
 
     /// Waits up to `seconds` for one of `ids` to be ringing.
