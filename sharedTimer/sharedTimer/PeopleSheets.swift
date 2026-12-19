@@ -28,6 +28,8 @@ struct PeopleShareSection: View {
     }
 
     @State private var state: LoadState = .loading
+    /// Why iCloud couldn't be reached when loading failed (signed out, restricted…).
+    @State private var accountProblem: ShareInvites.ICloudProblem?
     @State private var inviting: InviteDraft?
     @State private var showingCopy = false
     @State private var confirmingSwitch = false
@@ -125,7 +127,7 @@ struct PeopleShareSection: View {
             Button("Stop Sharing", role: .destructive) {
                 Task {
                     let stopped = await ShareInvites.withTimeout(8) { await ShareInvites.stopSharing(current()) }
-                    problem = Self.problem(after: stopped)
+                    problem = Self.problem(after: stopped, account: stopped == true ? nil : await ShareInvites.iCloudProblem())
                     await reload()
                 }
             }
@@ -158,6 +160,8 @@ struct PeopleShareSection: View {
         if let mode {
             state = .loaded(mode)
         } else if !quietly || state == .loading {
+            // Signed out says so, not "couldn't reach" forever (cross-check M2).
+            accountProblem = await ShareInvites.iCloudProblem()
             state = .failed
         }
     }
@@ -409,8 +413,10 @@ struct PeopleShareSection: View {
 
     /// What to say after a change that's all or nothing. Timed out (nil): it may still
     /// land, so never "Nothing changed" — the list re-reads when it does.
-    static func problem(after result: Bool?) -> String? {
-        switch result {
+    /// `account`: a reason iCloud can't be used at all (signed out…), said instead.
+    static func problem(after result: Bool?, account: ShareInvites.ICloudProblem? = nil) -> String? {
+        if result != true, let account { return ShareInvites.failureText(for: account) }
+        return switch result {
         case true?: nil
         case false?: String(localized: "iCloud didn't answer. Nothing changed; try again in a moment.")
         case nil: String(localized: "iCloud didn't answer. Try again in a moment.")
@@ -474,7 +480,7 @@ struct PeopleShareSection: View {
         switching = true
         let switched = await ShareInvites.withTimeout(8) { await ShareInvites.switchToInvites(current()) }
         switching = false
-        problem = Self.problem(after: switched)
+        problem = Self.problem(after: switched, account: switched == true ? nil : await ShareInvites.iCloudProblem())
         await reload()
     }
 
@@ -486,6 +492,11 @@ struct PeopleShareSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Couldn't reach iCloud", systemImage: "icloud.slash")
                     .font(.headline)
+                if let accountProblem {
+                    Text(ShareInvites.failureText(for: accountProblem))
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text("Timer can't check who has this timer or make an invite right now. A copy works without iCloud, but whoever gets one can change their own version.")
                     .font(.subheadline)
                     .foregroundStyle(Sky.roomInk)

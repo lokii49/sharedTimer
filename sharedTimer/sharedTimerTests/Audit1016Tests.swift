@@ -273,6 +273,37 @@ struct Audit1016Tests {
         #expect(!batch.mayCommitTokens)
     }
 
+    /// Cross-check Y5: a stray upload's removal is queued under its own key, pointing at
+    /// the timer's record in this person's zone, so the timer itself isn't read as deleted.
+    @Test func aStrayUploadIsQueuedUnderItsOwnKey() {
+        let link = CloudSyncController.strayUploadLink("abc")
+        #expect(link.timerID != "abc")
+        #expect(link.recordName == "abc")
+        #expect(link.isOwner && link.zoneOwnerName == CKCurrentUserDefaultName)
+    }
+
+    /// Cross-check Y1: a push that lands leaves the timer owed when a newer change is
+    /// stored (another process's), and settles it otherwise.
+    @Test func aLandedPushLeavesANewerStoredChangeOwed() {
+        let sent = TimerPayload(id: "y1", label: "Tea", endDate: Date().addingTimeInterval(600), duration: 600, kind: .timer)
+        #expect(!CloudSyncController.keepsOwed(pushed: sent, stored: sent))
+        #expect(!CloudSyncController.keepsOwed(pushed: sent, stored: nil))
+        var newer = sent.paused()
+        newer.updatedAt = Date().addingTimeInterval(1)
+        #expect(CloudSyncController.keepsOwed(pushed: sent, stored: newer))
+    }
+
+    /// Cross-check Y2: a peek writes a base only for a copy stored as pulled after its
+    /// caller saved — not for one the caller didn't save.
+    @Test func aPeekBasesOnlyCopiesItsCallerStored() {
+        let old = TimerPayload(id: "y2", label: "Tea", endDate: Date().addingTimeInterval(600), duration: 600, kind: .timer)
+        var pulled = old.paused()
+        pulled.updatedAt = Date().addingTimeInterval(5)
+        #expect(CloudSyncController.peekBasedIDs([pulled], storedAfter: ["y2": pulled]) == ["y2"])
+        #expect(CloudSyncController.peekBasedIDs([pulled], storedAfter: ["y2": old]).isEmpty)
+        #expect(CloudSyncController.peekBasedIDs([pulled], storedAfter: [:]).isEmpty)
+    }
+
     /// Y8: iCloud full is retried later (owed), not dropped.
     @Test func iCloudFullIsOwed() {
         #expect(CloudSyncController.pushFailureIsRetryable(CKError(.quotaExceeded)))

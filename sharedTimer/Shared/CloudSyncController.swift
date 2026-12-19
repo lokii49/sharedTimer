@@ -721,14 +721,25 @@ enum CloudSyncController {
 
     /// Records the outcome of a push for the owed-push mark: owed after a passing
     /// failure, settled (cleared) otherwise.
-    private static func notePushOutcome(_ timerID: String, action: String, failure: Error?) {
+    private static func notePushOutcome(_ timerID: String, pushed: TimerPayload, action: String, failure: Error?) {
         if let failure, pushFailureIsRetryable(failure) || ownerWriteRefused(failure, timerID: timerID) {
             CloudLinkStore.setPushOwed(timerID: timerID, action: action)
         } else if unsettledPushes.withLock({ ($0[timerID] ?? 0) > 1 }) {
             // A later reserved push of this timer hasn't landed: it stays owed.
+        } else if keepsOwed(pushed: pushed, stored: TimerStore.loadAll().first { $0.id == timerID }) {
+            // A newer change is stored than the one that landed — another process's
+            // (Messages, an intent), whose own count this one can't see. It stays owed
+            // until a push of it lands (cross-check Y1).
         } else {
             CloudLinkStore.setPushOwed(timerID: timerID, action: nil)
         }
+    }
+
+    /// Whether a push that landed leaves the timer owed: the stored copy has changed
+    /// since what was sent. Pure.
+    static func keepsOwed(pushed: TimerPayload, stored: TimerPayload?) -> Bool {
+        guard let stored else { return false }
+        return pushed.hasOutsideChange(stored)
     }
 
     /// Re-sends every owed push from the stored copy (the app, before each pull). Goes
@@ -889,7 +900,7 @@ enum CloudSyncController {
             // pullChanges reconciles this locally; nothing to push to here.
             guard let record else {
                 if let error { log("pushUp(\(payload.id)) fetch failed: \(error)") }
-                notePushOutcome(payload.id, action: action, failure: error)
+                notePushOutcome(payload.id, pushed: payload, action: action, failure: error)
                 completion()
                 return
             }
@@ -1164,9 +1175,7 @@ enum CloudSyncController {
                         log("adoptOwnTimer(\(payload.id)): a link appeared meanwhile; keeping it")
                         // Only a participant link means the upload is a stray copy. An owner
                         // link (a pull linked this very record) points at it — keep it.
-                        if !link.isOwner {
-                            container.privateCloudDatabase.add(CKModifyRecordsOperation(recordsToSave: nil, recordIDsToDelete: [record.recordID]))
-                        }
+                        if !link.isOwner { removeStrayUpload(payload.id) }
                         return
                     }
                     CloudLinkStore.setPushOwed(timerID: payload.id, action: nil)
@@ -1175,7 +1184,7 @@ enum CloudSyncController {
                     if !TimerStore.loadAll().contains(where: { $0.id == payload.id })
                         || CloudLinkStore.pendingDeletes().contains(where: { $0.timerID == payload.id }) {
                         log("adoptOwnTimer(\(payload.id)): deleted while uploading; removing the upload")
-                        container.privateCloudDatabase.add(CKModifyRecordsOperation(recordsToSave: nil, recordIDsToDelete: [record.recordID]))
+                        removeStrayUpload(payload.id)
                         return
                     }
                     SyncBase.storeIfDescribesStored(saved, timerID: payload.id)
@@ -1292,7 +1301,7 @@ enum CloudSyncController {
         guard let outgoing = plan.record else {
             // Nothing this device changed since its base survives against the server's
             // newer copy: send nothing, and take that copy (store, base, alerts).
-            notePushOutcome(payload.id, action: action, failure: nil)
+            notePushOutcome(payload.id, pushed: payload, action: action, failure: nil)
             return finish(adopted: settle(pushed: payload, serverNow: server), completion)
         }
         let operation = CKModifyRecordsOperation(recordsToSave: [outgoing], recordIDsToDelete: nil)
@@ -1306,7 +1315,7 @@ enum CloudSyncController {
         }
         operation.modifyRecordsResultBlock = { result in
             guard case .failure(let error) = result else {
-                notePushOutcome(payload.id, action: action, failure: nil)
+                notePushOutcome(payload.id, pushed: payload, action: action, failure: nil)
                 guard let saved else { return completion() }
                 noteOwnSave(saved, pushed: payload)
                 return finish(adopted: settle(pushed: payload, serverNow: saved), completion)
@@ -1317,7 +1326,7 @@ enum CloudSyncController {
                 // refused the write. Stop offering changes here and put the server's
                 // state back over the local edit — before `completion`, so an awaiting
                 // caller (an intent) returns with the server's copy stored.
-                notePushOutcome(payload.id, action: action, failure: nil)
+                notePushOutcome(payload.id, pushed: payload, action: action, failure: nil)
                 revertToServer(outgoing.recordID, in: database, then: completion)
                 return
             }
@@ -1325,7 +1334,7 @@ enum CloudSyncController {
                   let conflict = serverRecordChangedError(from: error, for: outgoing.recordID),
                   let serverRecord = conflict.serverRecord else {
                 log("pushUp save(\(outgoing.recordID.recordName)) failed: \(error)")
-                notePushOutcome(payload.id, action: action, failure: error)
+                notePushOutcome(payload.id, pushed: payload, action: action, failure: error)
                 completion()
                 return
             }
@@ -1356,9 +1365,9 @@ enum CloudSyncController {
         operation.modifyRecordsResultBlock = { result in
             if case .failure(let error) = result {
                 log("pushUp merged save(\(record.recordID.recordName)) failed: \(error)")
-                notePushOutcome(pushed.id, action: action, failure: error)
+                notePushOutcome(pushed.id, pushed: pushed, action: action, failure: error)
             } else if let saved {
-                notePushOutcome(pushed.id, action: action, failure: nil)
+                notePushOutcome(pushed.id, pushed: pushed, action: action, failure: nil)
                 // The merge may have kept the server's timing: follow it.
                 noteOwnSave(saved, pushed: pushed)
                 return finish(adopted: settle(pushed: pushed, serverNow: saved), completion)
@@ -2050,6 +2059,23 @@ enum CloudSyncController {
         deleteOwnedRecord(link)
     }
 
+    /// An upload that must not stay (a share was joined meanwhile, or the timer was
+    /// deleted): queued like an owner delete, so a failure (offline) is retried at the
+    /// next foreground instead of leaving a stray copy for this person's other devices
+    /// (cross-check Y5). Its own key: the timer's id in the queue would make pulls skip
+    /// the timer itself, which a joined share keeps.
+    static func removeStrayUpload(_ timerID: String) {
+        let link = strayUploadLink(timerID)
+        CloudLinkStore.addPendingDelete(link)
+        deleteOwnedRecord(link)
+    }
+
+    /// The queue entry for `removeStrayUpload`. Pure.
+    static func strayUploadLink(_ timerID: String) -> CloudLink {
+        CloudLink(timerID: "stray-upload:" + timerID, recordName: timerID, zoneName: zoneName,
+                  zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil)
+    }
+
     /// Re-sends owner deletes that haven't reached the server yet (see
     /// `CloudLinkStore.pendingDeletes`). Main app, on launch/foreground.
     static func retryPendingDeletes() {
@@ -2252,10 +2278,6 @@ enum CloudSyncController {
     /// nothing — a base without its stored copy let a later tap undo someone's change.
     private static func runPull(peek: Bool, forMessages: Bool, linksOwnRecords: Bool, stillCurrent: @escaping () -> Bool = { true }, completion: @escaping PullCompletion) {
         let pullStarted = Date()
-        // A peek's caller saves only over the copy it read before the pull (Y2); its bases
-        // go only with copies still stored as they were when it began.
-        let storedAtStart: [String: TimerPayload] = peek
-            ? Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first }) : [:]
         let group = DispatchGroup()
         var updated: [TimerPayload] = []
         var deletedIDs: [String] = []
@@ -2317,13 +2339,26 @@ enum CloudSyncController {
             if !peek { noteGoneShares(deletedIDs: deletedIDs) }
             batch.removeGoneLinks()
             let heldForUndo = updated.contains { CloudLinkStore.isUndoPending(timerID: $0.id) }
-            // A peek's copy that something else stored over meanwhile isn't saved by its
-            // caller (`TimerStore.save(_:ifStillMatching:)`), so its base isn't written.
-            let current = peek ? Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first }) : [:]
-            let based = peek ? kept.filter { TimerStore.unchangedSince(storedAtStart[$0.id], current: current[$0.id]) } : kept
-            batch.commit(basesFor: Set(based.map(\.id)), tokens: kept.count == notLeft.count && !heldForUndo)
+            let tokens = kept.count == notLeft.count && !heldForUndo
+            guard peek else {
+                batch.commit(basesFor: Set(kept.map(\.id)), tokens: tokens)
+                return completion(kept, deletedIDs)
+            }
+            // A peek's caller saves in `completion` (synchronously), and only over the
+            // copy it read before (`TimerStore.save(_:ifStillMatching:)`). Its bases go
+            // after, only for copies now stored as pulled: written first, a caller that
+            // then didn't save (overtaken, or the notification service ending) left a base
+            // describing a copy never stored (cross-check Y2).
             completion(kept, deletedIDs)
+            let after = Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first })
+            batch.commit(basesFor: peekBasedIDs(kept, storedAfter: after), tokens: tokens)
         }
+    }
+
+    /// The copies a peek writes bases for: those stored as pulled once its caller saved.
+    /// Pure.
+    static func peekBasedIDs(_ kept: [TimerPayload], storedAfter: [String: TimerPayload]) -> Set<String> {
+        Set(kept.filter { pulled in storedAfter[pulled.id].map { !pulledCopyDiffers(stored: $0, pulled: pulled) } ?? false }.map(\.id))
     }
 
     /// E4 (owner's pick B): which of the deletions a pull hands over were timers shared

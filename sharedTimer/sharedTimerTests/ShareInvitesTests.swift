@@ -374,6 +374,10 @@ struct ShareInvitesTests {
         #expect(PeopleShareSection.problem(after: true) == nil)
         #expect(PeopleShareSection.problem(after: false)?.contains("Nothing changed") == true)
         #expect(PeopleShareSection.problem(after: nil).map { !$0.contains("Nothing changed") } == true)
+        // Signed out: says so (cross-check M2), never on success.
+        #expect(PeopleShareSection.problem(after: false, account: .noAccount) == ShareInvites.failureText(for: .noAccount))
+        #expect(PeopleShareSection.problem(after: nil, account: .noAccount) == ShareInvites.failureText(for: .noAccount))
+        #expect(PeopleShareSection.problem(after: true, account: .noAccount) == nil)
     }
 
     /// B11: a request alert's tap never closes an open sheet for a timer that's gone, and

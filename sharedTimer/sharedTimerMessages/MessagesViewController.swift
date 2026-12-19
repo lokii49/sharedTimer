@@ -899,10 +899,16 @@ class MessagesViewController: MSMessagesAppViewController {
                 self.composeGeneration = UUID()
                 if self.showingCompose { self.presentComposeView() }
                 if saysSentAsCopy, self.presentedViewController == nil, self.view.window != nil {
-                    let alert = UIAlertController(title: String(localized: "Sent as a copy (iCloud didn't answer)."),
-                                                  message: nil, preferredStyle: .alert)
-                    alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel) { [weak self] _ in self?.dismiss() })
-                    self.present(alert, animated: true)
+                    Task { @MainActor [weak self] in
+                        // Signed out says so, not "iCloud didn't answer" (cross-check M2).
+                        let account = await ShareInvites.iCloudProblem()
+                        guard let self else { return }
+                        guard self.presentedViewController == nil, self.view.window != nil else { return self.dismiss() }
+                        let alert = UIAlertController(title: account == nil ? String(localized: "Sent as a copy (iCloud didn't answer).") : String(localized: "Sent as a copy."),
+                                                      message: account.map { ShareInvites.failureText(for: $0) }, preferredStyle: .alert)
+                        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel) { [weak self] _ in self?.dismiss() })
+                        self.present(alert, animated: true)
+                    }
                     return
                 }
                 self.dismiss()
