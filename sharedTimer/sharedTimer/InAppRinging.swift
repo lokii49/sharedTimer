@@ -43,9 +43,12 @@ final class InAppRinging: ObservableObject {
 
     func start(_ payload: TimerPayload, sound: Bool, vibrate: Bool, at date: Date = Date()) {
         guard sound || vibrate else { return }
-        if rings[payload.id] == nil {
-            rings[payload.id] = Ring(copy: payload.advancedSequence(at: date), sound: sound, vibrate: vibrate, startedAt: date)
-        }
+        // A second finish of a ringing timer (the next phase ended during the ring)
+        // takes over its copy: the old copy against the advanced store read as a moved
+        // finish and ended the ring (cross-check).
+        let earlier = rings[payload.id]
+        rings[payload.id] = Ring(copy: payload.advancedSequence(at: date), sound: sound || earlier?.sound == true,
+                                 vibrate: vibrate || earlier?.vibrate == true, startedAt: earlier?.startedAt ?? date)
         if sound { AlarmPlayer.shared.start() }
         if vibrate { VibrationPlayer.shared.start() }
     }
@@ -58,22 +61,37 @@ final class InAppRinging: ObservableObject {
 
     /// The stored copy changed (nil: deleted): the ring ends if the finish moved, the
     /// timer was paused or stopped elsewhere, or it's gone.
-    func check(_ id: String, stored: TimerPayload?) {
-        guard let ring = rings[id] else { return }
+    @discardableResult
+    func check(_ id: String, stored: TimerPayload?) -> Bool {
+        guard let ring = rings[id] else { return false }
         if let stored, !TimerStore.shouldStopFinishLoop(shown: ring.copy, stored: stored,
-                                                        acknowledged: TimerStore.isFinishAcknowledged(id: id)) { return }
+                                                        acknowledged: TimerStore.isFinishAcknowledged(id: id)) { return false }
         release(id)
+        return true
     }
 
     /// Every ring ends: a Stop that covers them all (the banner), or the app leaving
     /// the screen (`acknowledging: false`, nothing was stopped by anyone).
     func stopAll(acknowledging: Bool) {
         if acknowledging {
-            for id in rings.keys { TimerStore.acknowledgeFinish(id: id) }
+            // Only a finish still in place: a sequence or repeating countdown the store
+            // has moved on to its next phase or occurrence would have that one's alert
+            // silenced once (the mark lasts until the finish moves).
+            let stored = TimerStore.loadAll()
+            for id in rings.keys where Self.stopAcknowledges(stored.first { $0.id == id }) {
+                TimerStore.acknowledgeFinish(id: id)
+            }
         }
         rings = [:]
         AlarmPlayer.shared.stop()
         VibrationPlayer.shared.stop()
+    }
+
+    /// Pure: whether a Stop of this ring marks the finish stopped — only while the
+    /// stored copy, as of now, is still finished.
+    nonisolated static func stopAcknowledges(_ stored: TimerPayload?, at date: Date = Date()) -> Bool {
+        guard let shown = stored?.advancedSequence(at: date) else { return false }
+        return !shown.isPaused && shown.endDate <= date
     }
 
     /// Pure: which loops the remaining rings still want.

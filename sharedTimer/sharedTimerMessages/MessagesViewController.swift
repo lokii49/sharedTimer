@@ -379,11 +379,12 @@ class MessagesViewController: MSMessagesAppViewController {
     /// Set while presenting the compose view after an Undo found the timer deleted by its
     /// owner (F11); the view shows the note for a few seconds.
     private var ownerDeletedLabel: String?
+    private var deletedOnOtherDevice = false
 
     private func presentComposeView() {
         showingCompose = true
         let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, removedLeavesShare: pendingRemoval?.leavesShare ?? false,
-                                            ownerDeletedLabel: ownerDeletedLabel, onUndo: { [weak self] in
+                                            ownerDeletedLabel: ownerDeletedLabel, deletedOnOtherDevice: deletedOnOtherDevice, onUndo: { [weak self] in
             self?.undoRemoval()
         }, otherPeople: max(1, activeConversation?.remoteParticipantIdentifiers.count ?? 1)) { [weak self] payload, mode, isExisting, access in
             self?.send(payload: payload, mode: mode, isExisting: isExisting, access: access)
@@ -413,6 +414,7 @@ class MessagesViewController: MSMessagesAppViewController {
         } else {
             var snapshot = snapshot
             snapshot.leavesShare = link.map { !$0.isOwner } ?? false
+            snapshot.hadLink = link != nil
             // A share stays joined while Undo is offered, marked left so a pull in the
             // meantime doesn't bring it back (as in the app).
             if link != nil {
@@ -454,13 +456,15 @@ class MessagesViewController: MSMessagesAppViewController {
         // The app's next pull reports any change skipped meanwhile (tokens held).
         CloudLinkStore.setUndoPending(timerID: removed.payload.id, false)
         // Deleted by its owner during the Undo window (F11): say so, restore nothing.
-        if CloudLinkStore.undoFindsShareGone(leftShare: removed.leavesShare, linkNow: CloudLinkStore.get(timerID: removed.payload.id)) {
+        if CloudLinkStore.undoFindsShareGone(leftShare: removed.leavesShare, linkNow: CloudLinkStore.get(timerID: removed.payload.id), hadLink: removed.hadLink) {
             // A bubble tap (`presenting: false`) opens that bubble next, as for any
             // timer no longer here.
             if presenting {
                 ownerDeletedLabel = removed.payload.label
+                deletedOnOtherDevice = !removed.leavesShare
                 presentComposeView()
                 ownerDeletedLabel = nil
+                deletedOnOtherDevice = false
             }
             return
         }
@@ -1038,5 +1042,8 @@ private struct RemovalSnapshot {
     let finishAcknowledged: Bool
     /// A timer shared with this person: the removal leaves the share once Undo is over.
     var leavesShare = false
+    /// In iCloud when removed: gone from there by Undo means deleted elsewhere (as in
+    /// the app; Messages restored it as a plain copy).
+    var hadLink = false
 }
 

@@ -97,6 +97,9 @@ struct ContentView: View {
     /// Undo found the shared timer deleted by its owner meanwhile (F11): its label, shown
     /// for a few seconds in place of the Undo toast.
     @State private var ownerDeletedLabel: String?
+    /// The timer was this person's own, deleted from another of their devices: the note
+    /// says so instead of "by the owner" (cross-check).
+    @State private var deletedOnOtherDevice = false
     /// Requests to join this phone is waiting on (Shared tab, E3).
     @State private var waitingRequests: [SharedRoom.Waiting] = []
     /// The What's New tour is about to show (its 0.6 s wait).
@@ -1009,7 +1012,7 @@ struct ContentView: View {
                         .id(note)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: isRegular), timers: timers) {
+                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: isRegular), ringingIDs: Set(ringing.rings.keys)) {
                     alarmBanner
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
@@ -1353,10 +1356,11 @@ struct ContentView: View {
     /// there was a second Stop that could cover Repeat or Delete (UI audit B11; owner,
     /// 2026-12-17). Only when that timer is the one ringing: with another finished timer
     /// still unacknowledged, the banner (which stops them all) stays.
-    static func detailShowsItsOwnStop(shownID: String?, timers: [TimerPayload],
-                                      acknowledged: (String) -> Bool = TimerStore.isFinishAcknowledged(id:)) -> Bool {
-        guard let shownID, timers.contains(where: { $0.id == shownID && $0.isExpired }) else { return false }
-        return timers.allSatisfy { $0.id == shownID || !$0.isExpired || acknowledged($0.id) }
+    /// Read from the rings (cross-check): a detail screen shows Stop only for its own
+    /// ring, so another timer ringing keeps the banner.
+    static func detailShowsItsOwnStop(shownID: String?, ringingIDs: Set<String>) -> Bool {
+        guard let shownID else { return false }
+        return ringingIDs == [shownID]
     }
 
     /// G1: an ember banner, "Tea · Time's up", with a dark Stop. It stays at the bottom
@@ -1910,6 +1914,7 @@ struct ContentView: View {
         undoableDeletion = nil
         CloudLinkStore.setUndoPending(timerID: deleted.id, false)
         if CloudLinkStore.undoFindsShareGone(leftShare: undoableLeavesShare, linkNow: CloudLinkStore.get(timerID: deleted.id), hadLink: undoableHadLink) {
+            deletedOnOtherDevice = !undoableLeavesShare
             ownerDeletedLabel = deleted.label
             Task {
                 try? await Task.sleep(for: .seconds(4))
@@ -1997,7 +2002,7 @@ struct ContentView: View {
     }
 
     private func ownerDeletedToast(_ label: String) -> some View {
-        Text("“\(label)” was deleted by the owner.")
+        Text(deletedOnOtherDevice ? "“\(label)” was deleted on another device." : "“\(label)” was deleted by the owner.")
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.white)
             .fixedSize(horizontal: false, vertical: true)
@@ -2045,8 +2050,9 @@ struct ContentView: View {
     /// `stored`: the timer's copy now (nil: deleted). Only this timer's ring ends, and
     /// only if its finish moved, it was paused or stopped, or it's gone (`InAppRinging`).
     private func stopInAppAlertIfRinging(for id: String, stored: TimerPayload?) {
-        ringing.check(id, stored: stored)
-        armedIDs.remove(id)
+        // Only when a ring ended: this runs for every unfinished timer on a store change,
+        // and dropping one about to cross zero lost its finish on the next tick.
+        if ringing.check(id, stored: stored) { armedIDs.remove(id) }
     }
 
     private func togglePause(_ payload: TimerPayload) {

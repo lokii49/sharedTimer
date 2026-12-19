@@ -410,6 +410,12 @@ struct CelebrationTests {
         let celebration = try #require(leap.celebration)
         let data = try #require(Celebration.encode(celebration))
         #expect(Celebration.decode(data)?.anchorDay == 29)
+        // An anchor out of range is dropped; the celebration stays (cross-check).
+        var bad = celebration
+        bad.anchorMonth = 13
+        let badData = try #require(Celebration.encode(bad))
+        let read = try #require(Celebration.decode(badData))
+        #expect(read.anchorMonth == nil && read.anchorDay == nil && read.message == "Leap 2032")
         // No anchor (made before 1.0.16): a year on from the shown day.
         #expect(ContentView.nextYearTarget(after: ISO8601DateFormatter().date(from: "2029-02-28T10:00:00Z")!, anchorMonth: nil, anchorDay: nil, calendar: calendar)
                 == ISO8601DateFormatter().date(from: "2030-02-28T10:00:00Z"))
@@ -429,6 +435,9 @@ struct CelebrationTests {
         #expect(abs(shown.endDate.timeIntervalSince(realEnd)) < 1)
         let ruleOnly = try #require(movedOn.recentCelebrationMoment(at: Date()))
         #expect(abs(ruleOnly.endDate.timeIntervalSince(rule)) < 1)
+        // A recorded end still ahead (read on another clock) never hides the moment.
+        let ahead = try #require(movedOn.recentCelebrationMoment(at: Date(), runEnd: Date().addingTimeInterval(3 * 3600)))
+        #expect(abs(ahead.endDate.timeIntervalSince(rule)) < 1)
     }
 
     /// The anchor is read on the celebration's own clock: a fixed one made in Tokyo for

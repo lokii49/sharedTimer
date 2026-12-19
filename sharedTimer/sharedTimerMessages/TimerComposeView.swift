@@ -37,6 +37,7 @@ struct TimerComposeView: View {
     var removedLeavesShare = false
     /// Undo found the shared timer deleted by its owner meanwhile (F11).
     var ownerDeletedLabel: String? = nil
+    var deletedOnOtherDevice = false
     @State private var ownerNoteVisible = true
     var onUndo: () -> Void = {}
     @State private var undoVisible = true
@@ -215,7 +216,7 @@ struct TimerComposeView: View {
                 }
             }
             if let ownerDeletedLabel, ownerNoteVisible {
-                Text("“\(ownerDeletedLabel)” was deleted by the owner.")
+                Text(deletedOnOtherDevice ? "“\(ownerDeletedLabel)” was deleted on another device." : "“\(ownerDeletedLabel)” was deleted by the owner.")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)

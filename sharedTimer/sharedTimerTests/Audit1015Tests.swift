@@ -736,12 +736,13 @@ struct Audit1015Tests {
         let done = TimerPayload(id: "done", label: "Done", endDate: now.addingTimeInterval(-5), duration: 60)
         let other = TimerPayload(id: "other", label: "Other", endDate: now.addingTimeInterval(-3), duration: 60)
         let running = TimerPayload(id: "run", label: "Run", endDate: now.addingTimeInterval(300), duration: 600)
-        let none: (String) -> Bool = { _ in false }
-        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, running], acknowledged: none))
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: nil, timers: [done], acknowledged: none))
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: "run", timers: [done, running], acknowledged: none))
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: none))
-        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: { $0 == "other" }))
+        _ = (done, other, running)
+        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done"]))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: nil, ringingIDs: ["done"]))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "run", ringingIDs: ["done"]))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done", "other"]))
+        // Another timer ringing while a finished one's screen is open: the banner stays.
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["other"]))
     }
 
     /// Glass Room stage 1: a detail pushed under Mine isn't in front while History or

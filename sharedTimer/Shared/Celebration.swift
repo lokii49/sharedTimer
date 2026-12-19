@@ -59,8 +59,15 @@ struct Celebration: Codable, Equatable {
         floating = try container.decodeIfPresent(Bool.self, forKey: .floating) ?? false
         zone = try container.decodeIfPresent(String.self, forKey: .zone)
         from = try container.decodeIfPresent(String.self, forKey: .from)
-        anchorMonth = try? container.decodeIfPresent(Int.self, forKey: .anchorMonth)
-        anchorDay = try? container.decodeIfPresent(Int.self, forKey: .anchorDay)
+        // An anchor out of range (a hand-made link) is dropped, never the celebration:
+        // the web page ignores it, and the app refusing the whole timer differed
+        // (cross-check). Both or neither.
+        let month = try? container.decodeIfPresent(Int.self, forKey: .anchorMonth)
+        let day = try? container.decodeIfPresent(Int.self, forKey: .anchorDay)
+        if let month, let day, (1...12).contains(month), (1...31).contains(day) {
+            anchorMonth = month
+            anchorDay = day
+        }
     }
 
     /// Sets the anchor to `date` read on `timeZone`'s Gregorian clock.
@@ -77,8 +84,6 @@ struct Celebration: Codable, Equatable {
               emoji.allSatisfy({ $0.count == 1 && $0.utf8.count <= 32 }),
               (from?.utf8.count ?? 0) <= Self.maxFromBytes else { return false }
         if let zone { guard zone.utf8.count <= 128, TimeZone(identifier: zone) != nil else { return false } }
-        if let anchorMonth, !(1...12).contains(anchorMonth) { return false }
-        if let anchorDay, !(1...31).contains(anchorDay) { return false }
         return !floating || zone != nil
     }
 
@@ -175,7 +180,7 @@ extension TimerPayload {
         if let ruleEnd = rule.nextDate(after: since.addingTimeInterval(-1)),
            let following = rule.nextDate(after: ruleEnd), shown.endDate >= following.addingTimeInterval(-1) {
             // The run's real end when known: the same occurrence, moved by an extend.
-            if let runEnd, runEnd >= ruleEnd.addingTimeInterval(-1), runEnd < following {
+            if let runEnd, runEnd >= ruleEnd.addingTimeInterval(-1), runEnd < following, runEnd <= date {
                 candidates.append(runEnd)
             } else {
                 candidates.append(ruleEnd)

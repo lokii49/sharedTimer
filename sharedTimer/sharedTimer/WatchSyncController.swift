@@ -270,12 +270,14 @@ enum WatchSyncController {
                     // (audit, Watch #1; the rule LiveActivityActions follows).
                     NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
                     pushCurrentState()
-                    replyHandler(["ok": true])
                     // A person's change on the watch: end an earlier occurrence still ringing.
                     await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
                     // The newest stored copy: two commands close together each armed the
                     // one they made, so a Pause landing after a Resume could win.
                     await TimerArming.armAwaiting(TimerStore.loadAll().first { $0.id == updated.id } ?? updated)
+                    // Answered only once armed: the pending reply is what keeps a woken
+                    // app running until AlarmKit has the change.
+                    replyHandler(["ok": true])
                     TimerShortcuts.updateAppShortcutParameters()
                     await push.send()
                 }

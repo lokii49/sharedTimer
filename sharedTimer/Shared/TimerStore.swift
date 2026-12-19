@@ -121,14 +121,21 @@ enum TimerStore {
         }
     }
 
-    /// When each timer was deleted (any process, two days), so History can tell a timer
+    /// When each timer was deleted (any process), so History can tell a timer
     /// deleted while still running from one that ended and was then deleted: the app,
     /// suspended meanwhile, sees only that it's gone.
     private static let deletedAtKey = "timerDeletedAt.v1"
+    /// Kept as long as History keeps a run (90 days; History's last view of a timer is
+    /// on disk, so an app unopened for days still scans a timer deleted mid-run), the
+    /// newest 500.
+    static let deletionMarkLifetime: TimeInterval = 90 * 86_400
     private static func noteDeleted(id: String, now: Date = Date()) {
         var marks = (defaults?.dictionary(forKey: deletedAtKey) as? [String: Double]) ?? [:]
-        marks = marks.filter { now.timeIntervalSince1970 - $0.value < 2 * 86400 }
+        marks = marks.filter { now.timeIntervalSince1970 - $0.value < deletionMarkLifetime }
         marks[id] = now.timeIntervalSince1970
+        if marks.count > 500 {
+            marks = Dictionary(uniqueKeysWithValues: marks.sorted { $0.value > $1.value }.prefix(500).map { ($0.key, $0.value) })
+        }
         defaults?.set(marks, forKey: deletedAtKey)
     }
 
@@ -308,9 +315,13 @@ enum TimerStore {
     /// shown on opening said the rule's time (audit, celebrations caption). The last one
     /// per timer, for the hour a moment can still show. Caller holds the write lock.
     private static let celebrationRunEndsKey = "celebrationRunEnds.v1"
+    /// Recorded as read on this phone's clock (a floating one's projected end), which is
+    /// how `recentCelebrationMoment` compares it; a stored copy made in a zone west of
+    /// here ended hours "after" the rule's time read here, and no moment showed.
     private static func noteCelebrationRunEnded(prior: TimerPayload?, saved: TimerPayload, now: Date = Date()) {
-        guard let prior, prior.celebration != nil, prior.recurrence != nil, !prior.isPaused,
-              prior.endDate <= now, saved.endDate > prior.endDate.addingTimeInterval(1) else { return }
+        guard let raw = prior, raw.celebration != nil, raw.recurrence != nil, !raw.isPaused else { return }
+        let prior = raw.projectedCelebration()
+        guard prior.endDate <= now, saved.projectedCelebration().endDate > prior.endDate.addingTimeInterval(1) else { return }
         var ends = (defaults?.dictionary(forKey: celebrationRunEndsKey) as? [String: Double]) ?? [:]
         ends = ends.filter { now.timeIntervalSince1970 - $0.value < TimerPayload.overtimeLimit }
         ends[prior.id] = prior.endDate.timeIntervalSince1970

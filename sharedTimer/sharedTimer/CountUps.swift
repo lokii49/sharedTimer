@@ -172,7 +172,26 @@ enum CountUpStore {
 
     static func load() -> CountUps {
         lock.lock(); defer { lock.unlock() }
-        return read()
+        let value = read()
+        migrateToGregorianIfNeeded(value)
+        return value
+    }
+
+    /// A day stored before 1.0.16 is moved to Gregorian as it's read, in the phone's
+    /// calendar of the moment; written back at once, or a phone switched to Gregorian
+    /// later read the old Buddhist year (2569) as Gregorian (cross-check). Only a blob
+    /// this build reads whole. Caller holds the lock.
+    private static func migrateToGregorianIfNeeded(_ value: CountUps) {
+        guard let data = defaults?.data(forKey: key), Self.needsGregorianMigration(data),
+              (try? JSONDecoder().decode(CountUps.self, from: data)) != nil,
+              let encoded = try? JSONEncoder().encode(value) else { return }
+        defaults?.set(encoded, forKey: key)
+    }
+
+    /// Pure: a stored blob with a day written before the `gregorian` mark.
+    static func needsGregorianMigration(_ data: Data) -> Bool {
+        let text = String(decoding: data, as: UTF8.self)
+        return text.contains("\"year\"") && !text.contains("\"gregorian\"")
     }
 
     /// Read-modify-write; a stored blob this build can't decode is left untouched.

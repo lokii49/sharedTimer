@@ -98,7 +98,10 @@ final class WatchSyncController: NSObject, ObservableObject, WCSessionDelegate {
     @discardableResult
     func applyOptimistic(id: String, op: String) -> (before: TimerPayload, optimistic: TimerPayload)? {
         guard let index = timers.firstIndex(where: { $0.id == id }) else { return nil }
-        let before = timers[index]
+        // On the phase or occurrence running now: the stored entry may be one that
+        // already ended (the phone sent what comes next), and Pause on it showed 0:00
+        // until the phone answered (cross-check). The phone acts on its own copy.
+        let before = timers[index].current(at: Date())
         switch op {
         case "pause": timers[index] = before.paused()
         case "resume": timers[index] = before.resumed()

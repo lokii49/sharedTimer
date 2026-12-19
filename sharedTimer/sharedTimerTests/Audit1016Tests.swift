@@ -400,6 +400,37 @@ import UserNotifications
         #expect(!VibrationPlayer.shared.isVibrating)
     }
 
+    /// Cross-check: the next phase ending during a ring takes the ring over (the old
+    /// copy against the twice-advanced store read as a moved finish).
+    @MainActor @Test func aSecondPhaseEndingKeepsTheRing() {
+        let rings = InAppRinging.shared
+        rings.stopAll(acknowledging: false)
+        defer { rings.stopAll(acknowledging: false) }
+        let now = Date()
+        let phases = [SequencePhase(label: "A", duration: 1), SequencePhase(label: "B", duration: 1), SequencePhase(label: "C", duration: 60)]
+        var seq = TimerPayload.composeSequence(phases: phases, loopCount: 1)
+        seq.endDate = now.addingTimeInterval(-2)
+        rings.start(seq, sound: false, vibrate: true, at: now.addingTimeInterval(-1.5))
+        // Phase B ends a second later: the tick starts the ring again with B.
+        let onB = seq.advancedSequence(at: now.addingTimeInterval(-1.5))
+        rings.start(onB, sound: false, vibrate: true, at: now)
+        rings.check(seq.id, stored: onB.advancedSequence(at: now))
+        #expect(rings.isRinging(seq.id))
+    }
+
+    /// Cross-check: the banner's Stop marks a finish stopped only while it's still in
+    /// place; a sequence already on its next phase would lose that phase's alert.
+    @Test func stopAcknowledgesOnlyAFinishStillInPlace() {
+        let now = Date()
+        let done = TimerPayload(id: "d", label: "D", endDate: now.addingTimeInterval(-3), duration: 60)
+        #expect(InAppRinging.stopAcknowledges(done, at: now))
+        #expect(!InAppRinging.stopAcknowledges(nil, at: now))
+        let phases = [SequencePhase(label: "A", duration: 60), SequencePhase(label: "B", duration: 60)]
+        var seq = TimerPayload.composeSequence(phases: phases, loopCount: 1)
+        seq.endDate = now.addingTimeInterval(-3)
+        #expect(!InAppRinging.stopAcknowledges(seq, at: now))
+    }
+
     /// Sharing audit #7: an invite a send gave up on is cancelled when it shows up
     /// unopened, and never listed; one someone opened is left alone.
     @Test func anAbandonedInviteIsCancelledWhenItLands() {
@@ -415,6 +446,20 @@ import UserNotifications
         #expect(result.toRevoke == ["p1"])
         #expect(!result.people.contains { $0.id == "p1" })
         #expect(result.people.contains { $0.id == "p2" })
+    }
+
+    /// Sharing audit #7 (Messages): a deleted bubble is matched to its invite by the
+    /// `ckshare` item read back from the bubble's link, so that item must decode to the
+    /// invite link exactly (a fragment, spaces, `+`, non-Latin text).
+    @Test func aBubblesInviteLinkReadsBackExactly() throws {
+        let payload = TimerPayload(id: "inv", label: "C++ Tea", endDate: Date().addingTimeInterval(60), duration: 60)
+        for raw in ["https://www.icloud.com/share/0AbC_dEf#Tea_Time", "https://www.icloud.com/share/0x9?a=b&c=d#T%20e+a",
+                    "https://www.icloud.com/share/0q#%E8%8C%B6"] {
+            let invite = try #require(URL(string: raw))
+            let link = payload.url(liveShare: invite)
+            let read = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "ckshare" }?.value
+            #expect(read == invite.absoluteString)
+        }
     }
 
     /// E1 M1: a share made on another device (People's read finds it) opens no invite
