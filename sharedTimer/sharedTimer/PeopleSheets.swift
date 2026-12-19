@@ -728,8 +728,6 @@ struct InviteSheet: View {
     /// reports: a later "nothing picked" (some closes report again) must not cancel an
     /// invite already sent (sharing audit #4).
     @State private var picked = false
-    /// The invite was cancelled because the share sheet closed with nothing picked.
-    @State private var cancelledOnClose = false
     /// The rights the attempt in `pending` was made with: changed after a failure, the
     /// invite that turns up is switched to the new rights (the picker used to lock).
     @State private var pendingAccess: CloudSyncController.ShareAccess?
@@ -821,7 +819,9 @@ struct InviteSheet: View {
             // Nothing is decided here: closing can come before or after iOS reports what
             // happened, and a sent invite cancelled by a wrong guess is a dead link nobody
             // is told about (cross-check S-N4). The report itself decides, below.
-            onSent(!cancelledOnClose)
+            // Only a reported pick forgets "Removed it": the close can come before iOS
+            // reports, and a later cancel then left the row gone (sharing #5).
+            onSent(picked)
             dismiss()
         }) { items in
             let participantID = delivered
@@ -834,9 +834,10 @@ struct InviteSheet: View {
                 // opened yet" with a working link nobody has (audit E2). Cancel it. Any
                 // pick keeps it, even one that reports "not sent" (some apps do after
                 // sending); a stray row is the owner's to cancel, a dead link isn't.
-                if chosen || completed { picked = true }
+                // Told here too: iOS can report after the sheet closed, and the close
+                // alone forgot the "Removed it" row only on a cancel (sharing #5).
+                if chosen || completed { picked = true; onSent(true) }
                 guard !picked, Self.cancelsInvite(activityChosen: chosen, completed: completed), let participantID else { return }
-                cancelledOnClose = true
                 Task { _ = await ShareInvites.withTimeout(8) { await ShareInvites.remove(participantID, from: copy) } }
             }
             .ignoresSafeArea()
@@ -924,7 +925,6 @@ struct InviteSheet: View {
         slow = false
         delivered = participantID
         picked = false
-        cancelledOnClose = false
         activity = ActivityItems(items: [copy.shareMessage, copy.url(liveShare: url)])
     }
 }

@@ -320,12 +320,46 @@ import UserNotifications
         #expect(CloudSyncController.peekBasedIDs([pulled], storedAfter: [:]).isEmpty)
     }
 
-    /// Cross-check of Y7: "already there" is linked, never owed as an upload.
-    @Test func anUploadAlreadyThereIsNotOwed() {
+    /// Cross-check of Y7: "already there" is told apart (it's linked to that record; the
+    /// upload stays owed until then, sync audit #7). Helper only.
+    @Test func anUploadAlreadyThereIsRecognised() {
         #expect(CloudSyncController.isRecordAlreadyThere(CKError(.serverRecordChanged)))
         let id = CKRecord.ID(recordName: "x")
         #expect(CloudSyncController.isRecordAlreadyThere(CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [id: CKError(.serverRecordChanged)]])))
         #expect(!CloudSyncController.isRecordAlreadyThere(CKError(.networkUnavailable)))
+    }
+
+    /// Sharing audit #1/#6: a copy waiting on a join request is read as joining, through
+    /// the very entry `PendingRequests` writes (the sync code decodes it on its own).
+    @Test func aJoinRequestMarksTheCopyAsJoining() throws {
+        let id = "join-\(UUID().uuidString)"
+        defer { ShareInvites.PendingRequests.set(nil, timerID: id) }
+        #expect(!CloudLinkStore.isJoiningSomeoneElses(timerID: id))
+        ShareInvites.PendingRequests.set(.init(shareURL: try #require(URL(string: "https://www.icloud.com/share/x")), label: "Pasta",
+                                               ownerName: nil, askedAt: Date()), timerID: id)
+        #expect(CloudLinkStore.isJoiningSomeoneElses(timerID: id))
+        #expect(!CloudLinkStore.isJoiningSomeoneElses(timerID: id, now: Date().addingTimeInterval(15 * 86400)))
+    }
+
+    /// Sync audit #2: a shared record of an id followed elsewhere is ignored.
+    @Test func aSharedCopyOfATimerFollowedElsewhereIsIgnored() {
+        let zone = CKRecordZone.ID(zoneName: "Timers", ownerName: "_other")
+        let own = CloudLink(timerID: "t", recordName: "t", zoneName: "Timers", zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil)
+        let joined = CloudLink(timerID: "t", recordName: "t", zoneName: "Timers", zoneOwnerName: "_other", isOwner: false, shareRecordName: "s")
+        let elsewhere = CloudLink(timerID: "t", recordName: "t", zoneName: "Timers", zoneOwnerName: "_third", isOwner: false, shareRecordName: "s")
+        #expect(CloudSyncController.ignoresSharedZoneChange(link: own, zoneID: zone))
+        #expect(!CloudSyncController.ignoresSharedZoneChange(link: joined, zoneID: zone))
+        #expect(CloudSyncController.ignoresSharedZoneChange(link: elsewhere, zoneID: zone))
+        #expect(!CloudSyncController.ignoresSharedZoneChange(link: nil, zoneID: zone))
+    }
+
+    /// Alarms audit #2: a card the app ended (AlarmKit took a phase) may come back.
+    @Test func aCardTheAppEndedMayBeRequestedAgain() {
+        let payload = TimerPayload(id: "card-\(UUID().uuidString)", label: "Rest", endDate: Date().addingTimeInterval(300), duration: 300)
+        CardMemory.noteRequested(payload)
+        #expect(!CardMemory.mayRequest(payload))
+        CardMemory.forget(id: payload.id)
+        #expect(CardMemory.mayRequest(payload))
     }
 
     /// Cross-check of M6: a failed join is retried only when it can work later. A share

@@ -1421,7 +1421,10 @@ struct ContentView: View {
         // Done is the moment's Stop, as in Messages and the Clip: the in-app loop kept
         // ringing after it (audit, celebrations #1). A ringing alert of this timer goes
         // too, a repeating one's included (its copy has moved on already).
-        if ringingInApp == nil || ringingInApp?.id == payload.id {
+        // Only when this timer is the one sounding: the detail screen starts the loop
+        // without naming it, and Done then silenced another timer's alarm unstopped.
+        if ringingInApp?.id == payload.id
+            || (ringingInApp == nil && (AlarmController.shouldSoundInAppAlarm(for: payload) || AlarmController.shouldVibrateInApp(for: payload))) {
             alarm.stop()
             vibration.stop()
         }

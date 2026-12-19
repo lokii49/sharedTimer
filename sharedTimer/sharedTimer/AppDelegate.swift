@@ -226,7 +226,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                 // by iOS after the arming below kept its link and alarms for good (sync
                 // audit #4). Each is quick; arming can take seconds.
                 for id in deletedIDs { await TimerArming.removeDeletedAwaiting(id: id) }
-                for payload in updated {
+                // Deleted in the same pull: never armed again after its removal.
+                for payload in updated where !deletedIDs.contains(payload.id) {
                     // Same arming sequence as ContentView.armAlerts: AlarmKit alarm when
                     // either toggle is on (either kind), local notification only when both
                     // are off, and the custom Live Activity only for that both-off case

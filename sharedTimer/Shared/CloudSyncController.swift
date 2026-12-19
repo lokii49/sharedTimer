@@ -1579,7 +1579,9 @@ enum CloudSyncController {
         if plan.storeBase { SyncBase.store(record, timerID: pushed.id) }
         guard plan.replaceStored, let pulled = server else { return nil }
         let adopted = keepingLocalRun(pulled: pulled, stored: stored, isShared: shared, at: Date())
-        TimerStore.save(adopted)
+        // Only over the copy just read: removed or changed since (a Remove from My Timers,
+        // a tap), it was saved back regardless (sync audit #9).
+        guard TimerStore.save(adopted, ifStillMatching: stored?.advancedSequence()) else { return nil }
         DispatchQueue.main.async { NotificationCenter.default.post(name: revertedToServer, object: adopted) }
         return adopted
     }
@@ -1744,8 +1746,12 @@ enum CloudSyncController {
             if pulledCopyLosesSequence(stored: TimerStore.loadAll().first(where: { $0.id == link.timerID }), pulled: payload) {
                 return completion()
             }
-            SyncBase.store(record, timerID: link.timerID)
             DispatchQueue.main.async {
+                // Removed meanwhile (Remove from My Timers before the refusal came back):
+                // saving it brought the timer back, unlinked (sync audit #9).
+                guard TimerStore.loadAll().contains(where: { $0.id == link.timerID }),
+                      CloudLinkStore.get(timerID: link.timerID) != nil else { return completion() }
+                SyncBase.store(record, timerID: link.timerID)
                 // Store the server copy first, so the re-arm the permission change
                 // triggers works from it, never from the refused edit.
                 TimerStore.save(payload)
