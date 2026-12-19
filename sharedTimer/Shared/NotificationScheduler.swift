@@ -237,13 +237,13 @@ enum NotificationScheduler {
         // (AL2, seen on the 14 Pro: 80 wanted, one timer lost its next alert). The next
         // reads the count only after this one's requests were added.
         budgetQueue.async {
-            budgetTurn.wait()
+            let held = takeBudgetTurn()
             center.getPendingNotificationRequests { existing in
                 let ownIDs = Set(requestIDs(id: payload.id))
                 let others = existing.filter { !ownIDs.contains($0.identifier) }.count
                 add(Array(wanted.prefix(budgetedCount(wanted: wanted.count, others: others))),
                     payload: payload, generation: generation, center: center) {
-                    budgetTurn.signal()
+                    if held { budgetTurn.signal() }
                     completion()
                 }
             }
@@ -267,12 +267,12 @@ enum NotificationScheduler {
                              completion: @escaping @Sendable () -> Void = {}) {
         guard !wanted.isEmpty else { return completion() }
         budgetQueue.async {
-            budgetTurn.wait()
+            let held = takeBudgetTurn()
             pendingIDs { existing in
                 let own = "\(timerID).reminder."
                 let others = existing.filter { !$0.hasPrefix(own) }.count
                 add(Array(wanted.prefix(reminderBudgetedCount(wanted: wanted.count, others: others)))) {
-                    budgetTurn.signal()
+                    if held { budgetTurn.signal() }
                     completion()
                 }
             }
@@ -281,6 +281,13 @@ enum NotificationScheduler {
 
     private static let budgetQueue = DispatchQueue(label: "com.lokesh.sharedTimer.notificationBudget")
     private static let budgetTurn = DispatchSemaphore(value: 1)
+
+    /// Waits for the turn, at most 10 s: a pending-list read that never answered would
+    /// otherwise hold every later alert in this process. Past that it goes ahead without
+    /// the turn (and gives back nothing it didn't take).
+    private static func takeBudgetTurn() -> Bool {
+        budgetTurn.wait(timeout: .now() + 10) == .success
+    }
 
     private static func add(_ pending: [UNNotificationRequest], payload: TimerPayload, generation: UUID,
                             center: UNUserNotificationCenter, completion: @escaping @Sendable () -> Void) {

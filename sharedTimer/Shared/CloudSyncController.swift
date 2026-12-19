@@ -492,7 +492,12 @@ enum CloudSyncController {
             && (a.zoneOwnerName == b.zoneOwnerName || (a.isOwner && b.isOwner))
     }
 
+    /// `failed`: called before `completion(nil)` with whether trying again later can
+    /// work (offline, iCloud busy). A share that's gone, or a link this phone can't use,
+    /// is not retried: retried, it kept the copy from being invited from or uploaded for
+    /// two weeks (cross-check of M6).
     static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
+                            failed: ((_ retryable: Bool) -> Void)? = nil,
                             completion: @escaping (TimerPayload?) -> Void) {
         let metadataOp = CKFetchShareMetadataOperation(shareURLs: [url])
         metadataOp.shouldFetchRootRecord = true
@@ -506,6 +511,9 @@ enum CloudSyncController {
             guard case .success(let metadata) = result else {
                 if case .failure(let error) = result {
                     log("acceptShare fetchMetadata failed: \(error)")
+                    failed?(acceptFailureRetryable(error))
+                } else {
+                    failed?(false)
                 }
                 completion(nil)
                 return
@@ -528,6 +536,7 @@ enum CloudSyncController {
             }
             guard let rootRecord = metadata.rootRecord, let payload = makePayload(from: rootRecord) else {
                 log("acceptShare metadata resolved but rootRecord was missing or unparseable")
+                failed?(false)
                 completion(nil)
                 return
             }
@@ -550,6 +559,7 @@ enum CloudSyncController {
             // following it (audit 2026-12-19, sharing H1). The existing link wins.
             if let existing = CloudLinkStore.get(timerID: payload.id), !Self.sameRecord(existing, link) {
                 log("acceptShare(\(payload.id)): already linked to another record; not joining")
+                failed?(false)
                 completion(nil)
                 return
             }
@@ -588,6 +598,7 @@ enum CloudSyncController {
                     completion(payload)
                 case .failure(let error):
                     log("acceptShare(\(payload.id)) CKAcceptSharesOperation failed: \(error)")
+                    failed?(acceptFailureRetryable(error))
                     completion(nil)
                 }
             }
@@ -598,9 +609,28 @@ enum CloudSyncController {
                 log("acceptShare fetchShareMetadataResultBlock failed: \(error)")
             }
             lock.lock(); let handled = gotShareResult; lock.unlock()
-            if !handled { completion(nil) }
+            if !handled {
+                if case .failure(let error) = result { failed?(acceptFailureRetryable(error)) } else { failed?(false) }
+                completion(nil)
+            }
         }
         container.add(metadataOp)
+    }
+
+    /// Whether a failed accept may work later. The share being gone (`.unknownItem`, a
+    /// deleted zone), or the link not this person's to use, never will. Pure.
+    static func acceptFailureRetryable(_ error: Error) -> Bool {
+        guard let ck = error as? CKError else { return false }
+        if ck.code == .partialFailure, let inner = ck.partialErrorsByItemID?.values, !inner.isEmpty {
+            return inner.allSatisfy { acceptFailureRetryable($0) }
+        }
+        switch ck.code {
+        case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy,
+             .accountTemporarilyUnavailable, .notAuthenticated, .operationCancelled, .serverResponseLost:
+            return true
+        default:
+            return false
+        }
     }
 
     // MARK: - Push local mutations up

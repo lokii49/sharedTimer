@@ -283,10 +283,11 @@ class MessagesViewController: MSMessagesAppViewController {
         CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, true)
         let acceptStarted = Date()
         let askedToJoin = OSAllocatedUnfairLock(initialState: false)
+        let mayRetry = OSAllocatedUnfairLock(initialState: false)
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { [weak self] request in
             askedToJoin.withLock { $0 = true }
             DispatchQueue.main.async { self?.offerAccessRequest(request, timerID: localPayloadID, removeCopy: wasNew) }
-        }) { [weak self] authoritative in
+        }, failed: { retryable in mayRetry.withLock { $0 = retryable } }) { [weak self] authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, false)
             guard let authoritative else {
                 // Couldn't join (offline), as in the app: the link is kept and the app
@@ -297,7 +298,9 @@ class MessagesViewController: MSMessagesAppViewController {
                 DispatchQueue.main.async {
                     guard CloudLinkStore.get(timerID: localPayloadID) == nil,
                           TimerStore.loadAll().contains(where: { $0.id == localPayloadID }) else { return }
-                    CloudLinkStore.setAcceptRetry(timerID: localPayloadID, link: askedToJoin.withLock { $0 } ? nil : url)
+                    // Asked to join, or a share that's gone: nothing to retry.
+                    let retry = !askedToJoin.withLock { $0 } && mayRetry.withLock { $0 }
+                    CloudLinkStore.setAcceptRetry(timerID: localPayloadID, link: retry ? url : nil)
                 }
                 return
             }

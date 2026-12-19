@@ -325,6 +325,19 @@ import Testing
         #expect(!CloudSyncController.isRecordAlreadyThere(CKError(.networkUnavailable)))
     }
 
+    /// Cross-check of M6: a failed join is retried only when it can work later. A share
+    /// that's gone left the copy unshareable and unsynced for two weeks.
+    @Test func onlyAJoinThatCanWorkLaterIsRetried() {
+        #expect(CloudSyncController.acceptFailureRetryable(CKError(.networkUnavailable)))
+        #expect(CloudSyncController.acceptFailureRetryable(CKError(.serviceUnavailable)))
+        #expect(!CloudSyncController.acceptFailureRetryable(CKError(.unknownItem)))
+        #expect(!CloudSyncController.acceptFailureRetryable(CKError(.zoneNotFound)))
+        #expect(!CloudSyncController.acceptFailureRetryable(CKError(.permissionFailure)))
+        let id = CKRecord.ID(recordName: "x")
+        #expect(!CloudSyncController.acceptFailureRetryable(CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [id: CKError(.unknownItem)]])))
+        #expect(CloudSyncController.acceptFailureRetryable(CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [id: CKError(.networkFailure)]])))
+    }
+
     /// Y8: iCloud full is retried later (owed), not dropped.
     @Test func iCloudFullIsOwed() {
         #expect(CloudSyncController.pushFailureIsRetryable(CKError(.quotaExceeded)))

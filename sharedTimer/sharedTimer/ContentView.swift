@@ -6,6 +6,7 @@
 import AppIntents
 import CoreSpotlight
 import SwiftUI
+import os
 import UIKit
 
 struct ContentView: View {
@@ -2435,16 +2436,20 @@ struct ContentView: View {
         let acceptStarted = Date()
         let wasOnShare = CloudLinkStore.get(timerID: parsed.id)?.isShared == true
         let askedToJoin = OnceBox()
+        let mayRetry = OSAllocatedUnfairLock(initialState: false)
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { request in
             askedToJoin.set()
             DispatchQueue.main.async { offerAccessRequest(request, preview: parsed, addedThisOpen: newThisOpen) }
-        }) { authoritative in
+        }, failed: { retryable in mayRetry.withLock { $0 = retryable } }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
             if authoritative != nil { DispatchQueue.main.async { CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) } }
             guard let authoritative else {
                 DispatchQueue.main.async {
                     // Not let in: asking to join is offered, nothing to retry.
                     if askedToJoin.isSet { return CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) }
+                    // A share that's gone (stopped, deleted for everyone) never joins: the
+                    // copy stays a copy, free to share and sync (cross-check of M6).
+                    guard mayRetry.withLock({ $0 }) else { return CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) }
                     // Couldn't reach iCloud (a link already followed elsewhere refuses
                     // with a CloudLink in place, never retried): try again on the next
                     // foreground, and don't upload a copy as this person's own timer

@@ -107,8 +107,12 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             CloudSyncController.SyncBase.store(record, timerID: args[i + 1])
         }
         // Screen checks: `-ForceInviteOutcome notOwner|everyoneShare|off` (see sendInvite).
+        // Absent, it's cleared: a forced outcome left by one run (it lives in the App
+        // Group) changed every later Send.
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-ForceInviteOutcome"), i + 1 < ProcessInfo.processInfo.arguments.count {
             UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.set(ProcessInfo.processInfo.arguments[i + 1], forKey: ShareInvites.forcedInviteOutcomeKey)
+        } else {
+            UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.removeObject(forKey: ShareInvites.forcedInviteOutcomeKey)
         }
         // People UI test: `-SeedPeople <timer id> people|everyone` answers ShareInvites.load
         // with a fixed list (the simulator has no iCloud account). Changes still fail.
