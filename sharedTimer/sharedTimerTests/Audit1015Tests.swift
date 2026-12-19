@@ -736,13 +736,22 @@ struct Audit1015Tests {
         let done = TimerPayload(id: "done", label: "Done", endDate: now.addingTimeInterval(-5), duration: 60)
         let other = TimerPayload(id: "other", label: "Other", endDate: now.addingTimeInterval(-3), duration: 60)
         let running = TimerPayload(id: "run", label: "Run", endDate: now.addingTimeInterval(300), duration: 600)
-        _ = (done, other, running)
-        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done"]))
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: nil, ringingIDs: ["done"]))
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: "run", ringingIDs: ["done"]))
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done", "other"]))
+        _ = (other)
+        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done"], shownFinished: true))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: nil, ringingIDs: ["done"], shownFinished: true))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "run", ringingIDs: ["done"], shownFinished: false))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done", "other"], shownFinished: true))
         // Another timer ringing while a finished one's screen is open: the banner stays.
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["other"]))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["other"], shownFinished: true))
+        // Re-audit HIGH: a sequence ringing on its own screen, already on its next phase:
+        // that screen has no Stop, so the banner stays.
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done"], shownFinished: false))
+        #expect(ContentView.detailIsOnItsFinish("done", in: [done, running], at: now))
+        #expect(!ContentView.detailIsOnItsFinish("run", in: [done, running], at: now))
+        let phases = [SequencePhase(label: "Work", duration: 60), SequencePhase(label: "Break", duration: 300)]
+        var seq = TimerPayload.composeSequence(phases: phases, loopCount: 1)
+        seq.endDate = now.addingTimeInterval(-3)
+        #expect(!ContentView.detailIsOnItsFinish(seq.id, in: [seq], at: now))
     }
 
     /// Glass Room stage 1: a detail pushed under Mine isn't in front while History or

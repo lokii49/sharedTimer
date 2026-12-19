@@ -183,9 +183,16 @@ enum CountUpStore {
     /// this build reads whole. Caller holds the lock.
     private static func migrateToGregorianIfNeeded(_ value: CountUps) {
         guard let data = defaults?.data(forKey: key), Self.needsGregorianMigration(data),
-              (try? JSONDecoder().decode(CountUps.self, from: data)) != nil,
+              Self.readsWhole(data, as: value),
               let encoded = try? JSONEncoder().encode(value) else { return }
         defaults?.set(encoded, forKey: key)
+    }
+
+    /// Pure: every day in the blob was read. The decode is lenient (an unreadable list
+    /// reads as empty), so a whole-blob decode always "succeeds" (re-audit #6).
+    static func readsWhole(_ data: Data, as value: CountUps) -> Bool {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return ((object["daysSince"] as? [Any])?.count ?? 0) == value.daysSince.count
     }
 
     /// Pure: a stored blob with a day written before the `gregorian` mark.

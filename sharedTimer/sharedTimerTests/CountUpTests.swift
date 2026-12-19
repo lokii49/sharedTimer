@@ -128,8 +128,13 @@ struct CountUpTests {
     /// Cross-check: a blob with days written before the Gregorian mark is written back
     /// once; a migrated one isn't touched again.
     @Test func daysSinceMigrationIsWrittenBackOnce() {
-        #expect(CountUpStore.needsGregorianMigration(Data(#"{"days":[{"id":"a","label":"x","year":2569,"month":1,"day":2}]}"#.utf8)))
-        #expect(!CountUpStore.needsGregorianMigration(Data(#"{"days":[{"id":"a","label":"x","year":2026,"month":1,"day":2,"gregorian":true}]}"#.utf8)))
+        #expect(CountUpStore.needsGregorianMigration(Data(#"{"daysSince":[{"id":"a","label":"x","year":2569,"month":1,"day":2}]}"#.utf8)))
+        #expect(!CountUpStore.needsGregorianMigration(Data(#"{"daysSince":[{"id":"a","label":"x","year":2026,"month":1,"day":2,"gregorian":true}]}"#.utf8)))
         #expect(!CountUpStore.needsGregorianMigration(Data("{}".utf8)))
+        // A list with an entry this build can't read is never written back.
+        let odd = Data(#"{"daysSince":[{"id":"a","label":"x","year":2569,"month":1,"day":2},{"future":1}]}"#.utf8)
+        var read = CountUps()
+        read.daysSince = []
+        #expect(!CountUpStore.readsWhole(odd, as: read))
     }
 }

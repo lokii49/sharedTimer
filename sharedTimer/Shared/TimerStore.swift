@@ -272,6 +272,15 @@ enum TimerStore {
     /// "within the hour, like New Year") is kept per occurrence here.
     static let seenMomentsKey = "celebrationMomentsSeen.v1"
 
+    /// The moment marked seen for this timer (one per timer), whatever its end: a
+    /// repeating celebration's stored copy has moved on from it (re-audit, Undo).
+    static func celebrationSeenEnd(id: String) -> Date? {
+        (defaults?.stringArray(forKey: seenMomentsKey) ?? []).lazy
+            .filter { $0.hasPrefix(id + "|") }
+            .compactMap { Double($0.dropFirst(id.count + 1)) }
+            .first.map { Date(timeIntervalSince1970: $0) }
+    }
+
     static func markCelebrationSeen(id: String, end: Date) {
         withWriteLock {
             var seen = (defaults?.stringArray(forKey: seenMomentsKey) ?? []).filter { !$0.hasPrefix(id + "|") }
@@ -385,6 +394,13 @@ enum TimerStore {
     static func restore(_ payload: TimerPayload, finishAcknowledged: Bool) {
         save(payload)
         if finishAcknowledged { acknowledgeFinish(id: payload.id) }
+        // Not deleted after all: a later run leaving by the 24 h prune read as "deleted
+        // before it ended", and History dropped it (re-audit, History #5b).
+        withWriteLock {
+            guard var marks = defaults?.dictionary(forKey: deletedAtKey) as? [String: Double],
+                  marks.removeValue(forKey: payload.id) != nil else { return }
+            defaults?.set(marks, forKey: deletedAtKey)
+        }
     }
 
     static func finishMoved(from stored: TimerPayload?, to saved: TimerPayload) -> Bool {

@@ -177,14 +177,18 @@ extension TimerPayload {
         // after it. A copy still on that occurrence (extended, or shifted by a pause)
         // ends at its own end: the rule's time showed the moment minutes early, then
         // again at the real end (cross-check).
+        // The run's real end when known (extended or resumed past its rule time), once
+        // the stored copy has moved on from it. Taken on its own: the rule's time can be
+        // over an hour before it, outside the window (re-audit).
+        if let runEnd, runEnd > since, runEnd <= date, shown.endDate > runEnd.addingTimeInterval(1) {
+            candidates.append(runEnd)
+        }
         if let ruleEnd = rule.nextDate(after: since.addingTimeInterval(-1)),
            let following = rule.nextDate(after: ruleEnd), shown.endDate >= following.addingTimeInterval(-1) {
-            // The run's real end when known: the same occurrence, moved by an extend.
-            if let runEnd, runEnd >= ruleEnd.addingTimeInterval(-1), runEnd < following, runEnd <= date {
-                candidates.append(runEnd)
-            } else {
-                candidates.append(ruleEnd)
-            }
+            // Not when that occurrence ran on to `runEnd`: its moment is at its real end.
+            // A recorded end still ahead (read on another clock) never hides it.
+            let extendedRun = runEnd.map { $0 >= ruleEnd.addingTimeInterval(-1) && $0 < following && $0 <= date } ?? false
+            if !extendedRun { candidates.append(ruleEnd) }
         }
         guard let end = candidates.filter({ $0 > since && $0 <= date }).max(),
               end > (updatedAt ?? .distantPast) else { return nil }

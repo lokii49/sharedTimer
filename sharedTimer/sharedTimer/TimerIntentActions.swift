@@ -97,7 +97,11 @@ enum TimerIntentActions {
         // A person's change (Siri / Shortcuts): end an earlier occurrence still ringing.
         await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
         // The newest stored copy, so two changes close together arm the later one.
-        await TimerArming.armAwaiting(TimerStore.loadAll().first { $0.id == updated.id } ?? updated)
+        // Deleted meanwhile: nothing to arm (re-arming re-created an alarm the delete
+        // had just cleared; re-audit, Watch #5).
+        if let newest = TimerStore.loadAll().first(where: { $0.id == updated.id }) {
+            await TimerArming.armAwaiting(newest)
+        }
         await MainActor.run { TimerShortcuts.updateAppShortcutParameters() }
         // iCloud before Spotlight: the people sharing it matter more than search,
         // and Spotlight's wait can run to its timeout.

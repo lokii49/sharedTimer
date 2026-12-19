@@ -174,6 +174,16 @@ struct TimerPayload: Codable, Identifiable {
         var copy = self
         copy.endDate = date.addingTimeInterval(pausedRemaining)
         copy.pausedRemaining = nil
+        // A pause tapped here kept the later phases' ends: they move by the pause, as on
+        // the phone (a repeating countdown's rule dates don't).
+        if !repeats {
+            let shift = copy.endDate.timeIntervalSince(endDate)
+            copy.next = next.map { run in
+                var run = run
+                run.endDate = run.endDate.addingTimeInterval(shift)
+                return run
+            }
+        }
         return copy
     }
 

@@ -465,6 +465,12 @@ struct ContentView: View {
     }
 
     /// The iPhone's tab bar is on screen: not on iPad, not under a pushed detail.
+    private var detailHasItsOwnStop: Bool {
+        let shown = Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: isRegular)
+        return Self.detailShowsItsOwnStop(shownID: shown, ringingIDs: Set(ringing.rings.keys),
+                                          shownFinished: Self.detailIsOnItsFinish(shown, in: timers))
+    }
+
     private var tabBarShowing: Bool {
         !isRegular && Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath) == nil
     }
@@ -1012,7 +1018,7 @@ struct ContentView: View {
                         .id(note)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: isRegular), ringingIDs: Set(ringing.rings.keys)) {
+                if alarm.isPlaying || vibration.isVibrating, !detailHasItsOwnStop {
                     alarmBanner
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
@@ -1358,9 +1364,20 @@ struct ContentView: View {
     /// still unacknowledged, the banner (which stops them all) stays.
     /// Read from the rings (cross-check): a detail screen shows Stop only for its own
     /// ring, so another timer ringing keeps the banner.
-    static func detailShowsItsOwnStop(shownID: String?, ringingIDs: Set<String>) -> Bool {
-        guard let shownID else { return false }
+    /// And only while that screen is on its finish (it has no Stop otherwise): a
+    /// sequence or repeating countdown has moved on to its next phase or occurrence
+    /// while it rings, and the banner is then the only Stop (re-audit, HIGH).
+    static func detailShowsItsOwnStop(shownID: String?, ringingIDs: Set<String>, shownFinished: Bool) -> Bool {
+        guard let shownID, shownFinished else { return false }
         return ringingIDs == [shownID]
+    }
+
+    /// Whether the detail screen for `id` is on its finish (its Stop / Done), read as
+    /// that screen reads it: the copy brought up to date, a yearly one never.
+    static func detailIsOnItsFinish(_ id: String?, in timers: [TimerPayload], at date: Date = Date()) -> Bool {
+        guard let stored = timers.first(where: { $0.id == id }), stored.recurrence == nil else { return false }
+        let shown = stored.advancedSequence(at: date)
+        return !shown.isPaused && shown.endDate <= date
     }
 
     /// G1: an ember banner, "Tea · Time's up", with a dark Stop. It stays at the bottom
@@ -1862,7 +1879,7 @@ struct ContentView: View {
         // `TimerStore.delete` clears a Stop; Undo puts it back (1.0.14 C5 #8).
         let acknowledged = TimerStore.isFinishAcknowledged(id: payload.id)
         let readOnly = TimerStore.isReadOnly(id: payload.id)
-        let seenEnd = TimerStore.isCelebrationSeen(id: payload.id, end: payload.endDate) ? payload.endDate : nil
+        let seenEnd = TimerStore.celebrationSeenEnd(id: payload.id)
         removeLocally(payload)
         if let link, link.isOwner, link.isShared {
             // Already confirmed in a dialog, and it reaches everyone — no Undo.
@@ -1930,7 +1947,7 @@ struct ContentView: View {
         // back from iCloud below as well (an offline refresh changed nothing).
         if undoableReadOnly { TimerStore.setReadOnly(id: restored.id, true) }
         // A celebration's moment already seen isn't shown again.
-        if let seen = undoableSeenEnd, abs(seen.timeIntervalSince(restored.endDate)) < 1 {
+        if let seen = undoableSeenEnd {
             TimerStore.markCelebrationSeen(id: restored.id, end: seen)
         }
         armAlerts(for: restored)

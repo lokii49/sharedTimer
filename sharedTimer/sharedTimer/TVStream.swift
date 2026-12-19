@@ -317,9 +317,11 @@ nonisolated final class TVStreamServer: @unchecked Sendable {
             }
             listener.start(queue: .global(qos: .userInitiated))
             DispatchQueue.global().asyncAfter(deadline: .now() + 10) {
-                guard !resumed.withLock({ $0 }) else { return }
+                // Decided first, then cancelled: a `.ready` landing between a check and
+                // the cancel returned a URL for a listener just cancelled (re-audit #4).
+                guard resumed.withLock({ done in defer { done = true }; return !done }) else { return }
                 listener.cancel()
-                finish(.failure(TVStreamError.noWiFi))
+                continuation.resume(throwing: TVStreamError.noWiFi)
             }
         }
         guard let url = URL(string: "http://\(host):\(port)/\(token)/index.m3u8") else { throw TVStreamError.noWiFi }

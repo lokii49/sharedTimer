@@ -255,10 +255,13 @@ enum TimerHistory {
 
     static func clear(now: Date = Date()) {
         lock.withLock {
-            let latest = all().map(\.endedAt).max() ?? now
+            // Up to now: a run logged "in the future" (the clock was set back) pushed the
+            // mark ahead and hid every new run until then (re-audit). Such runs are
+            // forgotten one by one instead.
+            let ahead = all().filter { $0.endedAt > now }.map { Forgotten(timerID: $0.timerID, endedAt: $0.endedAt) }
             save([])
-            defaults?.set(max(now, latest).timeIntervalSince1970, forKey: clearedAtKey)
-            saveForgotten([])
+            defaults?.set(now.timeIntervalSince1970, forKey: clearedAtKey)
+            saveForgotten(ahead)
         }
         NotificationCenter.default.post(name: changed, object: nil)
     }

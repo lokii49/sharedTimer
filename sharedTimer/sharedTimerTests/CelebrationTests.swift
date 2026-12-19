@@ -435,6 +435,13 @@ struct CelebrationTests {
         #expect(abs(shown.endDate.timeIntervalSince(realEnd)) < 1)
         let ruleOnly = try #require(movedOn.recentCelebrationMoment(at: Date()))
         #expect(abs(ruleOnly.endDate.timeIntervalSince(rule)) < 1)
+        // Extended past the hour after its rule time: still its moment, at its real end.
+        let lateRule = Date().addingTimeInterval(-80 * 60)
+        let late = TimerPayload.composeCelebration(label: "Late", target: lateRule, message: "", emoji: [], effect: .confetti,
+                                                   floating: false, yearly: true, alarmEnabled: false, from: nil, at: lateRule.addingTimeInterval(-86400))
+            .advancedRecurrence(at: Date())
+        let lateMoment = try #require(late.recentCelebrationMoment(at: Date(), runEnd: Date().addingTimeInterval(-5 * 60)))
+        #expect(abs(lateMoment.endDate.timeIntervalSince(Date().addingTimeInterval(-5 * 60))) < 2)
         // A recorded end still ahead (read on another clock) never hides the moment.
         let ahead = try #require(movedOn.recentCelebrationMoment(at: Date(), runEnd: Date().addingTimeInterval(3 * 3600)))
         #expect(abs(ahead.endDate.timeIntervalSince(rule)) < 1)

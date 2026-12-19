@@ -45,13 +45,16 @@ final class InAppRinging: ObservableObject {
     }
 
     func start(_ payload: TimerPayload, sound: Bool, vibrate: Bool, at date: Date = Date()) {
-        guard sound || vibrate else { return }
         // A second finish of a ringing timer (the next phase ended during the ring)
         // takes over its copy: the old copy against the advanced store read as a moved
-        // finish and ended the ring (cross-check).
+        // finish and ended the ring (cross-check). A quiet phase ending does too, while
+        // the banner keeps naming the loud one (re-audit #3).
         let earlier = rings[payload.id]
-        rings[payload.id] = Ring(copy: payload.advancedSequence(at: date), ended: payload, sound: sound || earlier?.sound == true,
-                                 vibrate: vibrate || earlier?.vibrate == true, startedAt: earlier?.startedAt ?? date)
+        guard sound || vibrate || earlier != nil else { return }
+        let loud = sound || vibrate
+        rings[payload.id] = Ring(copy: payload.advancedSequence(at: date), ended: loud ? payload : earlier!.ended,
+                                 sound: sound || earlier?.sound == true, vibrate: vibrate || earlier?.vibrate == true,
+                                 startedAt: loud ? date : earlier!.startedAt)
         if sound { AlarmPlayer.shared.start() }
         if vibrate { VibrationPlayer.shared.start() }
     }
