@@ -20,14 +20,16 @@ class MessagesViewController: MSMessagesAppViewController {
     /// rebuilt the running view from that bubble — saving and re-arming a timer just
     /// deleted here, re-joining a share just left, or wiping a half-filled form.
     private var leftMessageURL: URL?
-    /// Timers deleted or removed from here this session: a bubble of one, or an accept
-    /// that was still in flight, must not bring it back.
-    private var deletedHere: Set<String> = []
+    /// Timers deleted or removed from here: a bubble of one, or an accept that was
+    /// still in flight, must not bring it back. In the App Group, not memory: iOS ends
+    /// the extension often, and the still-selected bubble then re-saved the timer,
+    /// re-armed it and re-joined the share (audit 2026-12-19, W3).
+    private let deletedHere = PersistedIDSet(key: "messagesDeletedHere.v1")
     /// Timers this session showed from the store. One that has left the store when
     /// Messages comes back was deleted elsewhere (the app, Siri, a remote delete): the
     /// still-selected bubble must not save its old snapshot back (it also re-joined a
     /// share the person had just left). An explicit bubble tap still re-adds it.
-    private var shownStored: Set<String> = []
+    private let shownStored = PersistedIDSet(key: "messagesShownStored.v1")
     /// A Delete / Remove from My Timers that can still be undone (owner's pick 4A, 5 s,
     /// like the app). The timer is already gone from this phone; for a share, the
     /// participant `pushDelete` waits until the window ends (`finishPendingRemoval`).
@@ -223,6 +225,9 @@ class MessagesViewController: MSMessagesAppViewController {
                         // A paused or stopped timer's reminders must not fire (as in the
                         // notification service).
                         if payload.isPaused || payload.isExpired { NotificationScheduler.cancelReminders(id: payload.id) }
+                        // Extended or resumed elsewhere: the heads-ups were planned for the
+                        // old finish (audit W4).
+                        else if TimerStore.finishMoved(from: prior[payload.id], to: payload) { TimerReminders.sync(payload) }
                         TimerStore.save(payload)
                         if !TimerStore.isAlarmKitArmed(id: payload.id) {
                             NotificationScheduler.scheduleAlert(for: payload)
@@ -934,4 +939,38 @@ private struct RemovalSnapshot {
     let finishAcknowledged: Bool
     /// A timer shared with this person: the removal leaves the share once Undo is over.
     var leavesShare = false
+}
+
+/// A set of timer ids kept in the App Group for two weeks (at most 500, newest kept),
+/// so it outlives the extension's process.
+final class PersistedIDSet {
+    private let key: String
+    private let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+    private static let lifetime: TimeInterval = 14 * 86400
+
+    init(key: String) { self.key = key }
+
+    private func load(now: Date = Date()) -> [String: Double] {
+        let all = (defaults?.dictionary(forKey: key) as? [String: Double]) ?? [:]
+        return all.filter { $0.value > now.timeIntervalSince1970 - Self.lifetime }
+    }
+
+    private func save(_ all: [String: Double]) {
+        let kept = all.count > 500 ? Dictionary(uniqueKeysWithValues: all.sorted { $0.value > $1.value }.prefix(500).map { ($0.key, $0.value) }) : all
+        defaults?.set(kept, forKey: key)
+    }
+
+    func contains(_ id: String) -> Bool { load()[id] != nil }
+
+    func insert(_ id: String) {
+        var all = load()
+        all[id] = Date().timeIntervalSince1970
+        save(all)
+    }
+
+    func remove(_ id: String) {
+        var all = load()
+        guard all.removeValue(forKey: id) != nil else { return }
+        save(all)
+    }
 }
