@@ -648,7 +648,7 @@ enum CloudSyncController {
         // against that would hide it — the stale push would overwrite it.
         // An Edit that moves the date is a new date for everyone, not this phone's run.
         if action == "edited", let mark = CloudLinkStore.localRunEnd(timerID: payload.id),
-           abs(mark.timeIntervalSince(payload.endDate)) >= 1 {
+           editMovesLocalRun(payload, mark: mark, markZone: CloudLinkStore.localRunZone(timerID: payload.id) ?? .current) {
             CloudLinkStore.setLocalRun(timerID: payload.id, end: nil)
         }
         let calledAt = Date()
@@ -781,6 +781,13 @@ enum CloudSyncController {
 
     static func staysOnThisPhone(_ payload: TimerPayload, action: String, isShared: Bool) -> Bool {
         isShared && payload.celebration?.floating == true && nextRunActions.contains(action)
+    }
+
+    /// Whether an Edit moved a locally made run's date: judged on the clock the run was
+    /// made on, so a rename after travel (the run's instant re-projected into the new
+    /// zone) isn't read as a new date for everyone. Pure.
+    static func editMovesLocalRun(_ edited: TimerPayload, mark: Date, markZone: TimeZone) -> Bool {
+        abs(edited.projectedCelebration(in: markZone).endDate.timeIntervalSince(mark)) >= 1
     }
 
     /// Shared, and this phone made a next run of it (`CloudLinkStore.setLocalRun`).
@@ -1209,7 +1216,10 @@ enum CloudSyncController {
             }
             operation.modifyRecordsResultBlock = { result in
                 // A whole operation that failed (offline) may report no record at all.
-                if case .failure(let error) = result, pushFailureIsRetryable(error), CloudLinkStore.get(timerID: payload.id) == nil {
+                // Not "already there" (`.serverRecordChanged`, alone or inside a partial
+                // failure): the per-record block links that record instead.
+                if case .failure(let error) = result, pushFailureIsRetryable(error), !isRecordAlreadyThere(error),
+                   CloudLinkStore.get(timerID: payload.id) == nil {
                     CloudLinkStore.setPushOwed(timerID: payload.id, action: "added")
                 }
                 completion()
@@ -2070,9 +2080,22 @@ enum CloudSyncController {
         deleteOwnedRecord(link)
     }
 
+    /// A save refused because the record is already on iCloud. Pure.
+    static func isRecordAlreadyThere(_ error: Error) -> Bool {
+        guard let ck = error as? CKError else { return false }
+        if ck.code == .serverRecordChanged { return true }
+        guard ck.code == .partialFailure, let inner = ck.partialErrorsByItemID?.values else { return false }
+        return inner.contains { ($0 as? CKError)?.code == .serverRecordChanged }
+    }
+
+    /// Whether a queued stray upload is a live timer's record now. Pure.
+    static func strayUploadIsLive(linkNow: CloudLink?, stored: Bool, recordName: String) -> Bool {
+        stored && linkNow?.isOwner == true && linkNow?.recordName == recordName
+    }
+
     /// The queue entry for `removeStrayUpload`. Pure.
     static func strayUploadLink(_ timerID: String) -> CloudLink {
-        CloudLink(timerID: "stray-upload:" + timerID, recordName: timerID, zoneName: zoneName,
+        CloudLink(timerID: CloudLinkStore.strayUploadPrefix + timerID, recordName: timerID, zoneName: zoneName,
                   zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil)
     }
 
@@ -2139,6 +2162,16 @@ enum CloudSyncController {
     }
 
     private static func deleteOwnedRecord(_ link: CloudLink) {
+        // A stray upload whose record is a stored timer's own again (Undo, its link
+        // re-opened, another device linked it): never deleted (cross-check of Y5).
+        if link.timerID.hasPrefix(CloudLinkStore.strayUploadPrefix) {
+            let timerID = String(link.timerID.dropFirst(CloudLinkStore.strayUploadPrefix.count))
+            if strayUploadIsLive(linkNow: CloudLinkStore.get(timerID: timerID), stored: TimerStore.loadAll().contains { $0.id == timerID },
+                                 recordName: link.recordName) {
+                CloudLinkStore.removePendingDelete(timerID: link.timerID)
+                return
+            }
+        }
         let zoneID = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
         let recordID = CKRecord.ID(recordName: link.recordName, zoneID: zoneID)
         let operation = CKModifyRecordsOperation(recordsToSave: nil, recordIDsToDelete: [recordID])

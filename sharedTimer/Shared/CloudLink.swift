@@ -72,7 +72,14 @@ enum CloudLinkStore {
             links[link.timerID] = link
             persist(links)
         }
+        // The record is this timer's again: a queued removal of it as a stray upload
+        // would delete the live timer on every device (cross-check of Y5).
+        if link.isOwner { removePendingDelete(timerID: strayUploadPrefix + link.timerID) }
     }
+
+    /// `pendingDeletes` key prefix for an upload queued for removal (not a timer's id).
+    static let strayUploadPrefix = "stray-upload:"
+
 
     /// Read-modify-write of one existing link under the lock — `transform` sees the
     /// current stored value, so a concurrent `set`/`remove` isn't overwritten with a
@@ -395,12 +402,22 @@ enum CloudLinkStore {
     /// Repeat), with that run's end as stored: kept here, never sent (K1). An Edit that
     /// moves the date drops it, so a deliberate new date reaches everyone. Kept 400 days.
     private static let localRunsKey = "localCelebrationRuns.v1"
-    static func setLocalRun(timerID: String, end: Date?, now: Date = Date()) {
+    /// The clock each mark was made on: a floating run's instant moves with the phone's
+    /// time zone, so "the date moved" is judged on that clock.
+    private static let localRunZonesKey = "localCelebrationRunZones.v1"
+    static func setLocalRun(timerID: String, end: Date?, zone: TimeZone = .current, now: Date = Date()) {
         marksLock.lock(); defer { marksLock.unlock() }
         var all = (defaults?.dictionary(forKey: localRunsKey) as? [String: [Double]]) ?? [:]
         all = all.filter { ($0.value.last ?? 0) > now.timeIntervalSince1970 - 400 * 86400 }
         all[timerID] = end.map { [$0.timeIntervalSince1970, now.timeIntervalSince1970] }
         defaults?.set(all, forKey: localRunsKey)
+        var zones = (defaults?.dictionary(forKey: localRunZonesKey) as? [String: String]) ?? [:]
+        zones = zones.filter { all[$0.key] != nil }
+        zones[timerID] = end == nil ? nil : zone.identifier
+        defaults?.set(zones, forKey: localRunZonesKey)
+    }
+    static func localRunZone(timerID: String) -> TimeZone? {
+        ((defaults?.dictionary(forKey: localRunZonesKey) as? [String: String])?[timerID]).flatMap(TimeZone.init(identifier:))
     }
     static func localRunEnd(timerID: String, now: Date = Date()) -> Date? {
         let all = (defaults?.dictionary(forKey: localRunsKey) as? [String: [Double]]) ?? [:]

@@ -4,6 +4,7 @@
 //
 
 import UIKit
+import os
 import Messages
 import CloudKit
 import SwiftUI
@@ -281,21 +282,26 @@ class MessagesViewController: MSMessagesAppViewController {
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, true)
         let acceptStarted = Date()
+        let askedToJoin = OSAllocatedUnfairLock(initialState: false)
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { [weak self] request in
+            askedToJoin.withLock { $0 = true }
             DispatchQueue.main.async { self?.offerAccessRequest(request, timerID: localPayloadID, removeCopy: wasNew) }
         }) { [weak self] authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, false)
             guard let authoritative else {
-                // Failed: a change made meanwhile skipped its upload — push it now
-                // (through the queue; with Sync with iCloud off it does nothing).
+                // Couldn't join (offline), as in the app: the link is kept and the app
+                // tries it again at its next foreground. Never pushed meanwhile: with
+                // Sync with iCloud on that uploaded the copy as this person's own timer,
+                // which then could never join (cross-check M6). Asked to join instead:
+                // nothing to retry.
                 DispatchQueue.main.async {
-                    if CloudLinkStore.get(timerID: localPayloadID) == nil,
-                       let local = TimerStore.loadAll().first(where: { $0.id == localPayloadID }) {
-                        CloudSyncController.pushUp(local, action: "added")
-                    }
+                    guard CloudLinkStore.get(timerID: localPayloadID) == nil,
+                          TimerStore.loadAll().contains(where: { $0.id == localPayloadID }) else { return }
+                    CloudLinkStore.setAcceptRetry(timerID: localPayloadID, link: askedToJoin.withLock { $0 } ? nil : url)
                 }
                 return
             }
+            CloudLinkStore.setAcceptRetry(timerID: localPayloadID, link: nil)
             DispatchQueue.main.async {
                 // Removed here while the accept was in flight (there was no link yet, so
                 // the removal couldn't leave the share): leave it now instead of
@@ -647,7 +653,7 @@ class MessagesViewController: MSMessagesAppViewController {
             var url: URL?
             let (outcome, stillPending) = await ShareInvites.sendInvite(
                 retrying: pending, timeout: 6,
-                lookup: { id in await ShareInvites.withTimeout(6) { await ShareInvites.inviteURL(for: payload, participantID: id) } ?? nil },
+                lookup: { id in await ShareInvites.withTimeout(6) { await ShareInvites.inviteLink(for: payload, participantID: id) } ?? .unreachable },
                 start: { ShareInvites.startInvite(for: payload, access: access, label: nil) })
             switch outcome {
             case .link(let made, _): url = made

@@ -855,7 +855,7 @@ struct InviteSheet: View {
         let earlier = pending.map { ($0.participantID, pendingAccess ?? chosen) }
         let (outcome, stillPending) = await ShareInvites.sendInvite(
             retrying: pending, timeout: 8,
-            lookup: { id in await ShareInvites.withTimeout(8) { await ShareInvites.inviteURL(for: copy, participantID: id) } ?? nil },
+            lookup: { id in await ShareInvites.withTimeout(8) { await ShareInvites.inviteLink(for: copy, participantID: id) } ?? .unreachable },
             start: { ShareInvites.startInvite(for: copy, access: chosen, label: label) })
         func rights(of participantID: String) -> CloudSyncController.ShareAccess {
             earlier?.0 == participantID ? earlier!.1 : chosen

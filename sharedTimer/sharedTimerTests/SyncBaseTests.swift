@@ -83,6 +83,26 @@ struct SyncBaseTests {
         #expect(!CloudSyncController.isLocalNextRun(next, of: moved, at: later))
     }
 
+    /// K1 after travel: a rename of a locally made run, read on another clock, isn't a
+    /// new date; a real new date is.
+    @Test func aRenameAfterTravelKeepsTheLocalRun() throws {
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")!, newYork = TimeZone(identifier: "America/New_York")!
+        let shared = TimerPayload.composeCelebration(label: "New Year", target: t0.addingTimeInterval(3_600), message: "Happy 2027",
+                                                     emoji: [], effect: .confetti, floating: true, yearly: false, alarmEnabled: false,
+                                                     from: nil, timeZone: tokyo, at: t0)
+        let over = t0.addingTimeInterval(7_200)
+        let next = try #require(ContentView.celebrationNextYear(shared, at: over, timeZone: tokyo))
+        // Flown to New York: the run re-projected there, then renamed.
+        var renamed = next.projectedCelebration(in: newYork)
+        #expect(abs(renamed.endDate.timeIntervalSince(next.endDate)) >= 3_600)
+        renamed.label = "New Year!"
+        #expect(!CloudSyncController.editMovesLocalRun(renamed, mark: next.endDate, markZone: tokyo))
+        // A date moved a day is a new date.
+        var moved = next
+        moved.endDate = next.endDate.addingTimeInterval(86_400)
+        #expect(CloudSyncController.editMovesLocalRun(moved, mark: next.endDate, markZone: tokyo))
+    }
+
     @Test func anUntouchedTimerIsNoChangeThroughStoreJSONAndAnArchivedRecord() throws {
         let now = t0.addingTimeInterval(90)
         var sequence = TimerPayload.composeSequence(phases: [SequencePhase(label: "Work", duration: 60), SequencePhase(label: "Rest", duration: 30)], loopCount: 3)

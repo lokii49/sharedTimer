@@ -328,21 +328,21 @@ struct ShareInvitesTests {
                 return .link(url, participantID: "p1")
             }
         }
-        let first = await ShareInvites.sendInvite(retrying: nil, timeout: 0.05, lookup: { _ in nil }, start: start)
+        let first = await ShareInvites.sendInvite(retrying: nil, timeout: 0.05, lookup: { _ in .used }, start: start)
         guard case .timedOut = first.outcome else { Issue.record("expected a timeout"); return }
         #expect(first.pending != nil)
-        let again = await ShareInvites.sendInvite(retrying: first.pending, timeout: 5, lookup: { _ in nil }, start: start)
+        let again = await ShareInvites.sendInvite(retrying: first.pending, timeout: 5, lookup: { _ in .used }, start: start)
         #expect(again.outcome == .link(url, participantID: "p1"))
         #expect(again.pending == nil)
         #expect(made.count == 1)
 
         // Failed (and not found by its id): a fresh invite.
         let failing = ShareInvites.InviteAttempt(participantID: "f") { .failed }
-        let fresh = await ShareInvites.sendInvite(retrying: failing, timeout: 5, lookup: { _ in nil }, start: start)
+        let fresh = await ShareInvites.sendInvite(retrying: failing, timeout: 5, lookup: { _ in .used }, start: start)
         #expect(fresh.outcome == .link(url, participantID: "p1"))
         #expect(made.count == 2)
         // Failed but there after all: its link, no new invite.
-        let landed = await ShareInvites.sendInvite(retrying: failing, timeout: 5, lookup: { id in id == "f" ? url : nil }, start: start)
+        let landed = await ShareInvites.sendInvite(retrying: failing, timeout: 5, lookup: { id in id == "f" ? .link(url) : .used }, start: start)
         #expect(landed.outcome == .link(url, participantID: "f"))
         #expect(made.count == 2)
 
@@ -352,11 +352,17 @@ struct ShareInvitesTests {
             _ = made.next()
             return ShareInvites.InviteAttempt(participantID: "late") { .failed }
         }
-        let failed = await ShareInvites.sendInvite(retrying: nil, timeout: 5, lookup: { _ in nil }, start: failingStart)
+        let failed = await ShareInvites.sendInvite(retrying: nil, timeout: 5, lookup: { _ in .used }, start: failingStart)
         #expect(failed.outcome == .failed)
         #expect(failed.pending?.participantID == "late")
-        let found = await ShareInvites.sendInvite(retrying: failed.pending, timeout: 5, lookup: { id in id == "late" ? url : nil }, start: failingStart)
+        let found = await ShareInvites.sendInvite(retrying: failed.pending, timeout: 5, lookup: { id in id == "late" ? .link(url) : .used }, start: failingStart)
         #expect(found.outcome == .link(url, participantID: "late"))
+        #expect(made.count == 3)
+
+        // Cross-check S0: iCloud unreadable on Try Again: no second invite, the first is kept.
+        let unreadable = await ShareInvites.sendInvite(retrying: failing, timeout: 5, lookup: { _ in .unreachable }, start: start)
+        #expect(unreadable.outcome == .failed)
+        #expect(unreadable.pending?.participantID == "f")
         #expect(made.count == 3)
     }
 

@@ -5,7 +5,8 @@ import Testing
 @testable import sharedTimer
 
 /// Fixes from the 1.0.16 audit (2026-12-19): each test fails without its fix.
-struct Audit1016Tests {
+/// Serialized: two tests read and bump the process-wide token generation.
+@Suite(.serialized) struct Audit1016Tests {
     private let la = TimeZone(identifier: "America/Los_Angeles")!
     private func date(_ value: String) -> Date { ISO8601DateFormatter().date(from: value)! }
     private func calendar(_ tz: TimeZone) -> Calendar {
@@ -280,6 +281,18 @@ struct Audit1016Tests {
         #expect(link.timerID != "abc")
         #expect(link.recordName == "abc")
         #expect(link.isOwner && link.zoneOwnerName == CKCurrentUserDefaultName)
+        // Its record a stored timer's own again: never deleted.
+        let own = CloudLink(timerID: "abc", recordName: "abc", zoneName: "z", zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil)
+        #expect(CloudSyncController.strayUploadIsLive(linkNow: own, stored: true, recordName: "abc"))
+        #expect(!CloudSyncController.strayUploadIsLive(linkNow: own, stored: false, recordName: "abc"))
+        #expect(!CloudSyncController.strayUploadIsLive(linkNow: nil, stored: true, recordName: "abc"))
+        // Linking the record clears the queued removal.
+        let id = "y5-" + UUID().uuidString
+        CloudLinkStore.addPendingDelete(CloudSyncController.strayUploadLink(id))
+        #expect(CloudLinkStore.pendingDeletes().contains { $0.timerID == CloudLinkStore.strayUploadPrefix + id })
+        CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "z", zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil))
+        #expect(!CloudLinkStore.pendingDeletes().contains { $0.timerID == CloudLinkStore.strayUploadPrefix + id })
+        CloudLinkStore.remove(timerID: id)
     }
 
     /// Cross-check Y1: a push that lands leaves the timer owed when a newer change is
@@ -302,6 +315,14 @@ struct Audit1016Tests {
         #expect(CloudSyncController.peekBasedIDs([pulled], storedAfter: ["y2": pulled]) == ["y2"])
         #expect(CloudSyncController.peekBasedIDs([pulled], storedAfter: ["y2": old]).isEmpty)
         #expect(CloudSyncController.peekBasedIDs([pulled], storedAfter: [:]).isEmpty)
+    }
+
+    /// Cross-check of Y7: "already there" is linked, never owed as an upload.
+    @Test func anUploadAlreadyThereIsNotOwed() {
+        #expect(CloudSyncController.isRecordAlreadyThere(CKError(.serverRecordChanged)))
+        let id = CKRecord.ID(recordName: "x")
+        #expect(CloudSyncController.isRecordAlreadyThere(CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [id: CKError(.serverRecordChanged)]])))
+        #expect(!CloudSyncController.isRecordAlreadyThere(CKError(.networkUnavailable)))
     }
 
     /// Y8: iCloud full is retried later (owed), not dropped.
