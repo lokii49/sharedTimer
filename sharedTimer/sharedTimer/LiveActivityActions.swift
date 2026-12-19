@@ -60,6 +60,10 @@ enum LiveActivityActions {
             await LiveActivityController.endAwaiting(id: payload.id)
             return await refreshUI()
         }
+        // A scheduled run hasn't started: a card shown ahead of its start must not
+        // cancel it for everyone it's shared with (audit, Live Activity #4), as Pause
+        // refuses it too.
+        if payload.isPending() { return await refreshUI() }
         if payload.sequence != nil {
             return await endSequence(timerID: timerID)
         }
@@ -262,7 +266,8 @@ enum LiveActivityActions {
         await showChange()
         // A button tap is a person's change: end an earlier occurrence still ringing.
         await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
-        await TimerArming.armAwaiting(updated)
+        // The newest stored copy: two taps close together each armed the one they made.
+        await TimerArming.armAwaiting(TimerStore.loadAll().first { $0.id == updated.id } ?? updated)
         await push.send()
         WatchSyncController.pushCurrentState()
         await reindex()
@@ -281,6 +286,9 @@ enum LiveActivityActions {
         TimerStatusSnippetIntent.reload()
         await MainActor.run {
             NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+            // Siri's list of timer names: a timer started or renamed from Control Center
+            // with the app closed wasn't known to "Pause Pasta" (audit, Siri #5).
+            TimerShortcuts.updateAppShortcutParameters()
         }
     }
 

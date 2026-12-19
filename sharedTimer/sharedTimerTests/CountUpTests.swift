@@ -111,4 +111,17 @@ struct CountUpTests {
         CountUpStore.update { $0.daysSince.removeAll() }
         #expect(defaults.data(forKey: "countUps.v1") == garbage)
     }
+
+    /// History audit #6: a day set on a Buddhist-calendar phone counts the same after the
+    /// phone switches to Gregorian.
+    @Test func daysSinceDoesntDependOnTheCalendarSystem() throws {
+        var buddhist = Calendar(identifier: .buddhist); buddhist.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        var gregorian = Calendar(identifier: .gregorian); gregorian.timeZone = buddhist.timeZone
+        let start = date("2026-11-01 10:00", "Asia/Bangkok"), now = date("2026-11-11 10:00", "Asia/Bangkok")
+        let item = DaysSince(label: "x", startDate: start, calendar: buddhist)
+        let data = try JSONEncoder().encode(item)
+        let read = try JSONDecoder().decode(DaysSince.self, from: data)
+        #expect(read.days(at: now, calendar: gregorian) == 10)
+        #expect(read.days(at: now, calendar: buddhist) == 10)
+    }
 }

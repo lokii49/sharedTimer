@@ -90,6 +90,10 @@ struct ContentView: View {
     /// The removal leaves a share once Undo is over (a timer shared with this person):
     /// the toast says getting it back later goes through the owner.
     @State private var undoableLeavesShare = false
+    /// What `TimerStore.delete` clears and Undo puts back (removal audit #5, #8).
+    @State private var undoableReadOnly = false
+    @State private var undoableHadLink = false
+    @State private var undoableSeenEnd: Date?
     /// Undo found the shared timer deleted by its owner meanwhile (F11): its label, shown
     /// for a few seconds in place of the Undo toast.
     @State private var ownerDeletedLabel: String?
@@ -133,7 +137,7 @@ struct ContentView: View {
     /// The timer whose finish started the in-app loop, as it was then: a sequence phase
     /// or repeating countdown has moved on by the next tick, so the store no longer reads
     /// it as finished and the banner named another timer, or none (audit A5).
-    @State private var ringingInApp: TimerPayload?
+    @ObservedObject private var ringing = InAppRinging.shared
     @ObservedObject private var vibration = VibrationPlayer.shared
     @Environment(\.scenePhase) private var scenePhase
 
@@ -257,11 +261,35 @@ struct ContentView: View {
     private func pruneTagsAndNotes() {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
               TimerStore.hasStoredData, let stored = TimerStore.loadAllIfComplete() else { return }
-        TimerTagStore.update { $0.prune(keeping: Set(stored.map(\.id))) }
-        TimerPhotos.prune(keeping: Set(stored.map(\.id)), backfillInBackground: true)
-        TimerReminders.prune(keeping: Set(stored.map(\.id)))
+        // A removal with Undo still offered (here, or in Messages) keeps its tags, note,
+        // photo and reminders: a Control Center pull ran this, and Undo brought the
+        // timer back without them (removal audit #4).
+        let kept = Self.pruneKeeps(stored: stored.map(\.id), undoable: undoableDeletion?.id,
+                                   undoPending: CloudLinkStore.undoPendingIDs())
+        TimerTagStore.update { $0.prune(keeping: kept) }
+        TimerPhotos.prune(keeping: kept, backfillInBackground: true)
+        TimerReminders.prune(keeping: kept)
         // Never the test alarm's id (Settings → Test my alarm), which no timer stores.
         TimerStore.pruneIDSets(keeping: Set(stored.map(\.id)).union([AlarmController.testAlarmTimerID]))
+    }
+
+    /// A timer gone from the store without this screen removing it: once any Undo
+    /// window (Messages) has passed and it's still gone, its alerts and card go too.
+    /// The link is Messages' to handle (its removal leaves or deletes it).
+    private func tearDownIfStillGone(_ id: String) {
+        Task { @MainActor in
+            if CloudLinkStore.isUndoPending(timerID: id) {
+                try? await Task.sleep(for: .seconds(CloudLinkStore.undoPendingLifetime + 1))
+            }
+            guard undoableDeletion?.id != id, !TimerStore.loadAll().contains(where: { $0.id == id }) else { return }
+            TimerReminders.cancel(id: id)
+            AlarmController.clear(id: id)
+            LiveActivityController.end(id: id)
+        }
+    }
+
+    static func pruneKeeps(stored: [String], undoable: String?, undoPending: Set<String>) -> Set<String> {
+        Set(stored).union(undoPending).union(undoable.map { [$0] } ?? [])
     }
 
     /// N6 / N7 at the top of the list (not under a tag filter — they have no tags): the
@@ -667,13 +695,24 @@ struct ContentView: View {
                 // as pullCloudChanges does. Before the reassign: it reads `timers`.
                 let freshIDs = Set(fresh.map(\.id))
                 for payload in timers where !freshIDs.contains(payload.id) {
-                    stopInAppAlertIfRinging(for: payload.id)
+                    stopInAppAlertIfRinging(for: payload.id, stored: nil)
+                    // Removed in Messages (iPad Split View): its alarm, notifications and
+                    // card stayed until the next foreground (removal audit #6).
+                    tearDownIfStillGone(payload.id)
                 }
-                // A remote Repeat/Extend/Resume of a timer ringing in-app moved its
-                // finish: the loop and banner are for a finish that no longer exists.
+                // New here from outside (a bubble's timer, Messages' Undo): armed now, as
+                // the next foreground would (unfinished ones only: arming a finished one
+                // cancels the alert being shown).
+                let knownIDs = Set(timers.map(\.id))
+                for payload in fresh where !knownIDs.contains(payload.id) && !payload.isFinished && !payload.isPending() {
+                    armAlerts(for: payload)
+                }
+                // A remote Repeat/Extend/Resume/Stop of a timer ringing in-app: the loop
+                // is for a finish that no longer exists. Other timers' rings go on.
                 for payload in fresh where !payload.isFinished {
-                    stopInAppAlertIfRinging(for: payload.id)
+                    stopInAppAlertIfRinging(for: payload.id, stored: payload)
                 }
+                for id in ringing.rings.keys { ringing.check(id, stored: fresh.first { $0.id == id }) }
                 timers = fresh
             }
             .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.permissionsChanged)) { notification in
@@ -983,7 +1022,6 @@ struct ContentView: View {
         .animation(GlassMotion.toast(reduceMotion), value: ownerDeletedLabel)
         .animation(GlassMotion.toast(reduceMotion), value: sharingNotes.first)
         .animation(GlassMotion.toast(reduceMotion), value: alarm.isPlaying || vibration.isVibrating)
-        .onChange(of: alarm.isPlaying || vibration.isVibrating) { _, ringing in if !ringing { ringingInApp = nil } }
         .sensoryFeedback(.impact(weight: .light), trigger: timers.count)
         .onChange(of: TimerChoiceQuery.choices(from: timers)) { _, _ in
             TimerShortcuts.updateAppShortcutParameters()
@@ -1067,8 +1105,7 @@ struct ContentView: View {
                 // Control Center pull, app-switcher peek) is deliberately excluded here —
                 // that's a transient gesture, not a real backgrounding, and shouldn't
                 // silently kill a ringing alarm.
-                alarm.stop()
-                vibration.stop()
+                ringing.stopAll(acknowledging: false)
                 BackgroundRefresh.schedule()
             }
             guard newPhase == .active else { return }
@@ -1328,7 +1365,7 @@ struct ContentView: View {
         HStack(spacing: 10) {
             Image(systemName: "bell.fill").accessibilityHidden(true)
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                let ringing = ringingInApp ?? ringingTimer
+                let ringing = self.ringing.newest ?? ringingTimer
                 let over = ringing.flatMap { Sky.overtimeText(for: $0, at: context.date, acknowledged: false) }
                 Text([ringing?.label, [String(localized: "Time's up"), over].compactMap { $0 }.joined(separator: " ")]
                         .compactMap { $0 }.joined(separator: " · "))
@@ -1338,10 +1375,9 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             Button {
-                alarm.stop()
-                vibration.stop()
-                // Same acknowledgment as the detail screen's Stop. The banner covers every
-                // timer that's ringing, so record it for each finished one.
+                // The banner covers every timer that's ringing: each ring is stopped and
+                // acknowledged, and every finished one recorded too (as before).
+                ringing.stopAll(acknowledging: true)
                 for payload in timers where payload.isExpired {
                     TimerStore.acknowledgeFinish(id: payload.id)
                 }
@@ -1402,8 +1438,7 @@ struct ContentView: View {
     /// A moment that waited (for a sheet to close) is still shown: within the hour of its
     /// end and not shown here meanwhile. Pure but for the seen list.
     static func momentStillDue(_ moment: TimerPayload, at date: Date) -> Bool {
-        date.timeIntervalSince(moment.endDate) < TimerPayload.overtimeLimit
-            && !TimerStore.isCelebrationSeen(id: moment.id, end: moment.endDate)
+        TimerStore.celebrationMomentStillDue(moment, at: date)
     }
 
     /// A one-off or repeating celebration whose moment came within the hour while the
@@ -1423,11 +1458,7 @@ struct ContentView: View {
         // too, a repeating one's included (its copy has moved on already).
         // Only when this timer is the one sounding: the detail screen starts the loop
         // without naming it, and Done then silenced another timer's alarm unstopped.
-        if ringingInApp?.id == payload.id
-            || (ringingInApp == nil && (AlarmController.shouldSoundInAppAlarm(for: payload) || AlarmController.shouldVibrateInApp(for: payload))) {
-            alarm.stop()
-            vibration.stop()
-        }
+        ringing.release(payload.id)
         let id = payload.id
         guard TimerStore.loadAll().first(where: { $0.id == payload.id })?.isExpired ?? false else {
             Task { await AlarmController.dismissRinging(timerID: id, reason: "done") }
@@ -1444,9 +1475,12 @@ struct ContentView: View {
     /// like the presets, whatever calendar the phone shows: a year on in Umm al-Qura
     /// landed 11 days early and left "2027" in the message.
     static func celebrationNextYear(_ payload: TimerPayload, at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload? {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
         let shown = payload.projectedCelebration(in: timeZone)
+        // Read on the celebration's own clock (a floating one's is this clock after the
+        // projection): a fixed one made in Tokyo for 1 Jan, read in New York, is 31 Dec
+        // there, and its next year is Tokyo's next 1 Jan.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = shown.celebration?.zone.flatMap(TimeZone.init(identifier:)) ?? timeZone
         guard var celebration = shown.celebration, shown.recurrence == nil, shown.sequence == nil,
               let target = Self.nextYearTarget(after: shown.endDate, anchorMonth: celebration.anchorMonth,
                                                anchorDay: celebration.anchorDay, calendar: calendar),
@@ -1462,18 +1496,18 @@ struct ContentView: View {
         return next
     }
 
-    /// A year on from `end`, on the day it was set for when known: 29 Feb comes back in
-    /// a leap year after a common year's 28 Feb. The time of day stays. Pure.
+    /// A year on from `end` on `calendar` (the celebration's own clock). The anchor only
+    /// undoes a clamp: a year on from a common year's 28 Feb, set for the 29th, is 29 Feb
+    /// when that year has one. An end moved off its day (extended past midnight) keeps
+    /// the plain year. Pure.
     static func nextYearTarget(after end: Date, anchorMonth: Int?, anchorDay: Int?, calendar: Calendar) -> Date? {
-        guard let anchorMonth, let anchorDay else { return calendar.date(byAdding: .year, value: 1, to: end) }
-        var parts = calendar.dateComponents([.year, .hour, .minute, .second], from: end)
-        parts.year = (parts.year ?? 0) + 1
-        parts.month = anchorMonth
-        parts.day = 1
-        guard let first = calendar.date(from: parts),
-              let length = calendar.range(of: .day, in: .month, for: first)?.count else { return nil }
-        parts.day = min(anchorDay, length)
-        return calendar.date(from: parts)
+        guard let plain = calendar.date(byAdding: .year, value: 1, to: end) else { return nil }
+        guard let anchorMonth, let anchorDay else { return plain }
+        let parts = calendar.dateComponents([.month, .day], from: plain)
+        guard parts.month == anchorMonth, let day = parts.day, day < anchorDay,
+              let length = calendar.range(of: .day, in: .month, for: plain)?.count, length >= anchorDay,
+              calendar.dateComponents([.month, .day], from: end).day.map({ $0 == day }) == true else { return plain }
+        return calendar.date(byAdding: .day, value: anchorDay - day, to: plain)
     }
 
     /// Next year on the moment: from the newest stored copy (a rename or toggle pulled
@@ -1560,14 +1594,7 @@ struct ContentView: View {
         // Repeating countdowns too: they move to their next occurrence below, and ending
         // the card here raced that update (the end ran first; no card until foreground).
         LiveActivityController.endFinished(finished.filter { $0.sequence == nil && $0.recurrence == nil && AlarmController.usesCustomCard(for: $0) })
-        let loud = finished.filter { AlarmController.shouldSoundInAppAlarm(for: $0) || AlarmController.shouldVibrateInApp(for: $0) }
-        if let newest = loud.max(by: { $0.endDate < $1.endDate }) { ringingInApp = newest }
-        if finished.contains(where: { AlarmController.shouldSoundInAppAlarm(for: $0) }) {
-            alarm.start()
-        }
-        if finished.contains(where: { AlarmController.shouldVibrateInApp(for: $0) }) {
-            vibration.start()
-        }
+        for payload in finished.sorted(by: { $0.endDate < $1.endDate }) { ringing.start(payload) }
         // Sequence payloads: this 1s tick is the only hook that sees a live
         // zero-crossing while the app stays foregrounded — onAppear/scenePhase only
         // fire at launch/backgrounding. Alerts above already fired off the
@@ -1811,7 +1838,7 @@ struct ContentView: View {
     /// Everything on this device for a timer — store, alerts, card, row — without
     /// touching its CloudLink or the record.
     private func removeLocally(_ payload: TimerPayload) {
-        stopInAppAlertIfRinging(for: payload.id)
+        stopInAppAlertIfRinging(for: payload.id, stored: nil)
         TimerStore.delete(id: payload.id)
         TimerReminders.cancel(id: payload.id)
         AlarmController.clear(payload)
@@ -1823,10 +1850,15 @@ struct ContentView: View {
         sharedPath.removeAll { $0 == payload.id }
     }
 
-    private func delete(_ payload: TimerPayload) {
+    private func delete(_ caller: TimerPayload) {
+        // The stored copy, not the row's or detail screen's (which can lag): that's
+        // what Undo brings back (removal audit #8).
+        let payload = TimerStore.loadAll().first { $0.id == caller.id } ?? caller
         let link = CloudLinkStore.get(timerID: payload.id)
         // `TimerStore.delete` clears a Stop; Undo puts it back (1.0.14 C5 #8).
         let acknowledged = TimerStore.isFinishAcknowledged(id: payload.id)
+        let readOnly = TimerStore.isReadOnly(id: payload.id)
+        let seenEnd = TimerStore.isCelebrationSeen(id: payload.id, end: payload.endDate) ? payload.endDate : nil
         removeLocally(payload)
         if let link, link.isOwner, link.isShared {
             // Already confirmed in a dialog, and it reaches everyone — no Undo.
@@ -1843,6 +1875,9 @@ struct ContentView: View {
         undoableDeletion = payload
         undoableLeavesShare = link.map { !$0.isOwner } ?? false
         undoableAcknowledged = acknowledged
+        undoableReadOnly = readOnly
+        undoableHadLink = link != nil
+        undoableSeenEnd = seenEnd
         UndoWindow.announce(String(localized: "Removed “\(payload.label)”"))
         undoTask = Task {
             try? await Task.sleep(for: .seconds(UndoWindow.seconds))
@@ -1874,7 +1909,7 @@ struct ContentView: View {
         guard let deleted = undoableDeletion else { return }
         undoableDeletion = nil
         CloudLinkStore.setUndoPending(timerID: deleted.id, false)
-        if CloudLinkStore.undoFindsShareGone(leftShare: undoableLeavesShare, linkNow: CloudLinkStore.get(timerID: deleted.id)) {
+        if CloudLinkStore.undoFindsShareGone(leftShare: undoableLeavesShare, linkNow: CloudLinkStore.get(timerID: deleted.id), hadLink: undoableHadLink) {
             ownerDeletedLabel = deleted.label
             Task {
                 try? await Task.sleep(for: .seconds(4))
@@ -1886,7 +1921,16 @@ struct ContentView: View {
         let restored = deleted.advancedSequence()
         // A Stop belongs to one finish: not to a later one the advance moved to.
         TimerStore.restore(restored, finishAcknowledged: undoableAcknowledged && !TimerStore.finishMoved(from: deleted, to: restored))
+        // View-only before the arming, so its alarm gets Open, not Repeat/Next; read
+        // back from iCloud below as well (an offline refresh changed nothing).
+        if undoableReadOnly { TimerStore.setReadOnly(id: restored.id, true) }
+        // A celebration's moment already seen isn't shown again.
+        if let seen = undoableSeenEnd, abs(seen.timeIntervalSince(restored.endDate)) < 1 {
+            TimerStore.markCelebrationSeen(id: restored.id, end: seen)
+        }
         armAlerts(for: restored)
+        // Already back meanwhile (a bubble's copy, an offer): one row.
+        timers.removeAll { $0.id == restored.id }
         timers.append(restored)
         if !restored.isExpired { armedIDs.insert(restored.id) }
         WatchSyncController.pushCurrentState()
@@ -1998,21 +2042,11 @@ struct ContentView: View {
     /// vibration loop is sounding used to leave it — and the "Time's up" banner —
     /// running for a timer that no longer exists. Stops them when the deleted timer is
     /// finished and no other finished-and-still-ringing timer remains to justify them.
-    private func stopInAppAlertIfRinging(for id: String) {
-        guard alarm.isPlaying || vibration.isVibrating,
-              timers.first(where: { $0.id == id })?.isFinished == true || ringingInApp?.id == id else { return }
-        let othersFinished = timers.contains { $0.id != id && $0.isExpired && !TimerStore.isFinishAcknowledged(id: $0.id) && armedRecently($0) }
-        if !othersFinished {
-            alarm.stop()
-            vibration.stop()
-        }
+    /// `stored`: the timer's copy now (nil: deleted). Only this timer's ring ends, and
+    /// only if its finish moved, it was paused or stopped, or it's gone (`InAppRinging`).
+    private func stopInAppAlertIfRinging(for id: String, stored: TimerPayload?) {
+        ringing.check(id, stored: stored)
         armedIDs.remove(id)
-    }
-
-    /// Finished within the last minute — the window in which another timer could
-    /// plausibly be the one actually ringing.
-    private func armedRecently(_ payload: TimerPayload) -> Bool {
-        payload.endDate > Date().addingTimeInterval(-60)
     }
 
     private func togglePause(_ payload: TimerPayload) {
@@ -2026,8 +2060,7 @@ struct ContentView: View {
 
     /// Restart a finished timer/countdown in place (same id, original duration).
     private func repeatTimer(_ payload: TimerPayload) {
-        alarm.stop()
-        vibration.stop()
+        ringing.release(payload.id)
         armedIDs.remove(payload.id)
         applyMutation(payload.repeated(), action: "repeated")
     }
@@ -2037,7 +2070,7 @@ struct ContentView: View {
     /// in `timers`), the same cleanup `repeatTimer` does.
     private func applyEdit(_ edited: TimerPayload) {
         if timers.first(where: { $0.id == edited.id })?.isFinished == true && !edited.isFinished {
-            stopInAppAlertIfRinging(for: edited.id)
+            stopInAppAlertIfRinging(for: edited.id, stored: edited)
         }
         applyMutation(edited, action: "edited")
     }
@@ -2370,7 +2403,7 @@ struct ContentView: View {
     /// Stop Waiting on the Shared tab: this phone stops retrying. The request itself stays
     /// with the owner (iCloud has no way to take it back).
     private func stopWaiting(_ timerID: String) {
-        ShareInvites.PendingRequests.set(nil, timerID: timerID)
+        ShareInvites.PendingRequests.stopWaiting(timerID: timerID)
         refreshWaitingRequests()
     }
 
@@ -2400,7 +2433,7 @@ struct ContentView: View {
                     // Stop Waiting was tapped while this retry ran: the join went through
                     // on iCloud, so it's left again and the copy stays as it was (sharing
                     // audit, also noted).
-                    guard ShareInvites.PendingRequests.all()[id] != nil else {
+                    guard !ShareInvites.PendingRequests.stoppedWaiting(timerID: id, since: acceptStarted) else {
                         CloudSyncController.pushDelete(id: id)
                         refreshWaitingRequests()
                         return
@@ -2640,7 +2673,8 @@ struct ContentView: View {
                 TimerStore.save(contentsOf: updated)
                 for payload in updated {
                     // Before the reassign below: it reads the old (finished) copy.
-                    if !payload.isFinished { stopInAppAlertIfRinging(for: payload.id) }
+                    if !payload.isFinished { stopInAppAlertIfRinging(for: payload.id, stored: payload) }
+                    ringing.check(payload.id, stored: payload)
                     armAlerts(for: payload)
                     if let index = timers.firstIndex(where: { $0.id == payload.id }) {
                         timers[index] = payload
@@ -2649,7 +2683,7 @@ struct ContentView: View {
                     }
                 }
                 for id in deletedIDs {
-                    stopInAppAlertIfRinging(for: id)
+                    stopInAppAlertIfRinging(for: id, stored: nil)
                     TimerArming.removeDeleted(id: id)
                     timers.removeAll { $0.id == id }
                 }

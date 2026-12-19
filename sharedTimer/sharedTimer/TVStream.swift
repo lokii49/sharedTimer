@@ -29,6 +29,7 @@ import AVFoundation
 import AVKit
 import Combine
 import Network
+import os
 import SwiftUI
 import UIKit
 
@@ -298,20 +299,28 @@ nonisolated final class TVStreamServer: @unchecked Sendable {
         listener.newConnectionHandler = { [weak self] connection in self?.handle(connection) }
         self.listener = listener
         let port: UInt16 = try await withCheckedThrowingContinuation { continuation in
-            var resumed = false
+            // Resumed once, whatever comes first. A listener cancelled before it was
+            // ready (a teardown), or left waiting, never resumed it, and the start, the
+            // server and the encoder stayed held for good (audit, TV #7).
+            let resumed = OSAllocatedUnfairLock(initialState: false)
+            func finish(_ result: Result<UInt16, Error>) {
+                guard resumed.withLock({ done in defer { done = true }; return !done }) else { return }
+                continuation.resume(with: result)
+            }
             listener.stateUpdateHandler = { state in
-                guard !resumed else { return }
                 switch state {
-                case .ready:
-                    resumed = true
-                    continuation.resume(returning: listener.port?.rawValue ?? 0)
-                case .failed(let error):
-                    resumed = true
-                    continuation.resume(throwing: error)
+                case .ready: finish(.success(listener.port?.rawValue ?? 0))
+                case .failed(let error): finish(.failure(error))
+                case .cancelled: finish(.failure(CancellationError()))
                 default: break
                 }
             }
             listener.start(queue: .global(qos: .userInitiated))
+            DispatchQueue.global().asyncAfter(deadline: .now() + 10) {
+                guard !resumed.withLock({ $0 }) else { return }
+                listener.cancel()
+                finish(.failure(TVStreamError.noWiFi))
+            }
         }
         guard let url = URL(string: "http://\(host):\(port)/\(token)/index.m3u8") else { throw TVStreamError.noWiFi }
         return url

@@ -107,6 +107,13 @@ enum ShareInvites {
             people.append(Person(id: member.id, name: member.name, label: nil, status: .owner, access: nil))
         }
         for member in members where !member.isOwner {
+            // An invite its send gave up on, not opened: its link went to nobody.
+            if memory.abandoned[member.id] != nil, member.status == .pending, memory.joined[member.id] == nil, !member.claimed {
+                toRevoke.append(member.id)
+                memory.labels[member.id] = nil
+                memory.lastAccess[member.id] = nil
+                continue
+            }
             let label = memory.labels[member.id]
             if member.status != .removed, let access = member.access {
                 memory.lastAccess[member.id] = access == .viewOnly ? "view" : "change"
@@ -152,6 +159,8 @@ enum ShareInvites {
             memory.lastAccess[id] = nil
         }
         let present = Set(members.map(\.id))
+        // Kept until gone from the share, or a day if it never lands.
+        memory.abandoned = memory.abandoned.filter { present.contains($0.key) || now.timeIntervalSince1970 - $0.value < 86400 }
         // Invites made here and not in the share yet: kept with their name and rights until
         // they land (then they're members) or the window passes (the save never landed).
         let landingCutoff = now.timeIntervalSince1970 - inviteLandingWindow
@@ -876,6 +885,15 @@ enum ShareInvites {
     }
 
     /// Removes a person, or cancels an invite nobody used. Their link stops working.
+    /// A send gave up on this invite: noted at once (the extension may end before it
+    /// lands), then cancelled once it's in the share (`reconcile` also cancels it).
+    static func abandonInvite(_ participantID: String, of payload: TimerPayload, now: Date = Date()) {
+        MemoryStore.update(payload.id) { memory in
+            memory.abandoned[participantID] = now.timeIntervalSince1970
+            memory.pendingInvites[participantID] = nil
+        }
+    }
+
     static func remove(_ participantID: String, from payload: TimerPayload) async -> Bool {
         let saved = await modifyShare(payload) { share in
             guard let participant = share.participants.first(where: { $0.participantID == participantID }) else { return false }
@@ -1110,6 +1128,28 @@ enum ShareInvites {
         /// the new one, asking owners to let in someone who never asked.
         static func removeAll() {
             lock.withLock { defaults?.removeObject(forKey: key) }
+        }
+
+        /// Stop Waiting: the request is forgotten and the moment is noted, so a retry
+        /// already running doesn't add the timer (an expiry or an account change isn't
+        /// Stop Waiting).
+        private static let stoppedKey = "shareAccessRequestsStopped.v1"
+        static func stopWaiting(timerID: String, now: Date = Date()) {
+            set(nil, timerID: timerID)
+            lock.withLock {
+                var stopped = (defaults?.dictionary(forKey: stoppedKey) as? [String: Double]) ?? [:]
+                stopped = stopped.filter { now.timeIntervalSince1970 - $0.value < lifetime }
+                stopped[timerID] = now.timeIntervalSince1970
+                defaults?.set(stopped, forKey: stoppedKey)
+            }
+        }
+
+        /// Whether Stop Waiting was tapped for this timer at or after `date`.
+        static func stoppedWaiting(timerID: String, since date: Date) -> Bool {
+            lock.withLock {
+                guard let at = (defaults?.dictionary(forKey: stoppedKey) as? [String: Double])?[timerID] else { return false }
+                return at >= date.timeIntervalSince1970
+            }
         }
 
         static func set(_ entry: Entry?, timerID: String) {

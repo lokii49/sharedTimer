@@ -353,6 +353,82 @@ import UserNotifications
         #expect(!CloudSyncController.ignoresSharedZoneChange(link: nil, zoneID: zone))
     }
 
+    /// Audit, Watch #2: the phone sends a sequence's next phases (with the ends
+    /// `advancedSequence` reaches) and a repeating countdown's next occurrences; none for
+    /// a paused or plain timer.
+    @Test func theWatchGetsWhatComesNext() throws {
+        let phases = [SequencePhase(label: "Work", duration: 1500), SequencePhase(label: "Break", duration: 300)]
+        let run = TimerPayload.composeSequence(phases: phases, loopCount: 2)
+        let next = WatchSyncController.WatchTimer.upcoming(after: run)
+        #expect(next.map(\.label) == ["Break", "Work", "Break"])
+        let advanced = run.advancedSequence(at: run.endDate.addingTimeInterval(1))
+        #expect(abs(next[0].endDate.timeIntervalSince(advanced.endDate)) < 0.001)
+        #expect(WatchSyncController.WatchTimer.upcoming(after: run.paused()).isEmpty)
+        #expect(WatchSyncController.WatchTimer.upcoming(after: TimerPayload(label: "Tea", duration: 60)).isEmpty)
+        let repeating = TimerPayload.composeAnnual(label: "Pills", targetDate: Date().addingTimeInterval(3600), timeZone: .current,
+                                                   frequency: .daily, alarmEnabled: true, vibrationEnabled: false, at: Date())
+        let days = WatchSyncController.WatchTimer.upcoming(after: repeating)
+        #expect(days.count == WatchSyncController.WatchTimer.nextLimit)
+        #expect(days.allSatisfy { $0.label == "Pills" && abs($0.duration - 86400) < 7200 })
+    }
+
+    /// Removal audit #2/#3/#7: one timer's change or Stop ends only its own ring; a
+    /// sequence phase's ring survives an unrelated store change (its stored copy has
+    /// already moved on); the loop stops when no ring is left.
+    @MainActor @Test func eachRingEndsOnlyForItsOwnTimer() {
+        let rings = InAppRinging.shared
+        rings.stopAll(acknowledging: false)
+        defer { rings.stopAll(acknowledging: false) }
+        let now = Date()
+        let a = TimerPayload(id: "ring-a-\(UUID().uuidString)", label: "A", endDate: now.addingTimeInterval(-2), duration: 60, kind: .timer)
+        let phases = [SequencePhase(label: "Work", duration: 60), SequencePhase(label: "Break", duration: 60)]
+        var b = TimerPayload.composeSequence(phases: phases, loopCount: 1)
+        b.endDate = now.addingTimeInterval(-2)
+        rings.start(a, sound: false, vibrate: true, at: now)
+        rings.start(b, sound: false, vibrate: true, at: now)
+        #expect(VibrationPlayer.shared.isVibrating)
+        // B's stored copy, advanced to its break by the tick: still B's ring.
+        rings.check(b.id, stored: b.advancedSequence(at: now))
+        #expect(rings.isRinging(b.id))
+        // A paused elsewhere: A's ring ends, B's goes on.
+        rings.check(a.id, stored: a.paused())
+        #expect(!rings.isRinging(a.id) && rings.isRinging(b.id))
+        #expect(VibrationPlayer.shared.isVibrating)
+        // B deleted: nothing left, the loop stops.
+        rings.check(b.id, stored: nil)
+        #expect(rings.rings.isEmpty)
+        #expect(!VibrationPlayer.shared.isVibrating)
+    }
+
+    /// Sharing audit #7: an invite a send gave up on is cancelled when it shows up
+    /// unopened, and never listed; one someone opened is left alone.
+    @Test func anAbandonedInviteIsCancelledWhenItLands() {
+        var memory = ShareInvites.Memory()
+        memory.abandoned["p1"] = Date().timeIntervalSince1970
+        memory.abandoned["p2"] = Date().timeIntervalSince1970
+        let members = [
+            ShareInvites.Member(id: "o", isOwner: true, status: .accepted, access: nil, name: "Owner"),
+            ShareInvites.Member(id: "p1", isOwner: false, status: .pending, access: .viewOnly, name: nil),
+            ShareInvites.Member(id: "p2", isOwner: false, status: .accepted, access: .viewOnly, name: "Joined"),
+        ]
+        let result = ShareInvites.reconcile(members: members, requesters: [], memory: memory)
+        #expect(result.toRevoke == ["p1"])
+        #expect(!result.people.contains { $0.id == "p1" })
+        #expect(result.people.contains { $0.id == "p2" })
+    }
+
+    /// Sharing audit: only Stop Waiting (not an expiry) tells a running retry to leave.
+    @Test func onlyStopWaitingMarksARetryToLeave() {
+        let id = "stop-\(UUID().uuidString)"
+        let started = Date()
+        #expect(!ShareInvites.PendingRequests.stoppedWaiting(timerID: id, since: started))
+        ShareInvites.PendingRequests.set(nil, timerID: id)
+        #expect(!ShareInvites.PendingRequests.stoppedWaiting(timerID: id, since: started))
+        ShareInvites.PendingRequests.stopWaiting(timerID: id, now: started.addingTimeInterval(1))
+        #expect(ShareInvites.PendingRequests.stoppedWaiting(timerID: id, since: started))
+        #expect(!ShareInvites.PendingRequests.stoppedWaiting(timerID: id, since: started.addingTimeInterval(5)))
+    }
+
     /// Sync audit #12: a purged own zone removes its links whichever owner name CloudKit
     /// gives it; a shared zone matches its owner exactly.
     @Test func aDeletedZoneMatchesItsLinksByScope() {

@@ -112,15 +112,63 @@ enum TimerHistory {
     private static let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
     private static let lock = NSLock()
 
-    /// Last copy seen of each stored timer (process-local), for runs that ended and
-    /// then moved or vanished between scans.
-    nonisolated(unsafe) private static var lastSeen: [String: TimerPayload] = [:]
+    /// Last copy seen of each stored timer, for runs that ended and then moved or
+    /// vanished between scans. Kept in the App Group: in memory only, a run that ended
+    /// while the app was killed and was then repeated in Messages was never logged.
+    private static let lastSeenKey = "timerHistoryLastSeen.v1"
+    nonisolated(unsafe) private static var lastSeenLoaded: [String: TimerPayload]?
+    private static var lastSeen: [String: TimerPayload] {
+        get {
+            if let lastSeenLoaded { return lastSeenLoaded }
+            let read = (defaults?.data(forKey: lastSeenKey)).flatMap { try? JSONDecoder().decode([TimerPayload].self, from: $0) } ?? []
+            let map = Dictionary(read.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            lastSeenLoaded = map
+            return map
+        }
+        set {
+            lastSeenLoaded = newValue
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            let data = try? encoder.encode(newValue.values.sorted { $0.id < $1.id })
+            // Written only when it changed: scans run on every store write.
+            guard data != defaults?.data(forKey: lastSeenKey) else { return }
+            defaults?.set(data, forKey: lastSeenKey)
+        }
+    }
+
+    /// Runs Forget took out, and when History was last cleared: a finished timer stays
+    /// stored for a day, and every scan logged its run again (History audit #1).
+    struct Forgotten: Codable, Equatable {
+        let timerID: String
+        let endedAt: Date
+    }
+    private static let forgottenKey = "timerHistoryForgotten.v1"
+    private static let clearedAtKey = "timerHistoryClearedAt.v1"
+    private static func forgotten() -> [Forgotten] {
+        (defaults?.data(forKey: forgottenKey)).flatMap { try? JSONDecoder().decode([Forgotten].self, from: $0) } ?? []
+    }
+    private static func saveForgotten(_ list: [Forgotten], now: Date = Date()) {
+        // Only while a run could still be logged again: its timer lasts a day after it
+        // ends, a repeating one's occurrence as long as History keeps runs.
+        let kept = list.filter { now.timeIntervalSince($0.endedAt) <= retention }.suffix(500)
+        defaults?.set(try? JSONEncoder().encode(Array(kept)), forKey: forgottenKey)
+    }
+    private static var clearedAt: Date? {
+        (defaults?.object(forKey: clearedAtKey) as? Double).map { Date(timeIntervalSince1970: $0) }
+    }
+
+    /// Whether a run was forgotten or cleared away. Pure.
+    static func isForgotten(_ run: TimerHistoryEntry, forgotten: [Forgotten], clearedAt: Date?) -> Bool {
+        if let clearedAt, run.endedAt <= clearedAt { return true }
+        return forgotten.contains { $0.timerID == run.timerID && abs($0.endedAt.timeIntervalSince(run.endedAt)) < 1 }
+    }
 
     // MARK: Pure core (unit-tested)
 
     /// The runs in `stored` (plus ones `lastSeen` shows ended before they moved or
     /// were deleted) that are over at `now`.
-    static func endedRuns(stored: [TimerPayload], lastSeen: [String: TimerPayload], now: Date) -> [TimerHistoryEntry] {
+    static func endedRuns(stored: [TimerPayload], lastSeen: [String: TimerPayload], now: Date,
+                          deletedAt: [String: Date] = [:]) -> [TimerHistoryEntry] {
         var runs: [TimerHistoryEntry] = []
         let storedIDs = Set(stored.map(\.id))
         for payload in stored {
@@ -139,7 +187,8 @@ enum TimerHistory {
         }
         // Ended, then deleted before a scan saw it finished.
         for (id, previous) in lastSeen where !storedIDs.contains(id) {
-            if let run = endedRun(previous, now: now) { runs.append(run) }
+            // Deleted before it ended (in Messages, with the app suspended): never ended.
+            if let run = endedRun(previous, now: now), deletedAt[id].map({ $0 >= run.endedAt }) ?? true { runs.append(run) }
         }
         return runs
     }
@@ -201,24 +250,38 @@ enum TimerHistory {
     }
 
     static func remove(id: String) {
-        lock.withLock { save(all().filter { $0.id != id }) }
-        NotificationCenter.default.post(name: changed, object: nil)
+        remove(ids: [id])
     }
 
-    static func clear() {
-        lock.withLock { save([]) }
+    static func clear(now: Date = Date()) {
+        lock.withLock {
+            let latest = all().map(\.endedAt).max() ?? now
+            save([])
+            defaults?.set(max(now, latest).timeIntervalSince1970, forKey: clearedAtKey)
+            saveForgotten([])
+        }
         NotificationCenter.default.post(name: changed, object: nil)
     }
 
     /// Forget several runs at once (a grouped row).
     static func remove(ids: Set<String>) {
-        lock.withLock { save(all().filter { !ids.contains($0.id) }) }
+        lock.withLock {
+            let entries = all()
+            let gone = entries.filter { ids.contains($0.id) }.map { Forgotten(timerID: $0.timerID, endedAt: $0.endedAt) }
+            save(entries.filter { !ids.contains($0.id) })
+            saveForgotten(forgotten() + gone)
+        }
         NotificationCenter.default.post(name: changed, object: nil)
     }
 
     /// Undo of a Forget: puts the runs back (the usual 90-day / 200-run rules apply).
     static func restore(_ entries: [TimerHistoryEntry], now: Date = Date()) {
-        lock.withLock { save(merged(all(), adding: entries, now: now)) }
+        lock.withLock {
+            saveForgotten(forgotten().filter { gone in
+                !entries.contains { $0.timerID == gone.timerID && abs($0.endedAt.timeIntervalSince(gone.endedAt)) < 1 }
+            })
+            save(merged(all(), adding: entries, now: now))
+        }
         NotificationCenter.default.post(name: changed, object: nil)
     }
 
@@ -300,7 +363,9 @@ enum TimerHistory {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         let stored = TimerStore.loadAll()
         let didChange: Bool = lock.withLock {
-            let runs = endedRuns(stored: stored, lastSeen: lastSeen, now: now)
+            let gone = forgotten(), cleared = clearedAt
+            let runs = endedRuns(stored: stored, lastSeen: lastSeen, now: now, deletedAt: TimerStore.deletionTimes())
+                .filter { !isForgotten($0, forgotten: gone, clearedAt: cleared) }
             lastSeen = Dictionary(stored.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             guard !runs.isEmpty else { return false }
             let before = all()

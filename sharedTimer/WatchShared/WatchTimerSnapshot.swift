@@ -56,7 +56,8 @@ struct WatchTimerSnapshot {
     /// Against the whole run, extends included (the phone's `span`).
     var progress: Double { min(1, remaining / max(1, timer.map { $0.duration + $0.extraTime } ?? 1)) }
 
-    static func select(_ timers: [TimerPayload], id: String? = nil, at date: Date) -> WatchTimerSnapshot {
+    static func select(_ stored: [TimerPayload], id: String? = nil, at date: Date) -> WatchTimerSnapshot {
+        let timers = stored.map { $0.current(at: date) }
         // A removed configured timer stays empty; never silently switch to another.
         if let id { return Self(date: date, timer: timers.first { $0.id == id }) }
         let running = timers.filter { $0.pausedRemaining == nil && $0.endDate > date }
@@ -74,7 +75,11 @@ struct WatchTimerSnapshot {
         let lastHour = timer.endDate.addingTimeInterval(-3600)
         let middle = lastHour > date ? [Self(date: lastHour, timer: timer)] : []
         let hours = hourlyRollovers(until: timer.endDate, from: date).map { Self(date: $0, timer: timer) }
-        return [first] + hours + middle + [Self(date: timer.endDate, timer: timer)]
+        // Each later phase or occurrence the phone sent starts at an end: the face moves
+        // on to it instead of sitting on Done; after the last, Done as before.
+        let later = timer.next.map(\.endDate).filter { $0 > timer.endDate }
+        let boundaries = ([timer.endDate] + later).map { Self(date: $0, timer: timer.current(at: $0)) }
+        return [first] + hours + middle + boundaries
     }
 
     /// A coarse "3d 4h" changes each time the remaining time crosses a whole hour, and

@@ -415,6 +415,45 @@ struct CelebrationTests {
                 == ISO8601DateFormatter().date(from: "2030-02-28T10:00:00Z"))
     }
 
+    /// The anchor is read on the celebration's own clock: a fixed one made in Tokyo for
+    /// 1 Jan, Next year read in New York, lands a year on, not a day.
+    @Test func nextYearAcrossZonesIsAYear() throws {
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")!, newYork = TimeZone(identifier: "America/New_York")!
+        let iso = ISO8601DateFormatter()
+        let target = iso.date(from: "2027-12-31T15:00:00Z")!            // 1 Jan 2028 00:00 Tokyo
+        let made = iso.date(from: "2027-12-01T00:00:00Z")!
+        let party = TimerPayload.composeCelebration(label: "New Year", target: target, message: "", emoji: [], effect: .fireworks,
+                                                    floating: false, yearly: false, alarmEnabled: false, from: nil, timeZone: tokyo, at: made)
+        let next = try #require(ContentView.celebrationNextYear(party, at: target.addingTimeInterval(60), timeZone: newYork))
+        #expect(next.endDate == iso.date(from: "2028-12-31T15:00:00Z"))
+    }
+
+    /// Extended past midnight (anchor 31 Dec, end 1 Jan 00:04): a plain year on.
+    @Test func nextYearAfterAnExtendPastMidnightIsAYear() {
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+        let iso = ISO8601DateFormatter()
+        #expect(ContentView.nextYearTarget(after: iso.date(from: "2028-01-01T00:04:00Z")!, anchorMonth: 12, anchorDay: 31, calendar: utc)
+                == iso.date(from: "2029-01-01T00:04:00Z"))
+    }
+
+    /// Changing only the time of a 29 Feb shown as 28 Feb keeps the 29th; a new day
+    /// moves the anchor.
+    @Test func editingTheTimeKeepsTheLeapDay() throws {
+        let utc = TimeZone(identifier: "UTC")!
+        let iso = ISO8601DateFormatter()
+        var party = TimerPayload.composeCelebration(label: "Leap", target: iso.date(from: "2029-02-28T18:00:00Z")!, message: "", emoji: [],
+                                                    effect: .confetti, floating: false, yearly: false, alarmEnabled: false, from: nil,
+                                                    timeZone: utc, at: iso.date(from: "2029-01-01T00:00:00Z")!)
+        party.celebration?.anchorDay = 29
+        let now = iso.date(from: "2029-02-01T00:00:00Z")!
+        let retimed = party.edited(label: "Leap", alarmEnabled: false, vibrationEnabled: false,
+                                   targetDate: iso.date(from: "2029-02-28T20:00:00Z")!, at: now, timeZone: utc)
+        #expect(retimed.celebration?.anchorDay == 29)
+        let moved = party.edited(label: "Leap", alarmEnabled: false, vibrationEnabled: false,
+                                 targetDate: iso.date(from: "2029-03-02T20:00:00Z")!, at: now, timeZone: utc)
+        #expect(moved.celebration?.anchorMonth == 3 && moved.celebration?.anchorDay == 2)
+    }
+
     /// Audit, celebrations #6: the New Celebration footer's city is in the reader's
     /// language, and a zone with no city has none.
     @Test func theCityIsInTheReadersLanguage() {
@@ -445,6 +484,9 @@ struct CelebrationTests {
                                                      alarmEnabled: false, from: nil)
         moment.endDate = Date().addingTimeInterval(-120)
         defer { TimerStore.delete(id: moment.id) }
+        // Deleted meanwhile: nothing to show.
+        #expect(!ContentView.momentStillDue(moment, at: Date()))
+        TimerStore.save(moment)
         #expect(ContentView.momentStillDue(moment, at: Date()))
         #expect(!ContentView.momentStillDue(moment, at: Date().addingTimeInterval(4000)))
         TimerStore.markCelebrationSeen(id: moment.id, end: moment.endDate)

@@ -352,10 +352,12 @@ struct DisplayModeView: View {
                 .font(.headline)
             Spacer()
             Button("Stop") {
-                alarm.stop()
-                vibration.stop()
-                TimerStore.acknowledgeFinish(id: payload.id)
-                acknowledgedEnd = payload.advancedSequence().endDate
+                // Stops whichever timer rings (the bar shows for any): the one on screen
+                // is acknowledged only if it's one of them, never a running one.
+                if InAppRinging.shared.isRinging(payload.id) {
+                    acknowledgedEnd = payload.advancedSequence().endDate
+                }
+                InAppRinging.shared.stopAll(acknowledging: true)
             }
             .buttonStyle(.glassPill)
         }
@@ -369,6 +371,9 @@ struct DisplayModeView: View {
     private func reload() {
         if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }) {
             payload = stored
+        } else {
+            // Deleted meanwhile: its time and QR code would stay on a room's screen.
+            dismiss()
         }
     }
 

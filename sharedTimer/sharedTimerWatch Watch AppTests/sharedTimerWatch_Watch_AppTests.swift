@@ -239,6 +239,25 @@ struct sharedTimerWatch_Watch_AppTests {
         #expect(sync.timers.first?.pausedRemaining != nil, "not to the running state from before tap A")
     }
 
+    /// Audit, Watch #2: a sequence's next phase the phone sent takes over at the end, in
+    /// the list's projection and on the face, without another sync; older contexts
+    /// (no `next`) decode unchanged.
+    @Test func theNextPhaseTakesOverAtTheEnd() throws {
+        let now = Date(timeIntervalSince1970: 1_900_000_000)
+        let json = """
+        [{"id":"seq","label":"Work","endDate":\(now.addingTimeInterval(60).timeIntervalSinceReferenceDate),"duration":1500,"kind":"timer",
+          "next":[{"label":"Break","endDate":\(now.addingTimeInterval(360).timeIntervalSinceReferenceDate),"duration":300,"kind":"timer"}]}]
+        """
+        let timers = try JSONDecoder().decode([TimerPayload].self, from: Data(json.utf8))
+        #expect(timers[0].current(at: now).label == "Work")
+        let later = timers[0].current(at: now.addingTimeInterval(120))
+        #expect(later.label == "Break" && later.remaining(at: now.addingTimeInterval(120)) == 240 && later.next.isEmpty)
+        let face = WatchTimerSnapshot.timeline(timers, id: nil, at: now)
+        #expect(face.contains { $0.date == now.addingTimeInterval(60) && $0.timer?.label == "Break" && $0.isRunning })
+        let old = try JSONDecoder().decode([TimerPayload].self, from: Data(#"[{"id":"t","label":"Tea","endDate":0,"duration":60}]"#.utf8))
+        #expect(old[0].next.isEmpty && old[0].current(at: now).label == "Tea")
+    }
+
     @Test func linksRoundTripAndRejectPayloads() throws {
         let id = "tea / #?💫"
         let url = try #require(WatchTimerLink.url(id: id))

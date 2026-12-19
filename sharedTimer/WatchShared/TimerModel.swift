@@ -17,10 +17,21 @@ enum TimerKind: String, Codable {
 }
 
 struct TimerPayload: Codable, Identifiable {
+    /// What comes after this run, as the phone projected it (a sequence's next phases,
+    /// a repeating countdown's next occurrences): the watch moves on at each end by
+    /// itself, where it used to show Done and drop a running timer until the phone app
+    /// next ran (audit 2026-12-19, Watch #2). Older phones send none.
+    struct Next: Codable, Equatable {
+        let label: String
+        let endDate: Date
+        let duration: TimeInterval
+        let kind: TimerKind
+    }
+
     let id: String
-    let label: String
+    var label: String
     var endDate: Date
-    let duration: TimeInterval
+    var duration: TimeInterval
     var pausedRemaining: TimeInterval?
     /// Time added by Extend since this run started (phone's `TimerPayload.extraTime`);
     /// progress is measured against `duration + extraTime`.
@@ -30,7 +41,8 @@ struct TimerPayload: Codable, Identifiable {
     /// A repeating countdown (phone's `recurrence != nil`): no Remove time there — on
     /// the phone it would bring the same occurrence back and ring twice.
     var repeats: Bool = false
-    let kind: TimerKind
+    var kind: TimerKind
+    var next: [Next] = []
     /// When false, finishing raises only a quiet notification (standard sound, no
     /// AlarmKit full-screen ring, no in-app alarm loop) — the compose-sheet "Alarm"
     /// toggle. Defaults true so every pre-toggle timer/link keeps its old behavior.
@@ -65,7 +77,7 @@ struct TimerPayload: Codable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, label, endDate, duration, pausedRemaining, extraTime, readOnly, repeats, kind, alarmEnabled, vibrationEnabled
+        case id, label, endDate, duration, pausedRemaining, extraTime, readOnly, repeats, kind, alarmEnabled, vibrationEnabled, next
     }
 
     init(from decoder: Decoder) throws {
@@ -90,7 +102,27 @@ struct TimerPayload: Codable, Identifiable {
         // upgrade an already-quiet stored timer or shared link into a full-screen
         // takeover its creator never asked for.
         vibrationEnabled = try container.decodeIfPresent(Bool.self, forKey: .vibrationEnabled) ?? false
+        next = (try? container.decodeIfPresent([Next].self, forKey: .next)) ?? []
     }
+
+    /// The run current at `date`: once this one has ended, the next the phone sent that
+    /// hasn't (or the last, finished). Paused and plain timers come back unchanged. Pure.
+    func current(at date: Date) -> TimerPayload {
+        guard pausedRemaining == nil, endDate <= date, !next.isEmpty else { return self }
+        let index = next.firstIndex { $0.endDate > date } ?? next.count - 1
+        let run = next[index]
+        var copy = self
+        copy.label = run.label
+        copy.endDate = run.endDate
+        copy.duration = run.duration
+        copy.kind = run.kind
+        copy.extraTime = 0
+        copy.next = Array(next[(index + 1)...])
+        return copy
+    }
+
+    /// Every end ahead: this run's and the ones after it.
+    var ends: [Date] { pausedRemaining == nil ? [endDate] + next.map(\.endDate) : [] }
 
     var isPaused: Bool {
         pausedRemaining != nil

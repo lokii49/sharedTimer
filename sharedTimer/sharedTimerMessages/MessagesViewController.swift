@@ -317,6 +317,17 @@ class MessagesViewController: MSMessagesAppViewController {
                 // audit #1). A removal takes the timer off this phone at once.
                 if self?.deletedHere.containsAny(authoritative.id) == true,
                    !TimerStore.loadAll().contains(where: { $0.id == authoritative.id }) {
+                    // This person's own record (their bubble opened where it had no link
+                    // yet): forget the link only. Deleting it would delete a shared timer
+                    // for everyone, unconfirmed (removal audit #1; the app's rule).
+                    if let link = CloudLinkStore.get(timerID: authoritative.id), link.isOwner {
+                        CloudLinkStore.remove(timerID: authoritative.id)
+                        CloudSyncController.SyncBase.remove(timerID: authoritative.id)
+                        if self?.pendingRemoval?.payload.id == authoritative.id {
+                            self?.finishPendingRemoval(refreshingCompose: true)
+                        }
+                        return
+                    }
                     // Inside its Undo window: the removal is final now (Undo would bring
                     // back an unlinked copy), so the toast goes too (owner's call, #5).
                     if self?.pendingRemoval?.payload.id == authoritative.id {
@@ -391,8 +402,10 @@ class MessagesViewController: MSMessagesAppViewController {
             // meantime doesn't bring it back (as in the app).
             if link != nil {
                 CloudLinkStore.markLeft(timerID: deleted.id)
-                CloudLinkStore.setUndoPending(timerID: deleted.id, true)
             }
+            // Every removal, linked or not: the app's prune keeps this timer's tags, note
+            // and photo while Undo is offered (removal audit #4).
+            CloudLinkStore.setUndoPending(timerID: deleted.id, true)
             pendingRemoval = snapshot
             let work = DispatchWorkItem { [weak self] in self?.finishPendingRemoval() }
             removalWork = work
@@ -763,11 +776,11 @@ class MessagesViewController: MSMessagesAppViewController {
                 self?.sendInvite(payload: newest, mode: mode, access: access, conversation: conversation, pending: stillPending)
             })
             alert.addAction(UIAlertAction(title: String(localized: "Send a Copy Anyway"), style: .default) { [weak self] _ in
-                guard let newest = self?.newestForRetry(payload) else { return }
-                self?.deliver(payload: newest, mode: mode, shareURL: nil, conversation: conversation)
                 // An invite still on its way, or one whose save landed though it reported
                 // a failure, would sit with a link nobody has: cancel it (sharing #7).
-                Self.abandon(stillPending, of: newest)
+                Self.abandon(stillPending, of: payload)
+                guard let newest = self?.newestForRetry(payload) else { return }
+                self?.deliver(payload: newest, mode: mode, shareURL: nil, conversation: conversation)
             })
             alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
                 Self.abandon(stillPending, of: payload)
@@ -782,6 +795,7 @@ class MessagesViewController: MSMessagesAppViewController {
     /// yet" with a working link nobody has (sharing audit #7).
     private static func abandon(_ attempt: ShareInvites.InviteAttempt?, of payload: TimerPayload) {
         guard let attempt else { return }
+        ShareInvites.abandonInvite(attempt.participantID, of: payload)
         Task {
             if case .link(_, let participantID) = await attempt.outcome(timeout: 60) {
                 _ = await ShareInvites.remove(participantID, from: payload)
@@ -867,7 +881,7 @@ class MessagesViewController: MSMessagesAppViewController {
                 self?.presentComposeView()
             }
         }, onStopWaiting: { [weak self] in
-            ShareInvites.PendingRequests.set(nil, timerID: timerID)
+            ShareInvites.PendingRequests.stopWaiting(timerID: timerID)
             self?.presentComposeView()
         }).id(timerID)))
         if presentationStyle == .compact { requestPresentationStyle(.expanded) }

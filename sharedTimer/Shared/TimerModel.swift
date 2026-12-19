@@ -383,6 +383,7 @@ struct TimerPayload: Codable, Identifiable {
         copy.vibrationEnabled = vibrationEnabled
         // Compared with this clock's reading (`copy`), the end the sheet showed.
         if kind == .countdown, !isPaused, let targetDate, abs(targetDate.timeIntervalSince(copy.endDate)) >= 1 {
+            let shownEnd = copy.endDate
             let start = min(copy.endDate.addingTimeInterval(-copy.span), date)
             var end = max(targetDate, date)
             if let recurrence = copy.recurrence {
@@ -392,8 +393,16 @@ struct TimerPayload: Codable, Identifiable {
             }
             copy.endDate = end
             copy.duration = max(1, end.timeIntervalSince(start))
-            // A new day picked: Next year follows it.
-            copy.celebration?.anchor(on: targetDate, in: timeZone)
+            // A new day picked: Next year follows it. A time-only change keeps the day
+            // it was set for (a 29 Feb shown as 28 Feb stays the 29th).
+            if var celebration = copy.celebration {
+                var own = Calendar(identifier: .gregorian)
+                own.timeZone = celebration.zone.flatMap(TimeZone.init(identifier:)) ?? timeZone
+                if own.dateComponents([.month, .day], from: targetDate) != own.dateComponents([.month, .day], from: shownEnd) || celebration.anchorDay == nil {
+                    celebration.anchor(on: targetDate, in: own.timeZone)
+                    copy.celebration = celebration
+                }
+            }
         }
         if kind == .countdown, let change = repeatFrequency, change != copy.recurrence?.frequency {
             if let frequency = change {

@@ -574,8 +574,7 @@ struct InAppAlarmStop: ViewModifier {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
-                        alarm.stop()
-                        vibration.stop()
+                        InAppRinging.shared.stopAll(acknowledging: true)
                         for payload in TimerStore.loadAll() where payload.isExpired {
                             TimerStore.acknowledgeFinish(id: payload.id)
                         }

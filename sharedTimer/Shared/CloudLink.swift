@@ -152,8 +152,12 @@ enum CloudLinkStore {
     /// owner deleted it for everyone (or stopped sharing) during the Undo window — a pull
     /// applied that and dropped the link. Undo then says so instead of restoring a copy
     /// that no longer follows anyone (owner's call F11, 2026-12-17).
-    static func undoFindsShareGone(leftShare: Bool, linkNow: CloudLink?) -> Bool {
-        leftShare && linkNow == nil
+    /// `hadLink`: the timer was in iCloud when removed. Its link gone by Undo means it
+    /// was deleted elsewhere meanwhile (the owner, or another of this person's devices):
+    /// restored unlinked, Sync with iCloud uploaded it again to every device (removal
+    /// audit #9).
+    static func undoFindsShareGone(leftShare: Bool, linkNow: CloudLink?, hadLink: Bool = false) -> Bool {
+        (leftShare || hadLink) && linkNow == nil
     }
 
     /// Signed in to another Apple ID (`CloudSyncController.checkAccount`): deletes and
@@ -259,6 +263,11 @@ enum CloudLinkStore {
 
     static func isUndoPending(timerID: String, now: Date = Date()) -> Bool {
         hasMark(undoPendingKey, timerID: timerID, now: now)
+    }
+
+    static func undoPendingIDs(now: Date = Date()) -> Set<String> {
+        let marks = (defaults?.dictionary(forKey: undoPendingKey) as? [String: Double]) ?? [:]
+        return Set(marks.filter { $0.value > now.timeIntervalSince1970 }.keys)
     }
 
     /// A push of this timer is running or queued in some process (app, Messages, an
@@ -498,6 +507,10 @@ struct ShareInviteMemory: Codable, Equatable {
     /// the share: its typed name and rights are kept meanwhile, so an invite that lands
     /// after a timeout (or after a pull read the share first) keeps its name.
     var pendingInvites: [String: Double] = [:]
+    /// participantID → when a send gave up on its invite (Cancel, a copy sent instead):
+    /// its link went to nobody, so it's cancelled whenever it shows up in the share, by
+    /// whichever process reads the share next (Messages may end before it lands).
+    var abandoned: [String: Double] = [:]
     /// Who is on the share, as last read (People, the owner's pull, an answer to a
     /// request, the foreground check), so the Shared tab can show it without iCloud.
     var summary: PeopleSummary?
@@ -515,6 +528,7 @@ struct ShareInviteMemory: Codable, Equatable {
         lastAccess = (try? c.decodeIfPresent([String: String].self, forKey: .lastAccess)) ?? [:]
         announced = (try? c.decodeIfPresent([String].self, forKey: .announced)) ?? []
         pendingInvites = (try? c.decodeIfPresent([String: Double].self, forKey: .pendingInvites)) ?? [:]
+        abandoned = (try? c.decodeIfPresent([String: Double].self, forKey: .abandoned)) ?? [:]
         summary = try? c.decodeIfPresent(PeopleSummary.self, forKey: .summary)
         ownerName = try? c.decodeIfPresent(String.self, forKey: .ownerName)
     }

@@ -17,6 +17,26 @@ struct TimerHistoryTests {
         TimerPayload(id: id, label: "Pasta", endDate: now.addingTimeInterval(offset), duration: duration, kind: .timer)
     }
 
+    /// History audit #1: a forgotten run, or one cleared away, isn't logged again while
+    /// its finished timer is still stored; a later run of it is.
+    @Test func forgottenAndClearedRunsStayGone() {
+        let run = TimerHistory.endedRuns(stored: [timer("a", endsIn: -10)], lastSeen: [:], now: now)[0]
+        let gone = [TimerHistory.Forgotten(timerID: "a", endedAt: run.endedAt.addingTimeInterval(0.4))]
+        #expect(TimerHistory.isForgotten(run, forgotten: gone, clearedAt: nil))
+        #expect(TimerHistory.isForgotten(run, forgotten: [], clearedAt: now))
+        let later = TimerHistory.endedRuns(stored: [timer("a", endsIn: 100)], lastSeen: [:], now: now.addingTimeInterval(200))[0]
+        #expect(!TimerHistory.isForgotten(later, forgotten: gone, clearedAt: now))
+    }
+
+    /// History audit #5: a timer deleted before its end (in Messages, app suspended)
+    /// never ended; one deleted after its end did.
+    @Test func aTimerDeletedBeforeItsEndIsNotLogged() {
+        let seen = ["a": timer("a", endsIn: -10)]
+        #expect(TimerHistory.endedRuns(stored: [], lastSeen: seen, now: now, deletedAt: ["a": now.addingTimeInterval(-60)]).isEmpty)
+        #expect(TimerHistory.endedRuns(stored: [], lastSeen: seen, now: now, deletedAt: ["a": now.addingTimeInterval(-5)]).count == 1)
+        #expect(TimerHistory.endedRuns(stored: [], lastSeen: seen, now: now).count == 1)
+    }
+
     @Test func finishedTimerIsRecordedOnceAndRunningOneIsNot() {
         let runs = TimerHistory.endedRuns(stored: [timer("a", endsIn: -10), timer("b", endsIn: 60)], lastSeen: [:], now: now)
         #expect(runs.map(\.timerID) == ["a"])

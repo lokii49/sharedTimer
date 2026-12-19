@@ -227,6 +227,13 @@ struct EditTimerSheet: View {
                             guard targetStillValid(at: Date()) else { return }
                             guard TimerStore.loadAll().contains(where: { $0.id == original.id }) else { return dismiss() }
                             TimerReminders.set(reminders, for: original.id)
+                            // Renamed: unlinked from the old name + length first, so the
+                            // tags, note and photo saved below don't become what the old name
+                            // brings back from Recents (History audit #4).
+                            let renamed = timerFieldsChanged && editedLatest().map { $0.label != original.label } == true
+                            if renamed {
+                                TimerTagStore.update { $0.recentOf[original.id] = nil }
+                            }
                             if localExtrasChanged {
                                 TimerTagStore.update { organizer in
                                     organizer.setTags(tagIDs, for: original.id)
@@ -248,12 +255,6 @@ struct EditTimerSheet: View {
                                 }
                             }
                             if timerFieldsChanged, let edited = editedLatest() {
-                                // Renamed: it no longer is the name + length its tags, note
-                                // and photo are remembered under — later changes here must
-                                // not rewrite what the old name brings back from Recents.
-                                if edited.label != original.label {
-                                    TimerTagStore.update { $0.recentOf[original.id] = nil }
-                                }
                                 onSave(edited)
                             } else if let latest = TimerStore.loadAll().first(where: { $0.id == original.id }) {
                                 // Only the reminders (a setting on this iPhone): re-plan them,

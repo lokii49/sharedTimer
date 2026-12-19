@@ -541,7 +541,7 @@ enum AlarmController {
                 // Neither took: the app is running (the stream just ended), so it rings
                 // itself, and the buzz stays.
                 print("AlarmController: TV backup could not be re-armed for \(payload.id)")
-                await MainActor.run { AlarmPlayer.shared.start() }
+                await MainActor.run { InAppRinging.shared.start(payload, sound: true, vibrate: false) }
             }
         }
     }

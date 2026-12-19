@@ -111,11 +111,27 @@ enum TimerStore {
             var (all, complete) = loadAllReportingCompleteness()
             all.removeAll { $0.id == id }
             persist(all, storeWasComplete: complete)
+            noteDeleted(id: id)
             clearAcknowledgedFinish(id: id)
             forgetCelebrationMoments(id: id)
             updateIDSet(alarmKitArmedKey, id: id, member: false)
             updateIDSet(readOnlyKey, id: id, member: false)
         }
+    }
+
+    /// When each timer was deleted (any process, two days), so History can tell a timer
+    /// deleted while still running from one that ended and was then deleted: the app,
+    /// suspended meanwhile, sees only that it's gone.
+    private static let deletedAtKey = "timerDeletedAt.v1"
+    private static func noteDeleted(id: String, now: Date = Date()) {
+        var marks = (defaults?.dictionary(forKey: deletedAtKey) as? [String: Double]) ?? [:]
+        marks = marks.filter { now.timeIntervalSince1970 - $0.value < 2 * 86400 }
+        marks[id] = now.timeIntervalSince1970
+        defaults?.set(marks, forKey: deletedAtKey)
+    }
+
+    static func deletionTimes() -> [String: Date] {
+        ((defaults?.dictionary(forKey: deletedAtKey) as? [String: Double]) ?? [:]).mapValues { Date(timeIntervalSince1970: $0) }
     }
 
     /// Every read-modify-write of this store runs under an exclusive `flock` on a

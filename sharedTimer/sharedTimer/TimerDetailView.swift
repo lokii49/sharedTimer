@@ -57,6 +57,7 @@ struct TimerDetailView: View {
     @State private var lastFacts: SharedRoom.BaseFacts?
     @ObservedObject private var alarm = AlarmPlayer.shared
     @ObservedObject private var vibration = VibrationPlayer.shared
+    @ObservedObject private var ringing = InAppRinging.shared
 
     init(payload: TimerPayload, onUpdate: @escaping (TimerPayload, String) -> Void, onSequenceAdvance: @escaping (TimerPayload, Bool) -> Void, onDelete: @escaping (TimerPayload) -> Void, onShare: @escaping (TimerPayload) -> Void) {
         self._payload = State(initialValue: payload)
@@ -258,13 +259,13 @@ struct TimerDetailView: View {
                         }
                     } else if !finishCard {
                         HStack(spacing: 12) {
-                            if alarm.isPlaying || vibration.isVibrating {
+                            // This timer's own ring: another timer's shows the list's banner.
+                            if ringing.isRinging(payload.id) {
                                 Button("Stop") {
-                                    alarm.stop()
-                                    vibration.stop()
                                     // Same acknowledgment the notification's own "Stop"
                                     // action writes — keeps the two Stop paths consistent.
                                     TimerStore.acknowledgeFinish(id: payload.id)
+                                    ringing.release(payload.id)
                                 }
                                 .buttonStyle(.glassPill)
                             } else if overtime != nil {
@@ -358,13 +359,10 @@ struct TimerDetailView: View {
                 // alert (see AlarmController.shouldSoundInAppAlarm/shouldVibrateInApp,
                 // and checkForNewlyExpired for why this can't key on alarm-dismissed
                 // state).
-                if AlarmController.shouldSoundInAppAlarm(for: payload) {
-                    alarm.start()
-                }
                 if AlarmController.shouldVibrateInApp(for: payload) {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    vibration.start()
                 }
+                ringing.start(payload)
                 // This view holds its own @State copy, seeded once when pushed, so it
                 // needs the same advance-and-reseed ContentView's checkForNewlyExpired
                 // does — nothing else refreshes it on a plain tick. Same no-rearm rule
@@ -742,11 +740,10 @@ struct TimerDetailView: View {
             .finishCardSecondary()
             .accessibilityIdentifier("celebrationReplay")
         }
-        if alarm.isPlaying || vibration.isVibrating {
+        if ringing.isRinging(payload.id) {
             Button {
-                alarm.stop()
-                vibration.stop()
                 TimerStore.acknowledgeFinish(id: payload.id)
+                ringing.release(payload.id)
             } label: {
                 Text("Stop").foregroundStyle(GlassRoom.ink)
             }
@@ -776,8 +773,7 @@ struct TimerDetailView: View {
     private func applyEdit(_ edited: TimerPayload) {
         guard canChange() else { return }
         if payload.isFinished && !edited.isFinished {
-            alarm.stop()
-            vibration.stop()
+            ringing.release(payload.id)
             hasBuzzedFinish = false
         }
         payload = edited
@@ -806,8 +802,7 @@ struct TimerDetailView: View {
 
     private func repeatTimer() {
         guard canChange() else { return }
-        alarm.stop()
-        vibration.stop()
+        ringing.release(payload.id)
         hasBuzzedFinish = false
         payload = payload.repeated()
         onUpdate(payload, "repeated")

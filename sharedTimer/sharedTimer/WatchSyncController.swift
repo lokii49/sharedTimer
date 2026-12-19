@@ -30,6 +30,7 @@
 //  for the Messages extension.
 //
 
+import AppIntents
 import Foundation
 import WatchConnectivity
 
@@ -116,11 +117,28 @@ enum WatchSyncController {
         let kind: TimerKind
         let alarmEnabled: Bool
         let vibrationEnabled: Bool
+        /// The next phases or occurrences (WatchShared's `TimerPayload.Next`), so the
+        /// watch moves on at each end without the phone app running. Omitted when none.
+        var next: [Next]?
+
+        struct Next: Encodable, Equatable {
+            var label: String
+            let endDate: Date
+            let duration: TimeInterval
+            let kind: TimerKind
+        }
+
+        /// How many are sent: a phase or occurrence ahead is ~120 bytes.
+        static let nextLimit = 4
 
         func trimmedLabel(_ limit: Int) -> WatchTimer {
-            guard label.count > limit else { return self }
             var copy = self
-            copy.label = String(label.prefix(limit))
+            if label.count > limit { copy.label = String(label.prefix(limit)) }
+            copy.next = next?.map { run in
+                var run = run
+                if run.label.count > limit { run.label = String(run.label.prefix(limit)) }
+                return run
+            }
             return copy
         }
 
@@ -129,6 +147,27 @@ enum WatchSyncController {
             duration = payload.duration; pausedRemaining = payload.pausedRemaining; extraTime = payload.extraTime; readOnly = TimerStore.isReadOnly(id: payload.id)
             repeats = payload.recurrence != nil
             kind = payload.kind; alarmEnabled = payload.alarmEnabled; vibrationEnabled = payload.vibrationEnabled
+            let upcoming = Self.upcoming(after: payload)
+            next = upcoming.isEmpty ? nil : upcoming
+        }
+
+        /// A running sequence's next phases, or a repeating countdown's next occurrences,
+        /// as `advancedSequence` will reach them. Pure.
+        static func upcoming(after payload: TimerPayload, limit: Int = nextLimit) -> [Next] {
+            guard !payload.isPaused else { return [] }
+            if payload.sequence != nil {
+                return payload.upcomingSequencePhases(limit: limit + 1).dropFirst().map {
+                    Next(label: $0.phase.label, endDate: $0.endDate, duration: $0.phase.duration, kind: $0.phase.kind)
+                }
+            }
+            guard let rule = payload.recurrence else { return [] }
+            var runs: [Next] = []
+            var end = payload.endDate
+            while runs.count < limit, let following = rule.nextDate(after: end.addingTimeInterval(1)), following > end {
+                runs.append(Next(label: payload.label, endDate: following, duration: following.timeIntervalSince(end), kind: payload.kind))
+                end = following
+            }
+            return runs
         }
     }
 
@@ -226,12 +265,18 @@ enum WatchSyncController {
                 // suspend it again before a fire-and-forget reschedule reaches
                 // AlarmKit — same rule as the intents and the push handler.
                 Task { @MainActor in
+                    // Shown at once, before the arming: an open detail screen kept the old
+                    // copy for those seconds, and a Pause tapped there dropped this change
+                    // (audit, Watch #1; the rule LiveActivityActions follows).
+                    NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+                    pushCurrentState()
+                    replyHandler(["ok": true])
                     // A person's change on the watch: end an earlier occurrence still ringing.
                     await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
-                    await TimerArming.armAwaiting(updated)
-                    pushCurrentState()
-                    NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
-                    replyHandler(["ok": true])
+                    // The newest stored copy: two commands close together each armed the
+                    // one they made, so a Pause landing after a Resume could win.
+                    await TimerArming.armAwaiting(TimerStore.loadAll().first { $0.id == updated.id } ?? updated)
+                    TimerShortcuts.updateAppShortcutParameters()
                     await push.send()
                 }
             }

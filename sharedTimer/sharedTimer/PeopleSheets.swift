@@ -999,7 +999,7 @@ struct AskToJoinSheet: View {
                             }
                             .disabled(sending)
                             Button("Stop Waiting") {
-                                ShareInvites.PendingRequests.set(nil, timerID: request.timerID)
+                                ShareInvites.PendingRequests.stopWaiting(timerID: request.timerID)
                                 dismiss()
                             }
                         }

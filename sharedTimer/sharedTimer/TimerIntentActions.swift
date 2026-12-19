@@ -90,15 +90,15 @@ enum TimerIntentActions {
         // Reserved with the save, sent after arming (S1, see `reservePush`).
         let push = CloudSyncController.reservePush(updated, action: mutation.action)
         defer { push.open() }
+        // Shown at once, before the arming (audit, Watch #1): an open detail screen kept
+        // the old copy meanwhile, and a Pause tapped there dropped this change.
+        await MainActor.run { NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil) }
+        WatchSyncController.pushCurrentState()
         // A person's change (Siri / Shortcuts): end an earlier occurrence still ringing.
         await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
-        await TimerArming.armAwaiting(updated)
-        // Refresh local surfaces before waiting for the best-effort cloud upload.
-        WatchSyncController.pushCurrentState()
-        await MainActor.run {
-            TimerShortcuts.updateAppShortcutParameters()
-            NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
-        }
+        // The newest stored copy, so two changes close together arm the later one.
+        await TimerArming.armAwaiting(TimerStore.loadAll().first { $0.id == updated.id } ?? updated)
+        await MainActor.run { TimerShortcuts.updateAppShortcutParameters() }
         // iCloud before Spotlight: the people sharing it matter more than search,
         // and Spotlight's wait can run to its timeout.
         await push.send()
