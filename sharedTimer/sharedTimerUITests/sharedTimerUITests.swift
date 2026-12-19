@@ -326,6 +326,7 @@ final class sharedTimerUITests: XCTestCase {
             if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
         }
         // G4, while nothing is shared: How invites work, then Share a Timer → pick → People.
+        revealSidebarIfNeeded(app)
         let emptyShared = tab(app, "shared")
         XCTAssertTrue(emptyShared.waitForExistence(timeout: 10))
         emptyShared.tap()
@@ -355,6 +356,7 @@ final class sharedTimerUITests: XCTestCase {
         app.launchArguments = ["-SeedPeople", ownID, "people", "-SeedJoined", joinedID,
                                "-SeedLastChange", joinedID, stamp, "Maya", "extended"]
         app.launch()
+        revealSidebarIfNeeded(app)
         let sharedTab = tab(app, "shared")
         XCTAssertTrue(sharedTab.waitForExistence(timeout: 10))
         sharedTab.tap()
@@ -768,6 +770,13 @@ final class sharedTimerUITests: XCTestCase {
         for id in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar", "New Celebration"] {
             XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 3), id)
         }
+        // iPad's + is a plain menu (no panel, no ×): its seven choices, then From Calendar.
+        if UIDevice.current.userInterfaceIdiom != .phone {
+            app.buttons["From Calendar"].tap()
+            XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 8))
+            app.terminate()
+            return
+        }
         XCTAssertEqual(plus.label, "Close")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Plus menu"; shot.lifetime = .keepAlways; add(shot)
         plus.tap()
@@ -920,7 +929,12 @@ final class sharedTimerUITests: XCTestCase {
         // Still running when it reached History, so the ring below comes from a tick there.
         XCTAssertFalse(stop.exists)
         XCTAssertTrue(stop.waitForExistence(timeout: 50), "the banner's Stop shows on History")
-        XCTAssertTrue(tab(app, "history").isSelected)
+        // iPad portrait keeps the sidebar hidden: the column's title says which tab shows.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(tab(app, "history").isSelected)
+        } else {
+            XCTAssertTrue(app.navigationBars["History"].exists)
+        }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Time's up over History"; shot.lifetime = .keepAlways; add(shot)
         stop.tap()
         // Don't leave the fixture in History: Stats' top names fill up with test runs.
@@ -2163,8 +2177,17 @@ final class sharedTimerUITests: XCTestCase {
         // read at once, it was still disabled under a full suite's load).
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: save)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        // On iPad the keyboard lifts the form sheet: a tap aimed while it moved landed
+        // where Save had been. Wait until Save stays put.
+        var frame = save.frame
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.3)
+            if save.frame == frame { break }
+            frame = save.frame
+        }
         save.tap()
-
+        // The sheet's own preview card says "Edited UI" too: wait for it to close first.
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Edited UI"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Edit Me UI"].exists)
         let attachment = XCTAttachment(screenshot: app.screenshot())
