@@ -799,6 +799,9 @@ class MessagesViewController: MSMessagesAppViewController {
             } else {
                 self?.presentComposeView()
             }
+        }, onStopWaiting: { [weak self] in
+            ShareInvites.PendingRequests.set(nil, timerID: timerID)
+            self?.presentComposeView()
         }).id(timerID)))
         if presentationStyle == .compact { requestPresentationStyle(.expanded) }
     }

@@ -47,4 +47,26 @@ struct Audit1016Tests {
         #expect(daily.endDate == rule.nextDate(after: now))
         #expect(daily.endDate == date("2026-12-20T17:00:00Z"))
     }
+
+    /// Sharing H1: a link to another record with this timer's id (someone's copy, shared
+    /// by them) never replaces the link this phone follows.
+    @Test func anAcceptOntoAnotherRecordIsNotTheSameRecord() {
+        func link(_ owner: String, isOwner: Bool) -> CloudLink {
+            CloudLink(timerID: "X", recordName: "X", zoneName: "SharedTimers", zoneOwnerName: owner, isOwner: isOwner, shareRecordName: "s")
+        }
+        let mine = link("__defaultOwner__", isOwner: true)
+        #expect(CloudSyncController.sameRecord(mine, link("_abc123", isOwner: true)))      // my own share's metadata
+        #expect(!CloudSyncController.sameRecord(mine, link("_lee", isOwner: false)))       // Lee's copy
+        #expect(CloudSyncController.sameRecord(link("_sam", isOwner: false), link("_sam", isOwner: false)))
+        #expect(!CloudSyncController.sameRecord(link("_sam", isOwner: false), link("_lee", isOwner: false)))
+    }
+
+    /// Sharing M7 / L1: a deleted or busy timer is its own outcome, never retried, never
+    /// blamed on iCloud; the iCloud texts say what to do.
+    @Test func inviteRefusalsSayWhy() {
+        #expect(!InviteSheet.offersRetry(after: .timerUnavailable))
+        #expect(InviteSheet.offersRetry(after: .failed))
+        let texts = [ShareInvites.ICloudProblem.noAccount, .restricted, .notReady].map { ShareInvites.failureText(for: $0) } + [ShareInvites.failureText(for: nil)]
+        #expect(Set(texts).count == 4)
+    }
 }

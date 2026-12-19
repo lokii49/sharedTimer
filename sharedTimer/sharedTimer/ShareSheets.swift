@@ -29,6 +29,7 @@ struct ShareTimerSheet: View {
     @State private var showingQR = false
     @State private var cloudShare: CloudShareItem?
     @State private var loadingShare = false
+    @State private var manageSharingProblem: String?
     /// A per-person share: whoever gets this link asks the owner to join.
     @State private var asksOwner = false
     @ObservedObject private var sharePlay = SharePlayController.shared
@@ -78,6 +79,11 @@ struct ShareTimerSheet: View {
         // class can't tell) didn't scroll its list or grow from a drag on it, so Invite
         // Someone and Stop Sharing were out of reach (iOS 27.2 simulator, portrait).
         .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
+        .alert("Couldn't open Manage Sharing", isPresented: Binding(get: { manageSharingProblem != nil }, set: { if !$0 { manageSharingProblem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(manageSharingProblem ?? "")
+        }
         .sheet(item: $cloudShare) { item in
             CloudSharingView(item: item, title: payload.label) {
                 CloudSyncController.didStopSharing(timerID: payload.id)
@@ -259,7 +265,12 @@ struct ShareTimerSheet: View {
         loadingShare = true
         CloudSyncController.fetchShare(for: payload) { result in
             loadingShare = false
-            if let (share, container) = result { cloudShare = CloudShareItem(share: share, container: container) }
+            if let (share, container) = result {
+                cloudShare = CloudShareItem(share: share, container: container)
+            } else {
+                // It did nothing before (audit L3).
+                Task { @MainActor in manageSharingProblem = ShareInvites.failureText(for: await ShareInvites.iCloudProblem()) }
+            }
         }
     }
 
@@ -362,6 +373,8 @@ struct CloudSharingView: UIViewControllerRepresentable {
 /// already installed — its sky, then what it is, then the choice.
 struct AddSharedTimerSheet: View {
     let payload: TimerPayload
+    /// Its live link couldn't join yet (offline): Add keeps a copy that joins later.
+    var joinWaiting = false
     let onAdd: (TimerPayload) -> Void
     let onDismiss: () -> Void
 
@@ -393,6 +406,12 @@ struct AddSharedTimerSheet: View {
                     }
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 20)
+                    if joinWaiting {
+                        Label("Couldn't reach iCloud. Add keeps a copy for now; it joins the shared timer when iCloud answers.", systemImage: "icloud.slash")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 20)
+                    }
                 }
                 .padding(.top, 26)
             }

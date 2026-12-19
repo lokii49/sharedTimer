@@ -324,6 +324,41 @@ enum CloudLinkStore {
     private static let acceptInFlightKey = "cloudAcceptInFlight"
     static let acceptInFlightLifetime: TimeInterval = 30
 
+    /// Live links whose accept failed (offline, iCloud slow) for a timer that was added as
+    /// a copy: the link to try again on the next foreground, for two weeks. It used to
+    /// stay a copy for good, saying "Shared timer from a link" (audit 2026-12-19, M6).
+    private static let acceptRetryKey = "acceptRetries.v1"
+    static let acceptRetryLifetime: TimeInterval = 14 * 86400
+
+    static func setAcceptRetry(timerID: String, link: URL?, now: Date = Date()) {
+        marksLock.lock(); defer { marksLock.unlock() }
+        var all = (defaults?.dictionary(forKey: acceptRetryKey) as? [String: [String: Any]]) ?? [:]
+        all = all.filter { (($0.value["at"] as? Double) ?? 0) > now.timeIntervalSince1970 - acceptRetryLifetime }
+        all[timerID] = link.map { ["url": $0.absoluteString, "at": now.timeIntervalSince1970] }
+        defaults?.set(all, forKey: acceptRetryKey)
+    }
+
+    static func acceptRetries(now: Date = Date()) -> [String: URL] {
+        let all = (defaults?.dictionary(forKey: acceptRetryKey) as? [String: [String: Any]]) ?? [:]
+        return all.reduce(into: [:]) { result, entry in
+            guard (entry.value["at"] as? Double ?? 0) > now.timeIntervalSince1970 - acceptRetryLifetime,
+                  let text = entry.value["url"] as? String, let url = URL(string: text) else { return }
+            result[entry.key] = url
+        }
+    }
+
+    /// Shares this person stopped (by share record name), for a day: a pull that read the
+    /// record before the stop wrote the dead share back onto the link, and the timer read
+    /// as shared, with "Delete for Everyone", until the next foreground (audit M5).
+    private static let stoppedSharesKey = "stoppedShares.v1"
+    static func rememberStoppedShare(_ shareRecordName: String, now: Date = Date()) {
+        setMark(stoppedSharesKey, timerID: shareRecordName, true, lifetime: 86400, now: now)
+    }
+    static func isStoppedShare(_ shareRecordName: String?, now: Date = Date()) -> Bool {
+        guard let shareRecordName else { return false }
+        return hasMark(stoppedSharesKey, timerID: shareRecordName, now: now)
+    }
+
     static func setAcceptInFlight(timerID: String, _ inFlight: Bool, now: Date = Date()) {
         setMark(acceptInFlightKey, timerID: timerID, inFlight, lifetime: acceptInFlightLifetime, now: now)
     }

@@ -482,6 +482,14 @@ enum CloudSyncController {
 
     /// `needsRequest` is called (before `completion(nil)`) when the share can't be joined
     /// with this link but the owner can be asked (ShareInvites.requestAccess).
+    /// The same CloudKit record. Both owner-side is the same record whatever the zone's
+    /// owner is called (`__defaultOwner__` in a stored link, the account's record name in
+    /// share metadata).
+    static func sameRecord(_ a: CloudLink, _ b: CloudLink) -> Bool {
+        a.recordName == b.recordName && a.zoneName == b.zoneName
+            && (a.zoneOwnerName == b.zoneOwnerName || (a.isOwner && b.isOwner))
+    }
+
     static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
                             completion: @escaping (TimerPayload?) -> Void) {
         let metadataOp = CKFetchShareMetadataOperation(shareURLs: [url])
@@ -534,6 +542,15 @@ enum CloudSyncController {
                 shareRecordName: metadata.share.recordID.recordName
             )
 
+            // This phone already follows a different record with this timer id: copies
+            // keep the original id, so someone's invite to their copy of a timer this
+            // person shares replaced the link to their own share, and their phone stopped
+            // following it (audit 2026-12-19, sharing H1). The existing link wins.
+            if let existing = CloudLinkStore.get(timerID: payload.id), !Self.sameRecord(existing, link) {
+                log("acceptShare(\(payload.id)): already linked to another record; not joining")
+                completion(nil)
+                return
+            }
             // The sharer re-opening their own link — already owns it, nothing to accept.
             guard metadata.participantRole != .owner else {
                 CloudLinkStore.clearLeft(timerID: payload.id)
@@ -2386,8 +2403,10 @@ enum CloudSyncController {
                     // Also replaces an older share's name (stopped and re-shared there), or
                     // the foreground check would find the old share gone and downgrade a
                     // timer that is still shared.
+                    // A share this person stopped is never written back (M5).
+                    let pulledShare = CloudLinkStore.isStoppedShare(record.share?.recordID.recordName) ? nil : record.share?.recordID.recordName
                     if database === container.privateCloudDatabase, !peek || batch.learnsOwnerShares,
-                       let updatedLink = ownerLink(CloudLinkStore.get(timerID: payload.id), afterPullingShare: record.share?.recordID.recordName) {
+                       let updatedLink = ownerLink(CloudLinkStore.get(timerID: payload.id), afterPullingShare: pulledShare) {
                         CloudLinkStore.set(updatedLink)
                         DispatchQueue.main.async { NotificationCenter.default.post(name: permissionsChanged, object: [updatedLink.timerID]) }
                     }
@@ -2405,11 +2424,11 @@ enum CloudSyncController {
                         // Own records with no share are another of this person's devices
                         // syncing (D12): only taken in while "Sync with iCloud" is on here,
                         // or a device with it off would still receive every timer.
-                        guard syncOwnTimers || record.share != nil else { return }
+                        guard syncOwnTimers || pulledShare != nil else { return }
                         if !peek || batch.linksOwnRecords {
                             CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: recordID.recordName, zoneName: recordID.zoneID.zoneName,
                                                          zoneOwnerName: recordID.zoneID.ownerName, isOwner: true,
-                                                         shareRecordName: record.share?.recordID.recordName))
+                                                         shareRecordName: pulledShare))
                         }
                     }
                     // A share accepted on another of this person's devices: accepted shares
@@ -2674,7 +2693,9 @@ enum CloudSyncController {
     /// Sharing). Nil if the timer isn't shared or the share can't be fetched. Main queue.
     static func fetchShare(for payload: TimerPayload, completion: @escaping ((CKShare, CKContainer)?) -> Void) {
         fetchRecord(for: payload) { record, database in
-            guard let shareRecordID = record?.share?.recordID else { completion(nil); return }
+            // Main queue on every path: the record's own failure called back off it, and
+            // the caller's SwiftUI state was written there (audit L3).
+            guard let shareRecordID = record?.share?.recordID else { DispatchQueue.main.async { completion(nil) }; return }
             database.fetch(withRecordID: shareRecordID) { shareRecord, error in
                 if let error { log("fetchShare(\(payload.id)) failed: \(error)") }
                 DispatchQueue.main.async { completion((shareRecord as? CKShare).map { ($0, container) }) }
@@ -2689,6 +2710,7 @@ enum CloudSyncController {
     static func didStopSharing(timerID: String) {
         if let link = CloudLinkStore.get(timerID: timerID) {
             if link.isOwner {
+                if let stopped = link.shareRecordName { CloudLinkStore.rememberStoppedShare(stopped) }
                 // Stopping sharing deletes only the CKShare; the Timer record stays in this
                 // person's private zone. Keep the link, minus the share ("synced only", as
                 // `dropShareIfGone` does): dropping it orphaned the record — with Sync with

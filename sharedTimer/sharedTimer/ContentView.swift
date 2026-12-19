@@ -57,6 +57,9 @@ struct ContentView: View {
     /// A shared timer this device owns, waiting for "Delete for Everyone" to be confirmed.
     @State private var deleteForEveryonePayload: TimerPayload?
     @State private var showingWhatsNew = false
+    /// Offers whose live link couldn't join yet (offline): the sheet says it adds a copy
+    /// that joins later.
+    @State private var joinWaiting: Set<String> = []
     @State private var showingSettings = false
     /// Set by any deep link (URL, Spotlight, Quick Action) this launch: the person came
     /// for something specific, so the What's New tour stays out of the way.
@@ -682,6 +685,7 @@ struct ContentView: View {
             .sheet(item: $incomingPayload, onDismiss: leaveDeclinedShares) { payload in
                 AddSharedTimerSheet(
                     payload: payload,
+                    joinWaiting: joinWaiting.contains(payload.id),
                     onAdd: { accepted in
                         addOffered(accepted)
                         incomingPayload = nil
@@ -984,6 +988,7 @@ struct ContentView: View {
             RecentTimersStore.seedIfNeeded(from: timers)
             RecentTimersSync.refresh()
             pullCloudChanges()
+            retryFailedAccepts()
             if SceneDelegate.pendingSpotlightIdentifier != nil || SceneDelegate.pendingShortcutType != nil {
                 deepLinkArrived = true
             }
@@ -1029,6 +1034,7 @@ struct ContentView: View {
             let beforeBackground = Dictionary(timers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             timers = TimerStore.loadAll()
             checkPendingAccessRequests()
+            retryFailedAccepts()
             // A request alert tapped while another sheet was up (`openPeople`).
             if let id = ShareInvites.openPeopleFor { openPeople(id) }
             // Same sequence re-derivation as onAppear, and for the same reason: must
@@ -1142,6 +1148,19 @@ struct ContentView: View {
 
     /// Cold launch only (onAppear). Waits a beat so a link delivered right after
     /// launch can claim the screen first; the version is marked seen either way.
+    /// Live links that couldn't join (offline) for a timer added as a copy: try them again
+    /// (handleIncoming on a stored timer shows nothing and upgrades it once joined).
+    private func retryFailedAccepts() {
+        for (id, url) in CloudLinkStore.acceptRetries() {
+            guard CloudLinkStore.get(timerID: id) == nil, timers.contains(where: { $0.id == id }) else {
+                CloudLinkStore.setAcceptRetry(timerID: id, link: nil)
+                continue
+            }
+            guard !CloudLinkStore.isAcceptInFlight(timerID: id) else { continue }
+            handleIncoming(url: url)
+        }
+    }
+
     /// True when the tour is about to show.
     @discardableResult
     private func presentWhatsNewIfNeeded() -> Bool {
@@ -2286,17 +2305,25 @@ struct ContentView: View {
         CloudLinkStore.setAcceptInFlight(timerID: parsed.id, true)
         let acceptStarted = Date()
         let wasOnShare = CloudLinkStore.get(timerID: parsed.id)?.isShared == true
+        let askedToJoin = OnceBox()
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { request in
+            askedToJoin.set()
             DispatchQueue.main.async { offerAccessRequest(request, preview: parsed, addedThisOpen: newThisOpen) }
         }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
+            if authoritative != nil { DispatchQueue.main.async { CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) } }
             guard let authoritative else {
-                // Failed: a timer added meanwhile skipped its upload — push it now
-                // (through the queue; with Sync with iCloud off it does nothing).
                 DispatchQueue.main.async {
-                    if CloudLinkStore.get(timerID: parsed.id) == nil,
-                       let local = TimerStore.loadAll().first(where: { $0.id == parsed.id }) {
-                        CloudSyncController.pushUp(local, action: "added")
+                    // Not let in: asking to join is offered, nothing to retry.
+                    if askedToJoin.isSet { return CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) }
+                    // Couldn't reach iCloud (a link already followed elsewhere refuses
+                    // with a CloudLink in place, never retried): try again on the next
+                    // foreground, and don't upload a copy as this person's own timer
+                    // meanwhile (it then could never join).
+                    if CloudLinkStore.get(timerID: parsed.id) == nil {
+                        CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: url)
+                        if incomingPayload?.id == parsed.id { joinWaiting.insert(parsed.id) }
+                        return
                     }
                 }
                 return
@@ -2640,4 +2667,12 @@ struct AskToJoinRequest: Identifiable {
     let request: CloudSyncController.AccessRequestNeeded
     let preview: TimerPayload?
     var id: String { request.id }
+}
+
+/// A flag set from another thread (CloudKit callbacks), read on the main actor.
+final class OnceBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set() { lock.lock(); value = true; lock.unlock() }
+    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
 }

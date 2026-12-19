@@ -602,6 +602,7 @@ struct TwoDeviceClashTests {
         case .everyoneShare: "everyoneShare"
         case .notOwner: "notOwner"
         case .failed: "failed"
+        case .timerUnavailable: "timerUnavailable"
         case .timedOut(let id): "timedOut pid=\(id.prefix(6))"
         }
     }
