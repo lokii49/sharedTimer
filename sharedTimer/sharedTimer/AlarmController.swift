@@ -487,24 +487,29 @@ enum AlarmController {
     /// Otherwise it re-arms as usual and the timer gets its on-time alarm back.
     static func releaseTV(_ payload: TimerPayload) async {
         let held = tvHeld.withLock { $0.removeValue(forKey: payload.id) } != nil
-        NotificationScheduler.cancel(id: payload.id)
         await Serializer.shared.runAndWait(payload.id) {
             // A second of margin: an on-time alarm for under a second may never be armed.
             guard held, payload.endDate <= Date().addingTimeInterval(1), tvFinishWindowOpen(payload, at: Date()) else {
+                NotificationScheduler.cancel(id: payload.id)
                 await performReschedule(for: payload)
                 return
             }
             let backup = tvBackupID(for: payload.id)
             try? AlarmManager.shared.cancel(id: backup)
-            do {
-                if await scheduleAlarm(for: payload, id: backup, fixedAt: Date().addingTimeInterval(2), tvBackup: true) == .scheduled {
-                    // Recorded as the window's backup, so a re-arm before it rings keeps it.
-                    recordScheduled(signature: signature(of: payload) + "|tv", end: payload.endDate.addingTimeInterval(tvFinishWindow), for: backup)
-                    TimerStore.setAlarmKitArmed(id: payload.id, true)
-                } else if await scheduleAlarm(for: payload, id: backup, fixedAt: payload.endDate.addingTimeInterval(tvFinishWindow), tvBackup: true) != .scheduled {
-                    // Neither took: never leave the finish with nothing to ring.
-                    print("AlarmController: TV backup could not be re-armed for \(payload.id)")
-                }
+            // The buzz goes only once a backup is armed: cancelled first, a failure of
+            // both left the finish with nothing at all (audit 2026-12-19, AL10).
+            if await scheduleAlarm(for: payload, id: backup, fixedAt: Date().addingTimeInterval(2), tvBackup: true) == .scheduled {
+                NotificationScheduler.cancel(id: payload.id)
+                // Recorded as the window's backup, so a re-arm before it rings keeps it.
+                recordScheduled(signature: signature(of: payload) + "|tv", end: payload.endDate.addingTimeInterval(tvFinishWindow), for: backup)
+                TimerStore.setAlarmKitArmed(id: payload.id, true)
+            } else if await scheduleAlarm(for: payload, id: backup, fixedAt: payload.endDate.addingTimeInterval(tvFinishWindow), tvBackup: true) == .scheduled {
+                NotificationScheduler.cancel(id: payload.id)
+            } else {
+                // Neither took: the app is running (the stream just ended), so it rings
+                // itself, and the buzz stays.
+                print("AlarmController: TV backup could not be re-armed for \(payload.id)")
+                await MainActor.run { AlarmPlayer.shared.start() }
             }
         }
     }

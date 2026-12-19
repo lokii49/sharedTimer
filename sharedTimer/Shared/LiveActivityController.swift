@@ -27,7 +27,7 @@ enum LiveActivityController {
             if existing.activityState == .pending {
                 Task {
                     await existing.end(nil, dismissalPolicy: .immediate)
-                    requestUnlessReplaced(payload)
+                    await requestUnlessReplaced(payload)
                 }
                 return
             }
@@ -56,13 +56,16 @@ enum LiveActivityController {
         if let existing = activeActivity(for: payload.id) {
             if existing.activityState == .pending {
                 await existing.end(nil, dismissalPolicy: .immediate)
-                requestUnlessReplaced(payload)
+                await requestUnlessReplaced(payload)
                 return
             }
             await existing.update(content(for: payload))
             return
         }
         guard shouldRequest(payload), CardMemory.mayRequest(payload) else { return }
+        // Awaited: an intent's process may end as soon as it returns, and the old card's
+        // end left in a bare Task could be cut off (audit 2026-12-19, AL9).
+        await endLingering(payload.id)
         request(payload)
     }
 
@@ -72,12 +75,22 @@ enum LiveActivityController {
     /// Not for a timer deleted while its waiting card was being ended (Start Now, then a
     /// quick Delete): its `end(id:)` ran before this request, which left a running card
     /// for a timer no longer there (alerts F12).
-    private static func requestUnlessReplaced(_ payload: TimerPayload) {
+    private static func requestUnlessReplaced(_ payload: TimerPayload) async {
         guard stillStored(payload.id) else { return }
         if let live = activeActivity(for: payload.id), live.activityState != .pending {
-            Task { await live.update(content(for: payload)) }
+            await live.update(content(for: payload))
         } else if shouldRequest(payload) {
+            await endLingering(payload.id)
             request(payload)
+        }
+    }
+
+    /// A finished card of this timer lingers ended for 5 min (`endFinished`) and isn't
+    /// reusable (`activeActivity`): a Repeat in that window showed both the old
+    /// "Finished" card and the new running one. Taken down before a request.
+    private static func endLingering(_ id: String) async {
+        for old in Activity<TimerActivityAttributes>.activities where old.attributes.timerID == id && old.activityState == .ended {
+            await old.end(nil, dismissalPolicy: .immediate)
         }
     }
 
@@ -135,9 +148,8 @@ enum LiveActivityController {
         // Labels capped by bytes: ActivityKit rejects content over 4 KB, and a plain
         // timer's label (unlike a link's or a phase's) is otherwise unbounded.
         let attributes = TimerActivityAttributes(timerID: payload.id, label: TimerPayload.clampedLabel(payload.label, maxBytes: 256), kind: payload.kind)
-        // A finished card of this timer lingers ended for 5 min (`endFinished`) and isn't
-        // reusable (`activeActivity`): a Repeat in that window showed both the old
-        // "Finished" card and the new running one. Take the old one down now.
+        // A lingering finished card goes first (`endLingering`; `start` awaits it, the
+        // other callers end it here without waiting).
         for old in Activity<TimerActivityAttributes>.activities where old.attributes.timerID == payload.id && old.activityState == .ended {
             Task { await old.end(nil, dismissalPolicy: .immediate) }
         }
