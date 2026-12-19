@@ -181,6 +181,9 @@ class MessagesViewController: MSMessagesAppViewController {
             let adoptLink = existing.map { CloudLinkStore.get(timerID: payload.id) == nil && $0.shouldAdopt(payload) } ?? false
             let stored = (adoptLink ? payload : (existing ?? payload)).advancedSequence()
             TimerStore.save(stored)
+            // Every save and delete here tells the app (Split View, slide-over), or a tap
+            // there pushed its old copy back (Y10, cross-check).
+            CloudSyncController.postStoreChangedAcrossProcesses()
             // An adopted link that moves the finish: the app's AlarmKit alarm no longer
             // covers it and the reminders were planned for the old one (persist's rule,
             // 1.0.14 C5 #4).
@@ -317,6 +320,7 @@ class MessagesViewController: MSMessagesAppViewController {
                     return
                 }
                 TimerStore.save(authoritative)
+                CloudSyncController.postStoreChangedAcrossProcesses()
                 NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil)
                 guard !TimerStore.isAlarmKitArmed(id: authoritative.id) else { return }
                 NotificationScheduler.cancel(id: authoritative.id)
@@ -358,6 +362,7 @@ class MessagesViewController: MSMessagesAppViewController {
         deletedHere.insert(deleted.id, bubble: activeConversation?.selectedMessage?.url)
         leftMessageURL = activeConversation?.selectedMessage?.url
         TimerStore.delete(id: deleted.id)
+        CloudSyncController.postStoreChangedAcrossProcesses()
         NotificationScheduler.cancel(id: deleted.id)
         TimerReminders.cancel(id: deleted.id)
         LiveActivityController.end(id: deleted.id)
@@ -420,6 +425,7 @@ class MessagesViewController: MSMessagesAppViewController {
         // A Stop belongs to one finish: not to a later one the advance moved to.
         TimerStore.restore(restored, finishAcknowledged: removed.finishAcknowledged
                            && !TimerStore.finishMoved(from: removed.payload, to: restored))
+        CloudSyncController.postStoreChangedAcrossProcesses()
         // `TimerStore.delete` cleared both flags: a view-only share must stay view only,
         // and a timer the app arms through AlarmKit (an alarm Messages never cancelled)
         // must not get a second alert from here.
@@ -602,6 +608,7 @@ class MessagesViewController: MSMessagesAppViewController {
         } else {
             payload = picked
             TimerStore.save(payload)
+            CloudSyncController.postStoreChangedAcrossProcesses()
             NotificationScheduler.scheduleAlert(for: payload)
             TimerReminders.sync(payload)
             // The card used to appear only after reopening its bubble.
@@ -803,6 +810,7 @@ class MessagesViewController: MSMessagesAppViewController {
             NotificationScheduler.cancel(id: timerID)
             TimerReminders.cancel(id: timerID)
             LiveActivityController.end(id: timerID)
+            CloudSyncController.postStoreChangedAcrossProcesses()
             NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil)
             if stillOpen, !showingCompose { presentComposeView() }
         }

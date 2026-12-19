@@ -709,7 +709,6 @@ struct InviteSheet: View {
     /// invite that turns up is switched to the new rights (the picker used to lock).
     @State private var pendingAccess: CloudSyncController.ShareAccess?
     @State private var delivered: String?
-    @State private var shared = false
 
     init(payload: TimerPayload, current: @escaping () -> TimerPayload, draft: InviteDraft, onSent: @escaping () -> Void) {
         self.payload = payload
@@ -791,16 +790,23 @@ struct InviteSheet: View {
         }
         .presentationDetents([.large])
         .sheet(item: $activity, onDismiss: {
-            // Cancelled without sending: the invite would sit in People as "not opened
-            // yet" with a working link nobody has (audit E2). Cancel it.
-            if !shared, let delivered {
-                let copy = current()
-                Task { _ = await ShareInvites.withTimeout(8) { await ShareInvites.remove(delivered, from: copy) } }
-            }
+            // Nothing is decided here: closing can come before or after iOS reports what
+            // happened, and a sent invite cancelled by a wrong guess is a dead link nobody
+            // is told about (cross-check S-N4). The report itself decides, below.
             onSent()
             dismiss()
         }) { items in
-            ActivityView(items: items.items) { completed in shared = shared || completed }.ignoresSafeArea()
+            let participantID = delivered
+            let copy = current()
+            ActivityView(items: items.items) { completed, chosen in
+                // Closed without picking anything: the invite would sit in People as "not
+                // opened yet" with a working link nobody has (audit E2). Cancel it. Any
+                // pick keeps it, even one that reports "not sent" (some apps do after
+                // sending); a stray row is the owner's to cancel, a dead link isn't.
+                guard Self.cancelsInvite(activityChosen: chosen, completed: completed), let participantID else { return }
+                Task { _ = await ShareInvites.withTimeout(8) { await ShareInvites.remove(participantID, from: copy) } }
+            }
+            .ignoresSafeArea()
         }
     }
 
@@ -850,13 +856,29 @@ struct InviteSheet: View {
         iCloudProblem = outcome == .failed ? await ShareInvites.iCloudProblem() : nil
         if case .link(let url, let participantID) = outcome {
             // An earlier try that turned up was made with other rights: switch it.
+            // If the switch fails, nothing is sent: the person would get rights the owner
+            // didn't choose (cross-check S-N2). Try Again finds this invite and switches it.
             if rights(of: participantID) != chosen {
-                _ = await ShareInvites.withTimeout(8) { await ShareInvites.setAccess(chosen, for: participantID, in: copy) }
+                let switched = await ShareInvites.withTimeout(8) { await ShareInvites.setAccess(chosen, for: participantID, in: copy) }
+                guard switched == true else {
+                    pending = ShareInvites.InviteAttempt(participantID: participantID) { .link(url, participantID: participantID) }
+                    pendingAccess = rights(of: participantID)
+                    failure = .failed
+                    iCloudProblem = await ShareInvites.iCloudProblem()
+                    failed = true
+                    return
+                }
             }
             deliver(url, copy, participantID: participantID)
         } else {
             failed = true
         }
+    }
+
+    /// Whether an invite whose share sheet just closed is cancelled: only when iOS reports
+    /// that nothing was picked. Never when its report doesn't come (it keeps the invite).
+    static func cancelsInvite(activityChosen: Bool, completed: Bool) -> Bool {
+        !activityChosen && !completed
     }
 
     private func deliver(_ url: URL, _ copy: TimerPayload, participantID: String) {
@@ -988,13 +1010,14 @@ struct ActivityItems: Identifiable {
 /// The system share sheet for a link made on demand (`ShareLink` needs it up front).
 struct ActivityView: UIViewControllerRepresentable {
     let items: [Any]
-    /// Whether something was done with the items (false: the sheet was cancelled).
-    var onComplete: ((Bool) -> Void)? = nil
+    /// iOS's report: whether it says the items were used, and whether an activity was
+    /// picked at all (false for both: closed without choosing anything).
+    var onComplete: ((_ completed: Bool, _ activityChosen: Bool) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
         if let onComplete {
-            controller.completionWithItemsHandler = { _, completed, _, _ in onComplete(completed) }
+            controller.completionWithItemsHandler = { type, completed, _, _ in onComplete(completed, type != nil) }
         }
         return controller
     }

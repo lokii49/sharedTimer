@@ -19,6 +19,29 @@ struct CelebrationTests {
                                         alarmEnabled: false, from: "Lokesh", timeZone: zone ?? london, at: now)
     }
 
+    /// Cross-check: a yearly celebration extended by 5 min shows its moment at the real
+    /// end (00:05), not at the rule's 00:00 and then again at 00:05. A copy that rolled on
+    /// to next year still shows this year's 00:00 moment within the hour (K3).
+    @Test func anExtendedYearlyCelebrationShowsItsMomentAtItsRealEnd() throws {
+        var made = newYear(floating: false, yearly: true)
+        #expect(made.recurrence != nil)
+        made.endDate = date("2027-01-01T00:05:00Z")
+        made.extraTime = 300
+        made.updatedAt = date("2026-12-31T23:58:00Z")
+        #expect(made.recentCelebrationMoment(at: date("2027-01-01T00:00:30Z"), timeZone: london) == nil)
+        #expect(made.recentCelebrationMoment(at: date("2027-01-01T00:02:00Z"), timeZone: london) == nil)
+        let moment = try #require(made.recentCelebrationMoment(at: date("2027-01-01T00:05:10Z"), timeZone: london))
+        #expect(moment.endDate == date("2027-01-01T00:05:00Z"))
+
+        let plain = newYear(floating: false, yearly: true)
+        let rolled = plain.advancedSequence(at: date("2027-01-01T00:30:00Z"), timeZone: london)
+        #expect(rolled.endDate > date("2027-12-31T00:00:00Z"))
+        let missed = try #require(rolled.recentCelebrationMoment(at: date("2027-01-01T00:30:00Z"), timeZone: london))
+        #expect(missed.endDate == date("2027-01-01T00:00:00Z"))
+        // Past the hour: nothing.
+        #expect(rolled.recentCelebrationMoment(at: date("2027-01-01T01:05:00Z"), timeZone: london) == nil)
+    }
+
     @Test func floatingMidnightIsMidnightOnEachClock() {
         let made = newYear()
         #expect(made.endDate == date("2027-01-01T00:00:00Z"))

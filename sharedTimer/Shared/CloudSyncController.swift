@@ -636,6 +636,7 @@ enum CloudSyncController {
         // celebration on to its next run stays on this phone. Pushed, the first person
         // past midnight moved everyone further west on before their own moment came.
         if staysOnThisPhone(payload, action: action, isShared: CloudLinkStore.get(timerID: payload.id)?.isShared == true) {
+            CloudLinkStore.setLocalRun(timerID: payload.id, end: payload.endDate)
             let skipped = ReservedPush()
             skipped.finish()
             completion()
@@ -644,6 +645,11 @@ enum CloudSyncController {
         // The base goes with the snapshot: read now, not after the fetch. A pull landing
         // in between moves the stored base to another phone's change, and planning
         // against that would hide it — the stale push would overwrite it.
+        // An Edit that moves the date is a new date for everyone, not this phone's run.
+        if action == "edited", let mark = CloudLinkStore.localRunEnd(timerID: payload.id),
+           abs(mark.timeIntervalSince(payload.endDate)) >= 1 {
+            CloudLinkStore.setLocalRun(timerID: payload.id, end: nil)
+        }
         let calledAt = Date()
         let callBase = SyncBase.load(timerID: payload.id)
         let reserved = ReservedPush()
@@ -763,6 +769,32 @@ enum CloudSyncController {
 
     static func staysOnThisPhone(_ payload: TimerPayload, action: String, isShared: Bool) -> Bool {
         isShared && payload.celebration?.floating == true && nextRunActions.contains(action)
+    }
+
+    /// Shared, and this phone made a next run of it (`CloudLinkStore.setLocalRun`).
+    static func keepsLocalRun(timerID: String) -> Bool {
+        CloudLinkStore.get(timerID: timerID)?.isShared == true && CloudLinkStore.localRunEnd(timerID: timerID) != nil
+    }
+
+    /// Whether `local` is a floating celebration's next run made on this phone, past the
+    /// shared copy's run (which is over here). Pure.
+    static func isLocalNextRun(_ local: TimerPayload, of shared: TimerPayload, at date: Date) -> Bool {
+        guard local.celebration?.floating == true, shared.celebration?.floating == true else { return false }
+        let theirs = shared.advancedSequence(at: date), mine = local.advancedSequence(at: date)
+        return theirs.endDate <= date && mine.endDate > theirs.endDate.addingTimeInterval(1)
+    }
+
+    /// A pulled copy of a shared floating celebration still on the run this phone moved
+    /// on from: keeps this phone's run, takes the rest (name, toggles). Otherwise the
+    /// pulled copy. Pure.
+    static func keepingLocalRun(pulled: TimerPayload, stored: TimerPayload?, isShared: Bool, at date: Date) -> TimerPayload {
+        guard isShared, let stored, isLocalNextRun(stored, of: pulled, at: date) else { return pulled }
+        var merged = stored
+        merged.label = pulled.label
+        merged.alarmEnabled = pulled.alarmEnabled
+        merged.vibrationEnabled = pulled.vibrationEnabled
+        merged.updatedAt = [stored.updatedAt, pulled.updatedAt].compactMap { $0 }.max()
+        return merged
     }
 
     final class ReservedPush: @unchecked Sendable {
@@ -1097,6 +1129,10 @@ enum CloudSyncController {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil, syncOwnTimers, CloudLinkStore.get(timerID: payload.id) == nil,
               !CloudLinkStore.hasLeft(timerID: payload.id),
               !CloudLinkStore.isAcceptInFlight(timerID: payload.id),
+              // Nor a copy still joining someone's share (a failed accept to retry):
+              // uploaded as this person's own, the retry saw a link and never joined
+              // (cross-check M6).
+              CloudLinkStore.acceptRetries()[payload.id] == nil,
               // A push queued before a delete (here, or a remote one a pull applied) found
               // the link gone and re-created the deleted record for every device.
               !CloudLinkStore.pendingDeletes().contains(where: { $0.timerID == payload.id }),
@@ -1104,7 +1140,12 @@ enum CloudSyncController {
               // Never uploaded flattened (see `canTravel`).
               canTravel(payload) else { return completion() }
         ensureZoneExists { ok in
-            guard ok else { return completion() }
+            // Offline the zone check fails first: owed, so it goes up when iCloud is back
+            // (Y7 — only a failed save was owed).
+            guard ok else {
+                CloudLinkStore.setPushOwed(timerID: payload.id, action: "added")
+                return completion()
+            }
             let zoneID = CKRecordZone.ID(zoneName: zoneName, ownerName: CKCurrentUserDefaultName)
             let record = CKRecord(recordType: recordType, recordID: CKRecord.ID(recordName: payload.id, zoneID: zoneID))
             applyFields(from: payload, to: record)
@@ -1156,7 +1197,13 @@ enum CloudSyncController {
                     }
                 }
             }
-            operation.modifyRecordsResultBlock = { _ in completion() }
+            operation.modifyRecordsResultBlock = { result in
+                // A whole operation that failed (offline) may report no record at all.
+                if case .failure(let error) = result, pushFailureIsRetryable(error), CloudLinkStore.get(timerID: payload.id) == nil {
+                    CloudLinkStore.setPushOwed(timerID: payload.id, action: "added")
+                }
+                completion()
+            }
             container.privateCloudDatabase.add(operation)
         }
     }
@@ -1238,7 +1285,8 @@ enum CloudSyncController {
 
     private static func push(_ payload: TimerPayload, action: String, server: CKRecord, base: CKRecord?,
                              to database: CKDatabase, retryOnConflict: Bool, completion: @escaping () -> Void) {
-        let plan = plannedPush(local: payload, action: action, server: server, base: base)
+        let plan = plannedPush(local: payload, action: action, server: server, base: base,
+                               keepsLocalRun: keepsLocalRun(timerID: payload.id))
         guard let outgoing = plan.record else {
             // Nothing this device changed since its base survives against the server's
             // newer copy: send nothing, and take that copy (store, base, alerts).
@@ -1385,14 +1433,25 @@ enum CloudSyncController {
     /// `updatedAt` — the only place two phones' clocks are compared, and only for a true
     /// conflict. A push that would change nothing sends nothing (and no "Sam
     /// paused" for a pause that lost).
-    static func plannedPush(local: TimerPayload, action: String, server: CKRecord, base: CKRecord?, at date: Date = Date()) -> PushPlan {
+    /// `keepsLocalRun`: the timer is shared, so a floating celebration's next run made on
+    /// this phone stays here (`staysOnThisPhone`) — never sent by a later change either.
+    static func plannedPush(local: TimerPayload, action: String, server: CKRecord, base: CKRecord?, at date: Date = Date(),
+                            keepsLocalRun: Bool = false) -> PushPlan {
+        let localRun = keepsLocalRun && makePayload(from: server).map { isLocalNextRun(local, of: $0, at: date) } == true
         guard let base, base.recordID == server.recordID,
               let before = makePayload(from: base), let theirsNow = makePayload(from: server) else {
+            let serverTiming = SyncField.timing.keys.map { ($0, server[$0]) }
             applyFields(from: local, to: server)
+            // Everything but the run: a rename or a toggle still goes up.
+            if localRun { for (key, value) in serverTiming { server[key] = value } }
             applyAttribution(action: action, to: server)
             return PushPlan(record: server)
         }
-        let mine = changedFields(from: before, to: local, at: date)
+        var mine = changedFields(from: before, to: local, at: date)
+        // A later run made on this phone left the record's timing behind on purpose: a
+        // rename an hour after Next year in Tokyo moved New York on a year before its own
+        // midnight (cross-check of K1).
+        if localRun { mine.remove(.timing) }
         let theirs = changedFields(from: before, to: theirsNow, at: date)
         let localIsNewer = (local.updatedAt ?? .distantPast) > (theirsNow.updatedAt ?? .distantPast)
         // A field both sides changed since the base goes to the newer stamp (timing
@@ -1427,11 +1486,15 @@ enum CloudSyncController {
         let replaceStored: Bool
     }
 
-    static func settlement(pushed: TimerPayload, stored: TimerPayload?, serverNow: TimerPayload?, at date: Date = Date()) -> Settlement {
+    static func settlement(pushed: TimerPayload, stored: TimerPayload?, serverNow: TimerPayload?, at date: Date = Date(),
+                           keepsLocalRun: Bool = false) -> Settlement {
         guard let stored, !pushed.hasOutsideChange(stored, at: date) else { return Settlement(storeBase: false, replaceStored: false) }
         if let serverNow, pulledCopyLosesSequence(stored: stored, pulled: serverNow) { return Settlement(storeBase: false, replaceStored: false) }
         guard let serverNow else { return Settlement(storeBase: true, replaceStored: false) }
-        return Settlement(storeBase: true, replaceStored: !changedFields(from: stored, to: serverNow, at: date).isEmpty)
+        // The record's older run never replaces this phone's next run (the push left it
+        // there on purpose); only its other fields would differ.
+        let target = keepingLocalRun(pulled: serverNow, stored: stored, isShared: keepsLocalRun, at: date)
+        return Settlement(storeBase: true, replaceStored: !changedFields(from: stored, to: target, at: date).isEmpty)
     }
 
     /// Applies `settlement`: the base, the stored copy, and — when the server's change
@@ -1440,12 +1503,14 @@ enum CloudSyncController {
     private static func settle(pushed: TimerPayload, serverNow record: CKRecord) -> TimerPayload? {
         let stored = TimerStore.loadAll().first { $0.id == pushed.id }
         let server = makePayload(from: record)
-        let plan = settlement(pushed: pushed, stored: stored, serverNow: server)
+        let shared = keepsLocalRun(timerID: pushed.id)
+        let plan = settlement(pushed: pushed, stored: stored, serverNow: server, keepsLocalRun: shared)
         if plan.storeBase { SyncBase.store(record, timerID: pushed.id) }
-        guard plan.replaceStored, let server else { return nil }
-        TimerStore.save(server)
-        DispatchQueue.main.async { NotificationCenter.default.post(name: revertedToServer, object: server) }
-        return server
+        guard plan.replaceStored, let pulled = server else { return nil }
+        let adopted = keepingLocalRun(pulled: pulled, stored: stored, isShared: shared, at: Date())
+        TimerStore.save(adopted)
+        DispatchQueue.main.async { NotificationCenter.default.post(name: revertedToServer, object: adopted) }
+        return adopted
     }
 
     /// Set by the main app (AppDelegate): arms a timer whose stored copy a push just
@@ -2227,7 +2292,9 @@ enum CloudSyncController {
             // iCloud on, its next push uploaded it again.
             let notLeft = updated.filter { !CloudLinkStore.hasLeft(timerID: $0.id) && !batch.lostLink($0.id)
                 && handsOver(forMessages: forMessages, linkedHere: CloudLinkStore.get(timerID: $0.id) != nil) }
+            let storedNow = Dictionary(TimerStore.loadAll().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let kept = notLeft.filter { !pullSkipsForPush(timerID: $0.id, pullStarted: pullStarted) }
+                .map { keepingLocalRun(pulled: $0, stored: storedNow[$0.id], isShared: keepsLocalRun(timerID: $0.id), at: Date()) }
             // Bases and change tokens are written here, together with the stored copies
             // the caller saves synchronously in `completion` — not as records arrived.
             // A base written early, before the stored copy, made a tap in that gap push

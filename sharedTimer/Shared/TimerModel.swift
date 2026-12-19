@@ -397,15 +397,19 @@ struct TimerPayload: Codable, Identifiable {
             if let frequency = change {
                 let rule = copy.recurrence?.changingFrequency(to: frequency, shown: copy.endDate)
                     ?? AnnualRecurrence(date: copy.endDate, timeZone: .current, frequency: frequency)
-                copy.recurrence = rule
-                // Already over, or the new rule comes round sooner (yearly → daily used to
-                // wait for the old date, months away, while saying "Repeats daily"): the
-                // repeat counts to its next occurrence, as a new one would.
-                if !copy.isPaused, let next = rule.nextDate(after: date),
-                   copy.endDate <= date || next < copy.endDate.addingTimeInterval(-1) {
-                    copy.endDate = next
-                    copy.duration = max(1, next.timeIntervalSince(date))
-                    copy.extraTime = 0
+                // Never store a rule that can't be read back: the whole timer would fail
+                // to decode and vanish (X1). Keep the repeat as it was instead.
+                if rule.isValid {
+                    copy.recurrence = rule
+                    // Already over, or the new rule comes round sooner (yearly → daily used
+                    // to wait for the old date, months away, while saying "Repeats daily"):
+                    // the repeat counts to its next occurrence, as a new one would.
+                    if !copy.isPaused, let next = rule.nextDate(after: date),
+                       copy.endDate <= date || next < copy.endDate.addingTimeInterval(-1) {
+                        copy.endDate = next
+                        copy.duration = max(1, next.timeIntervalSince(date))
+                        copy.extraTime = 0
+                    }
                 }
             } else {
                 copy.recurrence = nil

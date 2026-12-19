@@ -146,7 +146,15 @@ extension TimerPayload {
             return shown.endDate <= date && shown.overtime(at: date) != nil ? shown : nil
         }
         let since = date.addingTimeInterval(-Self.overtimeLimit)
-        let candidates = [shown.endDate] + [rule.nextDate(after: since.addingTimeInterval(-1))].compactMap { $0 }
+        var candidates = [shown.endDate]
+        // The rule's occurrence counts only once the stored copy has moved on to the one
+        // after it. A copy still on that occurrence (extended, or shifted by a pause)
+        // ends at its own end: the rule's time showed the moment minutes early, then
+        // again at the real end (cross-check).
+        if let ruleEnd = rule.nextDate(after: since.addingTimeInterval(-1)),
+           let following = rule.nextDate(after: ruleEnd), shown.endDate >= following.addingTimeInterval(-1) {
+            candidates.append(ruleEnd)
+        }
         guard let end = candidates.filter({ $0 > since && $0 <= date }).max(),
               end > (updatedAt ?? .distantPast) else { return nil }
         var moment = shown

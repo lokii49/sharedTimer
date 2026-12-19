@@ -152,6 +152,12 @@ struct AnnualRecurrence: Codable, Equatable {
         let parts = calendar.dateComponents([.month, .day, .weekday], from: shown)
         if frequency != .yearly, let month = parts.month { result.month = month }
         if frequency == .daily || frequency == .weekly, let day = parts.day { result.day = day }
+        // A monthly 29th–31st shown in a shorter month (30 Apr, 28 Feb) takes that month's
+        // last day: 31 April made an invalid rule, and the stored timer stopped decoding
+        // (cross-check X1).
+        if let length = calendar.range(of: .day, in: .month, for: shown)?.count, result.day > length {
+            result.day = length
+        }
         result.frequency = newFrequency
         result.weekday = newFrequency == .weekly ? parts.weekday : nil
         return result

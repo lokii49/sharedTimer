@@ -92,6 +92,8 @@ struct ContentView: View {
     @State private var ownerDeletedLabel: String?
     /// Requests to join this phone is waiting on (Shared tab, E3).
     @State private var waitingRequests: [SharedRoom.Waiting] = []
+    /// The What's New tour is about to show (its 0.6 s wait).
+    @State private var whatsNewWaiting = false
     /// One-line notes shown one after another at the bottom (E3 "You're in", E4).
     @State private var sharingNotes: [String] = []
     /// N5: this phone's tags and notes, and the list filter (view state only — a stale
@@ -1203,8 +1205,10 @@ struct ContentView: View {
     @discardableResult
     private func presentWhatsNewIfNeeded() -> Bool {
         guard WhatsNew.consumeLaunchPresentation() else { return false }
+        whatsNewWaiting = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-            if !deepLinkArrived { showingWhatsNew = true }
+            whatsNewWaiting = false
+            if !deepLinkArrived { showingWhatsNew = true } else { presentMissedCelebration() }
         }
         return true
     }
@@ -1354,6 +1358,10 @@ struct ContentView: View {
     /// A celebration that reached zero while the app was away, within the hour and not
     /// yet seen: its moment, once.
     private func presentMissedCelebration() {
+        // Never over the tour, nor in its 0.6 s wait: the launch's move to the front ran
+        // this too, and the moment's cover dropped a tour already marked seen (K7). The
+        // tour's dismissal shows the moment.
+        guard !whatsNewWaiting, !showingWhatsNew else { return }
         guard let missed = Self.missedCelebration(in: timers, at: Date()) else { return }
         showCelebration(missed)
     }
@@ -1881,6 +1889,9 @@ struct ContentView: View {
 
     /// E4: shared-with-you timers a pull removed (here or in the background), told once.
     private func tellGoneShares() {
+        // Only while on screen: a background pull's post took the note and its toast ran
+        // out unseen (cross-check). The move to the front tells it.
+        guard scenePhase == .active else { return }
         for label in CloudLinkStore.takeGoneShares() {
             showSharingNote(String(localized: "“\(label)” is no longer shared with you."))
         }

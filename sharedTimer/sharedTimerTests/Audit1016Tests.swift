@@ -39,6 +39,48 @@ struct Audit1016Tests {
         #expect(monthly.upcomingAnnualDates(limit: 2, at: now).last == date("2027-01-20T17:00:00Z"))
     }
 
+    /// Cross-check X2: a repeat's slot that fired a moment ago (not alerting yet) isn't
+    /// free for the next date; the planner then picks another slot.
+    @Test func aJustFiredRepeatSlotIsNotGivenTheNextDate() {
+        let now = Date()
+        #expect(AlarmController.annualSlotBusy(alerting: false, scheduled: now.addingTimeInterval(-2), paused: false, now: now))
+        #expect(AlarmController.annualSlotBusy(alerting: true, scheduled: nil, paused: true, now: now))
+        #expect(!AlarmController.annualSlotBusy(alerting: false, scheduled: now.addingTimeInterval(-2), paused: true, now: now))
+        #expect(!AlarmController.annualSlotBusy(alerting: false, scheduled: now.addingTimeInterval(-30), paused: false, now: now))
+        #expect(!AlarmController.annualSlotBusy(alerting: false, scheduled: now.addingTimeInterval(60), paused: false, now: now))
+        let fired = UUID(), free = UUID()
+        let next = now.addingTimeInterval(86_400)
+        let planned = AlarmController.planAnnualSlots(
+            dates: [next],
+            existing: [fired: .init(keptDate: nil, isAlerting: AlarmController.annualSlotBusy(alerting: false, scheduled: now.addingTimeInterval(-1), paused: false, now: now))],
+            slots: { _ in [fired, free] })
+        #expect(planned.map(\.1) == [free])
+    }
+
+    /// Cross-check X1: a monthly 31st shown on 30 Apr, made yearly, became 31 April — an
+    /// invalid rule that stopped the stored timer decoding (it vanished from the list).
+    @Test func monthlyThirtyFirstToYearlyInAShortMonthStaysValid() throws {
+        let made = date("2026-01-31T17:00:00Z")                      // 31 Jan, 09:00 LA
+        let monthly = TimerPayload.composeAnnual(label: "Rent", targetDate: made.addingTimeInterval(3600), timeZone: la, frequency: .monthly, at: made)
+        #expect(monthly.recurrence?.day == 31)
+        let now = date("2026-04-10T20:00:00Z")
+        let shown = monthly.advancedSequence(at: now)                // 30 Apr (clamped)
+        #expect(calendar(la).component(.day, from: shown.endDate) == 30)
+        let yearly = shown.edited(label: "Rent", alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .yearly, at: now)
+        let rule = try #require(yearly.recurrence)
+        #expect(rule.isValid)
+        #expect(rule.month == 4 && rule.day == 30)
+        #expect(yearly.endDate == shown.endDate)
+        // It survives a save and a load.
+        let data = try JSONEncoder().encode(yearly)
+        #expect((try? JSONDecoder().decode(TimerPayload.self, from: data)) != nil)
+        // Shown on 28 Feb of a common year: yearly on the 28th, not a leap day.
+        let feb = monthly.advancedSequence(at: date("2027-02-10T20:00:00Z"))
+        #expect(calendar(la).component(.day, from: feb.endDate) == 28)
+        let febYearly = feb.edited(label: "Rent", alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .yearly, at: date("2027-02-10T20:00:00Z"))
+        #expect(febYearly.recurrence?.month == 2 && febYearly.recurrence?.day == 28)
+    }
+
     /// Yearly → daily counts to tomorrow's occurrence, not the birthday months away.
     @Test func yearlyToDailyStartsAtTheNextDailyOccurrence() throws {
         let now = date("2026-12-19T20:00:00Z")

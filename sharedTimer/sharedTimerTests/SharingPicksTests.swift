@@ -132,4 +132,33 @@ struct SharingPicksTests {
         set.insert("c", bubble: old, now: Date().addingTimeInterval(-15 * 86400))
         #expect(!set.contains("c", bubble: old))
     }
+
+    // MARK: Cross-check S-N4 — an invite is cancelled only when nothing was picked
+
+    @Test func anInviteIsCancelledOnlyWhenTheShareSheetClosedWithNothingPicked() {
+        #expect(InviteSheet.cancelsInvite(activityChosen: false, completed: false))
+        // Picked and done (Messages, Copy).
+        #expect(!InviteSheet.cancelsInvite(activityChosen: true, completed: true))
+        // Picked, then reported "not sent": some apps do after sending — kept.
+        #expect(!InviteSheet.cancelsInvite(activityChosen: true, completed: false))
+        #expect(!InviteSheet.cancelsInvite(activityChosen: false, completed: true))
+    }
+
+    // MARK: K1 — the local-run mark
+
+    @Test func theLocalRunMarkIsKeptAndCleared() {
+        let id = "localrun-" + UUID().uuidString
+        let end = Date(timeIntervalSince1970: 1_830_000_000)
+        #expect(CloudLinkStore.localRunEnd(timerID: id) == nil)
+        CloudLinkStore.setLocalRun(timerID: id, end: end)
+        #expect(CloudLinkStore.localRunEnd(timerID: id) == end)
+        // Not shared: never kept local.
+        #expect(!CloudSyncController.keepsLocalRun(timerID: id))
+        CloudLinkStore.setLocalRun(timerID: id, end: nil)
+        #expect(CloudLinkStore.localRunEnd(timerID: id) == nil)
+        // A year and more later, forgotten.
+        CloudLinkStore.setLocalRun(timerID: id, end: end, now: Date().addingTimeInterval(-401 * 86400))
+        #expect(CloudLinkStore.localRunEnd(timerID: id) == nil)
+        CloudLinkStore.setLocalRun(timerID: id, end: nil)
+    }
 }

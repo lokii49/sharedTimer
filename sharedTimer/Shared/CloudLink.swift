@@ -391,6 +391,23 @@ enum CloudLinkStore {
             .compactMap { $0["label"] as? String }
     }
 
+    /// Shared floating celebrations whose next run was made on this phone (Next year,
+    /// Repeat), with that run's end as stored: kept here, never sent (K1). An Edit that
+    /// moves the date drops it, so a deliberate new date reaches everyone. Kept 400 days.
+    private static let localRunsKey = "localCelebrationRuns.v1"
+    static func setLocalRun(timerID: String, end: Date?, now: Date = Date()) {
+        marksLock.lock(); defer { marksLock.unlock() }
+        var all = (defaults?.dictionary(forKey: localRunsKey) as? [String: [Double]]) ?? [:]
+        all = all.filter { ($0.value.last ?? 0) > now.timeIntervalSince1970 - 400 * 86400 }
+        all[timerID] = end.map { [$0.timeIntervalSince1970, now.timeIntervalSince1970] }
+        defaults?.set(all, forKey: localRunsKey)
+    }
+    static func localRunEnd(timerID: String, now: Date = Date()) -> Date? {
+        let all = (defaults?.dictionary(forKey: localRunsKey) as? [String: [Double]]) ?? [:]
+        guard let entry = all[timerID], entry.count == 2, entry[1] > now.timeIntervalSince1970 - 400 * 86400 else { return nil }
+        return Date(timeIntervalSince1970: entry[0])
+    }
+
     /// Per-timer expiry times in the App Group, shared by every process.
     private static func setMark(_ key: String, timerID: String, _ on: Bool, lifetime: TimeInterval, now: Date) {
         marksLock.lock(); defer { marksLock.unlock() }

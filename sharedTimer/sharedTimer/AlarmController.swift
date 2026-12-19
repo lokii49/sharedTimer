@@ -377,7 +377,15 @@ enum AlarmController {
     /// What planning needs to know about an existing annual-slot alarm: the fixed date it
     /// can be kept for (nil when it can't be kept: no fixed date, a countdown, a stale
     /// presentation), and whether it is ringing.
+    /// `isAlerting`: the slot can't take another date — alerting, or just fired (below).
     struct AnnualSlot { var keptDate: Date?; var isAlerting: Bool }
+
+    /// A slot whose alarm is alerting, or (unless the timer is paused) fired within the
+    /// last 10 s and not marked alerting by AlarmKit yet: giving it the next date
+    /// cancelled the alert at its zero crossing (cross-check X2, the repeat side of AL3).
+    static func annualSlotBusy(alerting: Bool, scheduled: Date?, paused: Bool, now: Date = Date()) -> Bool {
+        alerting || (!paused && justFired(intendedEnd: scheduled, now: now))
+    }
 
     /// Which slot each upcoming date goes in. Dates already armed keep their slot first;
     /// only then do the rest take a free one. Deciding date by date gave a moved date the
@@ -422,8 +430,12 @@ enum AlarmController {
         let existing = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let slots = existing.mapValues { alarm -> AnnualSlot in
             var fixed: Date?
-            if case .fixed(let date)? = alarm.schedule, alarm.countdownDuration == nil, signatureMatches(current, for: alarm.id) { fixed = date }
-            return AnnualSlot(keptDate: fixed, isAlerting: alarm.state == .alerting)
+            var scheduled: Date?
+            if case .fixed(let date)? = alarm.schedule {
+                scheduled = date
+                if alarm.countdownDuration == nil, signatureMatches(current, for: alarm.id) { fixed = date }
+            }
+            return AnnualSlot(keptDate: fixed, isAlerting: annualSlotBusy(alerting: alarm.state == .alerting, scheduled: scheduled, paused: current.isPaused))
         }
         let planned = planAnnualSlots(dates: dates, existing: slots) { end in
             annualSlotIDs(timerID: current.id, year: recurrence.year(of: end), frequency: recurrence.frequency)
