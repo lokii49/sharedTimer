@@ -810,6 +810,9 @@ struct InviteSheet: View {
             let participantID = delivered
             let copy = current()
             ActivityView(items: items.items) { completed, chosen in
+                #if DEBUG
+                NSLog("InviteShareSheet completed=\(completed) chosen=\(chosen) cancels=\(Self.cancelsInvite(activityChosen: chosen, completed: completed))")
+                #endif
                 // Closed without picking anything: the invite would sit in People as "not
                 // opened yet" with a working link nobody has (audit E2). Cancel it. Any
                 // pick keeps it, even one that reports "not sent" (some apps do after

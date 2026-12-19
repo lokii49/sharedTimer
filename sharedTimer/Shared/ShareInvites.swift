@@ -593,6 +593,8 @@ enum ShareInvites {
         switch UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.string(forKey: forcedInviteOutcomeKey) {
         case "notOwner": return (.notOwner, nil)
         case "everyoneShare": return (.everyoneShare, nil)
+        // A made-up link, to drive the system share sheet after Send.
+        case "link": return (.link(URL(string: "https://mirrornotes.org/timer?debugInvite=1")!, participantID: "debug-invite"), nil)
         default: break
         }
         #endif
