@@ -23,6 +23,9 @@ final class InAppRinging: ObservableObject {
         /// sequence's next phase, a repeating countdown's next occurrence): a stored copy
         /// that differs from it beyond that was changed by someone (`shouldStopFinishLoop`).
         let copy: TimerPayload
+        /// The run that ended, as the banner names it ("Work · Time's up +0:12"): the
+        /// copy is already on the next phase.
+        let ended: TimerPayload
         let sound: Bool
         let vibrate: Bool
         let startedAt: Date
@@ -31,7 +34,7 @@ final class InAppRinging: ObservableObject {
     @Published private(set) var rings: [String: Ring] = [:]
 
     /// The ring the banner names: the latest to start.
-    var newest: TimerPayload? { rings.values.max { $0.startedAt < $1.startedAt }?.copy }
+    var newest: TimerPayload? { rings.values.max { $0.startedAt < $1.startedAt }?.ended }
 
     func isRinging(_ id: String) -> Bool { rings[id] != nil }
 
@@ -47,7 +50,7 @@ final class InAppRinging: ObservableObject {
         // takes over its copy: the old copy against the advanced store read as a moved
         // finish and ended the ring (cross-check).
         let earlier = rings[payload.id]
-        rings[payload.id] = Ring(copy: payload.advancedSequence(at: date), sound: sound || earlier?.sound == true,
+        rings[payload.id] = Ring(copy: payload.advancedSequence(at: date), ended: payload, sound: sound || earlier?.sound == true,
                                  vibrate: vibrate || earlier?.vibrate == true, startedAt: earlier?.startedAt ?? date)
         if sound { AlarmPlayer.shared.start() }
         if vibrate { VibrationPlayer.shared.start() }

@@ -503,6 +503,25 @@ struct CelebrationTests {
 
     /// Audit, celebrations #4: a moment that waited for a sheet shows only within the
     /// hour of its end and only if not seen meanwhile.
+    /// Through the store: an extended yearly run that ended, then the copy the clock
+    /// moved to next year, records the run's real end, and the missed moment says it.
+    @Test func theStoreRecordsAnExtendedRunsRealEnd() throws {
+        let rule = Date().addingTimeInterval(-30 * 60)
+        var party = TimerPayload.composeCelebration(label: "Party", target: rule, message: "", emoji: [], effect: .confetti,
+                                                    floating: false, yearly: true, alarmEnabled: false, from: nil, at: rule.addingTimeInterval(-86400))
+        party = party.extended(by: 600)
+        party.updatedAt = rule.addingTimeInterval(-60)   // extended before it ended
+        defer { TimerStore.delete(id: party.id) }
+        TimerStore.save(party)
+        let movedOn = party.advancedRecurrence(at: Date())
+        #expect(movedOn.endDate > Date().addingTimeInterval(86400))
+        TimerStore.save(movedOn)
+        let realEnd = try #require(TimerStore.celebrationRunEnd(id: party.id))
+        #expect(abs(realEnd.timeIntervalSince(rule.addingTimeInterval(600))) < 1)
+        let moment = try #require(TimerStore.unseenCelebrationMoment(movedOn, at: Date()))
+        #expect(abs(moment.endDate.timeIntervalSince(realEnd)) < 1)
+    }
+
     @Test func aWaitingMomentExpiresAfterTheHour() {
         var moment = TimerPayload.composeCelebration(label: "New Year", target: Date().addingTimeInterval(60), message: "Hi",
                                                      emoji: [], effect: .confetti, floating: false, yearly: false,

@@ -124,4 +124,12 @@ struct CountUpTests {
         #expect(read.days(at: now, calendar: gregorian) == 10)
         #expect(read.days(at: now, calendar: buddhist) == 10)
     }
+
+    /// Cross-check: a blob with days written before the Gregorian mark is written back
+    /// once; a migrated one isn't touched again.
+    @Test func daysSinceMigrationIsWrittenBackOnce() {
+        #expect(CountUpStore.needsGregorianMigration(Data(#"{"days":[{"id":"a","label":"x","year":2569,"month":1,"day":2}]}"#.utf8)))
+        #expect(!CountUpStore.needsGregorianMigration(Data(#"{"days":[{"id":"a","label":"x","year":2026,"month":1,"day":2,"gregorian":true}]}"#.utf8)))
+        #expect(!CountUpStore.needsGregorianMigration(Data("{}".utf8)))
+    }
 }

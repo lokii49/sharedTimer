@@ -416,6 +416,8 @@ import UserNotifications
         rings.start(onB, sound: false, vibrate: true, at: now)
         rings.check(seq.id, stored: onB.advancedSequence(at: now))
         #expect(rings.isRinging(seq.id))
+        // The banner names the phase that ended, not the one now running.
+        #expect(rings.newest?.label == "B")
     }
 
     /// Cross-check: the banner's Stop marks a finish stopped only while it's still in
@@ -474,6 +476,13 @@ import UserNotifications
     /// Sharing audit: only Stop Waiting (not an expiry) tells a running retry to leave.
     @Test func onlyStopWaitingMarksARetryToLeave() {
         let id = "stop-\(UUID().uuidString)"
+        let suite = "stopWaiting-\(UUID().uuidString)"
+        let real = ShareInvites.PendingRequests.defaults
+        ShareInvites.PendingRequests.defaults = UserDefaults(suiteName: suite)
+        defer {
+            ShareInvites.PendingRequests.defaults = real
+            UserDefaults().removePersistentDomain(forName: suite)
+        }
         let started = Date()
         #expect(!ShareInvites.PendingRequests.stoppedWaiting(timerID: id, since: started))
         ShareInvites.PendingRequests.set(nil, timerID: id)
