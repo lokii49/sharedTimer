@@ -82,8 +82,17 @@ struct CelebrationMomentView: View {
         }
     }
 
+    /// Whether a zone names a city ("Asia/Kolkata"), not an offset ("GMT", "Etc/GMT+5"). Pure.
+    static func hasCity(_ zone: TimeZone) -> Bool {
+        let id = zone.identifier
+        return id.contains("/") && !id.hasPrefix("Etc/") && !id.hasPrefix("SystemV/")
+    }
+
     private var caption: String {
         let time = payload.endDate.formatted(date: .omitted, time: .shortened)
+        // A clock set to a zone with no city (GMT, UTC, Etc/GMT+5): "VVV" said
+        // "Unknown City" there (cross-check W8). Just the name and time.
+        guard Self.hasCity(TimeZone.current) else { return "\(payload.label) · \(time)" }
         // The city in the reader's language ("VVV": Kolkata, कोलकाता, كولكاتا).
         let formatter = DateFormatter()
         formatter.locale = .current

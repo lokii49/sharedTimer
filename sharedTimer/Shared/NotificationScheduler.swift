@@ -226,9 +226,12 @@ enum NotificationScheduler {
     private static func schedule(_ payload: TimerPayload, generation: UUID, excludingSequenceIndices: Set<Int>, excludingAnnualDates: Set<Date>,
                                  center: UNUserNotificationCenter, completion: @escaping @Sendable () -> Void) {
         let wanted = requests(for: payload, excludingSequenceIndices: excludingSequenceIndices, excludingAnnualDates: excludingAnnualDates)
-        guard wanted.count > 2 else {
+        guard !wanted.isEmpty else {
             return add(wanted, payload: payload, generation: generation, center: center, completion: completion)
         }
+        // Every timer takes the turn, even one adding only one or two: added outside it,
+        // they landed between another timer's count and its adds, and together went past
+        // 64 (cross-check of AL2).
         // One timer at a time: timers armed together (launch, foreground) all read the
         // same pending count and together went past 64, and iOS dropped the oldest
         // (AL2, seen on the 14 Pro: 80 wanted, one timer lost its next alert). The next

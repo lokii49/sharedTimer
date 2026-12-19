@@ -663,7 +663,7 @@
     openEl.textContent = ios ? "Open in Timer" : "Get Timer for iPhone";
     openEl.hidden = false;
   }
-  let exportEnd = null, exportURL = null, rolledAt = null;
+  let exportEnd = null, exportURL = null, rolledAt = null, rolledEnd = null;
   // A repeating celebration's occurrence that came within the last hour (the app's
   // TimerPayload.recentCelebrationMoment): its moment shows while the clock counts to
   // the next one. Never one before the link's own end (a daily one made after today's).
@@ -721,7 +721,9 @@
     // the app's advancedRecurrence (duration = next − now): sized and drained by it, not
     // by the link's old length (a day-later daily link showed ember, the app dusk).
     const rolled = recurrence && annualEnd !== endSeconds;
-    if (rolled && rolledAt === null) rolledAt = now;
+    // Each roll is a new run from that moment: a page left open across two occurrences
+    // kept the first roll's start (cross-check).
+    if (rolled && rolledEnd !== annualEnd) { rolledAt = now; rolledEnd = annualEnd; }
     const currentDuration = projected ? projected.phase.duration
       : rolled ? Math.max(1, annualEnd - rolledAt)
       : (Number.isFinite(duration) && duration > 0 ? duration : Math.max(1, endSeconds - now));

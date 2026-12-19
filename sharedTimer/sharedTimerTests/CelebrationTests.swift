@@ -374,4 +374,13 @@ struct CelebrationTests {
                                                    alarmEnabled: true, from: nil, timeZone: london, at: now)
         #expect(try #require(NotificationScheduler.requests(for: loud, at: now).first).content.body == "Happy New Year 2027!")
     }
+
+    /// Cross-check W8: the moment's caption names a city only for a city zone.
+    @Test func theMomentNamesACityOnlyForACityZone() {
+        #expect(CelebrationMomentView.hasCity(TimeZone(identifier: "Asia/Kolkata")!))
+        #expect(CelebrationMomentView.hasCity(TimeZone(identifier: "America/Argentina/Buenos_Aires")!))
+        #expect(!CelebrationMomentView.hasCity(TimeZone(identifier: "GMT")!))
+        #expect(!CelebrationMomentView.hasCity(TimeZone(identifier: "UTC")!))
+        #expect(!CelebrationMomentView.hasCity(TimeZone(identifier: "Etc/GMT+5")!))
+    }
 }
