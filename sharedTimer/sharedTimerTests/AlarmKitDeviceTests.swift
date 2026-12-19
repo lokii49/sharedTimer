@@ -1234,6 +1234,73 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// Alarms audit #8: Repeat on the alert restarts the alarm's countdown while the
+    /// stored copy still has the finish it rang for. A re-arm of that copy (a rename
+    /// pulled from another phone) cancelled the new run.
+    @Test func panelRepeatSurvivesARearmOfTheFinishedCopy() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "Panel repeat test", endDate: Date().addingTimeInterval(2), duration: 30)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+        #expect(await waitForRinging([id]))
+        try? AlarmManager.shared.countdown(id: id)  // what the alert's Repeat does
+        try? await Task.sleep(for: .milliseconds(500))
+        var renamed = payload
+        renamed.label = "Panel repeat test 2"
+        await AlarmController.rescheduleAwaiting(for: renamed)
+        #expect(alarmsByID()[id]?.state == .countdown, "the Repeat's new run was cancelled by the re-arm")
+        await tearDown()
+    }
+
+    /// Alarms audit #4: at the zero crossing AlarmKit can still list the alarm as
+    /// counting down; a re-arm right then (a rename pulled as it ended) cancelled it and
+    /// nothing rang. On the iPhone 14 Pro (iOS 27.2, 2026-12-19) AlarmKit already read
+    /// `.alerting` by the time the re-arm looked, so this passes with the fix removed
+    /// too: a guard, not proof of the fix (the other three here fail without theirs).
+    @Test func aRearmJustAfterTheEndStillRings() async {
+        let end = Date().addingTimeInterval(3)
+        let payload = TimerPayload(id: UUID().uuidString, label: "Zero crossing test", endDate: end, duration: 3)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+        try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 0.02))
+        var renamed = payload
+        renamed.label = "Zero crossing test 2"
+        await AlarmController.rescheduleAwaiting(for: renamed)
+        #expect(await waitForRinging([id], seconds: 4), "a re-arm at the end cancelled the alarm")
+        await tearDown()
+    }
+
+    /// Alarms audit #1: a one-phase sequence that just ran out, re-armed from the copy
+    /// still on its only phase (as the app opens), cancelled the final alert.
+    @Test func aOnePhaseSequencesFinalAlertSurvivesARearm() async {
+        let payload = TimerPayload.composeSequence(phases: [SequencePhase(label: "One phase test", duration: 2)], loopCount: 1)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let ids = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0)
+        #expect(await waitForRinging(ids))
+        await AlarmController.rescheduleAwaiting(for: payload)
+        #expect(ids.contains { alarmsByID()[$0]?.state == .alerting }, "the final phase's alert was cancelled")
+        await tearDown()
+    }
+
+    /// Alarms audit #3: a sequence copy a phase behind (a job that waited its turn)
+    /// cancelled the ringing alert and every alarm after it; it's brought up to date
+    /// first now, so the alert rings on and the next phase stays armed.
+    @Test func aSequenceCopyAPhaseBehindKeepsTheAlertAndTheNextPhase() async {
+        let payload = await ringingSequence()
+        let first = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0)
+        #expect(await waitForRinging(first))
+        await AlarmController.rescheduleAwaiting(for: payload)  // still on phase 0
+        #expect(first.contains { alarmsByID()[$0]?.state == .alerting }, "the ringing phase's alert was cancelled")
+        let next = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 1)
+        #expect(next.contains { alarmsByID()[$0] != nil }, "the next phase lost its alarm")
+        await tearDown()
+    }
+
     /// A4: Repeat on the full-screen alert restarts AlarmKit's countdown at the tap. The
     /// app, opened later, revived the timer from the moment it opened, so its copy (and
     /// everyone it syncs to) ended late, and the re-arm moved the alarm late too.
