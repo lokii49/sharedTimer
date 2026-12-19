@@ -260,4 +260,15 @@ struct Audit1016Tests {
         let listed = [CKRecordZone.ID(zoneName: "SharedTimers", ownerName: "_sam")]
         #expect(CloudSyncController.sharedZonesMissing(listed: listed, links: [sam, lee, mine]) == [CKRecordZone.ID(zoneName: "SharedTimers", ownerName: "_lee")])
     }
+
+    /// AL3: an alarm whose end just passed is left by re-arms; one ending later, or long
+    /// past, isn't.
+    @Test func justFiredCoversOnlyTheLastTenSeconds() {
+        let now = Date(timeIntervalSince1970: 2_000_000_000)
+        #expect(AlarmController.justFired(intendedEnd: now.addingTimeInterval(-0.5), now: now))
+        #expect(AlarmController.justFired(intendedEnd: now, now: now))
+        #expect(!AlarmController.justFired(intendedEnd: now.addingTimeInterval(1), now: now))
+        #expect(!AlarmController.justFired(intendedEnd: now.addingTimeInterval(-11), now: now))
+        #expect(!AlarmController.justFired(intendedEnd: nil, now: now))
+    }
 }

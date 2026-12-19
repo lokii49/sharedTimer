@@ -402,6 +402,14 @@ enum AlarmController {
         }
         return planned
     }
+    /// An alarm whose end passed within the last 10 s: AlarmKit may not list it as
+    /// alerting yet. Re-arms leave it, as they leave an alerting one (AL3).
+    static func justFired(intendedEnd: Date?, now: Date = Date()) -> Bool {
+        guard let intendedEnd else { return false }
+        let since = now.timeIntervalSince(intendedEnd)
+        return since >= 0 && since < 10
+    }
+
     private static func performAnnualReschedule(for payload: TimerPayload) async {
         // This clock's reading (a floating celebration's yearly rule moves into this
         // zone), as the notification fallback reads it: unprojected, the alarms and the
@@ -426,8 +434,12 @@ enum AlarmController {
         let annual = annualIDs(timerID: current.id)
         let plain = alarmID(for: current.id)
         for id in existing.keys where (id == plain || annual.contains(id)) && !wanted.contains(id) {
-            // A natural rollover leaves the just-fired alert for the person to dismiss.
-            if !current.isPaused && existing[id]?.state == .alerting { continue }
+            // A natural rollover leaves the just-fired alert for the person to dismiss —
+            // also one AlarmKit hasn't marked alerting yet at the zero crossing (AL3).
+            if !current.isPaused, let alarm = existing[id] {
+                if alarm.state == .alerting { continue }
+                if case .fixed(let fixed)? = alarm.schedule, justFired(intendedEnd: fixed) { continue }
+            }
             try? AlarmManager.shared.cancel(id: id)
         }
         var covered: Set<Date> = []
@@ -673,8 +685,11 @@ enum AlarmController {
         // Activity mid-phase left the skipped phase's alarm running: two cards, and it
         // would still have rung). Only one actually *alerting* is left alone: that's
         // the just-finished phase's alert the user hasn't dismissed yet.
+        // Nor one whose end has only just passed: at the zero crossing AlarmKit can still
+        // list it counting down for a moment, and cancelling it then lost the alert (AL3).
         stale += (0..<min(current, total)).map { phaseAlarmID(timerID: payload.id, globalIndex: $0) }
             .filter { existing[$0].map { $0.state != .alerting } ?? false }
+            .filter { !justFired(intendedEnd: intendedEnd(for: $0)) }
         #if DEBUG
         func occ(_ id: UUID) -> String {
             (0..<total).first { phaseAlarmID(timerID: payload.id, globalIndex: $0) == id }.map(String.init) ?? "?"

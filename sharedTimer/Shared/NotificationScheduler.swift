@@ -229,13 +229,26 @@ enum NotificationScheduler {
         guard wanted.count > 2 else {
             return add(wanted, payload: payload, generation: generation, center: center, completion: completion)
         }
-        center.getPendingNotificationRequests { existing in
-            let ownIDs = Set(requestIDs(id: payload.id))
-            let others = existing.filter { !ownIDs.contains($0.identifier) }.count
-            add(Array(wanted.prefix(budgetedCount(wanted: wanted.count, others: others))),
-                payload: payload, generation: generation, center: center, completion: completion)
+        // One timer at a time: timers armed together (launch, foreground) all read the
+        // same pending count and together went past 64, and iOS dropped the oldest
+        // (AL2, seen on the 14 Pro: 80 wanted, one timer lost its next alert). The next
+        // reads the count only after this one's requests were added.
+        budgetQueue.async {
+            budgetTurn.wait()
+            center.getPendingNotificationRequests { existing in
+                let ownIDs = Set(requestIDs(id: payload.id))
+                let others = existing.filter { !ownIDs.contains($0.identifier) }.count
+                add(Array(wanted.prefix(budgetedCount(wanted: wanted.count, others: others))),
+                    payload: payload, generation: generation, center: center) {
+                    budgetTurn.signal()
+                    completion()
+                }
+            }
         }
     }
+
+    private static let budgetQueue = DispatchQueue(label: "com.lokesh.sharedTimer.notificationBudget")
+    private static let budgetTurn = DispatchSemaphore(value: 1)
 
     private static func add(_ pending: [UNNotificationRequest], payload: TimerPayload, generation: UUID,
                             center: UNUserNotificationCenter, completion: @escaping @Sendable () -> Void) {

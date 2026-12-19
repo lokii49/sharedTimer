@@ -60,6 +60,36 @@ final class AlarmKitDeviceTests {
         return TimerPayload(id: UUID().uuidString, label: phase.label, endDate: end, duration: phase.duration, kind: .timer, sequence: seq)
     }
 
+    /// AL3: the tick advances a sequence the moment its phase ends and re-arms. AlarmKit
+    /// can still list the ending phase's alarm as counting down then; cancelling it lost
+    /// the alert. Vibrate-only (silent tone), so nothing sounds.
+    @MainActor
+    @Test func reArmAtThePhaseEndKeepsTheEndingAlert() async throws {
+        let phases = [SequencePhase(label: "Zero crossing", duration: 5, alarmEnabled: false, vibrationEnabled: true),
+                      SequencePhase(label: "After", duration: 120, alarmEnabled: false, vibrationEnabled: true)]
+        let end = Date().addingTimeInterval(5)
+        let payload = TimerPayload(id: UUID().uuidString, label: "Zero crossing", endDate: end, duration: 5,
+                                   alarmEnabled: false, vibrationEnabled: true,
+                                   sequence: SequenceInfo(phases: phases, loopCount: 1, phaseIndex: 0, loopIndex: 0))
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let first = AlarmController.phaseAlarmID(timerID: payload.id, globalIndex: 0)
+        #expect(alarmsByID()[first] != nil)
+        try await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 0.02))
+        let advanced = payload.advancedSequence()
+        #expect(advanced.sequence?.phaseIndex == 1)
+        TimerStore.save(advanced)
+        await AlarmController.rescheduleAwaiting(for: advanced)
+        var rang = false
+        for _ in 0..<30 {
+            if alarmsByID()[first]?.state == .alerting { rang = true; break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(rang, "the ending phase's alert was cancelled by the re-arm")
+        await tearDown()
+    }
+
     private func phaseIDs(_ payload: TimerPayload, _ range: Range<Int>) -> [UUID] {
         range.map { AlarmController.phaseAlarmID(timerID: payload.id, globalIndex: $0) }
     }

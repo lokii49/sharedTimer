@@ -19,6 +19,8 @@
 //    invite-setup  (owner)        private share, one view-only + one can-change invite;
 //                                 prints both links and the timer id
 //    invite-join   (participant)  accepts CLASH_SHARE_URL, prints its permission, tries a write
+//    invite-peek   (participant)  only reads CLASH_SHARE_URL's metadata, never accepts (L4:
+//                                 an offer closed with Not Now, or an accept that failed)
 //    invite-status (owner)        CLASH_TIMER_ID: every participant's role/permission/status/name
 //    invite-flip   (owner)        CLASH_TIMER_ID, CLASH_PERMISSION=ro|rw for accepted people
 //    invite-check  (participant)  CLASH_TIMER_ID: permission now + a write attempt
@@ -70,6 +72,7 @@ struct TwoDeviceClashTests {
         case "viewonly": try await viewonly()
         case "invite-setup": try await inviteSetup()
         case "invite-join": try await inviteJoin()
+        case "invite-peek": try await invitePeek()
         case "invite-status": try await inviteStatus()
         case "invite-flip": try await inviteFlip()
         case "invite-check": try await inviteCheck()
@@ -548,6 +551,17 @@ struct TwoDeviceClashTests {
         print("CLASH_JOIN id=\(accepted.id) readOnlyFlag=\(TimerStore.isReadOnly(id: accepted.id))")
         print("CLASH_JOIN \(await currentPermission(link))")
         print("CLASH_JOIN write=\(await writeAttempt(link))")
+    }
+
+    private func invitePeek() async throws {
+        await diagnose()
+        let url = shareURL(from: try #require(env["CLASH_SHARE_URL"].flatMap(URL.init(string:))))
+        do {
+            let metadata = try await Self.container.shareMetadata(for: url)
+            print("CLASH_PEEK metadata role=\(metadata.participantRole.rawValue) status=\(metadata.participantStatus.rawValue) permission=\(metadata.participantPermission.rawValue)")
+        } catch {
+            print("CLASH_PEEK metadata failed code=\((error as? CKError)?.code.rawValue ?? -1) \(error.localizedDescription)")
+        }
     }
 
     private func ownerShare(_ id: String) async throws -> CKShare {
