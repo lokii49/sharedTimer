@@ -324,6 +324,14 @@ enum AlarmController {
             TimerStore.setAlarmKitArmed(id: payload.id, true)
             return
         }
+        // Repeat tapped on the alert restarted the alarm's countdown; the stored copy
+        // still has the finish it rang for until the app folds the Repeat in
+        // (`reconcileRepeat`). A pull re-arming that copy (a rename from another phone)
+        // cancelled the new run (alarms audit #8).
+        if keepsPanelRepeat(for: payload) {
+            TimerStore.setAlarmKitArmed(id: payload.id, true)
+            return
+        }
         await cancelAlarm(id: payload.id)
         // Pessimistic until AlarmKit actually accepts the alarm below — every early
         // return leaves no AlarmKit alarm armed, so extensions must arm their own.
@@ -644,7 +652,12 @@ enum AlarmController {
     ///   remaining`, no schedule) unless pending; only *future* occurrences, whose
     ///   countdown window hasn't started yet, get `.fixed(end)` + `preAlert: duration`
     ///   — the one `.fixed` combination confirmed on device (see `scheduleAlarm`).
-    private static func performSequenceReschedule(for payload: TimerPayload) async {
+    private static func performSequenceReschedule(for handed: TimerPayload) async {
+        // Brought up to date first, as the yearly path is: a phase that ended while this
+        // job waited its turn (the push handler arms one timer after another) left an
+        // empty window, and every alarm from it on, a ringing one too, was cancelled
+        // (alarms audit #3). Idempotent for a copy already current.
+        let payload = handed.advancedSequence()
         guard let sequence = payload.sequence, let current = payload.sequenceGlobalIndex else { return }
         let total = sequence.phases.count * sequence.loopCount
         let existing = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -690,7 +703,16 @@ enum AlarmController {
         // plus the single-id alarm 1.0.3 and earlier used for every sequence phase.
         var stale: [UUID] = [alarmID(for: payload.id)]
         if current < total {
+            // Never one ringing or just fired that isn't being replaced here: a copy
+            // handed in a loop behind (a one-phase sequence that just ran out reads as
+            // unmoved) cancelled the final phase's alert as the app opened (alarms
+            // audit #1).
+            let replaced = Set(toSchedule.map(\.id))
             stale += (current..<total).map { phaseAlarmID(timerID: payload.id, globalIndex: $0) }
+                .filter { id in
+                    replaced.contains(id)
+                        || !((existing[id].map { $0.state == .alerting } ?? false) || justFired(intendedEnd: intendedEnd(for: id)))
+                }
         }
         // Earlier occurrences are over as far as the model is concerned — cancel any
         // still counting down / scheduled / paused (e.g. "Next" tapped on the Live
@@ -920,8 +942,32 @@ enum AlarmController {
     private static func keepsRingingFinish(for payload: TimerPayload) -> Bool {
         let id = alarmID(for: payload.id)
         guard let alarm = ((try? AlarmManager.shared.alarms) ?? []).first(where: { $0.id == id }) else { return false }
-        return keepsRingingFinish(payload, alerting: alarm.state == .alerting, intendedEnd: intendedEnd(for: id),
-                                  acknowledged: TimerStore.isFinishAcknowledged(id: payload.id))
+        let end = intendedEnd(for: id)
+        return keepsRingingFinish(payload, alerting: treatsAsRinging(alerting: alarm.state == .alerting, intendedEnd: end),
+                                  intendedEnd: end, acknowledged: TimerStore.isFinishAcknowledged(id: payload.id))
+    }
+
+    private static func keepsPanelRepeat(for payload: TimerPayload) -> Bool {
+        let id = alarmID(for: payload.id)
+        guard let alarm = ((try? AlarmManager.shared.alarms) ?? []).first(where: { $0.id == id }) else { return false }
+        return keepsPanelRepeat(payload, counting: alarm.state == .countdown, intendedEnd: intendedEnd(for: id),
+                                acknowledged: TimerStore.isFinishAcknowledged(id: payload.id))
+    }
+
+    /// A plain finished copy whose alarm counts down again although its recorded end
+    /// (the finish this copy still has) has passed: Repeat on the alert. Pure.
+    static func keepsPanelRepeat(_ payload: TimerPayload, counting: Bool, intendedEnd: Date?, acknowledged: Bool, at date: Date = Date()) -> Bool {
+        guard counting, !acknowledged, let intendedEnd, intendedEnd <= date, payload.sequence == nil, payload.recurrence == nil,
+              !payload.isPaused, payload.endDate <= date, ownsAlert(for: payload) else { return false }
+        return abs(intendedEnd.timeIntervalSince(payload.endDate)) < 1
+    }
+
+    /// Ringing, or about to: at the zero crossing AlarmKit can list the alarm as still
+    /// counting down for a moment, and a re-arm then (a rename pulled as it ended)
+    /// cancelled it and nothing rang (alarms audit #4; the sequence and yearly paths
+    /// had this guard already). Pure.
+    static func treatsAsRinging(alerting: Bool, intendedEnd: Date?, now: Date = Date()) -> Bool {
+        alerting || justFired(intendedEnd: intendedEnd, now: now)
     }
 
     /// A plain timer whose own alarm is ringing for the end it still has: finished,

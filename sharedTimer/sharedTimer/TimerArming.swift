@@ -37,6 +37,7 @@ enum TimerArming {
         // updated or ended, and could be torn down first.
         if !AlarmController.usesCustomCard(for: payload) {
             await LiveActivityController.endAwaiting(id: payload.id)
+            CardMemory.forget(id: payload.id)
         } else if payload.isPaused {
             await LiveActivityController.updateAwaiting(for: payload)
         } else {
@@ -72,6 +73,9 @@ enum TimerArming {
             // this same id before the main app armed AlarmKit; end it so the two don't
             // double up. A no-op when there's none.
             LiveActivityController.end(id: payload.id)
+            // Ended by the app, not swiped away: a quiet phase after this one gets its
+            // card again (alarms audit #2).
+            CardMemory.forget(id: payload.id)
             return
         }
         if payload.isPaused {

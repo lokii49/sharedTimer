@@ -155,8 +155,11 @@ struct AnnualRecurrence: Codable, Equatable {
         // A monthly 29th–31st shown in a shorter month (30 Apr, 28 Feb) takes that month's
         // last day: 31 April made an invalid rule, and the stored timer stopped decoding
         // (cross-check X1).
-        if let length = calendar.range(of: .day, in: .month, for: shown)?.count, result.day > length {
-            result.day = length
+        // Only a day that month can never have: a yearly 29 Feb made monthly in a common
+        // year stays on the 29th (it rang then), not the 28th for good (alarms audit #6).
+        let longest = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][max(1, min(12, result.month)) - 1]
+        if result.day > longest, let length = calendar.range(of: .day, in: .month, for: shown)?.count {
+            result.day = min(length, longest)
         }
         result.frequency = newFrequency
         result.weekday = newFrequency == .weekly ? parts.weekday : nil

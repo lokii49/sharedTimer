@@ -133,7 +133,9 @@ enum CloudSyncController {
             // Signed out or offline: leave everything as it is.
             guard let name = recordID?.recordName else { return completion() }
             let previous = groupDefaults?.string(forKey: accountUserKey)
-            groupDefaults?.set(name, forKey: accountUserKey)
+            // The new name is stored after the reset: stored first, a process ended in
+            // between skipped the reset for good (sync audit #11).
+            if previous == nil { groupDefaults?.set(name, forKey: accountUserKey) }
             if let previous, previous != name {
                 log("iCloud account changed — resetting links, tokens and subscriptions")
                 groupDefaults?.removeObject(forKey: subscriptionsRegisteredKey)
@@ -149,6 +151,7 @@ enum CloudSyncController {
                 }
                 forgetHeardRequests(timerID: nil)
                 CloudLinkStore.forgetQueuedWorkAfterAccountChange()
+                groupDefaults?.set(name, forKey: accountUserKey)
                 accountChanged?()
                 DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: nil) }
             }
@@ -783,6 +786,12 @@ enum CloudSyncController {
         let group = DispatchGroup()
         var retried: [String] = []
         for (id, action) in owed {
+            // An upload owed while a share was joined meanwhile isn't this person's own
+            // record to send: the share is (sync audit #6).
+            if action == "added", CloudLinkStore.get(timerID: id)?.isOwner == false {
+                CloudLinkStore.setPushOwed(timerID: id, action: nil)
+                continue
+            }
             // An owed upload (`adoptOwnTimer`, made offline) has no link yet.
             guard let payload = stored[id], CloudLinkStore.get(timerID: id) != nil || (action == "added" && syncOwnTimers) else {
                 CloudLinkStore.setPushOwed(timerID: id, action: nil)
@@ -1143,6 +1152,7 @@ enum CloudSyncController {
             SyncBase.store(record, timerID: timerID)
             switch existingRecordChoice(local: local, server: server) {
             case .takeServer:
+                CloudLinkStore.setPushOwed(timerID: timerID, action: nil)
                 TimerStore.save(server)
                 log("adoptOwnTimer(\(timerID)): linked the record already in iCloud, its copy is newer")
                 DispatchQueue.main.async { NotificationCenter.default.post(name: revertedToServer, object: server) }
@@ -1200,6 +1210,10 @@ enum CloudSyncController {
             let zoneID = CKRecordZone.ID(zoneName: zoneName, ownerName: CKCurrentUserDefaultName)
             let record = CKRecord(recordType: recordType, recordID: CKRecord.ID(recordName: payload.id, zoneID: zoneID))
             applyFields(from: payload, to: record)
+            // Owed from the start, as a linked push is from its reserve: an upload cut off
+            // by the process ending (Messages closed, the app swiped away) was never sent
+            // until the timer next changed (sync audit #6). Cleared once it lands or can't.
+            CloudLinkStore.setPushOwed(timerID: payload.id, action: "added")
             let operation = CKModifyRecordsOperation(recordsToSave: [record], recordIDsToDelete: nil)
             operation.savePolicy = .ifServerRecordUnchanged
             operation.perRecordSaveBlock = { _, result in
@@ -1212,6 +1226,7 @@ enum CloudSyncController {
                     // devices don't take it in as a second, synced timer.
                     if let link = CloudLinkStore.get(timerID: payload.id) {
                         log("adoptOwnTimer(\(payload.id)): a link appeared meanwhile; keeping it")
+                        CloudLinkStore.setPushOwed(timerID: payload.id, action: nil)
                         // Only a participant link means the upload is a stray copy. An owner
                         // link (a pull linked this very record) points at it — keep it.
                         if !link.isOwner { removeStrayUpload(payload.id) }
@@ -1237,12 +1252,15 @@ enum CloudSyncController {
                     // the server's copy, as a pull would have (audit sync F10). Fetched
                     // here, not by clearing tokens for a pull: a pull already running
                     // saved its tokens over the cleared ones, so nothing was refetched.
+                    // Stays owed: if linking that record doesn't happen (a link appeared,
+                    // its fetch failed), the change is re-sent later rather than dropped
+                    // (sync audit #7); linked, the re-send is a normal push.
                     if (error as? CKError)?.code == .serverRecordChanged {
                         linkExistingOwnRecord(payload.id, recordID: record.recordID)
-                    } else if pushFailureIsRetryable(error) {
-                        // Made offline: owed, so it goes up when iCloud is back rather than
-                        // only when it next changes (audit Y7).
-                        CloudLinkStore.setPushOwed(timerID: payload.id, action: "added")
+                    } else if !pushFailureIsRetryable(error) {
+                        // Made offline stays owed, so it goes up when iCloud is back (Y7);
+                        // a failure no retry fixes isn't.
+                        CloudLinkStore.setPushOwed(timerID: payload.id, action: nil)
                     }
                 }
             }
@@ -1250,9 +1268,9 @@ enum CloudSyncController {
                 // A whole operation that failed (offline) may report no record at all.
                 // Not "already there" (`.serverRecordChanged`, alone or inside a partial
                 // failure): the per-record block links that record instead.
-                if case .failure(let error) = result, pushFailureIsRetryable(error), !isRecordAlreadyThere(error),
+                if case .failure(let error) = result, !pushFailureIsRetryable(error), !isRecordAlreadyThere(error),
                    CloudLinkStore.get(timerID: payload.id) == nil {
-                    CloudLinkStore.setPushOwed(timerID: payload.id, action: "added")
+                    CloudLinkStore.setPushOwed(timerID: payload.id, action: nil)
                 }
                 completion()
             }
@@ -1927,6 +1945,14 @@ enum CloudSyncController {
         link?.isOwner == false
     }
 
+    /// A shared-zone record (or deletion) for a timer this phone follows elsewhere: its own
+    /// record (owner link), or a participant link to another owner's zone. Copies keep the
+    /// original id, so a share of someone's copy carries the same id. Pure.
+    static func ignoresSharedZoneChange(link: CloudLink?, zoneID: CKRecordZone.ID) -> Bool {
+        guard let link else { return false }
+        return link.isOwner || link.zoneName != zoneID.zoneName || link.zoneOwnerName != zoneID.ownerName
+    }
+
     /// A private-zone deletion applies only to a timer this device owns a link for:
     /// with Sync off another device's deletion of its own copy must not delete this
     /// device's timer, and a participant's stray-copy cleanup must not remove the share.
@@ -2098,6 +2124,10 @@ enum CloudSyncController {
         }
 
         CloudLinkStore.addPendingDelete(link)
+        // The Undo window's left mark goes: the queued delete keeps pulls off the record
+        // now, and left in place the mark kept a copy re-added later from a link from
+        // ever syncing (sync audit #5).
+        CloudLinkStore.clearLeft(timerID: id)
         deleteOwnedRecord(link)
     }
 
@@ -2734,6 +2764,13 @@ enum CloudSyncController {
                     // share is authoritative, never this copy.
                     if database === container.privateCloudDatabase,
                        ignoresPrivateZoneChange(link: CloudLinkStore.get(timerID: payload.id)) { return }
+                    // A shared record of the same id this phone follows elsewhere (its own
+                    // timer, or another share of a copy) never replaces it (sync audit #2).
+                    if database === container.sharedCloudDatabase,
+                       ignoresSharedZoneChange(link: CloudLinkStore.get(timerID: payload.id), zoneID: recordID.zoneID) {
+                        log("fetchZoneChanges: \(payload.id) is followed elsewhere; ignoring this shared copy")
+                        return
+                    }
                     // Another of this person's devices shared a synced timer: mark this
                     // device's owner link shared too, or it treats the timer as merely
                     // synced — plain Delete, no confirmation, which deletes the record for
@@ -2810,6 +2847,10 @@ enum CloudSyncController {
             // `adoptOwnTimer` deletes again, and that must not remove the shared timer.
             if database === container.privateCloudDatabase,
                !appliesPrivateZoneDeletion(link: CloudLinkStore.get(timerID: recordID.recordName)) { return }
+            // Nor a shared deletion to a timer followed elsewhere: deleting a copy someone
+            // shared removed this person's own timer of that id (sync audit #2).
+            if database === container.sharedCloudDatabase,
+               ignoresSharedZoneChange(link: CloudLinkStore.get(timerID: recordID.recordName), zoneID: recordID.zoneID) { return }
             deletedIDs.append(recordID.recordName)
             SyncBase.remove(timerID: recordID.recordName)
         }

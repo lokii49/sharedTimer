@@ -5,6 +5,7 @@
 
 import Foundation
 import UserNotifications
+import os
 
 enum NotificationScheduler {
     /// Category for a vibration-only finish notification (alarm off, vibration on) —
@@ -236,12 +237,14 @@ enum NotificationScheduler {
         // same pending count and together went past 64, and iOS dropped the oldest
         // (AL2, seen on the 14 Pro: 80 wanted, one timer lost its next alert). The next
         // reads the count only after this one's requests were added.
+        let asked = Date()
         budgetQueue.async {
             let held = takeBudgetTurn()
-            center.getPendingNotificationRequests { existing in
+            answeredOnce(within: 10, ask: { done in center.getPendingNotificationRequests { done($0.map(\.identifier)) } }) { existing in
                 let ownIDs = Set(requestIDs(id: payload.id))
-                let others = existing.filter { !ownIDs.contains($0.identifier) }.count
-                add(Array(wanted.prefix(budgetedCount(wanted: wanted.count, others: others))),
+                let others = existing.filter { !ownIDs.contains($0) }.count
+                let timed = retimed(wanted, waited: Date().timeIntervalSince(asked))
+                add(Array(timed.prefix(budgetedCount(wanted: timed.count, others: others))),
                     payload: payload, generation: generation, center: center) {
                     if held { budgetTurn.signal() }
                     completion()
@@ -266,17 +269,46 @@ enum NotificationScheduler {
                              add: @escaping ([UNNotificationRequest], @escaping () -> Void) -> Void,
                              completion: @escaping @Sendable () -> Void = {}) {
         guard !wanted.isEmpty else { return completion() }
+        let asked = Date()
         budgetQueue.async {
             let held = takeBudgetTurn()
-            pendingIDs { existing in
+            answeredOnce(within: 10, ask: pendingIDs) { existing in
                 let own = "\(timerID).reminder."
                 let others = existing.filter { !$0.hasPrefix(own) }.count
-                add(Array(wanted.prefix(reminderBudgetedCount(wanted: wanted.count, others: others)))) {
+                let timed = retimed(wanted, waited: Date().timeIntervalSince(asked))
+                add(Array(timed.prefix(reminderBudgetedCount(wanted: timed.count, others: others)))) {
                     if held { budgetTurn.signal() }
                     completion()
                 }
             }
         }
+    }
+
+    /// Requests whose time-interval triggers were counted from before they waited their
+    /// turn, moved earlier by that wait: a trigger counts from when it's added, so each
+    /// fired late by its time in the queue (alarms audit #5). One already due fires in
+    /// 1 s. Calendar triggers are absolute and stay as they are. Pure.
+    static func retimed(_ requests: [UNNotificationRequest], waited: TimeInterval) -> [UNNotificationRequest] {
+        guard waited >= 0.5 else { return requests }
+        return requests.map { request in
+            guard let trigger = request.trigger as? UNTimeIntervalNotificationTrigger, !trigger.repeats else { return request }
+            let interval = max(1, trigger.timeInterval - waited)
+            return UNNotificationRequest(identifier: request.identifier, content: request.content,
+                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false))
+        }
+    }
+
+    /// The pending ids, or none after `within` seconds: a read that never answered kept
+    /// the turn and its caller waiting for good (alarms audit #5). Answers once.
+    static func answeredOnce(within seconds: TimeInterval, ask: (@escaping ([String]) -> Void) -> Void,
+                             answer: @escaping ([String]) -> Void) {
+        let once = OSAllocatedUnfairLock(initialState: false)
+        let reply: ([String]) -> Void = { ids in
+            guard once.withLock({ done in defer { done = true }; return !done }) else { return }
+            answer(ids)
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { reply([]) }
+        ask(reply)
     }
 
     private static let budgetQueue = DispatchQueue(label: "com.lokesh.sharedTimer.notificationBudget")

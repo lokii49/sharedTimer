@@ -207,6 +207,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             return
         }
 
+        // A push that failed (Messages, the Lock Screen, the Watch) waited for the list
+        // to open, while every pull skipped that timer for up to a day (sync audit #3).
+        CloudSyncController.retryOwedPushes()
         CloudSyncController.pullChanges { updated, deletedIDs in
             // Stored in the same main-thread turn the pull wrote the sync bases (a Task
             // hop first left a gap where a tap pushed old values as edits).
@@ -219,6 +222,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             // alarm/notification change is awaited before it — a fire-and-forget
             // reschedule left a locked recipient's alarm at the old time.
             Task { @MainActor in
+                // Deletions first: the change tokens are already saved, so one cut off
+                // by iOS after the arming below kept its link and alarms for good (sync
+                // audit #4). Each is quick; arming can take seconds.
+                for id in deletedIDs { await TimerArming.removeDeletedAwaiting(id: id) }
                 for payload in updated {
                     // Same arming sequence as ContentView.armAlerts: AlarmKit alarm when
                     // either toggle is on (either kind), local notification only when both
@@ -226,7 +233,6 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                     // (AlarmKit runs its own whenever it owns the alert).
                     await TimerArming.armAwaiting(payload)
                 }
-                for id in deletedIDs { await TimerArming.removeDeletedAwaiting(id: id) }
                 if !updated.isEmpty || !deletedIDs.isEmpty {
                     WatchSyncController.pushCurrentState()
                     NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)

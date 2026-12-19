@@ -2578,7 +2578,10 @@ struct ContentView: View {
         for index in timers.indices where timers[index].sequence != nil || timers[index].recurrence != nil
             || timers[index].celebration?.floating == true {
             let advanced = timers[index].advancedSequence(at: date)
-            if advanced.endDate != timers[index].endDate || advanced.sequence?.phaseIndex != timers[index].sequence?.phaseIndex {
+            // The loop too: a one-phase sequence that runs out keeps its end and phase,
+            // and was never saved finished (alarms audit #1).
+            if advanced.endDate != timers[index].endDate || advanced.sequence?.phaseIndex != timers[index].sequence?.phaseIndex
+                || advanced.sequence?.loopIndex != timers[index].sequence?.loopIndex {
                 timers[index] = advanced
                 moved.append(advanced)
             }

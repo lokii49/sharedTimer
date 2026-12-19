@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import os
 import Testing
+import UserNotifications
 @testable import sharedTimer
 
 /// Fixes from the 1.0.16 audit and its cross-checks (2026-12-19). Many pin the pure rule
@@ -338,6 +339,72 @@ import Testing
         let id = CKRecord.ID(recordName: "x")
         #expect(!CloudSyncController.acceptFailureRetryable(CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [id: CKError(.unknownItem)]])))
         #expect(CloudSyncController.acceptFailureRetryable(CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: [id: CKError(.networkFailure)]])))
+    }
+
+    /// Alarms audit #4: a plain timer's alarm a second past its end is kept like a ringing one.
+    @Test func anAlarmJustPastItsEndCountsAsRinging() {
+        let now = Date()
+        #expect(AlarmController.treatsAsRinging(alerting: false, intendedEnd: now.addingTimeInterval(-1), now: now))
+        #expect(!AlarmController.treatsAsRinging(alerting: false, intendedEnd: now.addingTimeInterval(-30), now: now))
+        #expect(!AlarmController.treatsAsRinging(alerting: false, intendedEnd: now.addingTimeInterval(5), now: now))
+        #expect(AlarmController.treatsAsRinging(alerting: true, intendedEnd: nil, now: now))
+    }
+
+    /// Alarms audit #5: a request that waited its turn fires at its time, not late by
+    /// the wait; a calendar trigger is left alone.
+    @Test func aRequestThatWaitedItsTurnIsRetimed() throws {
+        let content = UNMutableNotificationContent()
+        let interval = UNNotificationRequest(identifier: "a", content: content,
+                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 60, repeats: false))
+        let soon = UNNotificationRequest(identifier: "b", content: content,
+                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false))
+        let calendar = UNNotificationRequest(identifier: "c", content: content,
+                                             trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9), repeats: false))
+        let timed = NotificationScheduler.retimed([interval, soon, calendar], waited: 8)
+        #expect((timed[0].trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval == 52)
+        #expect((timed[1].trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval == 1)
+        #expect(timed[2].trigger is UNCalendarNotificationTrigger)
+        #expect(timed.map(\.identifier) == ["a", "b", "c"])
+    }
+
+    /// Alarms audit #5: a pending-list read that never answers still answers (empty).
+    @Test func aPendingReadThatNeverAnswersStillAnswers() async {
+        let answered: [String]? = await withCheckedContinuation { done in
+            NotificationScheduler.answeredOnce(within: 0.2, ask: { _ in }) { done.resume(returning: $0) }
+        }
+        #expect(answered == [])
+        // And a real answer wins, once.
+        let real: [String]? = await withCheckedContinuation { done in
+            NotificationScheduler.answeredOnce(within: 0.3, ask: { reply in reply(["x"]); reply(["y"]) }) { done.resume(returning: $0) }
+        }
+        #expect(real == ["x"])
+    }
+
+    /// Alarms audit #8: a Repeat tapped on the alert survives a re-arm of the finished
+    /// copy; a moved finish or a Stop doesn't keep it.
+    @Test func aPanelRepeatSurvivesAReArmOfTheFinishedCopy() {
+        let now = Date()
+        let ended = now.addingTimeInterval(-20)
+        let done = TimerPayload(id: "panel", label: "Tea", endDate: ended, duration: 180)
+        #expect(AlarmController.keepsPanelRepeat(done, counting: true, intendedEnd: ended, acknowledged: false, at: now))
+        #expect(!AlarmController.keepsPanelRepeat(done, counting: true, intendedEnd: ended, acknowledged: true, at: now))
+        #expect(!AlarmController.keepsPanelRepeat(done, counting: false, intendedEnd: ended, acknowledged: false, at: now))
+        var moved = done
+        moved.endDate = ended.addingTimeInterval(-60)
+        #expect(!AlarmController.keepsPanelRepeat(moved, counting: true, intendedEnd: ended, acknowledged: false, at: now))
+        // Still counting to its original end: not a Repeat.
+        #expect(!AlarmController.keepsPanelRepeat(done, counting: true, intendedEnd: now.addingTimeInterval(30), acknowledged: false, at: now))
+    }
+
+    /// Alarms audit #6: a yearly 29 Feb countdown made monthly in a common year keeps
+    /// the 29th, not the shown 28th.
+    @Test func aLeapDayMadeMonthlyKeepsThe29th() throws {
+        let made = date("2027-01-10T17:00:00Z")
+        let leap = TimerPayload.composeAnnual(label: "Leap", targetDate: date("2028-02-29T17:00:00Z"), timeZone: la, frequency: .yearly, at: made)
+        #expect(leap.recurrence?.day == 29)
+        let rule = try #require(leap.recurrence).changingFrequency(to: .monthly, shown: date("2027-02-28T17:00:00Z"))
+        #expect(rule.day == 29)
+        #expect(rule.isValid)
     }
 
     /// Y8: iCloud full is retried later (owed), not dropped.

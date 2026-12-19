@@ -309,7 +309,11 @@ class MessagesViewController: MSMessagesAppViewController {
                 // Removed here while the accept was in flight (there was no link yet, so
                 // the removal couldn't leave the share): leave it now instead of
                 // bringing the timer back.
-                if self?.deletedHere.containsAny(authoritative.id) == true {
+                // Only a removal still in effect: one from an older bubble days ago also
+                // matched, and a newer bubble's join left the share again at once (sync
+                // audit #1). A removal takes the timer off this phone at once.
+                if self?.deletedHere.containsAny(authoritative.id) == true,
+                   !TimerStore.loadAll().contains(where: { $0.id == authoritative.id }) {
                     // Inside its Undo window: the removal is final now (Undo would bring
                     // back an unlinked copy), so the toast goes too (owner's call, #5).
                     if self?.pendingRemoval?.payload.id == authoritative.id {

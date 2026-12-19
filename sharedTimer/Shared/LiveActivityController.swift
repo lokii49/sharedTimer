@@ -156,6 +156,9 @@ enum LiveActivityController {
         do {
             _ = try Activity.request(attributes: attributes, content: content(for: payload), pushType: nil,
                                      style: .standard, alertConfiguration: alert, start: start)
+            // Remembered like a live request: swiped away once live, a phase change
+            // requested it again (alarms audit #7).
+            CardMemory.noteRequested(payload)
         } catch {
             print("SharedTimer scheduled live activity error: \(error)")
         }
@@ -329,6 +332,15 @@ enum CardMemory {
               entry["run"] as? String == runKey(payload, at: date),
               let at = entry["at"] as? Double else { return true }
         return date.timeIntervalSince1970 - at >= systemLifetime
+    }
+
+    /// The app ended the card itself (AlarmKit took the alert over for a phase): a later
+    /// quiet phase of the same run may have one again. Only a card the person swiped
+    /// away stays away (alarms audit #2).
+    static func forget(id: String) {
+        var all = (defaults?.dictionary(forKey: key) as? [String: [String: Any]]) ?? [:]
+        guard all.removeValue(forKey: id) != nil else { return }
+        defaults?.set(all, forKey: key)
     }
 
     static func noteRequested(_ payload: TimerPayload, at date: Date = Date()) {
