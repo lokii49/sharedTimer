@@ -136,21 +136,52 @@ class MessagesViewController: MSMessagesAppViewController {
         defaults?.set(Array(log.suffix(40)), forKey: "debugMessagesLog")
     }
 
-    override func didStartSending(_ message: MSMessage, conversation: MSConversation) {
-        Self.debugLog("didStartSending session=\(message.session.map { "\($0.hash)|\($0)" } ?? "nil") timer=\(TimerPayload.from(url: message.url)?.id.prefix(8) ?? "nil")")
-    }
     #endif
 
-    /// Invites made for a bubble, by their link, until it's sent or taken back.
-    private var invitesByLink: [String: (timerID: String, participantID: String)] = [:]
+    /// Sent: its invite is the person's now, never cancelled as an unsent bubble's.
+    override func didStartSending(_ message: MSMessage, conversation: MSConversation) {
+        #if DEBUG
+        Self.debugLog("didStartSending session=\(message.session.map { "\($0.hash)|\($0)" } ?? "nil") timer=\(TimerPayload.from(url: message.url)?.id.prefix(8) ?? "nil")")
+        #endif
+        if let share = Self.shareLink(in: message) { StagedInvites.forget(link: share) }
+    }
+
+    private static func shareLink(in message: MSMessage) -> String? {
+        message.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "ckshare" }?.value }
+    }
+
+    /// Invites made for a bubble, by their link, until it's sent or taken back. In the
+    /// App Group (a day): Messages can end and restart the extension between staging a
+    /// bubble and the person deleting it.
+    private enum StagedInvites {
+        private static let key = "stagedInvites.v1"
+        private static var defaults: UserDefaults? { UserDefaults(suiteName: "group.com.lokesh.sharedTimer") }
+        static func note(link: String, timerID: String, participantID: String, now: Date = Date()) {
+            var all = (defaults?.dictionary(forKey: key) as? [String: [String: Any]]) ?? [:]
+            all = all.filter { now.timeIntervalSince1970 - (($0.value["at"] as? Double) ?? 0) < 86_400 }
+            all[link] = ["timer": timerID, "participant": participantID, "at": now.timeIntervalSince1970]
+            defaults?.set(all, forKey: key)
+        }
+        static func take(link: String) -> (timerID: String, participantID: String)? {
+            var all = (defaults?.dictionary(forKey: key) as? [String: [String: Any]]) ?? [:]
+            guard let entry = all.removeValue(forKey: link),
+                  let timer = entry["timer"] as? String, let participant = entry["participant"] as? String else { return nil }
+            defaults?.set(all, forKey: key)
+            return (timer, participant)
+        }
+        static func forget(link: String) {
+            var all = (defaults?.dictionary(forKey: key) as? [String: [String: Any]]) ?? [:]
+            guard all.removeValue(forKey: link) != nil else { return }
+            defaults?.set(all, forKey: key)
+        }
+    }
 
     /// The person deleted a staged bubble instead of sending it: an invite it carried
     /// would sit unopened in People with a working link nobody has (sharing audit #7).
     /// A plain text link reports nothing either way (Messages' limit).
     override func didCancelSending(_ message: MSMessage, conversation: MSConversation) {
-        guard let url = message.url,
-              let share = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "ckshare" })?.value,
-              let invite = invitesByLink.removeValue(forKey: share),
+        guard let share = Self.shareLink(in: message),
+              let invite = StagedInvites.take(link: share),
               let payload = TimerStore.loadAll().first(where: { $0.id == invite.timerID }) else { return }
         ShareInvites.abandonInvite(invite.participantID, of: payload)
         Task { _ = await ShareInvites.remove(invite.participantID, from: payload) }
@@ -704,7 +735,7 @@ class MessagesViewController: MSMessagesAppViewController {
             switch outcome {
             case .link(let made, let participantID):
                 url = made
-                self?.invitesByLink[made.absoluteString] = (payload.id, participantID)
+                StagedInvites.note(link: made.absoluteString, timerID: payload.id, participantID: participantID)
             case .everyoneShare:
                 // Shared before invites: its own link, as before (switching removes
                 // everyone on it, so that stays an explicit choice in the app). Its
