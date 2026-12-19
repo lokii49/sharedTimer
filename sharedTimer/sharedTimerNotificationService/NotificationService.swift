@@ -48,9 +48,11 @@ final class NotificationService: UNNotificationServiceExtension {
             // Every field the pulled record carries: the pull also wrote each copy's sync
             // base, so a change left unstored here (a toggle flipped within a second of
             // the last stamp) made the app's next tap push the old value back as an edit.
+            // Saved only over the copy read before the pull (Y2): the app's own pull may
+            // have stored a newer one meanwhile.
             let changed = updated.filter { payload in
-                guard let old = prior[payload.id] else { return true }
-                return CloudSyncController.pulledCopyDiffers(stored: old, pulled: payload)
+                if let old = prior[payload.id], !CloudSyncController.pulledCopyDiffers(stored: old, pulled: payload) { return false }
+                return TimerStore.save(payload, ifStillMatching: prior[payload.id])
             }
             // Delivering lets the system end this extension, so the moved notifications
             // must be handed over first (`scheduleAlert` cancels synchronously and adds
@@ -63,7 +65,6 @@ final class NotificationService: UNNotificationServiceExtension {
                 if payload.isPaused || payload.isExpired {
                     NotificationScheduler.cancelReminders(id: payload.id)
                 }
-                TimerStore.save(payload)
                 guard !TimerStore.isAlarmKitArmed(id: payload.id) else { continue }
                 NotificationScheduler.cancel(id: payload.id)
                 if !payload.isPaused && !payload.isExpired {

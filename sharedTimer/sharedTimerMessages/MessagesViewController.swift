@@ -219,7 +219,9 @@ class MessagesViewController: MSMessagesAppViewController {
                 // cards people had swiped away (1.0.14 C5 #1).
                 let prior = Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first })
                 CloudSyncController.pullChanges(peek: true, forMessages: true) { updated, deletedIDs in
+                    // Saved only over the copy read before the peek (Y2).
                     let changes = CloudSyncController.pulledChanges(updated, prior: prior)
+                        .filter { TimerStore.save($0.payload, ifStillMatching: prior[$0.payload.id]) }
                     for change in changes {
                         let payload = change.payload
                         // A paused or stopped timer's reminders must not fire (as in the
@@ -228,7 +230,6 @@ class MessagesViewController: MSMessagesAppViewController {
                         // Extended or resumed elsewhere: the heads-ups were planned for the
                         // old finish (audit W4).
                         else if TimerStore.finishMoved(from: prior[payload.id], to: payload) { TimerReminders.sync(payload) }
-                        TimerStore.save(payload)
                         if !TimerStore.isAlarmKitArmed(id: payload.id) {
                             NotificationScheduler.scheduleAlert(for: payload)
                             if payload.isPaused || !change.requestsCard { LiveActivityController.update(for: payload) }
@@ -236,6 +237,7 @@ class MessagesViewController: MSMessagesAppViewController {
                         }
                     }
                     guard !changes.isEmpty || !deletedIDs.isEmpty else { return }
+                    CloudSyncController.postStoreChangedAcrossProcesses()
                     for id in deletedIDs {
                         TimerStore.delete(id: id)
                         NotificationScheduler.cancel(id: id)
@@ -485,6 +487,9 @@ class MessagesViewController: MSMessagesAppViewController {
         let appAlarmStillRight = action == "edited" && TimerStore.isAlarmKitArmed(id: payload.id)
             && !TimerStore.finishMoved(from: prior, to: payload)
         TimerStore.save(payload)
+        // Timer in front (Split View on iPad, a slide-over) kept its old copy and a tap
+        // there pushed it back over this change (audit 2026-12-19, Y10).
+        CloudSyncController.postStoreChangedAcrossProcesses()
         // Moved here (pause, extend, repeat…): the app's AlarmKit alarm still rings at the
         // old finish until the app re-arms it (no AlarmKit in extensions), so it no longer
         // covers this one — Messages' own notification and in-view alarm must.

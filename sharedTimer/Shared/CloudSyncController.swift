@@ -137,6 +137,7 @@ enum CloudSyncController {
             if let previous, previous != name {
                 log("iCloud account changed — resetting links, tokens and subscriptions")
                 groupDefaults?.removeObject(forKey: subscriptionsRegisteredKey)
+                tokensClearedFromOutside()
                 for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys
                 where key.hasPrefix("zoneChangeToken.") || key.hasPrefix("dbChangeToken.") {
                     clearToken(key: key)
@@ -646,10 +647,20 @@ enum CloudSyncController {
         let calledAt = Date()
         let callBase = SyncBase.load(timerID: payload.id)
         let reserved = ReservedPush()
+        // Owed from the start, settled when it lands: owed only after a failure, a push
+        // cut off by the process ending (Siri, a Live Activity button, a swipe-away) was
+        // never re-sent, and the next pull stored the server's copy over the change
+        // (audit 2026-12-19, Y1).
+        let linked = CloudLinkStore.get(timerID: payload.id) != nil
+        if linked {
+            unsettledPushes.withLock { $0[payload.id, default: 0] += 1 }
+            CloudLinkStore.setPushOwed(timerID: payload.id, action: action)
+        }
         pushQueue.run(payload.id) { done in
             reserved.whenOpened {
                 let base = pushBase(callTimeBase: callBase, ownSave: ownSaves.withLock { $0[payload.id] }, calledAt: calledAt)
                 performPush(payload, action: action, base: base) {
+                    if linked { unsettledPushes.withLock { $0[payload.id, default: 1] -= 1; if $0[payload.id] ?? 0 <= 0 { $0[payload.id] = nil } } }
                     done()
                     completion()
                     reserved.finish()
@@ -691,6 +702,11 @@ enum CloudSyncController {
         case .networkUnavailable, .networkFailure, .serviceUnavailable, .requestRateLimited, .zoneBusy,
              .accountTemporarilyUnavailable, .serverRecordChanged, .notAuthenticated, .operationCancelled, .serverResponseLost:
             return true
+        case .quotaExceeded:
+            // iCloud full: the change waits (owed, up to a day) until space is freed,
+            // instead of being dropped without a word (audit 2026-12-19, Y8).
+            log("push refused: iCloud storage is full")
+            return true
         default:
             return false
         }
@@ -699,8 +715,10 @@ enum CloudSyncController {
     /// Records the outcome of a push for the owed-push mark: owed after a passing
     /// failure, settled (cleared) otherwise.
     private static func notePushOutcome(_ timerID: String, action: String, failure: Error?) {
-        if let failure, pushFailureIsRetryable(failure) {
+        if let failure, pushFailureIsRetryable(failure) || ownerWriteRefused(failure, timerID: timerID) {
             CloudLinkStore.setPushOwed(timerID: timerID, action: action)
+        } else if unsettledPushes.withLock({ ($0[timerID] ?? 0) > 1 }) {
+            // A later reserved push of this timer hasn't landed: it stays owed.
         } else {
             CloudLinkStore.setPushOwed(timerID: timerID, action: nil)
         }
@@ -717,7 +735,8 @@ enum CloudSyncController {
         let group = DispatchGroup()
         var retried: [String] = []
         for (id, action) in owed {
-            guard let payload = stored[id], CloudLinkStore.get(timerID: id) != nil else {
+            // An owed upload (`adoptOwnTimer`, made offline) has no link yet.
+            guard let payload = stored[id], CloudLinkStore.get(timerID: id) != nil || (action == "added" && syncOwnTimers) else {
                 CloudLinkStore.setPushOwed(timerID: id, action: nil)
                 continue
             }
@@ -738,6 +757,9 @@ enum CloudSyncController {
     /// Actions that start a celebration's next run: Repeat, Next Year (the alert's, the
     /// card's, the moment's).
     static let nextRunActions: Set<String> = ["repeated", "advanced", "nextYear"]
+
+    /// Reserved linked pushes per timer not yet settled (this process).
+    private static let unsettledPushes = OSAllocatedUnfairLock<[String: Int]>(initialState: [:])
 
     static func staysOnThisPhone(_ payload: TimerPayload, action: String, isShared: Bool) -> Bool {
         isShared && payload.celebration?.floating == true && nextRunActions.contains(action)
@@ -1105,6 +1127,15 @@ enum CloudSyncController {
                         }
                         return
                     }
+                    CloudLinkStore.setPushOwed(timerID: payload.id, action: nil)
+                    // Deleted while it uploaded: linked, the next pull (or another device)
+                    // brought it back. The upload is removed instead (audit Y5).
+                    if !TimerStore.loadAll().contains(where: { $0.id == payload.id })
+                        || CloudLinkStore.pendingDeletes().contains(where: { $0.timerID == payload.id }) {
+                        log("adoptOwnTimer(\(payload.id)): deleted while uploading; removing the upload")
+                        container.privateCloudDatabase.add(CKModifyRecordsOperation(recordsToSave: nil, recordIDsToDelete: [record.recordID]))
+                        return
+                    }
                     SyncBase.storeIfDescribesStored(saved, timerID: payload.id)
                     CloudLinkStore.set(CloudLink(timerID: payload.id, recordName: payload.id, zoneName: zoneName,
                                                  zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil))
@@ -1118,6 +1149,10 @@ enum CloudSyncController {
                     // saved its tokens over the cleared ones, so nothing was refetched.
                     if (error as? CKError)?.code == .serverRecordChanged {
                         linkExistingOwnRecord(payload.id, recordID: record.recordID)
+                    } else if pushFailureIsRetryable(error) {
+                        // Made offline: owed, so it goes up when iCloud is back rather than
+                        // only when it next changes (audit Y7).
+                        CloudLinkStore.setPushOwed(timerID: payload.id, action: "added")
                     }
                 }
             }
@@ -1131,6 +1166,7 @@ enum CloudSyncController {
     /// the ones other devices uploaded (see `fetchZoneChanges`) and moved past them, so
     /// those timers never arrived until each changed again.
     static func refetchOwnRecords() {
+        tokensClearedFromOutside()
         clearToken(key: "dbChangeToken.\(SyncScope.owner.rawValue)")
         // Every zone token, not only the private zone's: its key embeds the owner name
         // CloudKit reports, which hasn't been read back on a device. Shared zones are
@@ -1329,7 +1365,12 @@ enum CloudSyncController {
             || a.sequence?.phases != b.sequence?.phases || a.sequence?.loopCount != b.sequence?.loopCount
             || a.sequence?.phaseIndex != b.sequence?.phaseIndex || a.sequence?.loopIndex != b.sequence?.loopIndex
         if timing { fields.insert(.timing) }
-        if a.sequence == nil, b.sequence == nil {
+        // A running sequence's label and toggles are its phase's (the phases carry them).
+        // An ended one keeps its own: Cancel's silent snapshot turns both toggles off,
+        // and without them the record kept them on, so everyone else's phone rang its
+        // in-app alarm for a Cancel (audit 2026-12-19, Y4).
+        func ended(_ p: TimerPayload) -> Bool { p.sequence.map { $0.loopIndex >= $0.loopCount } ?? false }
+        if (a.sequence == nil && b.sequence == nil) || ended(a) || ended(b) {
             if a.label != b.label { fields.insert(.label) }
             if a.alarmEnabled != b.alarmEnabled { fields.insert(.alarm) }
             if a.vibrationEnabled != b.vibrationEnabled { fields.insert(.vibration) }
@@ -1533,6 +1574,14 @@ enum CloudSyncController {
         isOwner == false
     }
 
+    /// The owner's own write refused for permission: owed, as the comment above says
+    /// (it was dropped; audit Y12).
+    static func ownerWriteRefused(_ error: Error, timerID: String) -> Bool {
+        guard CloudLinkStore.get(timerID: timerID)?.isOwner == true, let ck = error as? CKError else { return false }
+        if ck.code == .permissionFailure { return true }
+        return ck.code == .partialFailure && (ck.partialErrorsByItemID?.values.contains { ($0 as? CKError)?.code == .permissionFailure } ?? false)
+    }
+
     /// How long a refused push waits for the server copy before it completes anyway (the
     /// revert still lands when the fetch answers). The push queue, the in-flight mark and
     /// an awaiting intent all wait on that completion.
@@ -1549,6 +1598,7 @@ enum CloudSyncController {
                 // Couldn't read the server copy now. A refused write changed nothing on
                 // the server, so the database won't report this zone again on its own:
                 // forget both tokens, and the next pull refetches every record.
+                tokensClearedFromOutside()
                 clearToken(key: zoneTokenKey(recordID.zoneID))
                 clearToken(key: "dbChangeToken.\(link.isOwner ? SyncScope.owner.rawValue : SyncScope.participant.rawValue)")
                 DispatchQueue.main.async { NotificationCenter.default.post(name: permissionsChanged, object: [link.timerID]) }
@@ -2134,6 +2184,10 @@ enum CloudSyncController {
     /// nothing — a base without its stored copy let a later tap undo someone's change.
     private static func runPull(peek: Bool, forMessages: Bool, linksOwnRecords: Bool, stillCurrent: @escaping () -> Bool = { true }, completion: @escaping PullCompletion) {
         let pullStarted = Date()
+        // A peek's caller saves only over the copy it read before the pull (Y2); its bases
+        // go only with copies still stored as they were when it began.
+        let storedAtStart: [String: TimerPayload] = peek
+            ? Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first }) : [:]
         let group = DispatchGroup()
         var updated: [TimerPayload] = []
         var deletedIDs: [String] = []
@@ -2187,8 +2241,13 @@ enum CloudSyncController {
                 log("pull overtaken as stuck: writing nothing")
                 return completion([], [])
             }
+            batch.removeGoneLinks()
             let heldForUndo = updated.contains { CloudLinkStore.isUndoPending(timerID: $0.id) }
-            batch.commit(basesFor: Set(kept.map(\.id)), tokens: kept.count == notLeft.count && !heldForUndo)
+            // A peek's copy that something else stored over meanwhile isn't saved by its
+            // caller (`TimerStore.save(_:ifStillMatching:)`), so its base isn't written.
+            let current = peek ? Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first }) : [:]
+            let based = peek ? kept.filter { TimerStore.unchangedSince(storedAtStart[$0.id], current: current[$0.id]) } : kept
+            batch.commit(basesFor: Set(based.map(\.id)), tokens: kept.count == notLeft.count && !heldForUndo)
             completion(kept, deletedIDs)
         }
     }
@@ -2218,6 +2277,8 @@ enum CloudSyncController {
     /// What a pull writes once its results are handed to the caller (see above).
     final class PullBatch: @unchecked Sendable {
         private let lock = NSLock()
+        /// `tokenGeneration` when this pull began.
+        let startGeneration = CloudSyncController.tokenGeneration.withLock { $0 }
         private var bases: [String: CKRecord] = [:]
         private var tokens: [String: CKServerChangeToken] = [:]
 
@@ -2234,6 +2295,13 @@ enum CloudSyncController {
 
         func storeBase(_ record: CKRecord, timerID: String) {
             lock.withLock { bases[timerID] = record }
+        }
+
+        private var goneLinks: Set<String> = []
+        /// A link whose zone was deleted: removed when the pull commits.
+        func noteGoneLink(_ timerID: String) { lock.withLock { _ = goneLinks.insert(timerID) } }
+        func removeGoneLinks() {
+            for id in lock.withLock({ goneLinks }) { CloudLinkStore.remove(timerID: id) }
         }
 
         /// The timer had a CloudLink when its record arrived.
@@ -2258,7 +2326,7 @@ enum CloudSyncController {
         func commit(basesFor ids: Set<String>, tokens saveTokens: Bool = true) {
             let (bases, tokens) = lock.withLock { (self.bases, self.tokens) }
             for (id, record) in bases where ids.contains(id) { SyncBase.store(record, timerID: id) }
-            guard saveTokens else { return }
+            guard saveTokens, CloudSyncController.tokenGeneration.withLock({ $0 }) == startGeneration else { return }
             for (key, token) in tokens { CloudSyncController.saveToken(token, key: key) }
         }
 
@@ -2274,7 +2342,8 @@ enum CloudSyncController {
         let database = scope.database
         let tokenKey = "dbChangeToken.\(scope.rawValue)"
 
-        let dbOp = CKFetchDatabaseChangesOperation(previousServerChangeToken: ignoringTokens ? nil : loadToken(key: tokenKey))
+        let previousToken = ignoringTokens ? nil : loadToken(key: tokenKey)
+        let dbOp = CKFetchDatabaseChangesOperation(previousServerChangeToken: previousToken)
         var changedZoneIDs: [CKRecordZone.ID] = []
         var deletedZoneIDs: [CKRecordZone.ID] = []
 
@@ -2313,6 +2382,19 @@ enum CloudSyncController {
                 return
             }
 
+            // From scratch, CloudKit lists the zones that exist and reports no deletions:
+            // a zone that went while this phone had no token (a share stopped during an
+            // account change or a token reset) was never noticed, and its links stayed
+            // frozen (audit 2026-12-19, Y9). Every linked zone of this scope it didn't
+            // list is gone. The app's pull only (peeks never drop anything).
+            // Shared zones only: an owner's own zone going is rare and costly to misread.
+            if previousToken == nil, !peek, scope == .participant {
+                for zone in Self.sharedZonesMissing(listed: changedZoneIDs, links: Array(CloudLinkStore.all().values))
+                where !deletedZoneIDs.contains(zone) {
+                    log("pullChanges(\(scope.rawValue)): linked zone \(zone.zoneName) no longer exists")
+                    deletedZoneIDs.append(zone)
+                }
+            }
             // A fully-deleted zone means every timer that lived in it is gone —
             // reconcile by scanning CloudLinkStore for any link pointing at that zone.
             var deletedIDs: [String] = []
@@ -2320,7 +2402,10 @@ enum CloudSyncController {
                 for (timerID, link) in CloudLinkStore.all()
                 where deletedZoneIDs.contains(where: { $0.zoneName == link.zoneName && $0.ownerName == link.zoneOwnerName }) {
                     deletedIDs.append(timerID)
-                    if !peek { CloudLinkStore.remove(timerID: timerID) }
+                    // Removed at the commit, with the deletions handed over: removed here,
+                    // a pull overtaken as stuck handed nothing over and left the timers as
+                    // unlinked copies (audit 2026-12-19, Y11).
+                    if !peek { batch.noteGoneLink(timerID) }
                 }
             }
 
@@ -2343,6 +2428,13 @@ enum CloudSyncController {
             }
         }
         database.add(dbOp)
+    }
+
+    /// Shared zones participant links point at that a from-scratch fetch of the shared
+    /// database didn't list.
+    static func sharedZonesMissing(listed: [CKRecordZone.ID], links: [CloudLink]) -> [CKRecordZone.ID] {
+        let zones = Set(links.filter { !$0.isOwner }.map { CKRecordZone.ID(zoneName: $0.zoneName, ownerName: $0.zoneOwnerName) })
+        return zones.filter { zone in !listed.contains(zone) }.sorted { $0.ownerName < $1.ownerName }
     }
 
     /// `complete` is false when any zone's changes couldn't be fetched (other than the
@@ -2804,6 +2896,13 @@ enum CloudSyncController {
     private static func clearToken(key: String) {
         groupDefaults?.removeObject(forKey: key)
     }
+
+    /// Bumped when tokens are cleared outside a pull (account change, turning sync on, a
+    /// refused write): a pull already running saved its tokens back over the cleared
+    /// ones at its commit, so nothing was refetched (audit 2026-12-19, Y6). A pull's own
+    /// expired-token recovery doesn't bump it.
+    static let tokenGeneration = OSAllocatedUnfairLock<Int>(initialState: 0)
+    static func tokensClearedFromOutside() { tokenGeneration.withLock { $0 += 1 } }
 
     // MARK: - Logging
 

@@ -1,4 +1,6 @@
+import CloudKit
 import Foundation
+import os
 import Testing
 @testable import sharedTimer
 
@@ -165,5 +167,56 @@ struct Audit1016Tests {
         #expect(Set(planned.map { TimerReminders.identifier(daily.id, $0.reminder, occurrence: $0.occurrence) }).count == 2)
         // A plain timer stays one run.
         #expect(TimerReminders.planned(for: TimerPayload(label: "Tea", duration: 600), choices: [.fiveMinutes], at: Date()).count == 1)
+    }
+
+    /// Y2: a peek saves only over the copy it read; a newer one stored meanwhile wins.
+    @Test func peekNeverStoresOverANewerCopy() {
+        let now = Date()
+        var read = TimerPayload(id: "y2", label: "Tea", endDate: now.addingTimeInterval(600), duration: 600, updatedAt: now.addingTimeInterval(-60))
+        #expect(TimerStore.unchangedSince(read, current: read))
+        #expect(TimerStore.unchangedSince(nil, current: nil))
+        var paused = read.paused(at: now)
+        paused.updatedAt = now
+        #expect(!TimerStore.unchangedSince(read, current: paused))     // the app's pull stored a pause
+        #expect(!TimerStore.unchangedSince(read, current: nil))        // deleted meanwhile
+        #expect(!TimerStore.unchangedSince(nil, current: read))        // added meanwhile
+        read.label = "Renamed"                                          // same stamp and finish
+        #expect(TimerStore.unchangedSince(read, current: paused.resumed(at: now)) == false)
+    }
+
+    /// Y4: Cancel's silent snapshot sends its toggles, so other phones don't ring for it.
+    @Test func cancelledSequencePushesItsSilentToggles() {
+        let now = Date()
+        let running = TimerPayload.composeSequence(phases: [SequencePhase(label: "Work", duration: 600), SequencePhase(label: "Rest", duration: 300)], loopCount: 1)
+        var cancelled = running
+        var info = cancelled.sequence!
+        info.phaseIndex = 0
+        info.loopIndex = info.loopCount
+        cancelled.sequence = info
+        cancelled.endDate = now
+        cancelled.alarmEnabled = false
+        cancelled.vibrationEnabled = false
+        let fields = CloudSyncController.changedFields(from: running, to: cancelled, at: now)
+        #expect(fields.contains(.alarm) && fields.contains(.vibration))
+        // A running sequence's phase change still isn't a toggle change.
+        #expect(!CloudSyncController.changedFields(from: running, to: running.advancedSequence(at: now.addingTimeInterval(700)), at: now.addingTimeInterval(700)).contains(.alarm))
+    }
+
+    /// Y6: a pull that began before tokens were cleared doesn't save its tokens back.
+    @Test func tokensClearedDuringAPullStayCleared() {
+        let batch = CloudSyncController.PullBatch()
+        let before = batch.startGeneration
+        CloudSyncController.tokensClearedFromOutside()
+        #expect(CloudSyncController.tokenGeneration.withLock { $0 } != before)
+        #expect(CloudSyncController.PullBatch().startGeneration == CloudSyncController.tokenGeneration.withLock { $0 })
+    }
+
+    /// Y9: a shared zone a from-scratch fetch no longer lists is noticed as gone.
+    @Test func sharedZoneMissingFromAScratchFetchIsGone() {
+        let sam = CloudLink(timerID: "a", recordName: "a", zoneName: "SharedTimers", zoneOwnerName: "_sam", isOwner: false, shareRecordName: nil)
+        let lee = CloudLink(timerID: "b", recordName: "b", zoneName: "SharedTimers", zoneOwnerName: "_lee", isOwner: false, shareRecordName: nil)
+        let mine = CloudLink(timerID: "c", recordName: "c", zoneName: "SharedTimers", zoneOwnerName: "__defaultOwner__", isOwner: true, shareRecordName: nil)
+        let listed = [CKRecordZone.ID(zoneName: "SharedTimers", ownerName: "_sam")]
+        #expect(CloudSyncController.sharedZonesMissing(listed: listed, links: [sam, lee, mine]) == [CKRecordZone.ID(zoneName: "SharedTimers", ownerName: "_lee")])
     }
 }

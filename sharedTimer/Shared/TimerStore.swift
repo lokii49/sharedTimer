@@ -69,6 +69,43 @@ enum TimerStore {
         }
     }
 
+    /// Saves `payload` only while the stored copy is still the one `prior` read (same
+    /// stamp, same finish), checked under the write lock. For a peek (the notification
+    /// service, Messages), whose `prior` was read before a pull that can take seconds:
+    /// meanwhile the app's own pull or a tap may have stored something newer, which the
+    /// peek's older copy overwrote (audit 2026-12-19, Y2). False when not saved.
+    @discardableResult
+    static func save(_ payload: TimerPayload, ifStillMatching prior: TimerPayload?) -> Bool {
+        var saved = false
+        withWriteLock {
+            var (all, complete) = loadAllReportingCompleteness()
+            let current = all.first { $0.id == payload.id }
+            guard Self.unchangedSince(prior, current: current?.advancedSequence()) else { return }
+            all.removeAll { $0.id == payload.id }
+            all.append(Self.keepingExtraTime(of: current, in: payload))
+            if finishMoved(from: current, to: payload) { clearAcknowledgedFinish(id: payload.id) }
+            persist(all, storeWasComplete: complete)
+            saved = true
+        }
+        return saved
+    }
+
+    /// Whether `current` is still the copy `prior` described: both missing, or the same
+    /// stamp and finish.
+    static func unchangedSince(_ prior: TimerPayload?, current: TimerPayload?) -> Bool {
+        switch (prior, current) {
+        case (nil, nil): return true
+        case let (prior?, current?):
+            let sameStamp: Bool = switch (prior.updatedAt, current.updatedAt) {
+            case (nil, nil): true
+            case let (a?, b?): abs(a.timeIntervalSince(b)) < 1
+            default: false
+            }
+            return sameStamp && !finishMoved(from: prior, to: current)
+        default: return false
+        }
+    }
+
     static func delete(id: String) {
         withWriteLock {
             var (all, complete) = loadAllReportingCompleteness()
