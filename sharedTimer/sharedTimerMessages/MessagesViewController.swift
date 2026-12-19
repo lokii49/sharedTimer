@@ -237,6 +237,9 @@ class MessagesViewController: MSMessagesAppViewController {
                         }
                     }
                     guard !changes.isEmpty || !deletedIDs.isEmpty else { return }
+                    // Told by the app at its next open (E4): after these deletions its own
+                    // pull finds nothing left to tell.
+                    CloudSyncController.noteGoneShares(deletedIDs: deletedIDs)
                     for id in deletedIDs {
                         TimerStore.delete(id: id)
                         NotificationScheduler.cancel(id: id)

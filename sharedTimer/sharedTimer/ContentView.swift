@@ -90,6 +90,10 @@ struct ContentView: View {
     /// Undo found the shared timer deleted by its owner meanwhile (F11): its label, shown
     /// for a few seconds in place of the Undo toast.
     @State private var ownerDeletedLabel: String?
+    /// Requests to join this phone is waiting on (Shared tab, E3).
+    @State private var waitingRequests: [SharedRoom.Waiting] = []
+    /// One-line notes shown one after another at the bottom (E3 "You're in", E4).
+    @State private var sharingNotes: [String] = []
     /// N5: this phone's tags and notes, and the list filter (view state only — a stale
     /// stored filter would hide a ringing timer on the next launch).
     @State private var organizer = TimerTagStore.load()
@@ -390,7 +394,8 @@ struct ContentView: View {
                            onReview: { openPeople($0.id) },
                            onShareATimer: { showingPickToShare = true },
                            onHowInvitesWork: { showingHowInvites = true },
-                           onOpen: { navigationPath = [$0] }, selectedID: navigationPath.last)
+                           onOpen: { navigationPath = [$0] }, selectedID: navigationPath.last,
+                           waiting: waitingRequests, onStopWaiting: stopWaiting)
                 .navigationTitle(Text("Shared"))
         case .history:
             TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) },
@@ -642,6 +647,7 @@ struct ContentView: View {
                 // Watch-relayed mutation or CloudKit silent push landed while this view
                 // is already foregrounded — scenePhase alone won't fire here since we
                 // never left .active. Re-read TimerStore directly.
+                tellGoneShares()
                 let fresh = TimerStore.loadAll()
                 // A remote delete (silent push) of a timer ringing in-app must silence it,
                 // as pullCloudChanges does. Before the reassign: it reads `timers`.
@@ -700,7 +706,7 @@ struct ContentView: View {
                     onDismiss: { incomingPayload = nil }
                 )
             }
-            .sheet(item: $accessRequest) { ask in
+            .sheet(item: $accessRequest, onDismiss: { refreshWaitingRequests() }) { ask in
                 AskToJoinSheet(request: ask.request, preview: ask.preview)
             }
             .onReceive(NotificationCenter.default.publisher(for: ShareInvites.openPeopleRequested)) { note in
@@ -764,7 +770,8 @@ struct ContentView: View {
                                    onReview: { openPeople($0.id) },
                                    onShareATimer: { showingPickToShare = true },
                                    onHowInvitesWork: { showingHowInvites = true },
-                                   zoom: reduceMotion ? nil : cardZoom)
+                                   zoom: reduceMotion ? nil : cardZoom,
+                                   waiting: waitingRequests, onStopWaiting: stopWaiting)
                         .navigationDestination(for: String.self) { timerID in
                             detailDestination(timerID)
                                 .id(timerID)
@@ -943,6 +950,11 @@ struct ContentView: View {
                     ownerDeletedToast(label)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
+                if let note = sharingNotes.first {
+                    sharingNoteToast(note)
+                        .id(note)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
                 if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: isRegular), timers: timers) {
                     alarmBanner
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -954,6 +966,7 @@ struct ContentView: View {
         }
         .animation(GlassMotion.toast(reduceMotion), value: undoableDeletion?.id)
         .animation(GlassMotion.toast(reduceMotion), value: ownerDeletedLabel)
+        .animation(GlassMotion.toast(reduceMotion), value: sharingNotes.first)
         .animation(GlassMotion.toast(reduceMotion), value: alarm.isPlaying || vibration.isVibrating)
         .onChange(of: alarm.isPlaying || vibration.isVibrating) { _, ringing in if !ringing { ringingInApp = nil } }
         .sensoryFeedback(.impact(weight: .light), trigger: timers.count)
@@ -968,6 +981,7 @@ struct ContentView: View {
             guard !launchRoutineRan else { return }
             launchRoutineRan = true
             checkPendingAccessRequests()
+            tellGoneShares()
             if let id = ShareInvites.openPeopleFor { openPeople(id) }
             TimerShortcuts.updateAppShortcutParameters()
             TimerSpotlightIndex.shared.requestRefresh()
@@ -1051,6 +1065,7 @@ struct ContentView: View {
             let beforeBackground = Dictionary(timers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             timers = TimerStore.loadAll()
             checkPendingAccessRequests()
+            tellGoneShares()
             retryFailedAccepts()
             // A request alert tapped while another sheet was up (`openPeople`).
             if let id = ShareInvites.openPeopleFor { openPeople(id) }
@@ -1198,7 +1213,9 @@ struct ContentView: View {
         // Show the unavailable destination for a stale deleted result; never import
         // or recreate a timer from search metadata.
         navigationPath = [timerID]
-        selectedTab = .mine
+        // iPad shows it in the detail column beside whatever the sidebar has (History's
+        // Open keeps History, owner's pick A8 B); iPhone's detail lives in Mine.
+        if !isRegular { selectedTab = .mine }
         TimerSpotlightIndex.shared.requestRefresh()
     }
 
@@ -1817,6 +1834,56 @@ struct ContentView: View {
         }
     }
 
+    private func sharingNoteToast(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+            .accessibilityIdentifier("sharingNote")
+    }
+
+    /// Queues a note; each shows for 5 s (longer under VoiceOver, which also reads it).
+    private func showSharingNote(_ text: String) {
+        guard !sharingNotes.contains(text) else { return }
+        sharingNotes.append(text)
+        if sharingNotes.count == 1 { advanceSharingNotes() }
+    }
+
+    private func advanceSharingNotes() {
+        guard let current = sharingNotes.first else { return }
+        if UIAccessibility.isVoiceOverRunning {
+            UIAccessibility.post(notification: .announcement, argument: current)
+        }
+        Task {
+            var seconds: Double = UIAccessibility.isVoiceOverRunning ? 10 : 5
+            #if DEBUG
+            // UI tests: a note shown at launch may be gone before the test looks.
+            if ProcessInfo.processInfo.arguments.contains("-SharingNoteStays") { seconds = 60 }
+            #endif
+            try? await Task.sleep(for: .seconds(seconds))
+            guard sharingNotes.first == current else { return }
+            sharingNotes.removeFirst()
+            advanceSharingNotes()
+        }
+    }
+
+    /// E4: shared-with-you timers a pull removed (here or in the background), told once.
+    private func tellGoneShares() {
+        for label in CloudLinkStore.takeGoneShares() {
+            showSharingNote(String(localized: "“\(label)” is no longer shared with you."))
+        }
+    }
+
+    private func refreshWaitingRequests() {
+        waitingRequests = SharedRoom.waiting(ShareInvites.PendingRequests.all())
+    }
+
     private func ownerDeletedToast(_ label: String) -> some View {
         Text("“\(label)” was deleted by the owner.")
             .font(.subheadline.weight(.semibold))
@@ -2232,9 +2299,17 @@ struct ContentView: View {
         }
     }
 
+    /// Stop Waiting on the Shared tab: this phone stops retrying. The request itself stays
+    /// with the owner (iCloud has no way to take it back).
+    private func stopWaiting(_ timerID: String) {
+        ShareInvites.PendingRequests.set(nil, timerID: timerID)
+        refreshWaitingRequests()
+    }
+
     /// Requests to join sent from this phone: once the owner lets them in, joining works,
     /// so the timer is added (the request is forgotten after two weeks).
     private func checkPendingAccessRequests() {
+        defer { refreshWaitingRequests() }
         // Anyone asking to join one of this person's shares (owner side).
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             Task { await ShareInvites.checkForRequests() }
@@ -2254,8 +2329,10 @@ struct ContentView: View {
                     ShareInvites.PendingRequests.endRetry(timerID: id)
                     guard let payload else { return }
                     ShareInvites.PendingRequests.set(nil, timerID: id)
+                    refreshWaitingRequests()
                     declinedShareIDs.remove(id)
                     addOffered(payload)
+                    showSharingNote(SharedRoom.joinedNote(label: entry.label, ownerName: entry.ownerName))
                 }
             }
         }
@@ -2479,6 +2556,7 @@ struct ContentView: View {
                     TimerArming.removeDeleted(id: id)
                     timers.removeAll { $0.id == id }
                 }
+                tellGoneShares()
                 // Same reason as the scenePhase post: refresh an open detail screen.
                 if !updated.isEmpty || !deletedIDs.isEmpty {
                     NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)

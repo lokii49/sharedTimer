@@ -38,6 +38,9 @@ struct PeopleShareSection: View {
     @State private var activity: ActivityItems?
     @State private var confirmingStop = false
     @State private var showingScreen = false
+    /// E1 (owner's pick B): the first Share on a timer nobody's on opens the invite card
+    /// at once; People stays underneath (Copy, QR, Screen, and the invite once sent).
+    @State private var offeredFirstInvite = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The sheet's whole body: a real inset-grouped list (the system draws People's rows,
@@ -84,6 +87,7 @@ struct PeopleShareSection: View {
         .scrollContentBackground(.hidden)
         .listSectionSpacing(14)
         .accessibilityIdentifier("peopleList")
+        .task { await openFirstInviteIfNobodysOn() }
         .task { await reload() }
         .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { note in
             guard note.object as? String == payload.id else { return }
@@ -195,6 +199,28 @@ struct PeopleShareSection: View {
         Section {
             inviteButton.clearListRow()
         }
+    }
+
+    /// Known here without iCloud: no share on the link and no invite this phone made.
+    static func opensInviteFirst(link: CloudLink?, hasInviteMemory: Bool, fits: Bool) -> Bool {
+        fits && link?.shareRecordName == nil && !hasInviteMemory
+    }
+
+    static func hasInvites(_ memory: ShareInviteMemory) -> Bool {
+        !memory.labels.isEmpty || !memory.pendingInvites.isEmpty || !memory.joined.isEmpty || !memory.removed.isEmpty
+    }
+
+    private func openFirstInviteIfNobodysOn() async {
+        guard !offeredFirstInvite else { return }
+        offeredFirstInvite = true
+        guard Self.opensInviteFirst(link: CloudLinkStore.get(timerID: payload.id),
+                                    hasInviteMemory: Self.hasInvites(ShareInviteMemoryStore.get(payload.id)),
+                                    fits: current().linkCarriesWholeSequence) else { return }
+        // After the share sheet has settled: a sheet presented while its parent
+        // animates in is dropped.
+        try? await Task.sleep(for: .milliseconds(450))
+        guard inviting == nil else { return }
+        inviting = InviteDraft(label: "", access: .viewOnly, replacing: nil, firstShare: true)
     }
 
     private var inviteButton: some View {
@@ -649,6 +675,9 @@ struct InviteDraft: Identifiable {
     var access: CloudSyncController.ShareAccess
     /// A "Removed it" row this invite replaces (cleared once it's sent).
     var replacing: String?
+    /// Opened by itself on the first Share (E1): offers the way back to People's Copy,
+    /// QR code and Show on Screen.
+    var firstShare = false
 }
 
 /// "Invite someone": who it's for (this phone only), what they can do, then Send.
@@ -656,6 +685,7 @@ struct InviteSheet: View {
     let payload: TimerPayload
     let current: () -> TimerPayload
     let onSent: () -> Void
+    private let firstShare: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var label: String
     @State private var access: CloudSyncController.ShareAccess
@@ -681,6 +711,7 @@ struct InviteSheet: View {
         self.payload = payload
         self.current = current
         self.onSent = onSent
+        firstShare = draft.firstShare
         _label = State(initialValue: draft.label)
         _access = State(initialValue: draft.access)
     }
@@ -734,6 +765,15 @@ struct InviteSheet: View {
                         }
                         .disabled(sending)
                         .accessibilityIdentifier("SendInvite")
+                    }
+                }
+                if firstShare {
+                    Section {
+                        Button("Other Ways to Share") { dismiss() }
+                            .disabled(sending)
+                            .accessibilityIdentifier("otherWaysToShare")
+                    } footer: {
+                        Text("Send a copy, show a QR code, or put it on a big screen.")
                     }
                 }
             }

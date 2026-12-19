@@ -11,6 +11,31 @@ import CloudKit
 /// with), who is on it from the summary People keeps (`ShareInviteMemory.summary`), and
 /// the owner's name from the accept (`ownerName`). Nothing here reaches iCloud.
 enum SharedRoom {
+    /// A request to join this phone sent and is still waiting on (E3, owner's pick C).
+    struct Waiting: Identifiable, Equatable {
+        let id: String
+        let label: String
+        let ownerName: String?
+    }
+
+    /// Newest first: the one just asked for sits on top.
+    static func waiting(_ requests: [String: ShareInvites.PendingRequests.Entry]) -> [Waiting] {
+        requests.sorted { $0.value.askedAt > $1.value.askedAt }
+            .map { Waiting(id: $0.key, label: $0.value.label, ownerName: $0.value.ownerName) }
+    }
+
+    /// "Waiting for Sam" when the owner's name is known.
+    static func waitingTitle(_ waiting: Waiting) -> String {
+        if let owner = waiting.ownerName, !owner.isEmpty { return String(localized: "Waiting for \(owner)") }
+        return String(localized: "Waiting to join")
+    }
+
+    /// The note when a waiting request turns into the timer.
+    static func joinedNote(label: String, ownerName: String?) -> String {
+        if let owner = ownerName, !owner.isEmpty { return String(localized: "You're in: “\(label)”. \(owner) let you in.") }
+        return String(localized: "You're in: “\(label)”.")
+    }
+
     /// A timer you share shows in Mine and in Shared: each tab zooms from its own card.
     static func zoomID(_ timerID: String) -> String { "shared-" + timerID }
 
@@ -155,16 +180,22 @@ struct SharedRoomView: View {
     var selectedID: String? = nil
     /// iPhone: the namespace a pushed row zooms from, as Mine's cards do.
     var zoom: Namespace.ID? = nil
+    /// Requests to join this phone is waiting on (E3).
+    var waiting: [SharedRoom.Waiting] = []
+    var onStopWaiting: (String) -> Void = { _ in }
 
     var body: some View {
         let sections = SharedRoom.sections(timers, links: snapshot.links)
         Group {
             if !loaded {
                 Color.clear
-            } else if sections.youShare.isEmpty && sections.withYou.isEmpty {
+            } else if sections.youShare.isEmpty && sections.withYou.isEmpty && waiting.isEmpty {
                 emptyState
             } else {
                 List {
+                    if !waiting.isEmpty {
+                        Section { ForEach(waiting) { waitingRow($0) } } header: { header("Asked to join") }
+                    }
                     if !sections.youShare.isEmpty {
                         Section { ForEach(sections.youShare) { row($0, side: .youShare) } } header: { header("You share") }
                     }
@@ -218,14 +249,43 @@ struct SharedRoomView: View {
         .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
     }
 
+    private func waitingRow(_ waiting: SharedRoom.Waiting) -> some View {
+        AskRow(text: SharedRoom.waitingTitle(waiting) + " · " + waiting.label, icon: "hourglass") {
+            // Solid, as Review: no glass on the row's glass.
+            Button("Stop Waiting") { onStopWaiting(waiting.id) }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(GlassRoom.ink)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .frame(minHeight: 32)
+                .background(Capsule().fill(.white))
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("stopWaiting-\(waiting.id)")
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("waiting-\(waiting.id)")
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+    }
+
     /// Side by side; stacked at accessibility sizes, where "Review" broke mid-word.
     private struct AskRow<Action: View>: View {
         let text: String
+        var icon = "bell"
         @ViewBuilder var action: () -> Action
         @Environment(\.dynamicTypeSize) private var typeSize
 
         var body: some View {
-            let label = Label { Text(text).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "bell") }
+            let label = Label { Text(text).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: icon) }
                 .font(.subheadline)
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) { label; action() }

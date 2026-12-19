@@ -2241,6 +2241,10 @@ enum CloudSyncController {
                 log("pull overtaken as stuck: writing nothing")
                 return completion([], [])
             }
+            // E4: the app's pull removes what it hands over (a peek's caller decides:
+            // Messages notes before its own deletions, the notification service deletes
+            // nothing). Before `removeGoneLinks`, which drops the links it reads.
+            if !peek { noteGoneShares(deletedIDs: deletedIDs) }
             batch.removeGoneLinks()
             let heldForUndo = updated.contains { CloudLinkStore.isUndoPending(timerID: $0.id) }
             // A peek's copy that something else stored over meanwhile isn't saved by its
@@ -2250,6 +2254,28 @@ enum CloudSyncController {
             batch.commit(basesFor: Set(based.map(\.id)), tokens: kept.count == notLeft.count && !heldForUndo)
             completion(kept, deletedIDs)
         }
+    }
+
+    /// E4 (owner's pick B): which of the deletions a pull hands over were timers shared
+    /// with this person, by label: a participant link, never one this person left, and
+    /// only a timer still stored here (one already removed has nothing to tell).
+    static func goneShareLabels(_ deletedIDs: [String], links: [String: CloudLink], left: Set<String>,
+                                labels: [String: String]) -> [String: String] {
+        var gone: [String: String] = [:]
+        for id in deletedIDs where links[id]?.isOwner == false && !left.contains(id) {
+            if let label = labels[id] { gone[id] = label }
+        }
+        return gone
+    }
+
+    /// Records them for the app to tell once (`CloudLinkStore.takeGoneShares`). Call it
+    /// before deleting the stored copies and links.
+    static func noteGoneShares(deletedIDs: [String]) {
+        guard !deletedIDs.isEmpty else { return }
+        let links = Dictionary(deletedIDs.compactMap { id in CloudLinkStore.get(timerID: id).map { (id, $0) } }, uniquingKeysWith: { first, _ in first })
+        let left = Set(deletedIDs.filter { CloudLinkStore.hasLeft(timerID: $0) })
+        let labels = Dictionary(TimerStore.loadAll().map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
+        CloudLinkStore.noteGoneShares(goneShareLabels(deletedIDs, links: links, left: left, labels: labels))
     }
 
     /// Main thread, this process: the latest Messages peek read every change to this

@@ -367,6 +367,30 @@ enum CloudLinkStore {
         hasMark(acceptInFlightKey, timerID: timerID, now: now)
     }
 
+    /// Shared-with-you timers a pull removed (owner removed this person, stopped
+    /// sharing or deleted it; iCloud doesn't say which), waiting to be told once on this
+    /// phone (E4, owner's pick B). Timer id → label; kept a day.
+    private static let goneSharesKey = "goneSharedTimers.v1"
+    static func noteGoneShares(_ labels: [String: String], now: Date = Date()) {
+        guard !labels.isEmpty else { return }
+        marksLock.lock(); defer { marksLock.unlock() }
+        var notes = (defaults?.dictionary(forKey: goneSharesKey) as? [String: [String: Any]]) ?? [:]
+        notes = notes.filter { (($0.value["at"] as? Double) ?? 0) > now.timeIntervalSince1970 - 86400 }
+        for (id, label) in labels { notes[id] = ["label": label, "at": now.timeIntervalSince1970] }
+        defaults?.set(notes, forKey: goneSharesKey)
+    }
+
+    /// The labels waiting to be told, oldest first; they're forgotten as they're read.
+    static func takeGoneShares(now: Date = Date()) -> [String] {
+        marksLock.lock(); defer { marksLock.unlock() }
+        let notes = (defaults?.dictionary(forKey: goneSharesKey) as? [String: [String: Any]]) ?? [:]
+        defaults?.removeObject(forKey: goneSharesKey)
+        return notes.values
+            .filter { (($0["at"] as? Double) ?? 0) > now.timeIntervalSince1970 - 86400 }
+            .sorted { (($0["at"] as? Double) ?? 0) < (($1["at"] as? Double) ?? 0) }
+            .compactMap { $0["label"] as? String }
+    }
+
     /// Per-timer expiry times in the App Group, shared by every process.
     private static func setMark(_ key: String, timerID: String, _ on: Bool, lifetime: TimeInterval, now: Date) {
         marksLock.lock(); defer { marksLock.unlock() }

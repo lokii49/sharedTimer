@@ -62,6 +62,18 @@ final class sharedTimerUITests: XCTestCase {
         if !tab(app, "mine").waitForExistence(timeout: 3), show.exists { show.tap() }
     }
 
+    /// E1 (owner's pick B): Share on a timer nobody's on opens the invite card first;
+    /// closing it leaves People underneath.
+    @MainActor
+    func closeFirstInvite(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let send = app.buttons["SendInvite"]
+        XCTAssertTrue(send.waitForExistence(timeout: 10), "the first Share opens the invite card", file: file, line: line)
+        let other = app.buttons["otherWaysToShare"]
+        for _ in 0..<3 where !other.isHittable { app.swipeUp() }
+        other.tap()
+        XCTAssertTrue(send.waitForNonExistence(timeout: 5), file: file, line: line)
+    }
+
     /// Back to the list: the Mine tab (iPhone tab bar, iPad sidebar).
     @MainActor
     func closeHistory(_ app: XCUIApplication) {
@@ -136,6 +148,7 @@ final class sharedTimerUITests: XCTestCase {
         // First share asks for a display name unless one is already stored.
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
+        closeFirstInvite(app)
         // Not shared yet: People, with Copy in its Copy / QR / Screen row (G9).
         let shareLink = app.buttons["SendCopy"]
         XCTAssertTrue(shareLink.waitForExistence(timeout: 10))
@@ -344,6 +357,7 @@ final class sharedTimerUITests: XCTestCase {
         pick.tap()
         // A fresh install asks for a name at the first share.
         if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+        closeFirstInvite(app)
         // People for that timer (the simulator has no iCloud, so it offers a copy). Its
         // rows are built as they scroll in.
         XCTAssertTrue(app.collectionViews["peopleList"].waitForExistence(timeout: 15))
@@ -645,6 +659,92 @@ final class sharedTimerUITests: XCTestCase {
         tab(app, "shared").tap()
         XCTAssertTrue(tab(app, "shared").waitForSelected(timeout: 3), "the sidebar selects Shared")
         shot("iPad Shared")
+    }
+
+    /// E3 (owner's pick C): a request to join this phone is waiting on is a row in Shared,
+    /// with Stop Waiting (the seeded share link never resolves, so the retry stays quiet).
+    @MainActor
+    func testWaitingRequestShowsInShared() throws {
+        let app = XCUIApplication()
+        let id = "waiting-seed-" + UUID().uuidString
+        app.launchArguments = ["-SeedWaiting", id, "Waiting Pasta", "Sam"]
+        app.launch()
+        revealSidebarIfNeeded(app)
+        let shared = tab(app, "shared")
+        XCTAssertTrue(shared.waitForExistence(timeout: 10))
+        shared.tap()
+        let row = app.descendants(matching: .any).matching(identifier: "waiting-\(id)").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        // Section titles are drawn upper case.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Asked to join")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Waiting for Sam · Waiting Pasta"].exists)
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = "Shared, waiting to join"; a.lifetime = .keepAlways; add(a)
+        app.buttons["stopWaiting-\(id)"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "Stop Waiting removes the row")
+        // And it stays gone after a relaunch (the request is forgotten on this phone).
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        revealSidebarIfNeeded(app)
+        XCTAssertTrue(tab(app, "shared").waitForExistence(timeout: 10))
+        tab(app, "shared").tap()
+        XCTAssertFalse(row.waitForExistence(timeout: 3))
+    }
+
+    /// E4 (owner's pick B): a timer shared with this person that a pull removed is told
+    /// once, at the next open.
+    @MainActor
+    func testGoneShareIsToldOnce() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SeedGoneShare", "Gone Pasta", "-SharingNoteStays"]
+        app.launch()
+        let note = app.descendants(matching: .any).matching(identifier: "sharingNote").firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        XCTAssertEqual(note.label, "“Gone Pasta” is no longer shared with you.")
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = "No longer shared"; a.lifetime = .keepAlways; add(a)
+        app.terminate()
+        app.launchArguments = ["-SharingNoteStays"]
+        app.launch()
+        XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 10) || app.buttons["Show Sidebar"].exists)
+        XCTAssertFalse(note.waitForExistence(timeout: 3), "told once")
+    }
+
+    /// A8 (owner's pick B): on iPad, opening a timer keeps the sidebar where it is: the
+    /// timer shows in the detail column beside History. History's Open and a timer link
+    /// both go through `openTimerDetails`; the link is the one a test can drive.
+    @MainActor
+    func testIPadOpenKeepsHistorySelected() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "label", value: "Kept History"),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(900).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "900"),
+            URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"),
+            URLQueryItem(name: "vib", value: "0")
+        ]
+        widgetTestURL = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        let history = tab(app, "history")
+        XCTAssertTrue(history.waitForExistence(timeout: 10))
+        history.tap()
+        XCTAssertTrue(history.waitForSelected(timeout: 3))
+        // Not `app.open`: it relaunches the app.
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 10), "the timer opened in the detail column")
+        XCTAssertTrue(app.staticTexts["Kept History"].exists)
+        XCTAssertTrue(history.isSelected, "History stays selected")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "iPad: opened beside History"; a.lifetime = .keepAlways; add(a)
     }
 
     /// The New panel above the system tab bar at the largest text size and in landscape:
@@ -1174,6 +1274,7 @@ final class sharedTimerUITests: XCTestCase {
         shareButton.tap()
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
+        closeFirstInvite(app)
         XCTAssertTrue(app.buttons["InviteSomeone"].waitForExistence(timeout: 10))
         app.buttons["Done"].tap()
     }
@@ -1216,6 +1317,7 @@ final class sharedTimerUITests: XCTestCase {
             XCTAssertTrue(shareButton.waitForExistence(timeout: 10))
             shareButton.tap()
             if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+            closeFirstInvite(app)
             let show = app.buttons["ShowOnScreen"]
             XCTAssertTrue(show.waitForExistence(timeout: 10))
             show.tap()

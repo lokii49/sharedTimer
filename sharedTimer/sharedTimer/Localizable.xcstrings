@@ -7,6 +7,64 @@
     "—" : {
       "shouldTranslate" : false
     },
+    "“%@” is no longer shared with you." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد ”%@“ مشتركًا معك."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” আর আপনার সাথে শেয়ার করা নেই।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” ya no se comparte contigo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » n’est plus partagé avec vous."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” अब आपके साथ साझा नहीं है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” tidak lagi dibagikan dengan Anda."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” não está mais compartilhado com você."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» больше не доступен вам."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已不再与你共享。"
+          }
+        }
+      }
+    },
     "“%@” was deleted by the owner." : {
       "localizations" : {
         "ar" : {
@@ -7398,16 +7456,16 @@
     },
     "Apple Intelligence builds the phases on this device. Nothing is sent anywhere." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple 智能在此设备上生成各阶段，不会发送到任何地方。"
+            "value" : "تنشئ Apple Intelligence المراحل على هذا الجهاز. لا يُرسل أي شيء إلى أي مكان."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Intelligence इसी डिवाइस पर चरण बनाता है। कुछ भी कहीं नहीं भेजा जाता।"
+            "value" : "Apple Intelligence এই ডিভাইসেই ধাপগুলো তৈরি করে। কিছুই কোথাও পাঠানো হয় না।"
           }
         },
         "es" : {
@@ -7416,22 +7474,22 @@
             "value" : "Apple Intelligence crea las fases en este dispositivo. No se envía nada a ningún sitio."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تنشئ Apple Intelligence المراحل على هذا الجهاز. لا يُرسل أي شيء إلى أي مكان."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple Intelligence crée les phases sur cet appareil. Rien n’est envoyé nulle part."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Intelligence এই ডিভাইসেই ধাপগুলো তৈরি করে। কিছুই কোথাও পাঠানো হয় না।"
+            "value" : "Apple Intelligence इसी डिवाइस पर चरण बनाता है। कुछ भी कहीं नहीं भेजा जाता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Intelligence membuat fase di perangkat ini. Tidak ada yang dikirim ke mana pun."
           }
         },
         "pt-BR" : {
@@ -7446,26 +7504,26 @@
             "value" : "Apple Intelligence создаёт этапы на этом устройстве. Ничего никуда не отправляется."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Intelligence membuat fase di perangkat ini. Tidak ada yang dikirim ke mana pun."
+            "value" : "Apple 智能在此设备上生成各阶段，不会发送到任何地方。"
           }
         }
       }
     },
     "Ask Again" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "再次请求"
+            "value" : "اطلب مجددًا"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "फिर से पूछें"
+            "value" : "আবার জিজ্ঞেস করুন"
           }
         },
         "es" : {
@@ -7474,22 +7532,22 @@
             "value" : "Volver a pedir"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اطلب مجددًا"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Redemander"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আবার জিজ্ঞেস করুন"
+            "value" : "फिर से पूछें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minta Lagi"
           }
         },
         "pt-BR" : {
@@ -7504,10 +7562,10 @@
             "value" : "Попросить снова"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Minta Lagi"
+            "value" : "再次请求"
           }
         }
       }
@@ -10646,16 +10704,16 @@
     },
     "Couldn't open Manage Sharing" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法打开“管理共享”"
+            "value" : "تعذّر فتح إدارة المشاركة"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "शेयरिंग प्रबंधित करें नहीं खुल सका"
+            "value" : "শেয়ারিং পরিচালনা খোলা যায়নি"
           }
         },
         "es" : {
@@ -10664,22 +10722,22 @@
             "value" : "No se pudo abrir Gestionar uso compartido"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر فتح إدارة المشاركة"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’ouvrir Gérer le partage"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "শেয়ারিং পরিচালনা খোলা যায়নি"
+            "value" : "शेयरिंग प्रबंधित करें नहीं खुल सका"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat membuka Kelola Berbagi"
           }
         },
         "pt-BR" : {
@@ -10694,10 +10752,10 @@
             "value" : "Не удалось открыть «Управление доступом»"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak dapat membuka Kelola Berbagi"
+            "value" : "无法打开“管理共享”"
           }
         }
       }
@@ -10762,16 +10820,16 @@
     },
     "Couldn't reach iCloud. Add keeps a copy for now; it joins the shared timer when iCloud answers." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法连接 iCloud。“添加”会先保留一份副本，iCloud 恢复后会加入共享计时器。"
+            "value" : "تعذّر الوصول إلى iCloud. تحتفظ الإضافة بنسخة الآن، وتنضم إلى المؤقت المشترك عندما يستجيب iCloud."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud तक नहीं पहुंच सके। जोड़ें अभी एक कॉपी रखता है; iCloud जवाब देने पर यह शेयर किए गए टाइमर से जुड़ जाएगी।"
+            "value" : "iCloud-এ পৌঁছানো যায়নি। যোগ করুন আপাতত একটি কপি রাখে; iCloud সাড়া দিলে এটি শেয়ার করা টাইমারে যোগ দেবে।"
           }
         },
         "es" : {
@@ -10780,22 +10838,22 @@
             "value" : "No se pudo conectar con iCloud. Añadir guarda una copia por ahora; se unirá al temporizador compartido cuando iCloud responda."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر الوصول إلى iCloud. تحتفظ الإضافة بنسخة الآن، وتنضم إلى المؤقت المشترك عندما يستجيب iCloud."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de joindre iCloud. Ajouter garde une copie pour l’instant ; elle rejoindra le minuteur partagé quand iCloud répondra."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud-এ পৌঁছানো যায়নি। যোগ করুন আপাতত একটি কপি রাখে; iCloud সাড়া দিলে এটি শেয়ার করা টাইমারে যোগ দেবে।"
+            "value" : "iCloud तक नहीं पहुंच सके। जोड़ें अभी एक कॉपी रखता है; iCloud जवाब देने पर यह शेयर किए गए टाइमर से जुड़ जाएगी।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat menghubungi iCloud. Tambah menyimpan salinan untuk sementara; salinan akan bergabung ke timer bersama saat iCloud merespons."
           }
         },
         "pt-BR" : {
@@ -10810,26 +10868,26 @@
             "value" : "Не удалось связаться с iCloud. «Добавить» пока сохранит копию; она присоединится к общему таймеру, когда iCloud ответит."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak dapat menghubungi iCloud. Tambah menyimpan salinan untuk sementara; salinan akan bergabung ke timer bersama saat iCloud merespons."
+            "value" : "无法连接 iCloud。“添加”会先保留一份副本，iCloud 恢复后会加入共享计时器。"
           }
         }
       }
     },
     "Couldn't reach iCloud. Check your connection, then try again." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法连接 iCloud。请检查网络连接后重试。"
+            "value" : "تعذّر الوصول إلى iCloud. تحقق من اتصالك، ثم حاول مرة أخرى."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud तक नहीं पहुंच सके। अपना कनेक्शन जांचें, फिर दोबारा कोशिश करें।"
+            "value" : "iCloud-এ পৌঁছানো যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
           }
         },
         "es" : {
@@ -10838,22 +10896,22 @@
             "value" : "No se pudo conectar con iCloud. Comprueba la conexión e inténtalo de nuevo."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر الوصول إلى iCloud. تحقق من اتصالك، ثم حاول مرة أخرى."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de joindre iCloud. Vérifiez votre connexion, puis réessayez."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud-এ পৌঁছানো যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+            "value" : "iCloud तक नहीं पहुंच सके। अपना कनेक्शन जांचें, फिर दोबारा कोशिश करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat menghubungi iCloud. Periksa koneksi Anda, lalu coba lagi."
           }
         },
         "pt-BR" : {
@@ -10868,10 +10926,10 @@
             "value" : "Не удалось связаться с iCloud. Проверьте подключение и попробуйте снова."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak dapat menghubungi iCloud. Periksa koneksi Anda, lalu coba lagi."
+            "value" : "无法连接 iCloud。请检查网络连接后重试。"
           }
         }
       }
@@ -11516,16 +11574,16 @@
     },
     "Counts whole days, ticking over at midnight. Kept on this device." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按整天计数，在午夜进位。保存在此设备上。"
+            "value" : "يحسب الأيام الكاملة ويتقدم عند منتصف الليل. يُحفظ على هذا الجهاز."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "पूरे दिन गिनता है, आधी रात को बदलता है। इसी डिवाइस पर रखा जाता है।"
+            "value" : "পূর্ণ দিন গোনে, মধ্যরাতে বদলায়। এই ডিভাইসেই রাখা হয়।"
           }
         },
         "es" : {
@@ -11534,22 +11592,22 @@
             "value" : "Cuenta días completos y avanza a medianoche. Se guarda en este dispositivo."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يحسب الأيام الكاملة ويتقدم عند منتصف الليل. يُحفظ على هذا الجهاز."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compte les jours entiers, avance à minuit. Conservé sur cet appareil."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "পূর্ণ দিন গোনে, মধ্যরাতে বদলায়। এই ডিভাইসেই রাখা হয়।"
+            "value" : "पूरे दिन गिनता है, आधी रात को बदलता है। इसी डिवाइस पर रखा जाता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menghitung hari penuh, berganti tengah malam. Disimpan di perangkat ini."
           }
         },
         "pt-BR" : {
@@ -11564,10 +11622,10 @@
             "value" : "Считает целые дни, меняется в полночь. Хранится на этом устройстве."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menghitung hari penuh, berganti tengah malam. Disimpan di perangkat ini."
+            "value" : "按整天计数，在午夜进位。保存在此设备上。"
           }
         }
       }
@@ -15484,16 +15542,16 @@
     },
     "Finished timers show up here for 90 days. They stay on this device." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已结束的计时器会在此显示 90 天，并保存在此设备上。"
+            "value" : "تظهر المؤقتات المنتهية هنا لمدة 90 يومًا. وتبقى على هذا الجهاز."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "समाप्त टाइमर यहां 90 दिनों तक दिखते हैं। वे इसी डिवाइस पर रहते हैं।"
+            "value" : "শেষ হওয়া টাইমার এখানে ৯০ দিন দেখা যায়। সেগুলো এই ডিভাইসেই থাকে।"
           }
         },
         "es" : {
@@ -15502,22 +15560,22 @@
             "value" : "Los temporizadores terminados aparecen aquí durante 90 días. Se quedan en este dispositivo."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تظهر المؤقتات المنتهية هنا لمدة 90 يومًا. وتبقى على هذا الجهاز."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les minuteurs terminés apparaissent ici pendant 90 jours. Ils restent sur cet appareil."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "শেষ হওয়া টাইমার এখানে ৯০ দিন দেখা যায়। সেগুলো এই ডিভাইসেই থাকে।"
+            "value" : "समाप्त टाइमर यहां 90 दिनों तक दिखते हैं। वे इसी डिवाइस पर रहते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer yang selesai muncul di sini selama 90 hari. Semuanya tetap di perangkat ini."
           }
         },
         "pt-BR" : {
@@ -15532,10 +15590,10 @@
             "value" : "Завершённые таймеры показываются здесь 90 дней. Они хранятся на этом устройстве."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timer yang selesai muncul di sini selama 90 hari. Semuanya tetap di perangkat ini."
+            "value" : "已结束的计时器会在此显示 90 天，并保存在此设备上。"
           }
         }
       }
@@ -16064,16 +16122,16 @@
     },
     "From History on this device: the last 90 days, up to 200 runs." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "来自此设备上的历史记录：最近 90 天，最多 200 次。"
+            "value" : "من السجل على هذا الجهاز: آخر 90 يومًا، حتى 200 مرة."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इस डिवाइस के इतिहास से: पिछले 90 दिन, अधिकतम 200 बार।"
+            "value" : "এই ডিভাইসের ইতিহাস থেকে: গত ৯০ দিন, সর্বোচ্চ ২০০ বার।"
           }
         },
         "es" : {
@@ -16082,22 +16140,22 @@
             "value" : "Del historial de este dispositivo: los últimos 90 días, hasta 200 usos."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "من السجل على هذا الجهاز: آخر 90 يومًا، حتى 200 مرة."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "D’après l’historique de cet appareil : les 90 derniers jours, jusqu’à 200 utilisations."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এই ডিভাইসের ইতিহাস থেকে: গত ৯০ দিন, সর্বোচ্চ ২০০ বার।"
+            "value" : "इस डिवाइस के इतिहास से: पिछले 90 दिन, अधिकतम 200 बार।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dari Riwayat di perangkat ini: 90 hari terakhir, hingga 200 kali."
           }
         },
         "pt-BR" : {
@@ -16112,10 +16170,10 @@
             "value" : "По истории на этом устройстве: последние 90 дней, до 200 запусков."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dari Riwayat di perangkat ini: 90 hari terakhir, hingga 200 kali."
+            "value" : "来自此设备上的历史记录：最近 90 天，最多 200 次。"
           }
         }
       }
@@ -17572,16 +17630,16 @@
     },
     "iCloud can't be used on this device (Screen Time or a profile restricts it)." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此设备无法使用 iCloud（受屏幕使用时间或描述文件限制）。"
+            "value" : "لا يمكن استخدام iCloud على هذا الجهاز (يقيّده مدة استخدام الجهاز أو ملف تعريف)."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इस डिवाइस पर iCloud इस्तेमाल नहीं हो सकता (स्क्रीन टाइम या कोई प्रोफ़ाइल इसे रोकता है)।"
+            "value" : "এই ডিভাইসে iCloud ব্যবহার করা যাবে না (স্ক্রিন টাইম বা কোনো প্রোফাইল এটি সীমিত করে)।"
           }
         },
         "es" : {
@@ -17590,22 +17648,22 @@
             "value" : "No se puede usar iCloud en este dispositivo (lo restringe Tiempo de uso o un perfil)."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يمكن استخدام iCloud على هذا الجهاز (يقيّده مدة استخدام الجهاز أو ملف تعريف)."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud ne peut pas être utilisé sur cet appareil (Temps d’écran ou un profil le restreint)."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এই ডিভাইসে iCloud ব্যবহার করা যাবে না (স্ক্রিন টাইম বা কোনো প্রোফাইল এটি সীমিত করে)।"
+            "value" : "इस डिवाइस पर iCloud इस्तेमाल नहीं हो सकता (स्क्रीन टाइम या कोई प्रोफ़ाइल इसे रोकता है)।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud tidak dapat digunakan di perangkat ini (dibatasi oleh Durasi Layar atau profil)."
           }
         },
         "pt-BR" : {
@@ -17620,10 +17678,10 @@
             "value" : "iCloud нельзя использовать на этом устройстве (ограничено Экранным временем или профилем)."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud tidak dapat digunakan di perangkat ini (dibatasi oleh Durasi Layar atau profil)."
+            "value" : "此设备无法使用 iCloud（受屏幕使用时间或描述文件限制）。"
           }
         }
       }
@@ -17804,16 +17862,16 @@
     },
     "iCloud isn't ready yet. Try again in a minute." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud 尚未就绪。请稍后再试。"
+            "value" : "iCloud غير جاهز بعد. حاول مرة أخرى بعد دقيقة."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud अभी तैयार नहीं है। एक मिनट में फिर कोशिश करें।"
+            "value" : "iCloud এখনো প্রস্তুত নয়। এক মিনিট পরে আবার চেষ্টা করুন।"
           }
         },
         "es" : {
@@ -17822,22 +17880,22 @@
             "value" : "iCloud aún no está listo. Inténtalo de nuevo en un minuto."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iCloud غير جاهز بعد. حاول مرة أخرى بعد دقيقة."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud n’est pas encore prêt. Réessayez dans une minute."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud এখনো প্রস্তুত নয়। এক মিনিট পরে আবার চেষ্টা করুন।"
+            "value" : "iCloud अभी तैयार नहीं है। एक मिनट में फिर कोशिश करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud belum siap. Coba lagi dalam satu menit."
           }
         },
         "pt-BR" : {
@@ -17852,10 +17910,10 @@
             "value" : "iCloud ещё не готов. Попробуйте через минуту."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud belum siap. Coba lagi dalam satu menit."
+            "value" : "iCloud 尚未就绪。请稍后再试。"
           }
         }
       }
@@ -18790,16 +18848,16 @@
     },
     "Kept on this device. People you share the timer with don't see it." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存在此设备上。与你共享计时器的人看不到。"
+            "value" : "يُحفظ على هذا الجهاز. لا يراه الأشخاص الذين تشاركهم المؤقت."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इसी डिवाइस पर रखा जाता है। जिनके साथ आप टाइमर शेयर करते हैं, वे इसे नहीं देखते।"
+            "value" : "এই ডিভাইসেই রাখা হয়। যাদের সাথে টাইমার শেয়ার করেন তারা এটি দেখেন না।"
           }
         },
         "es" : {
@@ -18808,22 +18866,22 @@
             "value" : "Se guarda en este dispositivo. Las personas con las que compartes el temporizador no lo ven."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يُحفظ على هذا الجهاز. لا يراه الأشخاص الذين تشاركهم المؤقت."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conservé sur cet appareil. Les personnes avec qui vous partagez le minuteur ne le voient pas."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এই ডিভাইসেই রাখা হয়। যাদের সাথে টাইমার শেয়ার করেন তারা এটি দেখেন না।"
+            "value" : "इसी डिवाइस पर रखा जाता है। जिनके साथ आप टाइमर शेयर करते हैं, वे इसे नहीं देखते।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disimpan di perangkat ini. Orang yang berbagi timer dengan Anda tidak melihatnya."
           }
         },
         "pt-BR" : {
@@ -18838,10 +18896,10 @@
             "value" : "Хранится на этом устройстве. Те, с кем вы делитесь таймером, этого не видят."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disimpan di perangkat ini. Orang yang berbagi timer dengan Anda tidak melihatnya."
+            "value" : "保存在此设备上。与你共享计时器的人看不到。"
           }
         }
       }
@@ -22862,16 +22920,16 @@
     },
     "Not heard back? Ask again, or stop waiting." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "还没有回音？可以再次请求，或停止等待。"
+            "value" : "لم يصلك رد؟ اطلب مجددًا، أو توقّف عن الانتظار."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "जवाब नहीं आया? फिर से पूछें, या इंतज़ार बंद करें।"
+            "value" : "উত্তর পাননি? আবার জিজ্ঞেস করুন, বা অপেক্ষা বন্ধ করুন।"
           }
         },
         "es" : {
@@ -22880,22 +22938,22 @@
             "value" : "¿Sin respuesta? Vuelve a pedirlo o deja de esperar."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لم يصلك رد؟ اطلب مجددًا، أو توقّف عن الانتظار."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas de réponse ? Redemandez, ou arrêtez d’attendre."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "উত্তর পাননি? আবার জিজ্ঞেস করুন, বা অপেক্ষা বন্ধ করুন।"
+            "value" : "जवाब नहीं आया? फिर से पूछें, या इंतज़ार बंद करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belum ada balasan? Minta lagi, atau berhenti menunggu."
           }
         },
         "pt-BR" : {
@@ -22910,10 +22968,10 @@
             "value" : "Нет ответа? Попросите снова или перестаньте ждать."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Belum ada balasan? Minta lagi, atau berhenti menunggu."
+            "value" : "还没有回音？可以再次请求，或停止等待。"
           }
         }
       }
@@ -24658,6 +24716,64 @@
         }
       }
     },
+    "Other Ways to Share" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طرق أخرى للمشاركة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেয়ার করার অন্য উপায়"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras formas de compartir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres façons de partager"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साझा करने के अन्य तरीके"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cara Lain untuk Berbagi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outras formas de compartilhar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Другие способы поделиться"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他共享方式"
+          }
+        }
+      }
+    },
     "Owner" : {
       "localizations" : {
         "ar" : {
@@ -24782,16 +24898,16 @@
     },
     "Painted" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "绘制"
+            "value" : "مرسوم"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "चित्रित"
+            "value" : "আঁকা"
           }
         },
         "es" : {
@@ -24800,22 +24916,22 @@
             "value" : "Pintado"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مرسوم"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peint"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আঁকা"
+            "value" : "चित्रित"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dilukis"
           }
         },
         "pt-BR" : {
@@ -24830,10 +24946,10 @@
             "value" : "Нарисованное"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dilukis"
+            "value" : "绘制"
           }
         }
       }
@@ -27352,16 +27468,16 @@
     },
     "Real glass" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "真实玻璃"
+            "value" : "زجاج حقيقي"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "असली ग्लास"
+            "value" : "আসল কাচ"
           }
         },
         "es" : {
@@ -27370,22 +27486,22 @@
             "value" : "Vidrio real"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "زجاج حقيقي"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vrai verre"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "আসল কাচ"
+            "value" : "असली ग्लास"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaca asli"
           }
         },
         "pt-BR" : {
@@ -27400,10 +27516,10 @@
             "value" : "Настоящее стекло"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kaca asli"
+            "value" : "真实玻璃"
           }
         }
       }
@@ -31352,6 +31468,64 @@
         }
       }
     },
+    "Send a copy, show a QR code, or put it on a big screen." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرسل نسخة، أو اعرض رمز QR، أو اعرضه على شاشة كبيرة."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি কপি পাঠান, QR কোড দেখান, বা বড় স্ক্রিনে দেখান।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía una copia, muestra un código QR o ponlo en una pantalla grande."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyez une copie, affichez un code QR ou mettez-le sur un grand écran."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कॉपी भेजें, QR कोड दिखाएँ, या इसे बड़ी स्क्रीन पर दिखाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirim salinan, tampilkan kode QR, atau tampilkan di layar besar."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envie uma cópia, mostre um código QR ou coloque em uma tela grande."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправьте копию, покажите QR-код или выведите на большой экран."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送副本、显示二维码，或在大屏幕上显示。"
+          }
+        }
+      }
+    },
     "Send Invite…" : {
       "localizations" : {
         "ar" : {
@@ -33616,16 +33790,16 @@
     },
     "Sign in to iCloud in Settings to share timers." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“设置”中登录 iCloud 以共享计时器。"
+            "value" : "سجّل الدخول إلى iCloud في الإعدادات لمشاركة المؤقتات."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "टाइमर शेयर करने के लिए सेटिंग्स में iCloud में साइन इन करें।"
+            "value" : "টাইমার শেয়ার করতে সেটিংসে iCloud-এ সাইন ইন করুন।"
           }
         },
         "es" : {
@@ -33634,22 +33808,22 @@
             "value" : "Inicia sesión en iCloud en Ajustes para compartir temporizadores."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سجّل الدخول إلى iCloud في الإعدادات لمشاركة المؤقتات."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connectez-vous à iCloud dans Réglages pour partager des minuteurs."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "টাইমার শেয়ার করতে সেটিংসে iCloud-এ সাইন ইন করুন।"
+            "value" : "टाइमर शेयर करने के लिए सेटिंग्स में iCloud में साइन इन करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masuk ke iCloud di Pengaturan untuk berbagi timer."
           }
         },
         "pt-BR" : {
@@ -33664,10 +33838,10 @@
             "value" : "Войдите в iCloud в Настройках, чтобы делиться таймерами."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Masuk ke iCloud di Pengaturan untuk berbagi timer."
+            "value" : "请在“设置”中登录 iCloud 以共享计时器。"
           }
         }
       }
@@ -36174,16 +36348,16 @@
     },
     "Stop Waiting" : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停止等待"
+            "value" : "توقّف عن الانتظار"
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इंतज़ार बंद करें"
+            "value" : "অপেক্ষা বন্ধ করুন"
           }
         },
         "es" : {
@@ -36192,22 +36366,22 @@
             "value" : "Dejar de esperar"
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "توقّف عن الانتظار"
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrêter d’attendre"
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "অপেক্ষা বন্ধ করুন"
+            "value" : "इंतज़ार बंद करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berhenti Menunggu"
           }
         },
         "pt-BR" : {
@@ -36222,10 +36396,10 @@
             "value" : "Не ждать"
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Berhenti Menunggu"
+            "value" : "停止等待"
           }
         }
       }
@@ -38204,16 +38378,16 @@
     },
     "This timer was deleted, or is being changed elsewhere. Close this and try again." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此计时器已被删除，或正在别处被更改。请关闭后重试。"
+            "value" : "حُذف هذا المؤقت، أو يجري تغييره في مكان آخر. أغلق هذا وحاول مرة أخرى."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यह टाइमर हटा दिया गया है, या कहीं और बदला जा रहा है। इसे बंद करें और फिर कोशिश करें।"
+            "value" : "এই টাইমারটি মুছে ফেলা হয়েছে, বা অন্য কোথাও বদলানো হচ্ছে। এটি বন্ধ করে আবার চেষ্টা করুন।"
           }
         },
         "es" : {
@@ -38222,22 +38396,22 @@
             "value" : "Este temporizador se eliminó o se está cambiando en otro lugar. Cierra esto e inténtalo de nuevo."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حُذف هذا المؤقت، أو يجري تغييره في مكان آخر. أغلق هذا وحاول مرة أخرى."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce minuteur a été supprimé ou est en cours de modification ailleurs. Fermez ceci et réessayez."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এই টাইমারটি মুছে ফেলা হয়েছে, বা অন্য কোথাও বদলানো হচ্ছে। এটি বন্ধ করে আবার চেষ্টা করুন।"
+            "value" : "यह टाइमर हटा दिया गया है, या कहीं और बदला जा रहा है। इसे बंद करें और फिर कोशिश करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer ini dihapus, atau sedang diubah di tempat lain. Tutup ini dan coba lagi."
           }
         },
         "pt-BR" : {
@@ -38252,10 +38426,10 @@
             "value" : "Этот таймер удалён или изменяется в другом месте. Закройте это окно и попробуйте снова."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timer ini dihapus, atau sedang diubah di tempat lain. Tutup ini dan coba lagi."
+            "value" : "此计时器已被删除，或正在别处被更改。请关闭后重试。"
           }
         }
       }
@@ -40870,6 +41044,64 @@
         }
       }
     },
+    "Waiting for %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بانتظار %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এর অপেক্ষায়"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ का इंतज़ार"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menunggu %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguardando %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ждём ответа: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待 %@"
+          }
+        }
+      }
+    },
     "Waiting for %@. It shows up in your timers when they let you in." : {
       "localizations" : {
         "ar" : {
@@ -40924,6 +41156,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在等待 %@。对方让你加入后，它会出现在你的计时器中。"
+          }
+        }
+      }
+    },
+    "Waiting to join" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بانتظار الانضمام"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "যোগ দেওয়ার অপেক্ষায়"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando para unirte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente pour rejoindre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जुड़ने का इंतज़ार"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menunggu untuk bergabung"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguardando para entrar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ждём доступа"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待加入"
           }
         }
       }
@@ -42432,6 +42722,128 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你共享的"
+          }
+        }
+      }
+    },
+    "You're in: “%@”." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انضممت: ”%@“."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনি যুক্ত হয়েছেন: “%@”।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya estás dentro: “%@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous y êtes : « %@ »."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप जुड़ गए: “%@”।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda bergabung: “%@”."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você entrou: “%@”."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы присоединились: «%@»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已加入：“%@”。"
+          }
+        }
+      }
+    },
+    "You're in: “%@”. %@ let you in." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انضممت: ”%1$@“. سمح لك %2$@ بالانضمام."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনি যুক্ত হয়েছেন: “%1$@”। %2$@ আপনাকে যুক্ত করেছেন।"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're in: “%1$@”. %2$@ let you in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya estás dentro: “%1$@”. %2$@ te dejó entrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous y êtes : « %1$@ ». %2$@ vous a laissé entrer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप जुड़ गए: “%1$@”। %2$@ ने आपको जोड़ा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda bergabung: “%1$@”. %2$@ mengizinkan Anda masuk."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você entrou: “%1$@”. %2$@ deixou você entrar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы присоединились: «%1$@». %2$@ впустил(а) вас."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已加入：“%1$@”。%2$@ 让你加入了。"
           }
         }
       }

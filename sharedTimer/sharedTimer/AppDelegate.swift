@@ -52,6 +52,24 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                                          isOwner: false, shareRecordName: "seeded-share-\(id)"))
             ShareInviteMemoryStore.update(id) { $0.ownerName = "Sam" }
         }
+        // E3 UI test: `-SeedWaiting <timer id> <label> <owner>` stores a request to join
+        // this phone is waiting on (its share link never resolves: the retry fails quietly).
+        // The id must start with "waiting-seed"; without the flag a seed a failed test left
+        // behind is removed (it lives two weeks).
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedWaiting"), i + 3 < ProcessInfo.processInfo.arguments.count {
+            let a = ProcessInfo.processInfo.arguments
+            ShareInvites.PendingRequests.set(.init(shareURL: URL(string: "https://www.icloud.com/share/seeded-waiting")!, label: a[i + 2],
+                                                   ownerName: a[i + 3], askedAt: Date()), timerID: a[i + 1])
+        } else {
+            for id in ShareInvites.PendingRequests.all().keys where id.hasPrefix("waiting-seed") {
+                ShareInvites.PendingRequests.set(nil, timerID: id)
+            }
+        }
+        // E4 UI test: `-SeedGoneShare <label>` as if a pull had just removed a timer
+        // shared with this person.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedGoneShare"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            CloudLinkStore.noteGoneShares(["seeded-gone": ProcessInfo.processInfo.arguments[i + 1]])
+        }
         // Celebration UI test: `-SeedCelebration <seconds>` stores a New Year celebration
         // (made by "Sam") that reaches zero that many seconds after launch.
         // Without the flag, a seed a failed test left behind is removed: unacknowledged,

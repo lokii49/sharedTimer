@@ -1,0 +1,93 @@
+import CloudKit
+import Foundation
+import Testing
+@testable import sharedTimer
+
+/// The owner's sharing picks for 1.0.16 (2026-12-19): E1 B, E3 C, E4 B.
+@Suite(.serialized)
+struct SharingPicksTests {
+    private func link(_ id: String, owner: Bool, share: String? = "share") -> CloudLink {
+        CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers",
+                  zoneOwnerName: owner ? CKCurrentUserDefaultName : "_other", isOwner: owner, shareRecordName: share)
+    }
+
+    // MARK: E1 B — the first Share opens the invite card
+
+    @Test func firstShareOpensTheInviteOnlyWhenNobodysOn() {
+        // Never shared, no invite made here: straight to the invite.
+        #expect(PeopleShareSection.opensInviteFirst(link: nil, hasInviteMemory: false, fits: true))
+        // An own iCloud record not shared yet.
+        #expect(PeopleShareSection.opensInviteFirst(link: link("a", owner: true, share: nil), hasInviteMemory: false, fits: true))
+        // A share exists (per-person or the older kind): People, as before.
+        #expect(!PeopleShareSection.opensInviteFirst(link: link("a", owner: true), hasInviteMemory: false, fits: true))
+        // An invite made here whose share iCloud hasn't confirmed: People shows it.
+        #expect(!PeopleShareSection.opensInviteFirst(link: nil, hasInviteMemory: true, fits: true))
+        // A sequence too long to share: People's note says so instead.
+        #expect(!PeopleShareSection.opensInviteFirst(link: nil, hasInviteMemory: false, fits: false))
+    }
+
+    @Test func inviteMemoryCountsOnlyInvites() {
+        var memory = ShareInviteMemory()
+        #expect(!PeopleShareSection.hasInvites(memory))
+        // The owner's name alone (written at accept) is no invite.
+        memory.ownerName = "Sam"
+        #expect(!PeopleShareSection.hasInvites(memory))
+        var labelled = ShareInviteMemory(); labelled.labels["p1"] = "Grandma"
+        #expect(PeopleShareSection.hasInvites(labelled))
+        var pending = ShareInviteMemory(); pending.pendingInvites["p1"] = 1
+        #expect(PeopleShareSection.hasInvites(pending))
+        var joined = ShareInviteMemory(); joined.joined["p1"] = "Jo"
+        #expect(PeopleShareSection.hasInvites(joined))
+        var removed = ShareInviteMemory(); removed.removed["p1"] = "Lee"
+        #expect(PeopleShareSection.hasInvites(removed))
+    }
+
+    // MARK: E3 C — waiting rows, then "You're in"
+
+    @Test func waitingRowsNewestFirst() {
+        let url = URL(string: "https://www.icloud.com/share/x")!
+        let older = ShareInvites.PendingRequests.Entry(shareURL: url, label: "Pasta", ownerName: "Sam", askedAt: Date(timeIntervalSince1970: 100))
+        let newer = ShareInvites.PendingRequests.Entry(shareURL: url, label: "Focus", ownerName: nil, askedAt: Date(timeIntervalSince1970: 200))
+        let rows = SharedRoom.waiting(["a": older, "b": newer])
+        #expect(rows.map(\.id) == ["b", "a"])
+        #expect(rows[1] == SharedRoom.Waiting(id: "a", label: "Pasta", ownerName: "Sam"))
+    }
+
+    @Test func waitingAndJoinedWordsWithAndWithoutTheOwnersName() {
+        #expect(SharedRoom.waitingTitle(.init(id: "a", label: "Pasta", ownerName: "Sam")) == "Waiting for Sam")
+        #expect(SharedRoom.waitingTitle(.init(id: "a", label: "Pasta", ownerName: nil)) == "Waiting to join")
+        #expect(SharedRoom.waitingTitle(.init(id: "a", label: "Pasta", ownerName: "")) == "Waiting to join")
+        #expect(SharedRoom.joinedNote(label: "Pasta", ownerName: "Sam") == "You're in: “Pasta”. Sam let you in.")
+        #expect(SharedRoom.joinedNote(label: "Pasta", ownerName: nil) == "You're in: “Pasta”.")
+        #expect(SharedRoom.joinedNote(label: "Pasta", ownerName: "") == "You're in: “Pasta”.")
+    }
+
+    // MARK: E4 B — "no longer shared with you", once
+
+    @Test func goneShareIsOnlyAStoredTimerSharedWithThisPerson() {
+        let links = ["joined": link("joined", owner: false), "mine": link("mine", owner: true), "left": link("left", owner: false),
+                     "notStored": link("notStored", owner: false)]
+        let labels = ["joined": "Pasta", "mine": "Mine", "left": "Left", "plain": "Plain"]
+        let gone = CloudSyncController.goneShareLabels(["joined", "mine", "left", "notStored", "plain"], links: links,
+                                                       left: ["left"], labels: labels)
+        // Not the owner's own timer, not one this person left, not one already gone
+        // from the phone, not a timer that was never linked.
+        #expect(gone == ["joined": "Pasta"])
+    }
+
+    @Test func goneSharesAreToldOnceAndForgottenAfterADay() {
+        _ = CloudLinkStore.takeGoneShares()
+        let now = Date()
+        CloudLinkStore.noteGoneShares(["t1": "Pasta"], now: now.addingTimeInterval(-90_000))
+        CloudLinkStore.noteGoneShares(["t2": "Focus"], now: now.addingTimeInterval(-60))
+        CloudLinkStore.noteGoneShares(["t3": "Run"], now: now)
+        // Oldest first; the one older than a day is dropped.
+        #expect(CloudLinkStore.takeGoneShares(now: now) == ["Focus", "Run"])
+        // Told once.
+        #expect(CloudLinkStore.takeGoneShares(now: now).isEmpty)
+        // The same timer reported twice before it's told: one note.
+        CloudLinkStore.noteGoneShares(["t2": "Focus"], now: now)
+        CloudLinkStore.noteGoneShares(["t2": "Focus"], now: now)
+        #expect(CloudLinkStore.takeGoneShares(now: now) == ["Focus"])
+    }
+}
