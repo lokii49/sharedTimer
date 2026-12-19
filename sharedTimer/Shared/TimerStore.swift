@@ -255,11 +255,16 @@ enum TimerStore {
         }
     }
 
-    static func isCelebrationSeen(id: String, end: Date) -> Bool {
+    /// `after`: also seen when shown up to this long after `end`. A repeating
+    /// celebration's moment found on open is the rule's time; extended or resumed, it was
+    /// shown at its real, later end, and matched only within 60 s, it showed again
+    /// (audit, celebrations #2).
+    static func isCelebrationSeen(id: String, end: Date, after: TimeInterval = 0) -> Bool {
         (defaults?.stringArray(forKey: seenMomentsKey) ?? []).contains { entry in
             let parts = entry.split(separator: "|")
             guard parts.count == 2, parts[0] == Substring(id), let seconds = Double(parts[1]) else { return false }
-            return abs(seconds - end.timeIntervalSince1970) < 60
+            let offset = seconds - end.timeIntervalSince1970
+            return offset > -60 && offset < max(60, after)
         }
     }
 
@@ -274,7 +279,8 @@ enum TimerStore {
     /// ended within the hour, not yet shown on this phone and, for a one-off, not stopped.
     static func unseenCelebrationMoment(_ payload: TimerPayload, at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload? {
         guard let moment = payload.recentCelebrationMoment(at: date, timeZone: timeZone),
-              !isCelebrationSeen(id: moment.id, end: moment.endDate) else { return nil }
+              !isCelebrationSeen(id: moment.id, end: moment.endDate,
+                                 after: moment.recurrence == nil ? 0 : TimerPayload.overtimeLimit) else { return nil }
         if moment.recurrence == nil, isFinishAcknowledged(id: moment.id) { return nil }
         return moment
     }

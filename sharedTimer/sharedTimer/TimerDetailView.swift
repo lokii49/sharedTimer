@@ -466,6 +466,7 @@ struct TimerDetailView: View {
                                   fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
                                   onDone: { replayingCelebration = false; if overtimeShowing { finishOvertime() } },
                                   onBack: { replayingCelebration = false })
+                .inAppAlarmStop()
         }
         .sheet(isPresented: $showingEdit) {
             EditTimerSheet(payload: payload, fullScreenAlarmsOff: AlarmController.fullScreenAlarmsDenied, showsTagsAndNote: true) { edited in

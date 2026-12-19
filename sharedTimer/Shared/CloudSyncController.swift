@@ -1181,7 +1181,9 @@ enum CloudSyncController {
               // Nor a copy still joining someone's share (a failed accept to retry):
               // uploaded as this person's own, the retry saw a link and never joined
               // (cross-check M6).
-              CloudLinkStore.acceptRetries()[payload.id] == nil,
+              // Nor one waiting on a join request: uploaded, the owner's let-in could
+              // never be joined (sharing audit #1).
+              !CloudLinkStore.isJoiningSomeoneElses(timerID: payload.id),
               // A push queued before a delete (here, or a remote one a pull applied) found
               // the link gone and re-created the deleted record for every device.
               !CloudLinkStore.pendingDeletes().contains(where: { $0.timerID == payload.id }),

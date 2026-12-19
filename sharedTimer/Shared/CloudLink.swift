@@ -345,6 +345,20 @@ enum CloudLinkStore {
         defaults?.set(all, forKey: acceptRetryKey)
     }
 
+    /// Where `ShareInvites.PendingRequests` keeps join requests (App Group). Read here
+    /// too, by `isJoiningSomeoneElses`, since the sync code can't see ShareInvites.
+    static let joinRequestsKey = "shareAccessRequests.v1"
+
+    /// A copy this phone is still trying to join someone else's share of: a failed accept
+    /// to retry, or a join request waiting for the owner (14 days, as PendingRequests).
+    static func isJoiningSomeoneElses(timerID: String, now: Date = Date()) -> Bool {
+        if acceptRetries(now: now)[timerID] != nil { return true }
+        struct Asked: Decodable { let askedAt: Date }
+        guard let data = defaults?.data(forKey: joinRequestsKey),
+              let asked = (try? JSONDecoder().decode([String: Asked].self, from: data))?[timerID] else { return false }
+        return now.timeIntervalSince(asked.askedAt) < 14 * 24 * 3600
+    }
+
     static func acceptRetries(now: Date = Date()) -> [String: URL] {
         let all = (defaults?.dictionary(forKey: acceptRetryKey) as? [String: [String: Any]]) ?? [:]
         return all.reduce(into: [:]) { result, entry in

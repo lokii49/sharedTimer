@@ -96,8 +96,10 @@ struct PeopleShareSection: View {
             Task { await reload(quietly: true) }
         }
         .sheet(item: $inviting) { draft in
-            InviteSheet(payload: payload, current: current, draft: draft) {
-                if let replacing = draft.replacing { ShareInvites.forgetRemoved(replacing, in: payload.id) }
+            InviteSheet(payload: payload, current: current, draft: draft) { kept in
+                // Only when the new invite stays: one cancelled on close took the
+                // "Removed it" row with it (sharing audit #5).
+                if kept, let replacing = draft.replacing { ShareInvites.forgetRemoved(replacing, in: payload.id) }
                 Task { await reload(quietly: true) }
             }
             .inAppAlarmStop()
@@ -699,7 +701,9 @@ struct InviteDraft: Identifiable {
 struct InviteSheet: View {
     let payload: TimerPayload
     let current: () -> TimerPayload
-    let onSent: () -> Void
+    /// Called as the sheet closes; `kept`: false when the invite was just cancelled
+    /// (closed without picking anything).
+    let onSent: (_ kept: Bool) -> Void
     private let firstShare: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var label: String
@@ -716,12 +720,22 @@ struct InviteSheet: View {
     @State private var failure: ShareInvites.InviteOutcome?
     @State private var iCloudProblem: ShareInvites.ICloudProblem?
     @State private var activity: ActivityItems?
+    /// Invites whose rights switch failed or timed out: what they carry is unknown (a
+    /// timed-out switch can still land), so the next send switches them explicitly, even
+    /// back to the rights they were made with (sharing audit #2).
+    @State private var rightsUnknown: Set<String> = []
+    /// iOS reported a pick or a completed share for the open share sheet. Kept across its
+    /// reports: a later "nothing picked" (some closes report again) must not cancel an
+    /// invite already sent (sharing audit #4).
+    @State private var picked = false
+    /// The invite was cancelled because the share sheet closed with nothing picked.
+    @State private var cancelledOnClose = false
     /// The rights the attempt in `pending` was made with: changed after a failure, the
     /// invite that turns up is switched to the new rights (the picker used to lock).
     @State private var pendingAccess: CloudSyncController.ShareAccess?
     @State private var delivered: String?
 
-    init(payload: TimerPayload, current: @escaping () -> TimerPayload, draft: InviteDraft, onSent: @escaping () -> Void) {
+    init(payload: TimerPayload, current: @escaping () -> TimerPayload, draft: InviteDraft, onSent: @escaping (_ kept: Bool) -> Void) {
         self.payload = payload
         self.current = current
         self.onSent = onSent
@@ -796,15 +810,18 @@ struct InviteSheet: View {
             .navigationTitle("Invite Someone")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // Not while sending: an invite that lands after the sheet closed sat in
+                // People with a working link nobody has (sharing audit #7).
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(sending) }
             }
         }
         .presentationDetents([.large])
+        .interactiveDismissDisabled(sending)
         .sheet(item: $activity, onDismiss: {
             // Nothing is decided here: closing can come before or after iOS reports what
             // happened, and a sent invite cancelled by a wrong guess is a dead link nobody
             // is told about (cross-check S-N4). The report itself decides, below.
-            onSent()
+            onSent(!cancelledOnClose)
             dismiss()
         }) { items in
             let participantID = delivered
@@ -817,7 +834,9 @@ struct InviteSheet: View {
                 // opened yet" with a working link nobody has (audit E2). Cancel it. Any
                 // pick keeps it, even one that reports "not sent" (some apps do after
                 // sending); a stray row is the owner's to cancel, a dead link isn't.
-                guard Self.cancelsInvite(activityChosen: chosen, completed: completed), let participantID else { return }
+                if chosen || completed { picked = true }
+                guard !picked, Self.cancelsInvite(activityChosen: chosen, completed: completed), let participantID else { return }
+                cancelledOnClose = true
                 Task { _ = await ShareInvites.withTimeout(8) { await ShareInvites.remove(participantID, from: copy) } }
             }
             .ignoresSafeArea()
@@ -872,9 +891,10 @@ struct InviteSheet: View {
             // An earlier try that turned up was made with other rights: switch it.
             // If the switch fails, nothing is sent: the person would get rights the owner
             // didn't choose (cross-check S-N2). Try Again finds this invite and switches it.
-            if rights(of: participantID) != chosen {
+            if rightsUnknown.contains(participantID) || rights(of: participantID) != chosen {
                 let switched = await ShareInvites.withTimeout(8) { await ShareInvites.setAccess(chosen, for: participantID, in: copy) }
                 guard switched == true else {
+                    rightsUnknown.insert(participantID)
                     pending = ShareInvites.InviteAttempt(participantID: participantID) { .link(url, participantID: participantID) }
                     pendingAccess = rights(of: participantID)
                     failure = .failed
@@ -882,6 +902,7 @@ struct InviteSheet: View {
                     failed = true
                     return
                 }
+                rightsUnknown.remove(participantID)
             }
             deliver(url, copy, participantID: participantID)
         } else {
@@ -902,6 +923,8 @@ struct InviteSheet: View {
         pendingAccess = nil
         slow = false
         delivered = participantID
+        picked = false
+        cancelledOnClose = false
         activity = ActivityItems(items: [copy.shareMessage, copy.url(liveShare: url)])
     }
 }

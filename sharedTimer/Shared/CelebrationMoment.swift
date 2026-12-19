@@ -88,17 +88,22 @@ struct CelebrationMomentView: View {
         return id.contains("/") && !id.hasPrefix("Etc/") && !id.hasPrefix("SystemV/")
     }
 
+    /// The zone's city in the reader's language ("VVV": Kolkata, कोलकाता, كولكاتا), nil for
+    /// a zone with no city.
+    static func cityName(of zone: TimeZone, at date: Date = Date(), locale: Locale = .current) -> String? {
+        guard hasCity(zone) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = zone
+        formatter.dateFormat = "VVV"
+        return formatter.string(from: date)
+    }
+
     private var caption: String {
         let time = payload.endDate.formatted(date: .omitted, time: .shortened)
         // A clock set to a zone with no city (GMT, UTC, Etc/GMT+5): "VVV" said
         // "Unknown City" there (cross-check W8). Just the name and time.
-        guard Self.hasCity(TimeZone.current) else { return "\(payload.label) · \(time)" }
-        // The city in the reader's language ("VVV": Kolkata, कोलकाता, كولكاتا).
-        let formatter = DateFormatter()
-        formatter.locale = .current
-        formatter.timeZone = .current
-        formatter.dateFormat = "VVV"
-        let city = formatter.string(from: payload.endDate)
+        guard let city = Self.cityName(of: .current, at: payload.endDate) else { return "\(payload.label) · \(time)" }
         return String(localized: "\(payload.label) · \(time) in \(city)")
     }
 

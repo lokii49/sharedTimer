@@ -65,6 +65,8 @@ struct ContentView: View {
     /// Set by any deep link (URL, Spotlight, Quick Action) this launch: the person came
     /// for something specific, so the What's New tour stays out of the way.
     @State private var deepLinkArrived = false
+    /// When the list first appeared (this launch).
+    @State private var appearedAt = Date()
     @State private var incomingPayload: TimerPayload?
     /// A link to a per-person share this account isn't on: Ask to Join instead of Add.
     /// Ask to Join, with the timer it's for: one item, so the sheet never reads a
@@ -572,13 +574,17 @@ struct ContentView: View {
                 if let id = openDaysSinceID { DaysSinceDetail(itemID: id).inAppAlarmStop() }
             }
             .sheet(isPresented: $showingNewCelebration) { NewCelebrationSheet { startNew($0) }.inAppAlarmStop() }
-            .fullScreenCover(item: $celebrating) { payload in
+            // Another moment that came meanwhile (two at the same midnight) shows next:
+            // only the first one did (audit, celebrations #3).
+            .fullScreenCover(item: $celebrating, onDismiss: { presentMissedCelebration() }) { payload in
                 CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
                                       fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
                                       onNextYear: TimerStore.isReadOnly(id: payload.id) || Self.celebrationNextYear(payload) == nil
                                           ? nil : { nextYear(after: payload) },
                                       onDone: { finishCelebration(payload) },
                                       onBack: { celebrating = nil })
+                // The in-app alarm sounds under the moment: its Stop must be on it too.
+                .inAppAlarmStop()
             }
             .sheet(item: $pendingNew) { request in
                 NewTimerSheet(initialKind: request.kind, initialTagID: tagFilter,
@@ -1130,7 +1136,9 @@ struct ContentView: View {
             NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
             // Runs that ended while the app was away (TimerHistory.swift).
             TimerHistory.scan()
-            presentMissedCelebration()
+            // Not over a deep link's screen at launch (this runs then too): onAppear
+            // already left it out (audit, celebrations #5).
+            if !(deepLinkArrived && Date().timeIntervalSince(appearedAt) < 5) { presentMissedCelebration() }
             // A timer deleted in Messages while the app was away leaves its alarm behind.
             AlarmController.sweepStrayAlarms()
             pullCloudChanges()
@@ -1377,12 +1385,25 @@ struct ContentView: View {
                 try? await Task.sleep(for: .milliseconds(400))
             }
             celebrationWait = nil
-            // Deleting clears the acknowledgment, so check it's still here too.
+            // Deleting clears the acknowledgment, so check it's still here too. A sheet
+            // left open overnight showed the moment the next morning: only within the
+            // hour, and not if seen meanwhile (audit, celebrations #4).
             guard !Task.isCancelled, celebrating == nil,
                   TimerStore.loadAll().contains(where: { $0.id == moment.id }),
-                  !TimerStore.isFinishAcknowledged(id: moment.id) else { return }
+                  !TimerStore.isFinishAcknowledged(id: moment.id),
+                  Self.momentStillDue(moment, at: Date()) else {
+                presentMissedCelebration()
+                return
+            }
             celebrating = moment
         }
+    }
+
+    /// A moment that waited (for a sheet to close) is still shown: within the hour of its
+    /// end and not shown here meanwhile. Pure but for the seen list.
+    static func momentStillDue(_ moment: TimerPayload, at date: Date) -> Bool {
+        date.timeIntervalSince(moment.endDate) < TimerPayload.overtimeLimit
+            && !TimerStore.isCelebrationSeen(id: moment.id, end: moment.endDate)
     }
 
     /// A one-off or repeating celebration whose moment came within the hour while the
@@ -1397,10 +1418,20 @@ struct ContentView: View {
     /// that is still finished is acknowledged.
     private func finishCelebration(_ payload: TimerPayload) {
         celebrating = nil
-        guard TimerStore.loadAll().first(where: { $0.id == payload.id })?.isExpired ?? false else { return }
+        // Done is the moment's Stop, as in Messages and the Clip: the in-app loop kept
+        // ringing after it (audit, celebrations #1). A ringing alert of this timer goes
+        // too, a repeating one's included (its copy has moved on already).
+        if ringingInApp == nil || ringingInApp?.id == payload.id {
+            alarm.stop()
+            vibration.stop()
+        }
+        let id = payload.id
+        guard TimerStore.loadAll().first(where: { $0.id == payload.id })?.isExpired ?? false else {
+            Task { await AlarmController.dismissRinging(timerID: id, reason: "done") }
+            return
+        }
         TimerStore.acknowledgeFinish(id: payload.id)
         LiveActivityController.end(id: payload.id)
-        let id = payload.id
         Task { await AlarmController.dismissRinging(timerID: id, reason: "done") }
     }
 
@@ -2341,6 +2372,7 @@ struct ContentView: View {
             guard ShareInvites.PendingRequests.beginRetry(timerID: id) else { continue }
             // As every accept: no invite or private upload of this id meanwhile (H3).
             CloudLinkStore.setAcceptInFlight(timerID: id, true)
+            let acceptStarted = Date()
             CloudSyncController.acceptShare(from: entry.shareURL) { payload in
                 CloudLinkStore.setAcceptInFlight(timerID: id, false)
                 DispatchQueue.main.async {
@@ -2349,7 +2381,7 @@ struct ContentView: View {
                     ShareInvites.PendingRequests.set(nil, timerID: id)
                     refreshWaitingRequests()
                     declinedShareIDs.remove(id)
-                    addOffered(payload)
+                    addOffered(payload, acceptStarted: acceptStarted)
                     showSharingNote(SharedRoom.joinedNote(label: entry.label, ownerName: entry.ownerName))
                 }
             }
@@ -2371,14 +2403,27 @@ struct ContentView: View {
         addedThisOpen && !stillOffered && link == nil && stored
     }
 
-    private func addOffered(_ accepted: TimerPayload) {
+    /// `acceptStarted`: a join just let in (a request). The shared timer wins over the
+    /// private copy kept while asking, unless that copy changed during the accept (as for
+    /// a link, owner's call #2): kept, the copy's old end and name went to everyone with
+    /// its next change, planned against the shared record (sharing audit #3).
+    private func addOffered(_ accepted: TimerPayload, acceptStarted: Date? = nil) {
         selectedTab = .mine
         addedOfferID = accepted.id
         guard CloudLinkStore.get(timerID: accepted.id) != nil else {
             apply(accepted.advancedSequence())
             return
         }
-        let newest = TimerStore.loadAll().first(where: { $0.id == accepted.id }) ?? accepted
+        let stored = TimerStore.loadAll().first(where: { $0.id == accepted.id })
+        if let acceptStarted, let stored {
+            if stored.keepsChangeMadeDuringAccept(over: accepted, acceptStarted: acceptStarted, wasOnShare: false) {
+                apply(stored.advancedSequence(), action: "updated")
+            } else {
+                apply(accepted.advancedSequence(), action: "added", push: false)
+            }
+            return
+        }
+        let newest = stored ?? accepted
         apply(newest.advancedSequence(), action: "added", push: false)
     }
 

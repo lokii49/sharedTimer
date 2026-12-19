@@ -637,8 +637,7 @@ enum ShareInvites {
 
     /// An unlinked copy this phone is still trying to join: someone else's timer.
     static func isJoiningElsewhere(timerID: String) -> Bool {
-        CloudLinkStore.get(timerID: timerID) == nil
-            && (CloudLinkStore.acceptRetries()[timerID] != nil || PendingRequests.all()[timerID] != nil)
+        CloudLinkStore.get(timerID: timerID) == nil && CloudLinkStore.isJoiningSomeoneElses(timerID: timerID)
     }
 
     private static func mayInvite(timerID: String) -> Bool {
@@ -1081,7 +1080,7 @@ enum ShareInvites {
             let askedAt: Date
         }
         static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
-        private static let key = "shareAccessRequests.v1"
+        private static let key = CloudLinkStore.joinRequestsKey
         private static let lock = AppGroupLock("ShareAccessRequests")
         /// Older requests are dropped: the owner said no, or never looked.
         static let lifetime: TimeInterval = 14 * 24 * 3600

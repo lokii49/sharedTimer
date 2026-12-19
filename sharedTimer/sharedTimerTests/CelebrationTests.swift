@@ -383,4 +383,40 @@ struct CelebrationTests {
         #expect(!CelebrationMomentView.hasCity(TimeZone(identifier: "UTC")!))
         #expect(!CelebrationMomentView.hasCity(TimeZone(identifier: "Etc/GMT+5")!))
     }
+
+    /// Audit, celebrations #6: the New Celebration footer's city is in the reader's
+    /// language, and a zone with no city has none.
+    @Test func theCityIsInTheReadersLanguage() {
+        let kolkata = TimeZone(identifier: "Asia/Kolkata")!
+        #expect(CelebrationMomentView.cityName(of: kolkata, locale: Locale(identifier: "en_US")) == "Kolkata")
+        #expect(CelebrationMomentView.cityName(of: kolkata, locale: Locale(identifier: "hi_IN")) != "Kolkata")
+        #expect(CelebrationMomentView.cityName(of: TimeZone(identifier: "Etc/GMT+5")!) == nil)
+    }
+
+    /// Audit, celebrations #2: a repeating celebration extended past its rule's time was
+    /// shown at its real end; found again on open at the rule's time, it's already seen.
+    /// A one-off keeps the 60 s match.
+    @Test func anExtendedRepeatingMomentIsntShownTwice() {
+        let id = "cel-seen-\(UUID().uuidString)"
+        defer { TimerStore.delete(id: id) }
+        let rule = Date(timeIntervalSince1970: 1_800_000_000)
+        TimerStore.markCelebrationSeen(id: id, end: rule.addingTimeInterval(300))
+        #expect(!TimerStore.isCelebrationSeen(id: id, end: rule))
+        #expect(TimerStore.isCelebrationSeen(id: id, end: rule, after: TimerPayload.overtimeLimit))
+        #expect(!TimerStore.isCelebrationSeen(id: id, end: rule.addingTimeInterval(-3600), after: TimerPayload.overtimeLimit))
+    }
+
+    /// Audit, celebrations #4: a moment that waited for a sheet shows only within the
+    /// hour of its end and only if not seen meanwhile.
+    @Test func aWaitingMomentExpiresAfterTheHour() {
+        var moment = TimerPayload.composeCelebration(label: "New Year", target: Date().addingTimeInterval(60), message: "Hi",
+                                                     emoji: [], effect: .confetti, floating: false, yearly: false,
+                                                     alarmEnabled: false, from: nil)
+        moment.endDate = Date().addingTimeInterval(-120)
+        defer { TimerStore.delete(id: moment.id) }
+        #expect(ContentView.momentStillDue(moment, at: Date()))
+        #expect(!ContentView.momentStillDue(moment, at: Date().addingTimeInterval(4000)))
+        TimerStore.markCelebrationSeen(id: moment.id, end: moment.endDate)
+        #expect(!ContentView.momentStillDue(moment, at: Date()))
+    }
 }
