@@ -127,6 +127,9 @@ enum TimerReminder: String, CaseIterable, Codable, Identifiable {
 enum TimerReminders {
     private static let key = "timerReminders"
     private static let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+    /// The app and Messages both write the choices: a read-modify-write without it lost
+    /// one side's change (cross-check C8).
+    private static let choicesLock = AppGroupLock("timerReminders")
 
     static func get(_ timerID: String) -> Set<TimerReminder> {
         let map = defaults?.dictionary(forKey: key) as? [String: [String]] ?? [:]
@@ -134,6 +137,7 @@ enum TimerReminders {
     }
 
     static func set(_ reminders: Set<TimerReminder>, for timerID: String) {
+        choicesLock.lock(); defer { choicesLock.unlock() }
         var map = defaults?.dictionary(forKey: key) as? [String: [String]] ?? [:]
         map[timerID] = reminders.isEmpty ? nil : reminders.map(\.rawValue).sorted()
         defaults?.set(map, forKey: key)
@@ -144,6 +148,7 @@ enum TimerReminders {
     /// while it sat deleted in the 5 s Undo window (Undo then re-armed no heads-ups)
     /// and those of timers a newer build stored.
     static func prune(keeping timerIDs: Set<String>) {
+        choicesLock.lock(); defer { choicesLock.unlock() }
         let map = defaults?.dictionary(forKey: key) as? [String: [String]] ?? [:]
         let kept = map.filter { timerIDs.contains($0.key) }
         if kept.count != map.count { defaults?.set(kept, forKey: key) }
@@ -205,14 +210,24 @@ enum TimerReminders {
         let id = payload.id, label = payload.label
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-            // The check and the adds under one lock (as NotificationScheduler does): a
-            // `cancel` (delete) between them left the heads-ups pending.
-            lock.lock(); defer { lock.unlock() }
-            guard granted, generations[id] == generation else { return }
-            for item in planned {
+            guard granted, lock.withLock({ generations[id] == generation }) else { return }
+            let requests = planned.sorted { $0.fire < $1.fire }.compactMap { item -> UNNotificationRequest? in
                 let wait = item.fire.timeIntervalSinceNow
-                guard wait > 0 else { continue }
-                center.add(request(id, item.reminder, label: label, end: item.run.endDate, wait: wait, occurrence: item.occurrence))
+                guard wait > 0 else { return nil }
+                return request(id, item.reminder, label: label, end: item.run.endDate, wait: wait, occurrence: item.occurrence)
+            }
+            // Within the notification budget (X3). The check and the adds under one
+            // lock (as NotificationScheduler does): a `cancel` (delete) between them
+            // left the heads-ups pending.
+            NotificationScheduler.addReminders(requests, timerID: id) { chosen, done in
+                lock.lock(); defer { lock.unlock() }
+                guard generations[id] == generation else { return done() }
+                let group = DispatchGroup()
+                for request in chosen {
+                    group.enter()
+                    center.add(request) { _ in group.leave() }
+                }
+                group.notify(queue: .global(), execute: done)
             }
         }
     }
@@ -233,6 +248,8 @@ enum TimerReminders {
     /// wait used to be overridden — the older payload's reminders came back.
     static func syncAwaiting(_ payload: TimerPayload, at date: Date,
                              status: () async -> UNAuthorizationStatus,
+                             pendingIDs: @escaping (@escaping ([String]) -> Void) -> Void = { done in
+                                 UNUserNotificationCenter.current().getPendingNotificationRequests { done($0.map(\.identifier)) } },
                              add: @escaping (UNNotificationRequest, @escaping () -> Void) -> Void) async {
         cancel(id: payload.id)
         let generation = UUID()
@@ -241,21 +258,24 @@ enum TimerReminders {
         guard lock.withLock({ generations[payload.id] == generation }) else { return }
         guard status != .notDetermined else { return sync(payload, at: date) }
         guard status == .authorized || status == .provisional || status == .ephemeral else { return }
-        let requests = planned(for: payload, choices: get(payload.id), at: date).compactMap { item -> UNNotificationRequest? in
+        let requests = planned(for: payload, choices: get(payload.id), at: date).sorted { $0.fire < $1.fire }.compactMap { item -> UNNotificationRequest? in
             let wait = item.fire.timeIntervalSinceNow
             guard wait > 0 else { return nil }
             return request(payload.id, item.reminder, label: payload.label, end: item.run.endDate, wait: wait, occurrence: item.occurrence)
         }
         guard !requests.isEmpty else { return }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            lock.lock(); defer { lock.unlock() }
-            guard generations[payload.id] == generation else { return continuation.resume() }
-            let group = DispatchGroup()
-            for request in requests {
-                group.enter()
-                add(request) { group.leave() }
-            }
-            group.notify(queue: .global()) { continuation.resume() }
+            // Within the notification budget, on its turn (X3).
+            NotificationScheduler.addReminders(requests, timerID: payload.id, pendingIDs: pendingIDs, add: { chosen, done in
+                lock.lock(); defer { lock.unlock() }
+                guard generations[payload.id] == generation else { return done() }
+                let group = DispatchGroup()
+                for request in chosen {
+                    group.enter()
+                    add(request) { group.leave() }
+                }
+                group.notify(queue: .global(), execute: done)
+            }, completion: { continuation.resume() })
         }
     }
 

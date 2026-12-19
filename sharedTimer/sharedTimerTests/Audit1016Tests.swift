@@ -253,6 +253,26 @@ struct Audit1016Tests {
         #expect(CloudSyncController.PullBatch().mayCommitTokens)
     }
 
+    /// Cross-check Y6: a clear from outside waits for a commit holding the token lock,
+    /// so the commit's check and saves can't straddle it.
+    @Test func aClearFromOutsideWaitsForACommitInProgress() async {
+        let batch = CloudSyncController.PullBatch()
+        let held = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            CloudSyncController.tokenWrites.withLock {
+                held.signal()
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+        }
+        held.wait()
+        let started = Date()
+        var ran = false
+        CloudSyncController.clearingTokensFromOutside { ran = true }
+        #expect(ran)
+        #expect(Date().timeIntervalSince(started) > 0.2)
+        #expect(!batch.mayCommitTokens)
+    }
+
     /// Y8: iCloud full is retried later (owed), not dropped.
     @Test func iCloudFullIsOwed() {
         #expect(CloudSyncController.pushFailureIsRetryable(CKError(.quotaExceeded)))

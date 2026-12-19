@@ -137,10 +137,11 @@ enum CloudSyncController {
             if let previous, previous != name {
                 log("iCloud account changed — resetting links, tokens and subscriptions")
                 groupDefaults?.removeObject(forKey: subscriptionsRegisteredKey)
-                tokensClearedFromOutside()
-                for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys
-                where key.hasPrefix("zoneChangeToken.") || key.hasPrefix("dbChangeToken.") {
-                    clearToken(key: key)
+                clearingTokensFromOutside {
+                    for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys
+                    where key.hasPrefix("zoneChangeToken.") || key.hasPrefix("dbChangeToken.") {
+                        clearToken(key: key)
+                    }
                 }
                 for id in CloudLinkStore.all().keys {
                     CloudLinkStore.remove(timerID: id)
@@ -1213,13 +1214,14 @@ enum CloudSyncController {
     /// the ones other devices uploaded (see `fetchZoneChanges`) and moved past them, so
     /// those timers never arrived until each changed again.
     static func refetchOwnRecords() {
-        tokensClearedFromOutside()
-        clearToken(key: "dbChangeToken.\(SyncScope.owner.rawValue)")
-        // Every zone token, not only the private zone's: its key embeds the owner name
-        // CloudKit reports, which hasn't been read back on a device. Shared zones are
-        // simply refetched too (one larger pull; nothing is skipped).
-        for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys where key.hasPrefix("zoneChangeToken.") {
-            clearToken(key: key)
+        clearingTokensFromOutside {
+            clearToken(key: "dbChangeToken.\(SyncScope.owner.rawValue)")
+            // Every zone token, not only the private zone's: its key embeds the owner name
+            // CloudKit reports, which hasn't been read back on a device. Shared zones are
+            // simply refetched too (one larger pull; nothing is skipped).
+            for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys where key.hasPrefix("zoneChangeToken.") {
+                clearToken(key: key)
+            }
         }
         // Pull now (the list does it, so the results are armed like any pull) rather
         // than at the next foreground.
@@ -1663,9 +1665,10 @@ enum CloudSyncController {
                 // Couldn't read the server copy now. A refused write changed nothing on
                 // the server, so the database won't report this zone again on its own:
                 // forget both tokens, and the next pull refetches every record.
-                tokensClearedFromOutside()
-                clearToken(key: zoneTokenKey(recordID.zoneID))
-                clearToken(key: "dbChangeToken.\(link.isOwner ? SyncScope.owner.rawValue : SyncScope.participant.rawValue)")
+                clearingTokensFromOutside {
+                    clearToken(key: zoneTokenKey(recordID.zoneID))
+                    clearToken(key: "dbChangeToken.\(link.isOwner ? SyncScope.owner.rawValue : SyncScope.participant.rawValue)")
+                }
                 DispatchQueue.main.async { NotificationCenter.default.post(name: permissionsChanged, object: [link.timerID]) }
                 return completion()
             }
@@ -2421,8 +2424,13 @@ enum CloudSyncController {
         func commit(basesFor ids: Set<String>, tokens saveTokens: Bool = true) {
             let (bases, tokens) = lock.withLock { (self.bases, self.tokens) }
             for (id, record) in bases where ids.contains(id) { SyncBase.store(record, timerID: id) }
-            guard saveTokens, mayCommitTokens else { return }
-            for (key, token) in tokens { CloudSyncController.saveToken(token, key: key) }
+            guard saveTokens else { return }
+            // The check and the saves under the lock a clear holds (Y6): checked first
+            // and saved after a clear ran in between, the old tokens came back.
+            CloudSyncController.tokenWrites.withLock {
+                guard mayCommitTokens else { return }
+                for (key, token) in tokens { CloudSyncController.saveToken(token, key: key) }
+            }
         }
 
         /// The tokens this pull would save (tests).
@@ -3042,6 +3050,15 @@ enum CloudSyncController {
     /// expired-token recovery doesn't bump it.
     static let tokenGeneration = OSAllocatedUnfairLock<Int>(initialState: 0)
     static func tokensClearedFromOutside() { tokenGeneration.withLock { $0 += 1 } }
+    /// Held by a clear from outside a pull and by a pull's token commit, so neither
+    /// lands inside the other (cross-check Y6).
+    static let tokenWrites = NSLock()
+    static func clearingTokensFromOutside(_ clear: () -> Void) {
+        tokenWrites.withLock {
+            tokensClearedFromOutside()
+            clear()
+        }
+    }
 
     // MARK: - Logging
 

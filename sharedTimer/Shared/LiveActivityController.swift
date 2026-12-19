@@ -52,7 +52,7 @@ enum LiveActivityController {
     /// as soon as it returns (same rule as `AlarmController.rescheduleAwaiting`).
     static func startAwaiting(for payload: TimerPayload) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        guard !payload.isPending() else { return schedule(payload) }
+        guard !payload.isPending() else { return await scheduleAwaiting(payload) }
         if let existing = activeActivity(for: payload.id) {
             if existing.activityState == .pending {
                 await existing.end(nil, dismissalPolicy: .immediate)
@@ -131,6 +131,23 @@ enum LiveActivityController {
             Task { await existing.update(content(for: payload)) }
             return
         }
+        requestScheduled(payload, start: start)
+    }
+
+    /// `schedule`, awaited: the intent path's update of a waiting card was a bare Task
+    /// an ending process could cut off (cross-check AL9). The request itself stays
+    /// synchronous, as in `schedule`, so two calls can't both request one.
+    private static func scheduleAwaiting(_ payload: TimerPayload) async {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, shouldSchedule(payload),
+              let start = payload.scheduledStartDate else { return }
+        if let existing = activeActivity(for: payload.id) {
+            await existing.update(content(for: payload))
+            return
+        }
+        requestScheduled(payload, start: start)
+    }
+
+    private static func requestScheduled(_ payload: TimerPayload, start: Date) {
         let label = TimerPayload.clampedLabel(payload.label, maxBytes: 256)
         let attributes = TimerActivityAttributes(timerID: payload.id, label: label, kind: payload.kind)
         let alert = AlertConfiguration(title: LocalizedStringResource("\(label) started"),

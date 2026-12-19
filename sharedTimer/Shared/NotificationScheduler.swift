@@ -247,6 +247,35 @@ enum NotificationScheduler {
         }
     }
 
+    /// How many of a timer's heads-up reminders to add when `others` are pending: the
+    /// earliest always, the rest only within `pendingBudget`. Pure.
+    static func reminderBudgetedCount(wanted: Int, others: Int) -> Int {
+        max(min(wanted, 1), min(wanted, pendingBudget - others))
+    }
+
+    /// Heads-up reminders (`TimerReminders`) take the same turn and budget as finish
+    /// alerts: added outside them, they pushed the total past 64 and iOS dropped the
+    /// oldest added — possibly a finish alert (cross-check X3). `wanted` is in fire
+    /// order. `add` runs on the turn and calls back when its adds are in.
+    static func addReminders(_ wanted: [UNNotificationRequest], timerID: String,
+                             pendingIDs: @escaping (@escaping ([String]) -> Void) -> Void = { done in
+                                 UNUserNotificationCenter.current().getPendingNotificationRequests { done($0.map(\.identifier)) } },
+                             add: @escaping ([UNNotificationRequest], @escaping () -> Void) -> Void,
+                             completion: @escaping @Sendable () -> Void = {}) {
+        guard !wanted.isEmpty else { return completion() }
+        budgetQueue.async {
+            budgetTurn.wait()
+            pendingIDs { existing in
+                let own = "\(timerID).reminder."
+                let others = existing.filter { !$0.hasPrefix(own) }.count
+                add(Array(wanted.prefix(reminderBudgetedCount(wanted: wanted.count, others: others)))) {
+                    budgetTurn.signal()
+                    completion()
+                }
+            }
+        }
+    }
+
     private static let budgetQueue = DispatchQueue(label: "com.lokesh.sharedTimer.notificationBudget")
     private static let budgetTurn = DispatchSemaphore(value: 1)
 
