@@ -4,7 +4,9 @@ import os
 import Testing
 @testable import sharedTimer
 
-/// Fixes from the 1.0.16 audit (2026-12-19): each test fails without its fix.
+/// Fixes from the 1.0.16 audit and its cross-checks (2026-12-19). Many pin the pure rule
+/// a fix calls (`keepsOwed`, `peekBasedIDs`, `acceptFailureRetryable`, …), not its call
+/// site, which needs CloudKit or AlarmKit: those still pass with the call removed.
 /// Serialized: two tests read and bump the process-wide token generation.
 @Suite(.serialized) struct Audit1016Tests {
     private let la = TimeZone(identifier: "America/Los_Angeles")!
