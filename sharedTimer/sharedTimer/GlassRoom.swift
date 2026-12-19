@@ -556,3 +556,54 @@ struct GlassDangerPill: ButtonStyle {
             .glassEffect(.regular.tint(.red.opacity(0.35)).interactive(), in: Capsule())
     }
 }
+
+/// The in-app alarm's Stop over a cover or large sheet (Stopwatch, Days Since, the
+/// tour, New…, Settings, Share): the list's "Time's up" banner sits under them, so a
+/// quiet timer's loop rang on with nothing to stop it (audit 2026-12-19, A6).
+struct InAppAlarmStop: ViewModifier {
+    @ObservedObject private var alarm = AlarmPlayer.shared
+    @ObservedObject private var vibration = VibrationPlayer.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) {
+            if alarm.isPlaying || vibration.isVibrating {
+                HStack(spacing: 10) {
+                    Image(systemName: "bell.fill").accessibilityHidden(true)
+                    Text("Time's up")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        alarm.stop()
+                        vibration.stop()
+                        for payload in TimerStore.loadAll() where payload.isExpired {
+                            TimerStore.acknowledgeFinish(id: payload.id)
+                        }
+                    } label: {
+                        Text("Stop")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.81))
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 36)
+                            .background(Capsule().fill(GlassRoom.emberInk))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("inAppAlarmStop")
+                }
+                .foregroundStyle(GlassRoom.emberInk)
+                .padding(.leading, 16)
+                .padding(.trailing, 12)
+                .padding(.vertical, 10)
+                .glassEffect(.regular.tint(GlassRoom.ember.opacity(0.9)), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(GlassMotion.toast(reduceMotion), value: alarm.isPlaying || vibration.isVibrating)
+    }
+}
+
+extension View {
+    func inAppAlarmStop() -> some View { modifier(InAppAlarmStop()) }
+}

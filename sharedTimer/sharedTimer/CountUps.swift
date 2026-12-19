@@ -227,7 +227,7 @@ struct NewDaysSinceSheet: View {
                         .accessibilityIdentifier("daysSinceLabel")
                     DatePicker("Since", selection: $day, in: ...Date(), displayedComponents: .date)
                 } footer: {
-                    Text("Counts whole days, ticking over at midnight. Kept on this iPhone.")
+                    Text("Counts whole days, ticking over at midnight. Kept on this device.")
                 }
             }
             .scrollContentBackground(.hidden)

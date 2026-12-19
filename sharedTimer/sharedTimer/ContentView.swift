@@ -121,6 +121,10 @@ struct ContentView: View {
     @State private var pendingIDs: Set<String> = []
     @State private var showingNotificationPermissionAlert = false
     @ObservedObject private var alarm = AlarmPlayer.shared
+    /// The timer whose finish started the in-app loop, as it was then: a sequence phase
+    /// or repeating countdown has moved on by the next tick, so the store no longer reads
+    /// it as finished and the banner named another timer, or none (audit A5).
+    @State private var ringingInApp: TimerPayload?
     @ObservedObject private var vibration = VibrationPlayer.shared
     @Environment(\.scenePhase) private var scenePhase
 
@@ -552,11 +556,11 @@ struct ContentView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { withDisplayName { sharingPayload = payload } }
                 }
             }
-            .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView() }
+            .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView().inAppAlarmStop() }
             .fullScreenCover(isPresented: Binding(get: { openDaysSinceID != nil }, set: { if !$0 { openDaysSinceID = nil } })) {
-                if let id = openDaysSinceID { DaysSinceDetail(itemID: id) }
+                if let id = openDaysSinceID { DaysSinceDetail(itemID: id).inAppAlarmStop() }
             }
-            .sheet(isPresented: $showingNewCelebration) { NewCelebrationSheet { startNew($0) } }
+            .sheet(isPresented: $showingNewCelebration) { NewCelebrationSheet { startNew($0) }.inAppAlarmStop() }
             .fullScreenCover(item: $celebrating) { payload in
                 CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
                                       fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
@@ -570,11 +574,13 @@ struct ContentView: View {
                               startsWithCalendarImport: request.fromCalendar) { payload in
                     startNew(payload)
                 }
+                .inAppAlarmStop()
             }
             .sheet(item: $editingPayload) { payload in
                 EditTimerSheet(payload: payload, fullScreenAlarmsOff: AlarmController.fullScreenAlarmsDenied, showsTagsAndNote: true) { edited in
                     applyEdit(edited)
                 }
+                .inAppAlarmStop()
             }
             .confirmationDialog(String(localized: "Delete for everyone?"),
                                 isPresented: Binding(get: { deleteForEveryonePayload != nil }, set: { if !$0 { deleteForEveryonePayload = nil } }),
@@ -605,6 +611,7 @@ struct ContentView: View {
                     selectedTab = .mine
                     apply(payload)
                 }
+                .inAppAlarmStop()
             }
             .onReceive(NotificationCenter.default.publisher(for: .quickActionTriggered)) { notification in
                 // Home Screen Quick Action (long-press the app icon), warm-launch case —
@@ -705,6 +712,12 @@ struct ContentView: View {
     /// Glass Room stage 1: Mine (the list as it was), Shared, History.
     /// The system bar's selection: "+" opens (or closes) the New panel and never
     /// becomes the selected tab, so the bar's pill stays on the tab in front.
+    private var sheetOpenedOutsidePanel: Bool {
+        pendingNew != nil || incomingPayload != nil || accessRequest != nil || sharingPayload != nil
+            || showingSettings || showingWhatsNew || celebrating != nil || showingNewSequence || showingNewCelebration
+            || showingStopwatch || showingNewDaysSince || openDaysSinceID != nil || editingPayload != nil
+    }
+
     private var tabSelection: Binding<AppTab> {
         Binding(get: { selectedTab }, set: { tab in
             if tab == .new {
@@ -876,6 +889,9 @@ struct ContentView: View {
         // iPhone's New panel lives on the tabs, which aren't on screen in the regular
         // layout: a Split View resize must not bring it back open later.
         .onChange(of: isRegular) { _, _ in showingNewMenu = false }
+        // A sheet opened by a Quick Action, a link or an alert: the panel stayed open
+        // behind it and came back when it closed (audit A9).
+        .onChange(of: sheetOpenedOutsidePanel) { _, opened in if opened { showingNewMenu = false } }
         .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.permissionsChanged)) { _ in sharedReloads += 1 }
         .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { _ in sharedReloads += 1 }
         .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.revertedToServer)) { _ in sharedReloads += 1 }
@@ -895,7 +911,7 @@ struct ContentView: View {
         // never appeared while TimerDetailView was pushed, so its Share button did nothing
         // for anyone without a stored display name.
         .sheet(item: $sharingPayload) { payload in
-            ShareTimerSheet(payload: payload)
+            ShareTimerSheet(payload: payload).inAppAlarmStop()
         }
         .alert("What should we call you?", isPresented: $showingNamePrompt) {
             TextField("Your name", text: $nameInput)
@@ -939,6 +955,7 @@ struct ContentView: View {
         .animation(GlassMotion.toast(reduceMotion), value: undoableDeletion?.id)
         .animation(GlassMotion.toast(reduceMotion), value: ownerDeletedLabel)
         .animation(GlassMotion.toast(reduceMotion), value: alarm.isPlaying || vibration.isVibrating)
+        .onChange(of: alarm.isPlaying || vibration.isVibrating) { _, ringing in if !ringing { ringingInApp = nil } }
         .sensoryFeedback(.impact(weight: .light), trigger: timers.count)
         .onChange(of: TimerChoiceQuery.choices(from: timers)) { _, _ in
             TimerShortcuts.updateAppShortcutParameters()
@@ -1129,10 +1146,10 @@ struct ContentView: View {
             afterWhatsNewYields { handleIncoming(url: activity.webpageURL) }
         }
         .sheet(isPresented: $showingSettings) {
-            SettingsView()
+            SettingsView().inAppAlarmStop()
         }
         .fullScreenCover(isPresented: $showingWhatsNew, onDismiss: { if !deepLinkArrived { presentMissedCelebration() } }) {
-            WhatsNewView { showingWhatsNew = false }
+            WhatsNewView { showingWhatsNew = false }.inAppAlarmStop()
         }
     }
 
@@ -1275,7 +1292,7 @@ struct ContentView: View {
         HStack(spacing: 10) {
             Image(systemName: "bell.fill").accessibilityHidden(true)
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                let ringing = ringingTimer
+                let ringing = ringingInApp ?? ringingTimer
                 let over = ringing.flatMap { Sky.overtimeText(for: $0, at: context.date, acknowledged: false) }
                 Text([ringing?.label, [String(localized: "Time's up"), over].compactMap { $0 }.joined(separator: " ")]
                         .compactMap { $0 }.joined(separator: " · "))
@@ -1456,6 +1473,8 @@ struct ContentView: View {
         // Repeating countdowns too: they move to their next occurrence below, and ending
         // the card here raced that update (the end ran first; no card until foreground).
         LiveActivityController.endFinished(finished.filter { $0.sequence == nil && $0.recurrence == nil && AlarmController.usesCustomCard(for: $0) })
+        let loud = finished.filter { AlarmController.shouldSoundInAppAlarm(for: $0) || AlarmController.shouldVibrateInApp(for: $0) }
+        if let newest = loud.max(by: { $0.endDate < $1.endDate }) { ringingInApp = newest }
         if finished.contains(where: { AlarmController.shouldSoundInAppAlarm(for: $0) }) {
             alarm.start()
         }
@@ -1841,7 +1860,7 @@ struct ContentView: View {
     /// finished and no other finished-and-still-ringing timer remains to justify them.
     private func stopInAppAlertIfRinging(for id: String) {
         guard alarm.isPlaying || vibration.isVibrating,
-              timers.first(where: { $0.id == id })?.isFinished == true else { return }
+              timers.first(where: { $0.id == id })?.isFinished == true || ringingInApp?.id == id else { return }
         let othersFinished = timers.contains { $0.id != id && $0.isExpired && !TimerStore.isFinishAcknowledged(id: $0.id) && armedRecently($0) }
         if !othersFinished {
             alarm.stop()
@@ -1927,6 +1946,11 @@ struct ContentView: View {
     /// (mutations — see applyMutation). No-ops if a name is already set.
     private func promptForNameIfNeeded() {
         guard DisplayNameStore.shouldPrompt else { return }
+        // A change saved from inside a sheet (Edit, Custom extend): an alert asked for
+        // under it was dropped, and the flag stuck true, so a later Share asked for the
+        // name again by setting an unchanged flag and nothing opened (audit A4). The next
+        // change made outside a sheet asks.
+        guard !presentsSomething() else { return }
         showingNamePrompt = true
     }
 
@@ -1940,7 +1964,13 @@ struct ContentView: View {
             return
         }
         pendingNameCompletion = then
-        showingNamePrompt = true
+        if showingNamePrompt {
+            // Stuck from a prompt that never showed: set it again so it opens.
+            showingNamePrompt = false
+            DispatchQueue.main.async { showingNamePrompt = true }
+        } else {
+            showingNamePrompt = true
+        }
     }
 
     /// `rearm: false` only for the foreground tick's sequence advance while AlarmKit is

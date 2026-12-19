@@ -471,6 +471,7 @@ struct TimerDetailView: View {
             EditTimerSheet(payload: payload, fullScreenAlarmsOff: AlarmController.fullScreenAlarmsDenied, showsTagsAndNote: true) { edited in
                 applyEdit(edited)
             }
+            .inAppAlarmStop()
         }
         .onReceive(SwayingSkyGradient.lowPowerPublisher) { lowPower = $0 }
         // Feedback for the taps that change the timer (pause/resume, extend, repeat).
@@ -843,7 +844,7 @@ private struct NoteEditorSheet: View {
                         .focused($focused)
                         .accessibilityIdentifier("noteEditor")
                 } footer: {
-                    Text("Kept on this iPhone. People you share the timer with don't see it.")
+                    Text("Kept on this device. People you share the timer with don't see it.")
                 }
             }
             .scrollContentBackground(.hidden)

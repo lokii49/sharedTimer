@@ -38,7 +38,7 @@ struct TimerHistoryView: View {
                     ContentUnavailableView {
                         Label("No history yet", systemImage: "clock.arrow.circlepath")
                     } description: {
-                        Text("Finished timers show up here for 90 days. They stay on this iPhone.")
+                        Text("Finished timers show up here for 90 days. They stay on this device.")
                     }
                 } else {
                     VStack(spacing: 0) {

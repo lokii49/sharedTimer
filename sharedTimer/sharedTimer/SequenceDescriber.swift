@@ -108,7 +108,7 @@ struct DescribeSequenceSheet: View {
                     }
                     .disabled(working || text.trimmingCharacters(in: .whitespaces).isEmpty)
                 } footer: {
-                    Text("Apple Intelligence builds the phases on this iPhone. Nothing is sent anywhere.")
+                    Text("Apple Intelligence builds the phases on this device. Nothing is sent anywhere.")
                 }
 
                 if failed {

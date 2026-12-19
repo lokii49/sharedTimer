@@ -90,7 +90,7 @@ struct TimerStatsView: View {
 
                 Text(TimerHistory.dataStart(entries).map {
                     String(localized: "Since \($0.formatted(date: .abbreviated, time: .omitted)) · History keeps 90 days, up to 200 runs.")
-                } ?? String(localized: "From History on this iPhone: the last 90 days, up to 200 runs."))
+                } ?? String(localized: "From History on this device: the last 90 days, up to 200 runs."))
                     .font(.footnote)
                     .foregroundStyle(Sky.roomInk)
             }
