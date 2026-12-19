@@ -930,8 +930,9 @@ struct sharedTimerTests {
         let stale = TimerPayload(id: "sequence", label: "Work", endDate: now.addingTimeInterval(-10), duration: 60, sequence: SequenceInfo(phases: phases, loopCount: 1, phaseIndex: 0, loopIndex: 0))
         let paused = TimerPayload(id: "paused", label: "Tea", endDate: now.addingTimeInterval(-300), duration: 120, pausedRemaining: 90)
         let choices = TimerChoiceQuery.choices(from: [finished, finished.paused(at: now), stale, paused], at: now)
-        #expect(choices.map(\.id) == ["paused", "sequence"])
-        #expect(choices.last?.label == "Rest")
+        // Soonest finish first (audit C10): Rest has 20 s left, Tea 90 s.
+        #expect(choices.map(\.id) == ["sequence", "paused"])
+        #expect(choices.first?.label == "Rest")
     }
 
     @Test func siriEntityLookupKeepsFinishedWidgetSelectionAndUsesCurrentNames() async throws {
