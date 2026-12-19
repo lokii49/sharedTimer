@@ -277,6 +277,33 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// 1.0.14 D4 B: the scheduled-sequence screen says "Its alarms are set" only when
+    /// every occurrence of the run has its alarm now. Eight occurrences armed: true; one
+    /// of them gone: false; nine occurrences (past the window): false; all quiet: false.
+    @Test func scheduledRunSaysItsAlarmsAreSetOnlyWhenTheyAre() async {
+        let start = Date().addingTimeInterval(600)
+        let phases = [SequencePhase(label: "Work", duration: 60), SequencePhase(label: "Rest", duration: 30)]
+        let eight = TimerPayload.composeSequence(phases: phases, loopCount: 4, startDate: start)
+        created.append(eight)
+        await AlarmController.rescheduleAwaiting(for: eight)
+        #expect(AlarmController.coversWholeScheduledRun(eight))
+        try? AlarmManager.shared.cancel(id: AlarmController.phaseAlarmID(timerID: eight.id, globalIndex: 5))
+        #expect(!AlarmController.coversWholeScheduledRun(eight))
+
+        let nine = TimerPayload.composeSequence(phases: phases + [SequencePhase(label: "Stretch", duration: 30)], loopCount: 3, startDate: start)
+        created.append(nine)
+        await AlarmController.rescheduleAwaiting(for: nine)
+        #expect(TimerStore.isAlarmKitArmed(id: nine.id))
+        #expect(!AlarmController.coversWholeScheduledRun(nine))
+
+        let quietPhases = phases.map { SequencePhase(label: $0.label, duration: $0.duration, alarmEnabled: false, vibrationEnabled: false) }
+        let quiet = TimerPayload.composeSequence(phases: quietPhases, loopCount: 2, startDate: start)
+        created.append(quiet)
+        await AlarmController.rescheduleAwaiting(for: quiet)
+        #expect(!AlarmController.coversWholeScheduledRun(quiet))
+        await tearDown()
+    }
+
     @Test func pendingSequencePinsPhaseZeroToFixedEndDate() async {
         let start = Date().addingTimeInterval(600)
         let payload = TimerPayload.composeSequence(
@@ -1112,6 +1139,154 @@ final class AlarmKitDeviceTests {
         TimerStore.save(payload)
         await AlarmController.rescheduleAwaiting(for: payload)
         return payload
+    }
+
+    /// A10: a rename pulled while a plain timer rings re-arms it; that cancelled the
+    /// alert. It keeps ringing now; a finish moved elsewhere (a Stop) still ends it.
+    @Test func rearmingARingingTimerKeepsTheAlertUnlessTheFinishMoved() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "Ring rename test", endDate: Date().addingTimeInterval(2), duration: 2)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+        #expect(await waitForRinging([id]))
+        var renamed = payload
+        renamed.label = "Ring rename test 2"
+        await AlarmController.rescheduleAwaiting(for: renamed)
+        #expect(alarmsByID()[id]?.state == .alerting, "a rename ended the ringing alert")
+        // A Stop on this phone right at the ring (the finish unmoved) still silences it.
+        TimerStore.acknowledgeFinish(id: payload.id)
+        await AlarmController.rescheduleAwaiting(for: renamed)
+        #expect(alarmsByID()[id]?.state != .alerting, "a Stop kept ringing")
+        await AlarmController.rescheduleAwaiting(for: payload)  // not re-created ringing
+        var stopped = renamed
+        stopped.endDate = payload.endDate.addingTimeInterval(-30)  // a finish moved elsewhere
+        await AlarmController.rescheduleAwaiting(for: stopped)
+        #expect(alarmsByID()[id]?.state != .alerting, "a moved finish kept ringing")
+        await tearDown()
+    }
+
+    /// A4: Repeat on the full-screen alert restarts AlarmKit's countdown at the tap. The
+    /// app, opened later, revived the timer from the moment it opened, so its copy (and
+    /// everyone it syncs to) ended late, and the re-arm moved the alarm late too.
+    @Test func repeatOnTheAlertRevivesFromTheTapNotFromOpening() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "Repeat late test", endDate: Date().addingTimeInterval(2), duration: 30)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+        #expect(await waitForRinging([id]))
+        let tapped = Date()
+        try? AlarmManager.shared.countdown(id: id)  // what the alert's Repeat does
+        try? await Task.sleep(for: .seconds(5))    // the app opens a while later
+        var timers = [payload]
+        let revived = AlarmController.reconcileRepeat(into: &timers)
+        #expect(revived == [payload.id])
+        let offset = timers[0].endDate.timeIntervalSince(tapped.addingTimeInterval(30))
+        #expect(abs(offset) < 1.5, "revived to end \(String(format: "%+.1f", offset)) s from the Repeat's own end")
+        await tearDown()
+    }
+
+    /// A3: a daily repeat keeps a week of alarms ahead, so day three rings with Timer
+    /// closed (two were armed before). Counted by fixed date, not by slot id.
+    @Test func aDailyRepeatArmsAWeekAhead() async {
+        let daily = TimerPayload.composeAnnual(label: "Daily window test", targetDate: Date().addingTimeInterval(600), frequency: .daily)
+        created.append(daily)
+        TimerStore.save(daily)
+        await AlarmController.rescheduleAwaiting(for: daily)
+        let ends = daily.upcomingAnnualDates(limit: 8)
+        let fixed = alarmsByID().values.compactMap { alarm -> Date? in
+            guard case .fixed(let date)? = alarm.schedule else { return nil }
+            return date
+        }
+        let armed = ends.filter { end in fixed.contains { abs($0.timeIntervalSince(end)) < 1 } }.count
+        print("DAILY_WINDOW armed=\(armed) of \(ends.count)")
+        #expect(armed == 8)
+        await tearDown()
+        #expect(alarmsByID().keys.filter { AlarmController.annualAlarmIDs(timerID: daily.id, around: Date()).contains($0) }.isEmpty)
+    }
+
+    /// A3 capacity: with daily repeats holding eight alarms each, how many can the phone
+    /// take, and does a plain timer still get its alarm once AlarmKit is full?
+    @Test func dailyRepeatsAtAlarmKitCapacity() async {
+        var dailies = 0
+        var lastArmed = 8
+        for i in 0..<40 {
+            let daily = TimerPayload.composeAnnual(label: "Capacity daily \(i)", targetDate: Date().addingTimeInterval(3600 + Double(i) * 60), frequency: .daily)
+            created.append(daily)
+            TimerStore.save(daily)
+            await AlarmController.rescheduleAwaiting(for: daily)
+            let ids = Set(AlarmController.annualAlarmIDs(timerID: daily.id, around: Date()))
+            lastArmed = alarmsByID().keys.filter { ids.contains($0) }.count
+            dailies = i + 1
+            if lastArmed < 8 { break }
+        }
+        let total = alarmsByID().count
+        let timer = TimerPayload(label: "Capacity timer", duration: 300)
+        created.append(timer)
+        TimerStore.save(timer)
+        await AlarmController.rescheduleAwaiting(for: timer)
+        let timerArmed = alarmsByID().keys.contains { AlarmController.annualAlarmIDs(timerID: timer.id, around: Date()).last == $0 }
+        let pending = await UNUserNotificationCenter.current().pendingNotificationRequests().filter { $0.identifier.hasPrefix(timer.id) }.count
+        print("CAPACITY dailies=\(dailies) lastDailyArmed=\(lastArmed) totalAlarms=\(total) timerArmed=\(timerArmed) timerNotification=\(pending)")
+        #expect(timerArmed || pending > 0, "a 5-minute timer got neither an alarm nor a notification")
+        await tearDown()
+    }
+
+    /// A3 follow-up: quiet repeats plan up to eight notifications each, and iOS keeps 64
+    /// pending per app, dropping the OLDEST added (seen: the 5-minute timer added first
+    /// lost its notification to nine daily repeats). With the pending budget the timer
+    /// keeps it, every repeat keeps at least two, and room is left for the next timer.
+    @Test func aShortTimerKeepsItsNotificationPastSixtyFourPending() async {
+        let center = UNUserNotificationCenter.current()
+        // The timer goes first, so "keeps the soonest" and "drops the oldest request"
+        // give different answers.
+        let timer = TimerPayload(label: "Quiet five", duration: 300, alarmEnabled: false, vibrationEnabled: false)
+        created.append(timer)
+        await NotificationScheduler.scheduleAlertAwaiting(for: timer)
+        var dailies: [TimerPayload] = []
+        for i in 0..<9 {
+            let daily = TimerPayload.composeAnnual(label: "Quiet daily \(i)", targetDate: Date().addingTimeInterval(7200 + Double(i) * 60),
+                                                   frequency: .daily, alarmEnabled: false, vibrationEnabled: false)
+            dailies.append(daily); created.append(daily)
+            await NotificationScheduler.scheduleAlertAwaiting(for: daily)
+        }
+        let pending = await center.pendingNotificationRequests()
+        let timerKept = pending.contains { $0.identifier == timer.id }
+        let dates = pending.compactMap { ($0.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate() ?? ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }
+        let latestKept = dates.max().map { Int($0.timeIntervalSinceNow / 86_400) } ?? -1
+        let perDaily = dailies.map { d in pending.filter { $0.identifier.hasPrefix(d.id) }.count }
+        print("NOTIF_CAP pending=\(pending.count) timerKept=\(timerKept) perDaily=\(perDaily) latestKeptDays=\(latestKept)")
+        #expect(timerKept, "the 5-minute timer's notification was dropped")
+        #expect(pending.count < 64, "nothing left free for a timer started next")
+        #expect(perDaily.allSatisfy { $0 >= 2 })
+        await tearDown()
+    }
+
+    /// B2: Repeat → Never in Edit leaves one alarm for the occurrence shown; the next
+    /// occurrence's alarm goes. Never → Daily arms the next one too.
+    @Test func editingRepeatRearmsTheFollowingOccurrence() async {
+        let daily = TimerPayload.composeAnnual(label: "Repeat edit test", targetDate: Date().addingTimeInterval(600), frequency: .daily)
+        created.append(daily)
+        TimerStore.save(daily)
+        await AlarmController.rescheduleAwaiting(for: daily)
+        let plain = AlarmController.phaseAlarmIDs(timerID: daily.id, globalIndex: 0).last!
+        func annualArmed() -> Int {
+            let ids = Set(AlarmController.annualAlarmIDs(timerID: daily.id, around: Date()).filter { $0 != plain })
+            return alarmsByID().keys.filter { ids.contains($0) }.count
+        }
+        #expect(annualArmed() == AnnualRecurrence.Frequency.daily.armedAhead)
+        let never = daily.edited(label: daily.label, alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .some(nil))
+        TimerStore.save(never)
+        await AlarmController.rescheduleAwaiting(for: never)
+        #expect(annualArmed() == 0, "the next day's alarm is still armed")
+        #expect(alarmsByID()[plain] != nil, "the shown occurrence lost its alarm")
+        let again = never.edited(label: never.label, alarmEnabled: true, vibrationEnabled: true, repeatFrequency: .daily)
+        TimerStore.save(again)
+        await AlarmController.rescheduleAwaiting(for: again)
+        #expect(annualArmed() == AnnualRecurrence.Frequency.daily.armedAhead)
+        #expect(alarmsByID()[plain] == nil, "the one-off alarm stayed beside the repeating ones")
+        await tearDown()
     }
 
     /// Next on the ringing phase alert, the stored copy still on that phase: the alert

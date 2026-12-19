@@ -5,15 +5,14 @@
 
 import SwiftUI
 
-/// Once-per-update "What's New" tour. 1.0.5 is "Afternoon Walk" (direction A of three
-/// mockups, chosen 2026-10-18, https://claude.ai/artifact/N3mZkpafHZnp2gt9rADTnz): the
-/// 1.0.4 "Sunrise Walk" ended at sunrise, so this one carries on through the day — the
-/// sky runs from dusk's pale day end into the ember evening, a little more per page.
+/// Once-per-update "What's New" tour: one paged screen per feature. Since 1.0.15 the
+/// celebration pages sit on the celebration moment's night sky and the rest on the Glass
+/// Room (the dusk-to-ember "Walk" skies of 1.0.4–1.0.14 are in git history).
 /// Main app only; also reachable any time from Settings → What's New → Replay.
 enum WhatsNew {
     /// The version whose features the pages below describe. Bump it (and the pages)
     /// when a later release gets its own tour; a release without one shows nothing.
-    static let contentVersion = "1.0.13"
+    static let contentVersion = "1.0.15"
     static let seenVersionKey = "whatsNewSeenVersion"
     /// UI tests and screenshots: present regardless of the stored version.
     static let forceShowArgument = "-ShowWhatsNew"
@@ -45,6 +44,14 @@ enum WhatsNew {
     static func consumeLaunchPresentation(defaults: UserDefaults = .standard) -> Bool {
         if ProcessInfo.processInfo.arguments.contains(forceShowArgument) { return true }
         let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        #if DEBUG
+        // A UI test's `-Seed…` argument writes the store before this runs, so a fresh
+        // install would read as an update and the tour would cover the test.
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-Seed") }) {
+            defaults.set(current, forKey: seenVersionKey)
+            return false
+        }
+        #endif
         let show = shouldShow(seenVersion: defaults.string(forKey: seenVersionKey),
                               currentVersion: current,
                               // Data the Clip or Messages wrote before the app was ever
@@ -54,22 +61,48 @@ enum WhatsNew {
         return show
     }
 
+    /// What each page draws. One case per page, so a new page can't fall through to
+    /// another page's picture (UI audit B20 crashed on a per-page array).
+    enum Art {
+        case newYear, christmas, holidays, newLook, sharedTab
+
+        /// The celebration pages sit on the moment's own sky; the rest on the room.
+        var isCelebration: Bool {
+            switch self {
+            case .newYear, .christmas, .holidays: true
+            case .newLook, .sharedTab: false
+            }
+        }
+    }
+
     struct Feature: Identifiable {
         let id: Int
         let title: String
         let body: String
+        let art: Art
     }
 
-    /// 1.0.13: Show on Screen (owner's pick A, 2026-12-11,
-    /// https://claude.ai/artifact/2bUJ2Ch5yfs3JAh2qC6bAJ), then TV with AirPlay (owner's
-    /// pick B, 2026-12-12, https://claude.ai/artifact/GdBo9LH7SN62rmdDsFyW97). A scan
-    /// gives people their own copy, so the text says "their own countdown", never
-    /// "follow it". The AirPlay page says what the release notes say.
+    /// 1.0.15: a page per occasion (owner's pick B, 2026-12-18, canvas
+    /// https://claude.ai/artifact/4FYzDifvBtn2YMEQ9bBefe): New Year, Christmas and
+    /// Holidays (their own presets since 2026-12-18; the scenes read them), every other occasion, then the Glass
+    /// Room's tabs and Shared. Write the 1.0.15 release notes to match these pages.
+    /// 1.0.14's scheduled-sequence and tall-widget scenes are in git history.
     static let features: [Feature] = [
-        Feature(id: 0, title: String(localized: "Show on Screen"),
-                body: String(localized: "Put one timer on an iPad, a TV or any browser, big enough for the room. People scan its code for their own countdown on their phones, no app needed. Find it under Share.")),
-        Feature(id: 1, title: String(localized: "TV with AirPlay"),
-                body: String(localized: "Send a timer to an AirPlay TV without mirroring, then lock your phone or put it down. When it ends, the TV plays the alarm. If nobody stops it within a minute, your phone rings."))
+        Feature(id: 0, title: String(localized: "Count down to New Year together"),
+                body: String(localized: "A celebration ends in fireworks, your message and emoji, for everyone you share it with, at each person's own midnight."),
+                art: .newYear),
+        Feature(id: 1, title: String(localized: "Christmas, your way"),
+                body: String(localized: "Make a celebration with your own message and emoji. It rains 🎄🎁⭐ when the moment comes."),
+                art: .christmas),
+        Feature(id: 2, title: String(localized: "Every holiday, birthday and launch"),
+                body: String(localized: "Pick confetti, fireworks, emoji rain or a calm glow. Birthdays come back every year."),
+                art: .holidays),
+        Feature(id: 3, title: String(localized: "A new look"),
+                body: String(localized: "Mine, Shared and History each have a tab. Tap + for a timer, countdown, sequence or celebration."),
+                art: .newLook),
+        Feature(id: 4, title: String(localized: "See who's on each timer"),
+                body: String(localized: "The Shared tab shows who you share with, who changed what, and who asks to join."),
+                art: .sharedTab)
     ]
 }
 
@@ -81,27 +114,18 @@ struct WhatsNewView: View {
     private var features: [WhatsNew.Feature] { WhatsNew.features }
     private var isLast: Bool { page == features.count - 1 }
 
-    /// Afternoon into evening: dusk's drained (day) end blending into a fresh ember sky,
-    /// eased like a timer's own drain — the tour ends at sunset.
-    private func skyColors(_ index: Int) -> [Color] {
-        // A short tour (one or two pages) starts at the evening end, where the white text
-        // reads best: page 1 keeps the look it shipped with as a one-page tour.
-        let start = features.count <= 2 ? 0.7 : 0
-        let t = features.count == 1 ? start : start + (1 - start) * Double(index) / Double(features.count - 1)
-        return zip(Sky.dusk.drained, Sky.ember.fresh).map { $0.mixed(toward: $1, by: t * t).color }
-    }
-
     var body: some View {
         ZStack {
-            ForEach(features) { feature in
-                LinearGradient(colors: skyColors(feature.id), startPoint: .top, endPoint: .bottom)
-                    .opacity(feature.id == page ? 1 : 0)
-            }
-            .ignoresSafeArea()
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.9), value: page)
+            // Fireworks need the dark: the celebration pages sit on the moment's own sky
+            // (CelebrationSky), the rest on the room, crossfading as the pages turn.
+            GlassRoomBackground()
+            CelebrationSky()
+                .ignoresSafeArea()
+                .opacity(features[page].art.isCelebration ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.9), value: page)
 
-            // The early pages are bright daytime sky (pale peach at the bottom); soft top and
-            // bottom scrims keep the white text and the Continue pill readable.
+            // The moment's sky is bright peach at the bottom; soft top and bottom scrims
+            // keep the white text and the Continue pill readable.
             LinearGradient(stops: [.init(color: .black.opacity(0.32), location: 0),
                                    .init(color: .black.opacity(0), location: 0.45),
                                    .init(color: .black.opacity(0), location: 0.6),
@@ -150,6 +174,7 @@ struct WhatsNewView: View {
                     }
                 }
                 .buttonStyle(.glassPill)
+                .accessibilityIdentifier("whatsNewNext")
                 .padding(.bottom, 12)
             }
             .padding(.top, 8)
@@ -165,6 +190,16 @@ private struct WhatsNewPage: View {
     let isActive: Bool
 
     var body: some View {
+        // At the largest text sizes the words alone outgrow the page: it scrolls then,
+        // instead of cutting the title off at the top.
+        ViewThatFits(in: .vertical) {
+            page
+            ScrollView { page.padding(.bottom, 12) }
+                .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var page: some View {
         VStack(alignment: .leading, spacing: 10) {
             (count == 1 ? Text("New in \(WhatsNew.contentVersion)")
                         : Text("New in \(WhatsNew.contentVersion) · \(feature.id + 1) of \(count)"))
@@ -178,7 +213,7 @@ private struct WhatsNewPage: View {
                 .foregroundStyle(.white.opacity(0.92))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 12)
-            ScaledIllustration(index: feature.id, isActive: isActive)
+            ScaledIllustration(art: feature.art, isActive: isActive)
                 .accessibilityHidden(true)
             Spacer(minLength: 12)
         }
@@ -192,28 +227,49 @@ private struct WhatsNewPage: View {
 /// TimelineView only while its page is on screen. Reduce Motion pins `t` to the
 /// frame that best shows the finished feature, and nothing moves.
 private struct WhatsNewIllustration: View {
-    let index: Int
+    let art: WhatsNew.Art
     let isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Each time the page comes on screen its story starts from the beginning (a
+    /// celebration counts down from 0:03), instead of wherever the clock happens to be.
+    @State private var anchor = Date()
 
-    private var period: Double { [8, 8][index] }
-    private var restingT: Double { [0.9, 0.9][index] }
+    /// A celebration counts its last three seconds, then plays its effect once
+    /// (`CelebrationEffect.length`); the room pages loop every 8 s.
+    private var period: Double { art.isCelebration ? 3 + CelebrationEffect.length : 8 }
+    private var restingT: Double { 0.9 }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !isActive)) { context in
-            let seconds = context.date.timeIntervalSinceReferenceDate
+            let seconds = max(0, context.date.timeIntervalSince(anchor))
             let t = reduceMotion ? restingT : (seconds.truncatingRemainder(dividingBy: period)) / period
+            // The effect plays from zero of this loop. Floored to the period so it's the
+            // same date on every frame of a loop (the effect restarts when it changes).
+            let burst = anchor.addingTimeInterval((seconds / period).rounded(.down) * period + 3)
             Group {
-                if index == 1 {
-                    TVAirPlayScene(t: t)
-                } else {
-                    ShowOnScreenScene(t: t, seconds: reduceMotion ? 0 : seconds)
+                switch art {
+                case .newYear:
+                    let values = NewCelebrationSheet.values(for: .newYear)
+                    CelebrationScene(t: t, period: period, name: values.name, message: values.message,
+                                     emoji: values.emoji, effect: values.effect, burst: burst, playing: isActive)
+                case .christmas:
+                    let values = NewCelebrationSheet.values(for: .christmas)
+                    CelebrationScene(t: t, period: period, name: values.name, message: values.message,
+                                     emoji: values.emoji, effect: values.effect, burst: burst, playing: isActive)
+                case .holidays:
+                    let values = NewCelebrationSheet.values(for: .holidays)
+                    CelebrationScene(t: t, period: period, name: values.name, message: values.message,
+                                     emoji: values.emoji, effect: values.effect, burst: burst, playing: isActive)
+                case .newLook:
+                    NewLookScene(t: t)
+                case .sharedTab:
+                    SharedTabScene(t: t)
                 }
             }
             .frame(width: 260, height: 210)
-            // A picture of a TV with English words on it: drawn left to right in every
-            // language, as the TV shows it (right-to-left flipped the waves into the TV).
-            .environment(\.layoutDirection, .leftToRight)
+        }
+        .onChange(of: isActive, initial: true) { _, active in
+            if active { anchor = Date() }
         }
     }
 }
@@ -221,13 +277,13 @@ private struct WhatsNewIllustration: View {
 /// Illustrations are drawn at a fixed 260×210 design size, then enlarged up to 1.3× —
 /// less on narrow phones (an SE has ~323pt of content width), never overflowing.
 private struct ScaledIllustration: View {
-    let index: Int
+    let art: WhatsNew.Art
     let isActive: Bool
 
     var body: some View {
         GeometryReader { geo in
             let scale = min(1.3, geo.size.width / 260)
-            WhatsNewIllustration(index: index, isActive: isActive)
+            WhatsNewIllustration(art: art, isActive: isActive)
                 .scaleEffect(scale)
                 .frame(width: geo.size.width, height: geo.size.height)
         }
@@ -240,168 +296,147 @@ private func ramp(_ t: Double, _ start: Double, _ end: Double) -> Double {
     min(1, max(0, (t - start) / (end - start)))
 }
 
-/// Fades in over [inStart, inEnd] and out over [outStart, outEnd].
-private func pulse(_ t: Double, _ inStart: Double, _ inEnd: Double, _ outStart: Double, _ outEnd: Double) -> Double {
-    min(ramp(t, inStart, inEnd), 1 - ramp(t, outStart, outEnd))
-}
-
-/// A TV showing one timer in Corner, its QR card bottom-right; a phone rises in front,
-/// "scans" it, and shows its own copy counting down.
-private struct ShowOnScreenScene: View {
+/// A celebration's card counting down its last three seconds with the people on it,
+/// then the moment: the app's own effect (behind the glass, so it never covers the
+/// words), the emoji and the message.
+private struct CelebrationScene: View {
     let t: Double
-    let seconds: Double
+    let period: Double
+    let name: String
+    let message: String
+    let emoji: String
+    let effect: Celebration.Effect
+    let burst: Date
+    /// Off the page, the effect isn't mounted (it runs its own timeline).
+    let playing: Bool
 
     var body: some View {
-        let left = 10_919 - Int(seconds.truncatingRemainder(dividingBy: 3600))
-        let clock = String(format: "%d:%02d:%02d", left / 3600, left / 60 % 60, left % 60)
-        let phone = ramp(t, 0.35, 0.5)
-        let scanned = ramp(t, 0.6, 0.7)
+        let seconds = t * period
+        let reached = seconds >= 3
         ZStack {
-            VStack(spacing: 0) {
-                ZStack(alignment: .bottomTrailing) {
-                    LinearGradient(colors: Sky.dusk.stops(drain: 0.3), startPoint: .top, endPoint: .bottom)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: "TIMER").skyLabel(6).opacity(0.75)
-                        Text(verbatim: "Bake sale ends").font(.system(size: 9, weight: .semibold))
-                        Text(verbatim: clock).skyDigits(34, weight: .thin).monospacedDigit()
-                        Capsule().fill(.white.opacity(0.25)).frame(width: 120, height: 2)
-                            .overlay(alignment: .leading) { Capsule().fill(.white).frame(width: 54, height: 2) }
-                            .padding(.top, 8)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    FauxQR()
-                        .frame(width: 34, height: 34)
-                        .padding(5)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .scaleEffect(1 + 0.08 * pulse(t, 0.5, 0.56, 0.62, 0.68))
-                        .padding(10)
+            if reached && playing {
+                CelebrationEffect(effect: effect, emoji: Celebration.emoji(from: emoji), start: burst)
+                    .frame(width: 300, height: 260)
+                    // Fireworks burst in the frame's upper half, where the card sits: lift
+                    // them above it. Rain and confetti fall past the card as they are.
+                    .offset(y: effect == .fireworks ? -70 : 0)
+            }
+            VStack(spacing: 7) {
+                Text(name).skyLabel(9).opacity(0.8).lineLimit(1)
+                if reached {
+                    Text(verbatim: emoji).font(.system(size: 28))
+                    Text(message)
+                        .font(.system(size: 19, weight: .bold))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                } else {
+                    Text(verbatim: String(format: "0:%02d", max(1, 3 - Int(seconds))))
+                        .skyDigits(40, weight: .light)
+                        .monospacedDigit()
+                    GlassAvatars(initials: ["Y", "M", "S"], size: 20)
                 }
-                .frame(width: 236, height: 134)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.85), lineWidth: 3))
-                Capsule().fill(.white.opacity(0.85)).frame(width: 60, height: 4).padding(.top, 8)
             }
-            .offset(y: -18)
-
-            VStack(spacing: 3) {
-                Text(verbatim: "Bake sale ends").font(.system(size: 6, weight: .semibold)).opacity(scanned)
-                Text(verbatim: clock).skyDigits(13, weight: .light).monospacedDigit().opacity(scanned)
-            }
-            .frame(width: 58, height: 104)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(LinearGradient(colors: Sky.ember.stops(drain: 0.1), startPoint: .top, endPoint: .bottom).opacity(0.25 + 0.75 * scanned))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.55 * (1 - scanned))))
-            )
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.9), lineWidth: 2))
-            .offset(x: -70, y: 140 - 90 * phone)
-            .opacity(phone)
+            .padding(.horizontal, 14)
+            .frame(width: 212, height: 132)
+            .glassPane(radius: 24, light: true)
+            // A small bump at zero, drawn from `t` (an implicit animation cross-faded the
+            // digits into the message, both half-visible at once).
+            .scaleEffect(1 + 0.05 * sin(.pi * ramp(seconds, 3, 3.5)))
         }
         .frame(width: 260, height: 210)
-        .clipped()
     }
 }
 
-/// A TV playing a timer over AirPlay counts its last seconds, then shows "Time's up",
-/// the overtime and "Alarm sounding" while sound waves pulse beside it; the phone in
-/// front stays locked, the timer on the TV.
-private struct TVAirPlayScene: View {
+/// Mine in the new look: three timer cards with their rings draining, and the tab bar
+/// underneath with "+" in its own circle.
+private struct NewLookScene: View {
     let t: Double
 
     var body: some View {
-        let finished = t >= 0.25
-        let left = max(1, 3 - Int(t * 12))
-        let over = Int((t - 0.25) * 8)
-        let wave = finished ? (t * 4).truncatingRemainder(dividingBy: 1) : 0
-        ZStack {
-            VStack(spacing: 0) {
-                ZStack(alignment: .bottomTrailing) {
-                    if finished {
-                        LinearGradient(colors: [Color(red: 0.14, green: 0.15, blue: 0.19), Color(red: 0.36, green: 0.37, blue: 0.43)],
-                                       startPoint: .top, endPoint: .bottom)
-                    } else {
-                        LinearGradient(colors: Sky.dusk.stops(drain: 0.97), startPoint: .top, endPoint: .bottom)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: finished ? "TIME'S UP" : "TIMER").skyLabel(6)
-                            .foregroundStyle(finished ? Sky.overtimeInk : .white.opacity(0.75))
-                        Text(verbatim: "Bake sale ends").font(.system(size: 9, weight: .semibold))
-                        Text(verbatim: finished ? String(format: "+00:%02d", over) : String(format: "0:%02d", left))
-                            .skyDigits(34, weight: .thin).monospacedDigit()
-                            .foregroundStyle(finished ? Sky.overtimeInk : .white)
-                        // Under the time here (the TV draws it bottom-left), so the phone
-                        // in front never covers it.
-                        Label { Text(verbatim: "Alarm sounding") } icon: { Image(systemName: "speaker.wave.2.fill") }
-                            .font(.system(size: 7, weight: .medium))
-                            .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.76))
-                            .opacity(finished ? 1 : 0)
-                            .padding(.top, 2)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    FauxQR()
-                        .frame(width: 34, height: 34)
-                        .padding(5)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .padding(10)
+        let rows: [(name: String, time: String, color: Color, symbol: String, fraction: Double)] = [
+            (String(localized: "Pasta"), String(format: "%d:%02d", (492 - Int(t * 8)) / 60, (492 - Int(t * 8)) % 60), GlassRoom.ember, "timer", 0.62 - 0.08 * t),
+            (String(localized: "Focus"), "21:40", GlassRoom.dusk, "arrow.triangle.2.circlepath", 0.85),
+            (NewCelebrationSheet.values(for: .newYear).name, String(localized: "\(13)d \(4)h"), GlassRoom.night, "sparkles", 0.22)
+        ]
+        VStack(spacing: 7) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                let shown = ramp(t, 0.02 + Double(index) * 0.06, 0.1 + Double(index) * 0.06)
+                HStack(spacing: 9) {
+                    GlassRing(color: row.color, fraction: row.fraction, symbol: row.symbol, size: 28)
+                    Text(row.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(verbatim: row.time).font(.system(size: 17, weight: .light)).monospacedDigit()
                 }
-                .frame(width: 216, height: 134)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(.white.opacity(0.85), lineWidth: 3))
-                Capsule().fill(.white.opacity(0.85)).frame(width: 60, height: 4).padding(.top, 8)
+                .padding(.horizontal, 10)
+                .frame(height: 42)
+                .glassPane(radius: 16)
+                .opacity(shown)
+                .offset(y: 6 * (1 - shown))
             }
-            .offset(x: -14, y: -18)
-
-            // Sound waves beside the TV, rippling outward while the alarm plays.
-            ForEach(0..<3) { ring in
-                let phase = (wave + Double(ring) / 3).truncatingRemainder(dividingBy: 1)
-                Circle()
-                    .trim(from: 0.38, to: 0.62)
-                    .stroke(Color(red: 1, green: 0.89, blue: 0.76), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .rotationEffect(.degrees(180))
-                    .frame(width: 10 + 24 * phase, height: 10 + 24 * phase)
-                    .opacity(finished ? (1 - phase) : 0)
+            HStack(spacing: 8) {
+                HStack(spacing: 0) {
+                    ForEach(Array(["Mine", "Shared", "History"].enumerated()), id: \.offset) { index, title in
+                        Text(LocalizedStringKey(title))
+                            .font(.system(size: 9, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity).frame(height: 26)
+                            .background(Capsule().fill(.white.opacity(index == 0 ? 0.18 : 0)))
+                    }
+                }
+                .padding(3)
+                .glassPane(radius: 16, light: true)
+                Image(systemName: "plus")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 32, height: 32)
+                    .glassPane(radius: 16, light: true)
             }
-            .offset(x: 104, y: -24)
-
-            VStack(spacing: 5) {
-                Image(systemName: "lock.fill").font(.system(size: 11))
-                Image(systemName: "airplayvideo").font(.system(size: 8)).opacity(0.8)
-            }
-            .foregroundStyle(.white.opacity(0.85))
-            .frame(width: 46, height: 82)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.08, green: 0.09, blue: 0.16), Color(red: 0.13, green: 0.15, blue: 0.25)],
-                                     startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.white.opacity(0.9), lineWidth: 2))
-            .offset(x: -88, y: 62)
+            .padding(.top, 3)
+            .opacity(ramp(t, 0.2, 0.3))
         }
+        .frame(width: 236)
         .frame(width: 260, height: 210)
-        .clipped()
     }
 }
 
-/// A fixed, QR-looking pattern: three finder squares and a scatter of modules.
-private struct FauxQR: View {
+/// The Shared tab: a New Year countdown you share, who's on it and who last changed it,
+/// then someone asking to join.
+private struct SharedTabScene: View {
+    let t: Double
+
     var body: some View {
-        Canvas { context, size in
-            let n = 13
-            let m = size.width / CGFloat(n)
-            func cell(_ x: Int, _ y: Int) {
-                context.fill(Path(CGRect(x: CGFloat(x) * m, y: CGFloat(y) * m, width: m, height: m)), with: .color(Color(red: 0.07, green: 0.1, blue: 0.23)))
-            }
-            for (ox, oy) in [(0, 0), (n - 5, 0), (0, n - 5)] {
-                for i in 0..<5 { cell(ox + i, oy); cell(ox + i, oy + 4); cell(ox, oy + i); cell(ox + 4, oy + i) }
-                cell(ox + 2, oy + 2)
-            }
-            var bits: UInt64 = 0x9E37_79B9_7F4A_7C15
-            for y in 0..<n {
-                for x in 0..<n where !(x < 6 && y < 6) && !(x > n - 7 && y < 6) && !(x < 6 && y > n - 7) {
-                    bits = bits &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-                    if bits >> 61 & 1 == 1 { cell(x, y) }
+        let request = ramp(t, 0.35, 0.45)
+        VStack(alignment: .leading, spacing: 7) {
+            Text("You share")
+                .font(.system(size: 9, weight: .semibold)).tracking(1.2).textCase(.uppercase)
+                .foregroundStyle(GlassRoom.sectionInk)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(NewCelebrationSheet.values(for: .newYear).name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(String(localized: "\(13)d \(4)h")).font(.system(size: 15, weight: .light)).monospacedDigit()
+                }
+                HStack(spacing: 6) {
+                    GlassAvatars(initials: ["Y", "M", "S"], size: 18)
+                    Text(String(localized: "\(String(localized: "Mom")) extended"))
+                        .font(.system(size: 10)).foregroundStyle(GlassRoom.sub).lineLimit(1)
+                        .opacity(ramp(t, 0.15, 0.25))
                 }
             }
+            .padding(11)
+            .glassPane(radius: 16)
+            HStack {
+                Text(String(localized: "\(String(localized: "Grandpa")) asks to join"))
+                    .font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                Text("Review").font(.system(size: 11, weight: .semibold)).foregroundStyle(GlassRoom.peach)
+            }
+            .padding(11)
+            .glassPane(radius: 16)
+            .opacity(request)
+            .offset(y: 6 * (1 - request))
         }
+        .frame(width: 236)
+        .frame(width: 260, height: 210)
     }
 }

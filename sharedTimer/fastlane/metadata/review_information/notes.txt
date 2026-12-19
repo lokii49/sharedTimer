@@ -1,5 +1,9 @@
 No sign-in or account required. Sharing a timer uses the reviewer's own iCloud account via CloudKit; nothing to configure.
 
-New in 1.0.13, Show on Screen (open a timer, tap Share, then Show on Screen) puts one timer full screen. It needs no extra hardware: choose "This screen" to show it on this iPhone or iPad, or "A browser or billboard" for a link that opens it full screen in any browser.
+Since 1.0.13, Show on Screen (open a timer, tap Share, then Show on Screen) puts one timer full screen. It needs no extra hardware: choose "This screen" to show it on this iPhone or iPad, or "A browser or billboard" for a link that opens it full screen in any browser.
 
 "TV with AirPlay" sends the timer as video to an AirPlay 2 TV or Apple TV on the same Wi-Fi, without screen mirroring. When a timer with its alarm on ends, the TV plays the alarm; if nobody stops it within a minute, the iPhone rings. The app uses background audio only while it is sending the timer to the TV, so the TV keeps showing it while the iPhone is locked. The Local Network text covers the TV fetching the video from the iPhone; nothing leaves the local network.
+
+Since 1.0.14: a sequence scheduled to start later (New Sequence, turn on "Start later") shows its phases, when the run ends and whether its alarms are set; the All Timers widget adds the iOS 27 extra-large portrait size. Sharing fixes in the Messages extension need two iCloud accounts to see and change nothing for a single reviewer.
+
+New in 1.0.15: a new look with Mine, Shared and History tabs. Tap + then Celebration to count down to New Year, Christmas, a birthday, a holiday or a launch; at zero the app shows the message and emoji with an effect (fireworks, confetti, emoji rain or a calm glow). To see it quickly, pick Custom, set When to today's date and a time two minutes ahead, then tap Start and keep the app open. The Shared tab lists timers shared through iCloud; with one account it shows how sharing works.

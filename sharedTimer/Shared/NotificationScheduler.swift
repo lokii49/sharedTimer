@@ -14,6 +14,19 @@ enum NotificationScheduler {
     /// it in every target that compiles this is harmless — an unregistered category just renders with
     /// no action buttons, so Messages/Clip notifications degrade silently.
     static let vibrationFinishCategoryID = "SHAREDTIMER_VIBRATION_FINISH"
+    /// The same finish with Stop only: a sequence phase before the run's last, or an
+    /// occurrence of a repeating countdown. Repeat restarts only a finished run, so on
+    /// those it did nothing (alerts F11).
+    static let vibrationFinishStopOnlyCategoryID = "SHAREDTIMER_VIBRATION_FINISH_STOP"
+
+    /// Whether the finish of occurrence `index` (nil for a plain timer) ends the run, so
+    /// Repeat on its notification can restart it.
+    static func finishEndsRun(_ payload: TimerPayload, occurrence index: Int?) -> Bool {
+        guard payload.recurrence == nil else { return false }
+        guard let sequence = payload.sequence else { return true }
+        guard let index else { return false }
+        return index == sequence.phases.count * sequence.loopCount - 1
+    }
     /// Someone asked to join the owner's per-person share (ShareInvites): Let Them View /
     /// Let Them Change / Don't Allow, handled by the app.
     static let accessRequestCategoryID = "SHAREDTIMER_ACCESS_REQUEST"
@@ -133,6 +146,12 @@ enum NotificationScheduler {
         }
     }
 
+    /// On a finish notification whose occurrence wanted a loud alert: "alarm" or "vibrate"
+    /// (absent for a quiet one, and on anything an older build scheduled). The app in
+    /// front reads it to sound a finish that fell back from AlarmKit (AppDelegate
+    /// `willPresent`).
+    static let finishLoudnessKey = "finishLoudness"
+
     /// Fixed slots keep cancellation bounded even when the current phase changes.
     /// These requests work in Messages/Clip and as the main app's AlarmKit fallback.
     static func requests(for payload: TimerPayload, at date: Date = Date(), excludingSequenceIndices: Set<Int> = [], excludingAnnualDates: Set<Date> = []) -> [UNNotificationRequest] {
@@ -140,7 +159,7 @@ enum NotificationScheduler {
         guard !current.isPaused else { return [] }
         let phases: [(SequencePhase, Date, Int?)]
         if let recurrence = current.recurrence {
-            phases = current.upcomingAnnualDates(limit: 2, at: date).map {
+            phases = current.upcomingAnnualDates(limit: min(recurrence.frequency.armedAhead, sequenceWindow), at: date).map {
                 (SequencePhase(label: current.label, kind: .countdown, duration: current.duration,
                                alarmEnabled: current.alarmEnabled, vibrationEnabled: current.vibrationEnabled), $0, recurrence.year(of: $0))
             }
@@ -161,6 +180,9 @@ enum NotificationScheduler {
             content.body = current.recurrence?.frequency == .yearly ? String(localized: "Anniversary reached!") : current.recurrence != nil ? String(localized: "Countdown complete!") : index == nil ? (phase.kind == .countdown ? String(localized: "Countdown complete!") : String(localized: "Timer finished!")) : String(localized: "Sequence phase finished!")
             content.userInfo["timerID"] = current.id
             if let index { content.userInfo[current.recurrence != nil ? "annualYear" : "sequenceGlobalIndex"] = index }
+            if phase.alarmEnabled || phase.vibrationEnabled {
+                content.userInfo[finishLoudnessKey] = phase.alarmEnabled ? "alarm" : "vibrate"
+            }
             if phase.alarmEnabled {
                 content.sound = UNNotificationSound(named: UNNotificationSoundName(AlarmTone.selected.fileName))
             } else if phase.vibrationEnabled {
@@ -168,7 +190,13 @@ enum NotificationScheduler {
                 // silent, buzz-less banner. A digitally silent tone (bundled in every
                 // target that schedules these) keeps the buzz without an audible tone.
                 content.sound = UNNotificationSound(named: UNNotificationSoundName("vibration_silent.caf"))
-                content.categoryIdentifier = vibrationFinishCategoryID
+                content.categoryIdentifier = finishEndsRun(current, occurrence: index) ? vibrationFinishCategoryID : vibrationFinishStopOnlyCategoryID
+            } else if let celebration = current.celebration {
+                // A celebration ends with a notification and the person's tone, nothing
+                // full screen (owner's P3): its message is the banner.
+                content.sound = UNNotificationSound(named: UNNotificationSoundName(AlarmTone.selected.fileName))
+                let line = ([celebration.message] + [celebration.emoji.joined(separator: " ")]).filter { !$0.isEmpty }.joined(separator: " ")
+                if !line.isEmpty { content.body = line }
             } else {
                 content.sound = .default
             }
@@ -178,9 +206,35 @@ enum NotificationScheduler {
         }
     }
 
+    /// iOS keeps 64 pending requests per app and drops the OLDEST added past that, not
+    /// the latest to fire (iPhone 14 Pro, iOS 27.2, 2026-12-17: a 5-minute timer added
+    /// before nine quiet daily repeats lost its notification). So beyond its first two,
+    /// a timer's later occurrences or phases go in only while the app's total stays at
+    /// `pendingBudget`, keeping room for timers started later.
+    static let pendingBudget = 48
+
+    /// How many of a timer's `wanted` requests to add when `others` are pending.
+    static func budgetedCount(wanted: Int, others: Int) -> Int {
+        guard wanted > 2 else { return wanted }
+        return max(2, min(wanted, pendingBudget - others))
+    }
+
     private static func schedule(_ payload: TimerPayload, generation: UUID, excludingSequenceIndices: Set<Int>, excludingAnnualDates: Set<Date>,
                                  center: UNUserNotificationCenter, completion: @escaping @Sendable () -> Void) {
-        let pending = requests(for: payload, excludingSequenceIndices: excludingSequenceIndices, excludingAnnualDates: excludingAnnualDates)
+        let wanted = requests(for: payload, excludingSequenceIndices: excludingSequenceIndices, excludingAnnualDates: excludingAnnualDates)
+        guard wanted.count > 2 else {
+            return add(wanted, payload: payload, generation: generation, center: center, completion: completion)
+        }
+        center.getPendingNotificationRequests { existing in
+            let ownIDs = Set(requestIDs(id: payload.id))
+            let others = existing.filter { !ownIDs.contains($0.identifier) }.count
+            add(Array(wanted.prefix(budgetedCount(wanted: wanted.count, others: others))),
+                payload: payload, generation: generation, center: center, completion: completion)
+        }
+    }
+
+    private static func add(_ pending: [UNNotificationRequest], payload: TimerPayload, generation: UUID,
+                            center: UNUserNotificationCenter, completion: @escaping @Sendable () -> Void) {
         schedulingLock.lock()
         guard generations[payload.id] == generation else {
             schedulingLock.unlock()

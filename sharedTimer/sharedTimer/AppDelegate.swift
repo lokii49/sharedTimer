@@ -22,6 +22,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Someone joined, left or asked to join one of this person's own shares.
         CloudSyncController.ownerShareChanged = { ShareInvites.ownerShareChanged($0) }
+        CloudSyncController.accountChanged = {
+            ShareInvites.PendingRequests.removeAll()
+            ShareInvites.OwnICloudName.forget()
+        }
+        LiveActivityController.ringingPhasesHaveAlarmKitCard = { AlarmController.ringingPhasesGetAlarmKitCard }
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-SeedHistory") { TimerHistory.seedForScreenshots() }
         // N13 UI test: a bright "beach" photo for one timer (the system picker can't be
@@ -38,6 +43,54 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                                          isOwner: true, shareRecordName: "seeded-share-\(id)"))
             CloudLinkStore.setShareURL(URL(string: "https://www.icloud.com/share/seeded"), timerID: id)
             CloudLinkStore.setShareViewOnly(ProcessInfo.processInfo.arguments[i + 2] == "viewonly", timerID: id)
+        }
+        // Leave toast UI test: `-SeedJoined <timer id>` links it as a timer shared with this
+        // person (a participant link; iCloud is never reached, so removing it can't leave).
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedJoined"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            let id = ProcessInfo.processInfo.arguments[i + 1]
+            CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: "_seeded-owner",
+                                         isOwner: false, shareRecordName: "seeded-share-\(id)"))
+            ShareInviteMemoryStore.update(id) { $0.ownerName = "Sam" }
+        }
+        // Celebration UI test: `-SeedCelebration <seconds>` stores a New Year celebration
+        // (made by "Sam") that reaches zero that many seconds after launch.
+        // Without the flag, a seed a failed test left behind is removed: unacknowledged,
+        // it would open every later test under its moment.
+        if !ProcessInfo.processInfo.arguments.contains("-SeedCelebration") {
+            for old in TimerStore.loadAll() where old.id.hasPrefix("celebration-seed") && !TimerStore.isFinishAcknowledged(id: old.id) {
+                TimerStore.delete(id: old.id)
+            }
+        }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedCelebration"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            let seconds = Double(ProcessInfo.processInfo.arguments[i + 1]) ?? 8
+            var seeded = TimerPayload.composeCelebration(label: "New Year", target: Date().addingTimeInterval(seconds),
+                                                         message: "Happy New Year 2027!", emoji: ["🎆", "🥂", "✨"], effect: .confetti,
+                                                         floating: false, yearly: false, alarmEnabled: false, from: "Sam")
+            // A fresh id each launch: the previous test's process, still dying, can
+            // save its copy of an old seed id after this one is written.
+            for old in TimerStore.loadAll() where old.id.hasPrefix("celebration-seed") { TimerStore.delete(id: old.id) }
+            seeded = TimerPayload(id: "celebration-seed-\(UUID().uuidString)", label: seeded.label, endDate: seeded.endDate, duration: seeded.duration,
+                                  kind: .countdown, alarmEnabled: false, vibrationEnabled: false, updatedAt: Date())
+                .withCelebration(seeded.celebration)
+            TimerStore.save(seeded)
+        }
+        // Detail screen (G8): `-SeedReadOnly <timer id>` makes a joined timer view only.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedReadOnly"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            TimerStore.setReadOnly(id: ProcessInfo.processInfo.arguments[i + 1], true)
+        }
+        // Shared tab UI test: `-SeedLastChange <timer id> <updatedAt seconds> <name> <verb>`
+        // writes the sync base a pull would have, for a stored copy carrying that stamp.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedLastChange"), i + 4 < ProcessInfo.processInfo.arguments.count {
+            let args = ProcessInfo.processInfo.arguments
+            let record = CKRecord(recordType: "Timer", recordID: CKRecord.ID(recordName: args[i + 1]))
+            record["updatedAt"] = Date(timeIntervalSince1970: Double(args[i + 2]) ?? 0) as CKRecordValue
+            record["lastActorName"] = args[i + 3] as CKRecordValue
+            record["lastAction"] = args[i + 4] as CKRecordValue
+            CloudSyncController.SyncBase.store(record, timerID: args[i + 1])
+        }
+        // Screen checks: `-ForceInviteOutcome notOwner|everyoneShare|off` (see sendInvite).
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-ForceInviteOutcome"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.set(ProcessInfo.processInfo.arguments[i + 1], forKey: ShareInvites.forcedInviteOutcomeKey)
         }
         // People UI test: `-SeedPeople <timer id> people|everyone` answers ShareInvites.load
         // with a fixed list (the simulator has no iCloud account). Changes still fail.
@@ -56,6 +109,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                     .init(id: "j", name: "Jo", label: nil, status: .removed, access: nil),
                     .init(id: "request:r", name: "Rita", label: nil, status: .asked, access: nil)
                 ])
+            // What People's load would have remembered, for the Shared tab.
+            let summary: PeopleSummary
+            if case .invites(let people)? = ShareInvites.seeded[id] { summary = ShareInvites.summary(of: people) } else { summary = PeopleSummary(joined: 3) }
+            ShareInviteMemoryStore.update(id) { $0.summary = summary }
         }
         #endif
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in
@@ -120,6 +177,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             completionHandler(.noData)
             return
         }
+        // Not in the unit/device test host, like ContentView's pull: on a test phone it
+        // shares the App Group with the real app, and its pull wrote bases and tokens
+        // (and could apply deletions) in the middle of a two-phone run.
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+            completionHandler(.noData)
+            return
+        }
 
         CloudSyncController.pullChanges { updated, deletedIDs in
             // Stored in the same main-thread turn the pull wrote the sync bases (a Task
@@ -169,6 +233,12 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             intentIdentifiers: [],
             options: []
         )
+        let vibrationFinishStopOnlyCategory = UNNotificationCategory(
+            identifier: NotificationScheduler.vibrationFinishStopOnlyCategoryID,
+            actions: [stopAction],
+            intentIdentifiers: [],
+            options: []
+        )
         // Someone asked to join a per-person share: answer from the alert. Approving
         // opens nothing; Don't Allow is destructive.
         let accessRequestCategory = UNNotificationCategory(
@@ -181,13 +251,14 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             intentIdentifiers: [],
             options: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory, accessRequestCategory])
+        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory, vibrationFinishStopOnlyCategory, accessRequestCategory])
     }
 
     /// Without this, a notification delivered while the app is foregrounded shows
     /// nothing at all (the system default). That silence is right for a finish
     /// notification and for CloudKit's change alert — the in-app UI already shows both —
-    /// so only the Control Center start confirmation gets a foreground banner.
+    /// so only the Control Center start confirmation, join requests and a loud finish
+    /// that fell back from AlarmKit (`presentsFallbackFinishInFront`) get a banner.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
@@ -195,6 +266,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     ) {
         if notification.request.content.categoryIdentifier == LiveActivityActions.startedCategoryID
             || notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID {
+            completionHandler([.banner, .list, .sound])
+        } else if AlarmController.presentsFallbackFinishInFront(userInfo: notification.request.content.userInfo) {
+            // A loud finish that fell back from AlarmKit: nothing else sounds it here.
             completionHandler([.banner, .list, .sound])
         } else {
             completionHandler([])
@@ -226,7 +300,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             }
             return
         }
-        guard response.notification.request.content.categoryIdentifier == NotificationScheduler.vibrationFinishCategoryID,
+        guard [NotificationScheduler.vibrationFinishCategoryID, NotificationScheduler.vibrationFinishStopOnlyCategoryID]
+                .contains(response.notification.request.content.categoryIdentifier),
               let payload = TimerStore.loadAll().first(where: { $0.id == id }) else { return completionHandler() }
 
         switch response.actionIdentifier {
@@ -234,12 +309,14 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             // Nothing is actively buzzing to interrupt — VibrationPlayer is
             // foreground-only, same as AlarmPlayer. "Stop" means "don't auto-buzz the
             // next time the app is opened/foregrounded for this finish."
+            // A notification for a finish the timer has since moved past: nothing to stop.
+            guard Self.stopAcknowledges(payload) else { return completionHandler() }
             TimerStore.acknowledgeFinish(id: id)
             // A finish the TV was sounding: drop the phone's backup alarm (+60 s) too.
             // The TV goes quiet on its own, about 6 s later (its frames run ahead).
-            guard AlarmController.isHeldForTV(id: id) || payload.alarmEnabled else { return completionHandler() }
+            guard let rearm = Self.stopRearm(payload, heldForTV: AlarmController.isHeldForTV(id: id)) else { return completionHandler() }
             Task { @MainActor in
-                await AlarmController.rescheduleAwaiting(for: payload)
+                await AlarmController.rescheduleAwaiting(for: rearm)
                 completionHandler()
             }
         case "REPEAT_ACTION" where TimerStore.isReadOnly(id: id):
@@ -258,15 +335,39 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             // push handler above.
             let updated = payload.repeated()
             TimerStore.save(updated)
+            let push = CloudSyncController.reservePush(updated, action: "repeated")
             Task { @MainActor in
                 await TimerArming.armAwaiting(updated)
                 WatchSyncController.pushCurrentState()
                 NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
-                await CloudSyncController.pushUpAwaiting(updated, action: "repeated")
+                await push.send()
                 completionHandler()
             }
         default:
             completionHandler()
         }
+    }
+
+    /// Whether Stop on a buzz-only finish notification marks the finish stopped.
+    /// Today every Stop did: one tapped on an old notification after the timer was
+    /// repeated, extended or resumed marked the *next* finish stopped, so it never
+    /// sounded in the app or on a TV (audit 2026-12-17, A5).
+    /// A sequence phase or yearly occurrence that just ended is already advanced here;
+    /// its stop mark would be cleared by the app's next save of the advance anyway.
+    nonisolated static func stopAcknowledges(_ payload: TimerPayload, at date: Date = Date()) -> Bool {
+        payload.advancedSequence(at: date).isExpired
+    }
+
+    /// The copy Stop on a buzz-only finish notification re-arms, or nil for none.
+    /// The re-arm exists only to drop a TV hand-off's backup alarm (+60 s): the
+    /// in-memory hold is gone when iOS relaunched the app for this action, hence the
+    /// alarm-toggle fallback. The TV never sounds a sequence or a repeating countdown
+    /// (`TVStream.soundsFinish`), and re-arming one here used the raw stored copy: when
+    /// it still sat on an earlier, finished phase its window was empty, so every later
+    /// phase's alert was cancelled and none planned again (audit 2026-12-17, A1).
+    nonisolated static func stopRearm(_ payload: TimerPayload, heldForTV: Bool) -> TimerPayload? {
+        guard payload.sequence == nil, payload.recurrence == nil else { return nil }
+        guard heldForTV || payload.alarmEnabled else { return nil }
+        return payload
     }
 }

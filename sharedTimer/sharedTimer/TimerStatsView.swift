@@ -11,7 +11,21 @@
 import Charts
 import SwiftUI
 
+private struct StatsTitle: ViewModifier {
+    let embedded: Bool
+    func body(content: Content) -> some View {
+        if embedded {
+            content
+        } else {
+            content.navigationTitle("Stats").navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
 struct TimerStatsView: View {
+    /// Glass Room G5: shown inside History's List/Stats switch, on the room, under
+    /// History's own title.
+    var embedded = false
     @State private var period = StatsPeriod.week
     @State private var entries: [TimerHistoryEntry] = TimerHistory.all()
 
@@ -66,7 +80,7 @@ struct TimerStatsView: View {
                             HStack {
                                 Text(streak.label).lineLimit(1)
                                 Spacer()
-                                Text(verbatim: "\(streak.days)").monospacedDigit().foregroundStyle(Sky.roomInk.opacity(0.7))
+                                Text(verbatim: "\(streak.days)").monospacedDigit().foregroundStyle(Sky.roomInk)
                             }
                             .font(.subheadline)
                             .accessibilityElement(children: .combine)
@@ -78,16 +92,16 @@ struct TimerStatsView: View {
                     String(localized: "Since \($0.formatted(date: .abbreviated, time: .omitted)) · History keeps 90 days, up to 200 runs.")
                 } ?? String(localized: "From History on this iPhone: the last 90 days, up to 200 runs."))
                     .font(.footnote)
-                    .foregroundStyle(Sky.roomInk.opacity(0.6))
+                    .foregroundStyle(Sky.roomInk)
             }
             .padding(16)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
         .foregroundStyle(Sky.roomInk)
-        .background(Sky.room)
-        .navigationTitle("Stats")
-        .navigationBarTitleDisplayMode(.inline)
+        .background { if !embedded { Sky.room.ignoresSafeArea() } }
+        // Embedded, History's own large title stays (G5); pushed, its own inline one.
+        .modifier(StatsTitle(embedded: embedded))
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
             if !entries.isEmpty {
@@ -155,7 +169,7 @@ struct TimerStatsView: View {
     private func summaryTile(value: String, caption: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.title3.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            Text(caption).font(.caption).foregroundStyle(Sky.roomInk.opacity(0.65)).lineLimit(1)
+            Text(caption).font(.caption).foregroundStyle(Sky.roomInk).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -169,7 +183,7 @@ struct TimerStatsView: View {
             HStack {
                 Text(total.label).lineLimit(1)
                 Spacer()
-                Text(durationText(total.time)).monospacedDigit().foregroundStyle(Sky.roomInk.opacity(0.7))
+                Text(durationText(total.time)).monospacedDigit().foregroundStyle(Sky.roomInk)
             }
             .font(.subheadline)
             GeometryReader { proxy in

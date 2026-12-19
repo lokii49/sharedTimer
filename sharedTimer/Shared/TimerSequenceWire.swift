@@ -23,6 +23,14 @@ enum TimerSequenceWire {
         }
     }
 
+    /// Whether the sequence's envelope stays within `maximumBytes`, the one limit the
+    /// builder's per-field caps don't cover (64 phases with long names; JSON escapes
+    /// `/`). Past it, links and iCloud both carry a single plain timer (core F7).
+    static func fitsInEnvelope(_ sequence: SequenceInfo) -> Bool {
+        guard let data = try? JSONEncoder().encode(Envelope(version: 1, sequence: sequence)) else { return false }
+        return data.count <= maximumBytes
+    }
+
     static func encode(_ sequence: SequenceInfo) -> Data? {
         guard isValid(sequence), let data = try? JSONEncoder().encode(Envelope(version: 1, sequence: sequence)),
               data.count <= maximumBytes else { return nil }

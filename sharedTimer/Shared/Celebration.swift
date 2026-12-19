@@ -1,0 +1,131 @@
+import Foundation
+
+/// A countdown that ends in a celebration (Glass Room stage 9, G10; owner's picks
+/// P1–P5, 2026-12-17): a message, up to three emoji and an effect that travel with
+/// the timer (link `cel`, CloudKit `celebrationData`), so everyone it's shared with
+/// sees the same moment.
+///
+/// **Each person's own clock** (`floating`, P2): `zone` names the time zone the
+/// payload's `endDate` was last read in. On a device in another zone,
+/// `projectedCelebration(in:)` keeps the end's wall-clock time and moves the instant
+/// (00:00 in London becomes 00:00 in Pune), and moves a repeating rule into that zone.
+/// Mapping the end itself, not a stored target, keeps any extend, resume or repeat
+/// made since. `advancedSequence` runs it on every live read, so every surface and
+/// every comparison sees this device's reading. Older apps ignore `cel` and keep the
+/// sender's instant.
+struct Celebration: Codable, Equatable {
+    enum Effect: String, Codable, CaseIterable, Identifiable {
+        case confetti, fireworks, emojiRain = "emoji", calm
+        var id: String { rawValue }
+    }
+
+    var message: String
+    var emoji: [String]
+    var effect: Effect
+    /// Each person's own clock.
+    var floating: Bool
+    /// The time zone `endDate` was read in; required when floating.
+    var zone: String?
+    /// Who made it (their display name when they made it), shown as "From Sam".
+    var from: String?
+
+    static let maxMessageBytes = 280
+    static let maxEmoji = 3
+    static let maxFromBytes = 120
+
+    init(message: String, emoji: [String], effect: Effect, floating: Bool, zone: String? = nil, from: String? = nil) {
+        self.message = TimerPayload.clampedLabel(message, maxBytes: Self.maxMessageBytes)
+        self.emoji = Array(emoji.filter { $0.count == 1 && $0.utf8.count <= 32 }.prefix(Self.maxEmoji))
+        self.effect = effect
+        self.floating = floating
+        self.zone = zone
+        self.from = from.map { TimerPayload.clampedLabel($0, maxBytes: Self.maxFromBytes) }
+    }
+
+    // Hand-written so a field added later can default instead of failing the decode
+    // (a nested failure drops the whole TimerPayload). New fields: `decodeIfPresent` +
+    // default.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        message = try container.decodeIfPresent(String.self, forKey: .message) ?? ""
+        emoji = try container.decodeIfPresent([String].self, forKey: .emoji) ?? []
+        effect = (try? container.decodeIfPresent(Effect.self, forKey: .effect)) ?? .confetti
+        floating = try container.decodeIfPresent(Bool.self, forKey: .floating) ?? false
+        zone = try container.decodeIfPresent(String.self, forKey: .zone)
+        from = try container.decodeIfPresent(String.self, forKey: .from)
+    }
+
+    var isValid: Bool {
+        guard message.utf8.count <= Self.maxMessageBytes, emoji.count <= Self.maxEmoji,
+              emoji.allSatisfy({ $0.count == 1 && $0.utf8.count <= 32 }),
+              (from?.utf8.count ?? 0) <= Self.maxFromBytes else { return false }
+        if let zone { guard zone.utf8.count <= 128, TimeZone(identifier: zone) != nil else { return false } }
+        return !floating || zone != nil
+    }
+
+    /// The emoji, at most three single characters, from whatever was typed.
+    static func emoji(from text: String) -> [String] {
+        Array(text.filter { !$0.isWhitespace }.prefix(maxEmoji)).map(String.init)
+    }
+
+    private struct Envelope: Codable { let version: Int; let celebration: Celebration }
+    static func encode(_ celebration: Celebration) -> Data? {
+        guard celebration.isValid else { return nil }
+        return try? JSONEncoder().encode(Envelope(version: 1, celebration: celebration))
+    }
+    static func decode(_ data: Data) -> Celebration? {
+        guard data.count <= 2048, let value = try? JSONDecoder().decode(Envelope.self, from: data),
+              value.version == 1, value.celebration.isValid else { return nil }
+        return value.celebration
+    }
+}
+
+extension TimerPayload {
+    /// A floating celebration read on a clock in `timeZone`: the end keeps its
+    /// wall-clock time, a repeating rule moves into that zone, the countdown keeps its
+    /// start. Paused (nothing to move), fixed, same-zone and non-celebration payloads
+    /// come back unchanged. Pure and idempotent.
+    func projectedCelebration(in timeZone: TimeZone = .current) -> TimerPayload {
+        guard var celebration, celebration.floating, !isPaused, let zoneID = celebration.zone,
+              zoneID != timeZone.identifier, let from = TimeZone(identifier: zoneID) else { return self }
+        var source = Calendar(identifier: .gregorian)
+        source.timeZone = from
+        var target = Calendar(identifier: .gregorian)
+        target.timeZone = timeZone
+        let wall = source.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: endDate)
+        guard let end = target.date(from: wall) else { return self }
+        var copy = self
+        let start = endDate.addingTimeInterval(-duration)
+        copy.endDate = min(end, Self.latestEnd)
+        copy.duration = max(1, copy.endDate.timeIntervalSince(start))
+        if var rule = recurrence {
+            rule.timeZoneID = timeZone.identifier
+            copy.recurrence = rule
+        }
+        celebration.zone = timeZone.identifier
+        copy.celebration = celebration
+        return copy
+    }
+
+    func withCelebration(_ celebration: Celebration?) -> TimerPayload {
+        var copy = self
+        copy.celebration = kind == .countdown && sequence == nil ? celebration : nil
+        return copy
+    }
+
+    /// A new celebration countdown to `target`.
+    static func composeCelebration(label: String, target: Date, message: String, emoji: [String], effect: Celebration.Effect,
+                                   floating: Bool, yearly: Bool, alarmEnabled: Bool, from: String?,
+                                   timeZone: TimeZone = .current, at date: Date = Date()) -> TimerPayload {
+        var payload: TimerPayload
+        if yearly {
+            payload = composeAnnual(label: label, targetDate: target, timeZone: timeZone, alarmEnabled: alarmEnabled, vibrationEnabled: false, at: date)
+        } else {
+            payload = TimerPayload(id: UUID().uuidString, label: label, endDate: min(target, latestEnd), duration: max(1, target.timeIntervalSince(date)),
+                                   kind: .countdown, alarmEnabled: alarmEnabled, vibrationEnabled: false, updatedAt: date)
+        }
+        payload.celebration = Celebration(message: message, emoji: emoji, effect: effect, floating: floating,
+                                          zone: timeZone.identifier, from: from)
+        return payload
+    }
+}

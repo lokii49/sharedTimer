@@ -1,4 +1,4 @@
-• Afficher à l’écran : affichez un minuteur en plein écran sur un iPad, un téléviseur ou un navigateur, assez grand pour toute la pièce. Chacun scanne son code QR pour le suivre sur son propre téléphone, sans app. Dans Partager.
-• Téléviseur avec AirPlay : envoyez le minuteur sur un téléviseur AirPlay sans recopie de l’écran, puis verrouillez ou posez votre téléphone. Quand un minuteur avec alarme se termine, le téléviseur fait sonner l’alarme ; si personne ne l’arrête dans la minute, votre téléphone sonne.
-• Pas d’AirPlay ? Choisissez « Navigateur ou panneau d’affichage » pour obtenir un lien qui ouvre le minuteur en plein écran dans n’importe quel navigateur.
-• Et d’autres améliorations.
+• Célébrations : comptez jusqu’au Nouvel An, à Noël, à un anniversaire, à des fêtes ou à un lancement. Le moment venu, votre message et vos emojis apparaissent avec des feux d’artifice, des confettis, une pluie d’emojis ou une lueur douce, pour toutes les personnes avec qui vous le partagez, et si vous le souhaitez à minuit chez chacune. Les anniversaires et Noël reviennent chaque année.
+• Un nouveau look : Les miens, Partagés et Historique ont chacun leur onglet, et + lance un minuteur, un compte à rebours, une séquence ou une célébration.
+• Voyez qui suit chaque minuteur : l’onglet Partagés montre qui a rejoint, le dernier changement et qui demande à rejoindre.
+• Et d’autres corrections.

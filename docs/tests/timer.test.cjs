@@ -14,13 +14,15 @@ function page(extra = {}, env = {}) {
   let callback;
   let intervalCount = 0;
   const classList = set => ({ toggle(name, value) { value ? set.add(name) : set.delete(name); }, has: name => set.has(name) });
-  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open', 'qrcard', 'qr', 'dhint', 'awake', 'full', 'dcaption', 'dbar', 'dbarfill']
-    .map(id => [id, { textContent: '', hidden: true, style: {}, classList: classList(new Set()), addEventListener() {} }]));
+  const elements = Object.fromEntries(['label', 'clock', 'status', 'phase', 'calendar', 'open', 'qrcard', 'qr', 'dhint', 'awake', 'full', 'dcaption', 'dbar', 'dbarfill',
+    'celebrate', 'cmsg', 'cemoji', 'cfrom', 'confetti']
+    .map(id => [id, { textContent: '', hidden: true, style: {}, children: [], classList: classList(new Set()), addEventListener() {},
+      appendChild(node) { this.children.push(node); } }]));
   const classes = new Set();
   const appended = [];
   const listeners = {};
   const document = { title: '', getElementById: id => elements[id], body: { dataset: {}, style: {}, classList: classList(classes) },
-    head: { appendChild(node) { appended.push(node); } }, createElement: tag => ({ tag }),
+    head: { appendChild(node) { appended.push(node); } }, createElement: tag => ({ tag, style: {} }),
     documentElement: {}, visibilityState: 'visible', addEventListener(type, fn) { listeners[type] = fn; } };
   const params = { id: 'test-id', label: 'Sequence', end: String(epoch + 60), dur: '60', kind: 'timer', ...extra };
   // Encoded the way the app's url() does (spaces %20, `+` %2B) — URLSearchParams'
@@ -58,6 +60,15 @@ test('late opening catches up across several phase boundaries', () => {
   const p = page({ seq: seq(), end: String(epoch - 150) });
   assert.equal(p.elements.phase.textContent, 'Phase 1 of 2 · Loop 3 of 3');
   assert.equal(p.elements.clock.textContent, '00:30');
+});
+test('a future start with an end before it is invalid, like the app (core F3)', () => {
+  const p = page({ seq: seq(), start: String(epoch + 3600), end: String(epoch + 60) });
+  assert(p.elements.status.textContent.includes('invalid'));
+});
+test('a scheduled one-phase, one-loop sequence says "1 phase · 1 loop" (core F11)', () => {
+  const one = JSON.stringify({ version: 1, sequence: { phases: [phases[0]], loopCount: 1, phaseIndex: 0, loopIndex: 0 } });
+  const p = page({ seq: one, start: String(epoch + 120), end: String(epoch + 120 + phases[0].duration) });
+  assert.equal(p.elements.phase.textContent, '1 phase · 1 loop');
 });
 test('paused sequence preserves its current phase and frozen time', () => {
   const p = page({ seq: seq({ phaseIndex: 1, loopIndex: 1 }), end: String(epoch - 100), paused: '25' });
@@ -173,6 +184,31 @@ test('the page accepts exactly the links the app accepts', () => {
   assert.equal(p.elements.label.textContent, 'W');
   assert.equal(p.elements.phase.textContent, 'Phase 1 of 1 · Loop 1 of 2');
 });
+test('an extended sequence phase drains against its whole run, a later phase does not (core F9)', () => {
+  const p = page({ display: '1', seq: seq(), end: String(epoch + 120), dur: '60', ext: '60' });
+  p.advance(60);
+  assert.equal(p.elements.dbarfill.style.width, '50.00%');
+  p.advance(135);
+  assert.equal(p.elements.phase.textContent, 'Phase 2 of 2 · Loop 1 of 3');
+  assert.equal(p.elements.dbarfill.style.width, '50.00%');
+});
+test('sky stops match Sky.swift, and a link paused at 0 is mist like the app (core F8)', () => {
+  const swift = fs.readFileSync(path.join(__dirname, '../../sharedTimer/Shared/Sky.swift'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '../t.html'), 'utf8');
+  const stops = text => [...text.matchAll(/Stop\(r: ([\d.]+), g: ([\d.]+), b: ([\d.]+)\)/g)].map(m => m.slice(1).map(v => Math.round(Number(v) * 255)));
+  const block = (name, end) => { const i = swift.indexOf(`static let ${name} = `); return swift.slice(i, swift.indexOf(end, i)); };
+  const web = name => JSON.parse('[' + new RegExp(`${name}:\\s*\\{ fresh: (\\[\\[.*?\\]\\]),\\s*drained: (\\[\\[.*?\\]\\])`).exec(html).slice(1).join(',') + ']');
+  for (const name of ['ember', 'dusk', 'night']) {
+    const s = stops(block(name, '\n    )'));
+    assert.deepEqual(web(name), [s.slice(0, 3), s.slice(3)], name);
+  }
+  const mist = stops(block('mist', ']\n'));
+  assert.deepEqual(web('mist'), [mist, mist]);
+  const over = stops(block('overcast', ']\n'));
+  assert.deepEqual(web('over'), [over, over]);
+  const p = page({ end: String(epoch - 10), dur: '60', paused: '0' });
+  assert(p.document.body.style.background.includes(`rgb(${mist[0].join(',')})`));
+});
 test('an extended link drains against the whole run without throwing', () => {
   const p = page({ end: String(epoch + 240), dur: '300', ext: '300' });
   assert.equal(p.elements.clock.textContent, '04:00');
@@ -207,6 +243,15 @@ test('yearly leap day and daylight-saving match the native calendar rules', () =
   assert.equal(evaluate(p, 'annualDate(rule, 2027)'), Date.parse('2027-03-14T07:00:00Z') / 1000);
   p.context.rule = { ...leap, month: 11, day: 1, hour: 1, minute: 30, timeZoneID: 'America/New_York' };
   assert.equal(evaluate(p, 'annualDate(rule, 2026)'), Date.parse('2026-11-01T05:30:00Z') / 1000);
+});
+test('a seq, annual or repeat item with no "=" is rejected like the app does (core F1)', () => {
+  for (const item of ['seq', 'annual', 'repeat']) {
+    const p = page({}, { search: `?id=a&label=T&end=${epoch + 60}&dur=60&kind=countdown&${item}` });
+    assert(p.elements.status.textContent.includes('invalid'), item);
+  }
+  // Only the first item counts, as in the app: a later bare "seq" after a real one is ignored.
+  const later = page({}, { search: `?id=a&label=T&end=${epoch + 60}&dur=60&kind=timer&seq=${encodeURIComponent(seq())}&seq` });
+  assert.equal(later.elements.phase.textContent, 'Phase 1 of 2 · Loop 1 of 3');
 });
 test('invalid annual links and mixed sequences are rejected', () => {
   for (const annual of [annualRule({ month: 13 }), annualRule({ day: 30 }), annualRule({ hour: 24 }), annualRule({ timeZoneID: 'No/Such_Zone' }), '{}', 'x'.repeat(2049)]) {
@@ -507,4 +552,52 @@ test('the display QR link drops display and ckshare and keeps every other byte',
   const long = page({}, { search: '?id=a&end=1800000060&label=' + 'x'.repeat(1200) + '&display=1' });
   assert.equal(long.context.displayQRURL(long.context.window.location), null);
   assert.equal(long.appended.length, 0);
+});
+
+// Celebrations (Glass Room stage 9): `cel`, Celebration.swift's envelope.
+function cel(c) { return JSON.stringify({ version: 1, celebration: { message: 'Happy New Year 2027!', emoji: ['🎆', '🥂', '✨'], effect: 'confetti', floating: true, zone: 'Europe/London', from: 'Sam', ...c } }); }
+function inZone(zone, fn) {
+  const saved = process.env.TZ;
+  process.env.TZ = zone;
+  try { return fn(); } finally { if (saved === undefined) delete process.env.TZ; else process.env.TZ = saved; }
+}
+test('a floating celebration ends at the same wall-clock time on this browser’s clock', () => inZone('Asia/Kolkata', () => {
+  // 08:00 in London the next day (epoch is 2027-01-15 08:00 UTC) is 08:00 in Kolkata: 18:30 from now.
+  const p = page({ kind: 'countdown', end: String(epoch + 86400), dur: '86400', cel: cel() });
+  assert.equal(p.elements.clock.textContent, '18:30:00');
+  assert.equal(p.elements.celebrate.hidden, true);
+}));
+test('a fixed celebration is the same instant everywhere', () => inZone('Asia/Kolkata', () => {
+  const p = page({ kind: 'countdown', end: String(epoch + 86400), dur: '86400', cel: cel({ floating: false }) });
+  assert.equal(p.elements.clock.textContent, '1d 00:00:00');
+}));
+test('a paused floating celebration keeps its time left', () => inZone('Asia/Kolkata', () => {
+  const p = page({ kind: 'countdown', end: String(epoch + 86400), dur: '86400', paused: '600', cel: cel() });
+  assert.equal(p.elements.clock.textContent, '10:00');
+}));
+test('at zero the celebration shows its words and drops confetti once', () => inZone('Europe/London', () => {
+  const p = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', cel: cel() });
+  assert.equal(p.elements.celebrate.hidden, true);
+  p.advance(6);
+  assert.equal(p.elements.celebrate.hidden, false);
+  assert.equal(p.elements.cmsg.textContent, 'Happy New Year 2027!');
+  assert.equal(p.elements.cemoji.textContent, '🎆 🥂 ✨');
+  assert.equal(p.elements.cfrom.textContent, 'From Sam');
+  assert.equal(p.elements.confetti.children.length, 60);
+  p.advance(7);
+  assert.equal(p.elements.confetti.children.length, 60);
+}));
+test('an unreadable celebration leaves a plain countdown', () => {
+  for (const bad of ['{nope', cel({ floating: true, zone: null }), cel({ emoji: ['🎆', '🥂', '✨', '🎉'] }), cel({ zone: 'Mars/Base' })]) {
+    const p = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', cel: bad });
+    assert.equal(p.elements.status.textContent.includes('invalid'), false);
+    p.advance(6);
+    assert.equal(p.elements.celebrate.hidden, true);
+    assert.equal(p.elements.status.textContent, "Time's up");
+  }
+});
+test('a timer never shows a celebration', () => {
+  const p = page({ kind: 'timer', end: String(epoch + 5), dur: '60', cel: cel() });
+  p.advance(6);
+  assert.equal(p.elements.celebrate.hidden, true);
 });

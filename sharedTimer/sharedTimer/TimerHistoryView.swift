@@ -14,6 +14,9 @@
 import SwiftUI
 
 struct TimerHistoryView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// False as a tab: nothing to dismiss.
+    var showsDone = true
     let onRunAgain: (TimerPayload) -> Void
     let onOpen: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -23,6 +26,10 @@ struct TimerHistoryView: View {
     /// The runs just forgotten, for the Undo toast (same 5 s as the main list).
     @State private var forgotten: (entries: [TimerHistoryEntry], title: String)?
     @State private var undoTask: Task<Void, Never>?
+    /// G5: History's List / Stats switch.
+    @State private var showingStats = false
+    /// As a tab, the gear on the left (G5); the tab bar owns "+".
+    var onSettings: (() -> Void)?
 
     var body: some View {
         NavigationStack {
@@ -34,51 +41,37 @@ struct TimerHistoryView: View {
                         Text("Finished timers show up here for 90 days. They stay on this iPhone.")
                     }
                 } else {
-                    List {
-                        ForEach(TimerHistory.grouped(entries), id: \.day) { section in
-                            Section {
-                                ForEach(section.groups) { group in
-                                    groupRow(group)
-                                }
-                            } header: {
-                                Text(dayTitle(section.day))
-                                    .skyLabel()
-                                    .foregroundStyle(Sky.roomInk)
-                            }
-                        }
-                        if let start = TimerHistory.dataStart(entries) {
-                            Text("Since \(start.formatted(date: .abbreviated, time: .omitted)) · History keeps 90 days, up to 200 runs.")
-                                .font(.footnote)
-                                .foregroundStyle(Sky.roomInk)
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
+                    VStack(spacing: 0) {
+                        viewSwitch
+                        if showingStats {
+                            TimerStatsView(embedded: true)
+                        } else {
+                            runsList
                         }
                     }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
                 }
             }
-            .background(Sky.room)
+            .background(GlassRoomBackground())
             .overlay(alignment: .bottom) { undoToast }
             .navigationTitle("History")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(showsDone ? .inline : .large)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .navigationDestination(for: TimerHistory.Group.self) { group in
                 groupDetail(group)
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
-                }
-                if !entries.isEmpty {
-                    ToolbarItem(placement: .primaryAction) {
-                        NavigationLink {
-                            TimerStatsView()
-                        } label: {
-                            Text("Stats")
-                        }
-                        .accessibilityIdentifier("statsButton")
+                if showsDone {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { dismiss() }
                     }
+                }
+                if let onSettings {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: onSettings) { Image(systemName: "gearshape") }
+                            .accessibilityLabel("Settings")
+                    }
+                }
+                if !entries.isEmpty && !showingStats {
                     // Clear left the toolbar's main capsule, where it sat beside Stats:
                     // a menu item with its confirmation.
                     ToolbarItem(placement: .primaryAction) {
@@ -113,6 +106,47 @@ struct TimerHistoryView: View {
         }
     }
 
+    /// G5's List / Stats switch: the system's segmented control.
+    private var viewSwitch: some View {
+        Picker("History", selection: $showingStats) {
+            Text("List").tag(false)
+            Text("Stats").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("historySwitch")
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    /// G5: each day's runs on one glass panel.
+    private var runsList: some View {
+        List {
+            ForEach(TimerHistory.grouped(entries), id: \.day) { section in
+                Section {
+                    ForEach(section.groups) { group in
+                        groupRow(group)
+                    }
+                } header: {
+                    Text(dayTitle(section.day))
+                        .glassSectionTitle()
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                }
+            }
+            if let start = TimerHistory.dataStart(entries) {
+                Section {
+                    Text("Since \(start.formatted(date: .abbreviated, time: .omitted)) · History keeps 90 days, up to 200 runs.")
+                        .font(.footnote)
+                        .foregroundStyle(GlassRoom.sub)
+                        .listRowBackground(Color.clear)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .listSectionSpacing(14)
+    }
+
     @ViewBuilder
     private func groupRow(_ group: TimerHistory.Group) -> some View {
         let row = HistoryRow(entry: group.latest, count: group.entries.count, action: action(for: group.latest))
@@ -125,9 +159,8 @@ struct TimerHistoryView: View {
                 row
             }
         }
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
+        .listRowSeparatorTint(.white.opacity(0.1))
+        .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 10))
         // No full swipe: Forget is a tap after the swipe, with Undo after.
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) {
@@ -144,9 +177,8 @@ struct TimerHistoryView: View {
         return List {
             ForEach(current) { entry in
                 HistoryRow(entry: entry, action: action(for: entry))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
+                    .listRowSeparatorTint(.white.opacity(0.1))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 10))
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button(role: .destructive) { forget([entry]) } label: {
                             Label("Forget", systemImage: "trash")
@@ -155,9 +187,9 @@ struct TimerHistoryView: View {
                     }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(Sky.room)
+        .background(GlassRoomBackground())
         .overlay(alignment: .bottom) { undoToast }
         .navigationTitle(group.latest.label)
         .navigationBarTitleDisplayMode(.inline)
@@ -180,7 +212,7 @@ struct TimerHistoryView: View {
             .padding(.horizontal, 18).padding(.vertical, 12)
             .glassEffect(.regular, in: Capsule())
             .padding(.bottom, 12)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         }
     }
 
@@ -190,8 +222,9 @@ struct TimerHistoryView: View {
         entries = TimerHistory.all()
         withAnimation { forgotten = (runs, String(localized: "Forgot “\(first.label)”")) }
         undoTask?.cancel()
+        UndoWindow.announce(String(localized: "Forgot “\(first.label)”"))
         undoTask = Task {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(UndoWindow.seconds))
             guard !Task.isCancelled else { return }
             withAnimation { forgotten = nil }
         }
@@ -227,9 +260,6 @@ struct HistoryRow: View {
     let entry: TimerHistoryEntry
     var count = 1
     let action: Action?
-    /// The dot grows with the text, to a point — at the largest sizes a fixed 28 pt dot
-    /// was overrun by its own glyph and covered the name.
-    @ScaledMetric(relativeTo: .subheadline) private var dotSize: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(entry: TimerHistoryEntry, count: Int = 1, action: Action?) {
@@ -240,54 +270,60 @@ struct HistoryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Circle()
-                .fill(LinearGradient(colors: family.stops(drain: 1), startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: min(dotSize, 44), height: min(dotSize, 44))
-                .overlay(Image(systemName: symbol).font(.system(size: min(dotSize, 44) * 0.45, weight: .semibold)).foregroundStyle(.white))
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(count > 1 ? "\(entry.label) ×\(count)" : entry.label)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.body.weight(.semibold))
                         .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                     if let repeatTag = entry.repeatTag { pill(repeatTag) }
                 }
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.65))
+                // G5: what it was on the left, when on the right; one line at
+                // accessibility sizes, where a second column has no room.
+                Text(typeSize.isAccessibilitySize ? subtitle : kindText)
+                    .font(.footnote)
+                    .foregroundStyle(GlassRoom.sub)
                     .lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
             }
             Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize {
+                Text(time)
+                    .font(.footnote)
+                    .foregroundStyle(GlassRoom.sub)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+            }
             if let action {
+                // The system's round bordered button: it fires on its own tap only, never
+                // the row's (rows use the system's grouped background, as Settings does).
                 Button(action: action.run) {
                     Image(systemName: action.systemImage)
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 36, height: 36)
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 30, height: 30)
                 }
-                .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: Circle())
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.circle)
+                .tint(.white)
                 .accessibilityLabel(Text(action.title))
             }
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
         .frame(minHeight: 52)
-        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
     }
 
-    private var symbol: String {
-        entry.sequence != nil ? "arrow.triangle.2.circlepath" : entry.kind.symbolName
-    }
-
-    private var family: Sky.Family {
-        entry.length < 3600 ? Sky.ember : entry.length < 86_400 ? Sky.dusk : Sky.night
-    }
-
     private var time: String { entry.endedAt.formatted(date: .omitted, time: .shortened) }
 
+    /// G5's left line: "4m timer", "8m each", "Sequence · 1h", "Countdown".
+    private var kindText: String {
+        if entry.sequence != nil { return String(localized: "Sequence · \(lengthText)") }
+        if entry.kind == .countdown { return String(localized: "Countdown") }
+        return count > 1 ? String(localized: "\(lengthText) each") : String(localized: "\(lengthText) timer")
+    }
+
+    /// The whole line, with its time: spoken, and shown at accessibility sizes.
     private var subtitle: String {
         // No "4 phases" (an English plural built in code): the sequence's length instead.
         if entry.sequence != nil {

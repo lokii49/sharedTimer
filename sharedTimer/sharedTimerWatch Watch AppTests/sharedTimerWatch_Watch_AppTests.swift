@@ -30,6 +30,20 @@ struct sharedTimerWatch_Watch_AppTests {
         #expect(entries[1].status == "Done")
         #expect(!entries[1].isRunning)
     }
+    /// Ext F7: a countdown days out carries its hourly "3d 4h" changes as entries (no
+    /// reload each hour), then the one-day mark where the text goes live.
+    @Test func aLongCountdownChangesHourlyByEntriesNotReloads() {
+        let threeDays = WatchTimerSnapshot.timeline([timer("trip", seconds: 3 * 86400 + 1800)], id: nil, at: now)
+        let hourly = WatchTimerSnapshot.hourlyRollovers(until: now.addingTimeInterval(3 * 86400 + 1800), from: now)
+        #expect(hourly.count == 24)
+        #expect(hourly.first == now.addingTimeInterval(1801))
+        #expect(zip(hourly, hourly.dropFirst()).allSatisfy { $1.timeIntervalSince($0) == 3600 })
+        #expect(threeDays.count == 1 + 24 + 2)
+        let nearDay = WatchTimerSnapshot.hourlyRollovers(until: now.addingTimeInterval(86400 + 7200), from: now)
+        #expect(nearDay.last == now.addingTimeInterval(7200))
+        #expect(WatchTimerSnapshot.hourlyRollovers(until: now.addingTimeInterval(80000), from: now).isEmpty)
+    }
+
     @Test func smartStackRelevanceRanksTheLastHourFirst() {
         let long = WatchTimerSnapshot.timeline([timer("roast", seconds: 7200)], id: nil, at: now)
         #expect(long.map(\.date) == [now, now.addingTimeInterval(3600), now.addingTimeInterval(7200)])

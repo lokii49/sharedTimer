@@ -97,7 +97,10 @@ enum Sky {
     }
 
     /// Day-aware "when" for the pending state: "Today 3:00 PM" / "Tomorrow 7:00 AM" /
-    /// "Sun 3:00 PM" within a week / "27 Sep, 3:00 PM" beyond that. Deliberately not a
+    /// "Sun 3:00 PM" within a week / "Sep 27 at 3:00 PM" beyond that, each in the
+    /// system's format for the person's language (glued together in code they took a
+    /// Latin comma in Arabic and an extra one in Chinese; UI audit B21, owner's pick
+    /// 2026-12-17). "Today"/"Tomorrow" keep their catalog keys. Deliberately not a
     /// relative "in 3 days" -- that's the ticking-countdown framing the pending state
     /// was built to avoid (see CLAUDE.md). Non-private (unlike most of this file's
     /// per-view helpers) so TimerDetailView can share it instead of re-deriving its own.
@@ -111,9 +114,9 @@ enum Sky {
             return String(localized: "Tomorrow \(time)")
         }
         if let sixDaysOut = calendar.date(byAdding: .day, value: 6, to: now), start < sixDaysOut {
-            return "\(start.formatted(.dateTime.weekday(.abbreviated))) \(time)"
+            return start.formatted(.dateTime.weekday(.abbreviated).hour().minute())
         }
-        return "\(start.formatted(.dateTime.day().month(.abbreviated))), \(time)"
+        return start.formatted(.dateTime.day().month(.abbreviated).hour().minute())
     }
 
     /// "2 phases · 7 loops" -- the pending-state caption for a sequence not yet
@@ -123,13 +126,13 @@ enum Sky {
         String(localized: "Phases per loop: \(sequence.phases.count) · Loops: \(sequence.loopCount)")
     }
 
-    /// "FAST · 0D 16H" -- what phase 0 actually is, for the secondary slot next to the
+    /// "FAST · 16H" -- what phase 0 actually is, for the secondary slot next to the
     /// big start date/time. Picked over "ends ..." (start + every phase*loop) for
     /// space: the digit/secondary HStack has to fit "Tomorrow 10:21 PM" and this next
     /// to it, and this is the shorter of the two candidates.
     static func pendingFirstPhaseText(_ sequence: SequenceInfo) -> String? {
         guard let first = sequence.phases.first else { return nil }
-        return "\(first.label) · \(TimeFormat.daysHours(first.duration))"
+        return "\(first.label) · \(TimeFormat.phaseLength(first.duration))"
     }
 
     /// Live Activity variant: the activity state carries no original duration, so the
@@ -354,7 +357,14 @@ struct SkyCard: View {
         #endif
     }
 
-    private var accessibilityTitle: String {
+    private var accessibilityTitle: String { Self.accessibilityTitle(for: payload, at: date, tags: tags) }
+
+    private func accessibilityStatus(remaining: TimeInterval, pending: Bool) -> String {
+        Self.accessibilityStatus(for: payload, remaining: remaining, pending: pending)
+    }
+
+    /// What VoiceOver says for a timer's card, shared with the app's Glass Room cards.
+    static func accessibilityTitle(for payload: TimerPayload, at date: Date, tags: [String]) -> String {
         let kind = payload.sequence != nil ? String(localized: "sequence") : payload.kind == .countdown ? String(localized: "countdown") : String(localized: "timer")
         let tagged = tags.isEmpty ? "" : ", " + tags.joined(separator: ", ")
         if let caption = payload.sequenceCaption, !payload.isPending(at: date) {
@@ -363,7 +373,7 @@ struct SkyCard: View {
         return "\(payload.label), \(kind)\(tagged)"
     }
 
-    private func accessibilityStatus(remaining: TimeInterval, pending: Bool) -> String {
+    static func accessibilityStatus(for payload: TimerPayload, remaining: TimeInterval, pending: Bool) -> String {
         if pending, let start = payload.scheduledStartDate {
             return String(localized: "Scheduled, starts \(start.formatted(date: .abbreviated, time: .shortened))")
         }
@@ -420,7 +430,11 @@ extension Sky {
     /// "+2:13" while a finished timer counts up (see `TimerPayload.overtime`), else nil.
     static func overtimeText(for payload: TimerPayload, at date: Date, acknowledged: Bool) -> String? {
         guard !acknowledged, let over = payload.overtime(at: date) else { return nil }
-        return "+" + TimeFormat.display(over)
+        // "+0:12", as on the Glass Room boards (G1, G11): minutes unpadded. Overtime
+        // stops at an hour, so there are no hours to show.
+        let total = max(0, Int(over))
+        guard total < 3600 else { return "+" + TimeFormat.display(over) }
+        return String(format: "+%d:%02d", total / 60, total % 60)
     }
 
     /// Spoken form of the overtime count: "2 minutes, 13 seconds over".
@@ -434,7 +448,7 @@ extension Sky {
     /// and the home-screen widgets so every surface says (and translates) the same thing.
     static func endText(for payload: TimerPayload, at date: Date) -> String {
         // What phase 0 actually is, not the start time again (the big digits already
-        // show that) -- e.g. "Fast · 0d 16h".
+        // show that) -- e.g. "Fast · 16h".
         if payload.isPending(at: date), let sequence = payload.sequence, let phaseText = Sky.pendingFirstPhaseText(sequence) {
             return phaseText
         }

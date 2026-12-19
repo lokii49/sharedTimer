@@ -1,4063 +1,4527 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "%@ asked to join.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "طلب %@ الانضمام."
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ asked to join." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طلب %@ الانضمام."
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ যোগ দেওয়ার অনুরোধ করেছেন।"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ যোগ দেওয়ার অনুরোধ করেছেন।"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ pidió unirse."
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pidió unirse."
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ a demandé à rejoindre."
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a demandé à rejoindre."
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ने शामिल होने का अनुरोध किया।"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ने शामिल होने का अनुरोध किया।"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ meminta bergabung."
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ meminta bergabung."
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ pediu para participar."
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pediu para participar."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ просит доступ."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ просит доступ."
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 请求加入。"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 请求加入。"
           }
         }
       }
     },
-    "%@ left": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متبقٍ %@"
+    "%@ left" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متبقٍ %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ বাকি"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ বাকি"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quedan %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quedan %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reste %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reste %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ बाकी"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ बाकी"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sisa %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sisa %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faltam %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltam %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Осталось %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Осталось %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还剩 %@"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还剩 %@"
           }
         }
       }
     },
-    "%@ left, ends %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متبقٍ %@، ينتهي %@"
+    "%@ left, ends %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متبقٍ %@، ينتهي %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ বাকি, শেষ হবে %@"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ বাকি, শেষ হবে %@"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ left, ends %2$@"
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ left, ends %2$@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Queda %@, termina %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queda %@, termina %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il reste %@, fin à %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il reste %@, fin à %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ बाकी, %@ पर खत्म"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ बाकी, %@ पर खत्म"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sisa %@, berakhir %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sisa %@, berakhir %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faltam %@, termina às %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltam %@, termina às %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Осталось %@, окончание %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Осталось %@, окончание %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剩余 %@，%@ 结束"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余 %@，%@ 结束"
           }
         }
       }
     },
-    "%@ left, until %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متبقٍ %@، حتى %@"
+    "%@ left, until %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متبقٍ %@، حتى %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ বাকি, %@ পর্যন্ত"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ বাকি, %@ পর্যন্ত"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ left, until %2$@"
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ left, until %2$@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Queda %@, hasta %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queda %@, hasta %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il reste %@, jusqu’au %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il reste %@, jusqu’au %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ बाकी, %@ तक"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ बाकी, %@ तक"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sisa %@, hingga %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sisa %@, hingga %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faltam %@, até %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltam %@, até %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Осталось %@, до %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Осталось %@, до %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "剩余 %@，直到 %@"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余 %@，直到 %@"
           }
         }
       }
     },
-    "%@ over": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تجاوز %@"
+    "%@ over" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجاوز %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ বেশি"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ বেশি"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ de más"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de más"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ de dépassement"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de dépassement"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ अधिक"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ अधिक"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "lewat %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lewat %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ a mais"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a mais"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ сверх"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ сверх"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "超时 %@"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超时 %@"
           }
         }
       }
     },
-    "%dd %02d:%02d:%02d": {
-      "comment": "Days, then hours:minutes:seconds",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d ي %2$02d:%3$02d:%4$02d"
+    "%@ · %@ in %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ في %3$@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d দি %2$02d:%3$02d:%4$02d"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %3$@-এ %2$@"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$dd %2$02d:%3$02d:%4$02d"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ en %3$@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d d %2$02d:%3$02d:%4$02d"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ à %3$@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d j %2$02d:%3$02d:%4$02d"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %3$@ में %2$@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d दि %2$02d:%3$02d:%4$02d"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ di %3$@"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d h %2$02d:%3$02d:%4$02d"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ em %3$@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d d %2$02d:%3$02d:%4$02d"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@, %3$@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d д %2$02d:%3$02d:%4$02d"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %3$@ %2$@"
           }
+        }
+      }
+    },
+    "%dd %02d:%02d:%02d" : {
+      "comment" : "Days, then hours:minutes:seconds",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d ي %2$02d:%3$02d:%4$02d"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d দি %2$02d:%3$02d:%4$02d"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$dd %2$02d:%3$02d:%4$02d"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d d %2$02d:%3$02d:%4$02d"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d j %2$02d:%3$02d:%4$02d"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d दि %2$02d:%3$02d:%4$02d"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d h %2$02d:%3$02d:%4$02d"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d d %2$02d:%3$02d:%4$02d"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d д %2$02d:%3$02d:%4$02d"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$d天 %2$02d:%3$02d:%4$02d"
+          }
+        }
+      }
+    },
+    "%lldd" : {
+      "comment" : "Compact days",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld দি"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld d"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld j"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld दि"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld d"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld д"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld天"
+          }
+        }
+      }
+    },
+    "%lldd %lldh" : {
+      "comment" : "Compact days and hours",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld ي %2$lld س"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld দি %2$lld ঘ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lldd %2$lldh"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld d %2$lld h"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld j %2$lld h"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld दि %2$lld घं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld h %2$lld j"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld d %2$lld h"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld д %2$lld ч"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld天%2$lld小时"
+          }
+        }
+      }
+    },
+    "%lldmo" : {
+      "comment" : "Compact months",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ش"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld মা"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mois"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld bln"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mês"
+          }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d天 %2$02d:%3$02d:%4$02d"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld мес"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld个月"
+          }
+        }
+      }
+    },
+    "%lldmo %lldd" : {
+      "comment" : "Compact months and days",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld ش %2$lld ي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld মা %2$lld দি"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lldmo %2$lldd"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld mes %2$lld d"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld mois %2$lld j"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld मा %2$lld दि"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld bln %2$lld h"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld mês %2$lld d"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld мес %2$lld д"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld个月%2$lld天"
+          }
         }
       }
     },
-    "%lldd": {
-      "comment": "Compact days",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld ي"
+    "%lldy" : {
+      "comment" : "Compact years",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld سنة"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld দি"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ব"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld d"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld a"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld j"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld an"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld दि"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld व"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld h"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld thn"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld d"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld a"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld д"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld г"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld天"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld年"
           }
         }
       }
     },
-    "%lldd %lldh": {
-      "comment": "Compact days and hours",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld ي %2$lld س"
+    "%lldy %lldmo" : {
+      "comment" : "Compact years and months",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld سنة %2$lld ش"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld দি %2$lld ঘ"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld ব %2$lld মা"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$lldd %2$lldh"
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lldy %2$lldmo"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld d %2$lld h"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld a %2$lld mes"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld j %2$lld h"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld an %2$lld mois"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld दि %2$lld घं"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld व %2$lld मा"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld h %2$lld j"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld thn %2$lld bln"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld d %2$lld h"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld a %2$lld mês"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld д %2$lld ч"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld г %2$lld мес"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld天%2$lld小时"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld年%2$lld个月"
           }
         }
       }
     },
-    "%lldmo": {
-      "comment": "Compact months",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld ش"
+    "Anniversary reached!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حلّت الذكرى!"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld মা"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বার্ষিকী এসে গেছে!"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld mes"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Aniversario alcanzado!"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld mois"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anniversaire atteint !"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld मा"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वर्षगांठ आ गई!"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld bln"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hari jadi tiba!"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld mês"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aniversário chegou!"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld мес"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Годовщина наступила!"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld个月"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "周年日到了！"
           }
         }
       }
     },
-    "%lldmo %lldd": {
-      "comment": "Compact months and days",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld ش %2$lld ي"
+    "Back" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رجوع"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ফিরে যান"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atrás"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld মা %2$lld দি"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वापस"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kembali"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "返回"
+          }
+        }
+      }
+    },
+    "Bloom" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفتّح"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$lldmo %2$lldd"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রস্ফুটন"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld mes %2$lld d"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flor"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld mois %2$lld j"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éclosion"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld मा %2$lld दि"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खिलना"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld bln %2$lld h"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mekar"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld mês %2$lld d"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flor"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld мес %2$lld д"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цветение"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld个月%2$lld天"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "绽放"
           }
         }
       }
     },
-    "%lldy": {
-      "comment": "Compact years",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld سنة"
+    "Chime" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رنين"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld ব"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ঘণ্টাধ্বনি"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld a"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campanilla"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld an"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carillon"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld व"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "घंटी"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld thn"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lonceng"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld a"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sino"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld г"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перезвон"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld年"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钟声"
           }
         }
       }
     },
-    "%lldy %lldmo": {
-      "comment": "Compact years and months",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld سنة %2$lld ش"
+    "Classic" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كلاسيكي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ক্লাসিক"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clásico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classique"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्लासिक"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld ব %2$lld মা"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasik"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clássico"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Классика"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "经典"
+          }
+        }
+      }
+    },
+    "Countdown" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عد تنازلي"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$lldy %2$lldmo"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কাউন্টডাউন"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld a %2$lld mes"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta atrás"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld an %2$lld mois"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte à rebours"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld व %2$lld मा"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "काउंटडाउन"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld thn %2$lld bln"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitung Mundur"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld a %2$lld mês"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contagem Regressiva"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld г %2$lld мес"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсчет"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld年%2$lld个月"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倒计时"
           }
         }
       }
     },
-    "Anniversary reached!": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حلّت الذكرى!"
+    "Countdown complete!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى العد التنازلي!"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "বার্ষিকী এসে গেছে!"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কাউন্টডাউন শেষ!"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¡Aniversario alcanzado!"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Cuenta atrás terminada!"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anniversaire atteint !"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte à rebours terminé !"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "वर्षगांठ आ गई!"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "काउंटडाउन पूरा हुआ!"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hari jadi tiba!"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitung mundur selesai!"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aniversário chegou!"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contagem regressiva concluída!"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Годовщина наступила!"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отсчет завершен!"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "周年日到了！"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倒计时结束！"
           }
         }
       }
     },
-    "Bloom": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "绽放"
+    "Countdown from a shared link" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدّ تنازلي من رابط مشترك"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "खिलना"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেয়ার করা লিংক থেকে কাউন্টডাউন"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flor"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta atrás de un enlace compartido"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تفتّح"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte à rebours d’un lien partagé"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Éclosion"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शेयर किए गए लिंक से काउंटडाउन"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "প্রস্ফুটন"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitung mundur dari tautan yang dibagikan"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Flor"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contagem regressiva de um link compartilhado"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цветение"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обратный отсчёт по общей ссылке"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mekar"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自共享链接的倒计时"
           }
         }
       }
     },
-    "Chime": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "钟声"
+    "Daily" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوميًا"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "घंटी"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতিদিন"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Campanilla"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diario"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "رنين"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les jours"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Carillon"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रोज़"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ঘণ্টাধ্বনি"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harian"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sino"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diariamente"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перезвон"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ежедневно"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lonceng"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天"
           }
         }
       }
     },
-    "Classic": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "كلاسيكي"
+    "Dawn" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فجر"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ক্লাসিক"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ভোর"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clásico"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amanecer"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Classique"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aube"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "क्लासिक"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "भोर"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klasik"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fajar"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clássico"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aurora"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Классика"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рассвет"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "经典"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "黎明"
           }
         }
       }
     },
-    "Countdown": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عد تنازلي"
+    "Done" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "কাউন্টডাউন"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সম্পন্ন"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuenta atrás"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compte à rebours"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "काउंटडाउन"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हो गया"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hitung Mundur"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selesai"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contagem Regressiva"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отсчет"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "倒计时"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
           }
         }
       }
     },
-    "Countdown complete!": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انتهى العد التنازلي!"
+    "Ember" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جمر"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "কাউন্টডাউন শেষ!"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অঙ্গার"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¡Cuenta atrás terminada!"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brasa"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compte à rebours terminé !"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braise"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "काउंटडाउन पूरा हुआ!"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अंगारा"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hitung mundur selesai!"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bara"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contagem regressiva concluída!"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brasa"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отсчет завершен!"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Угли"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "倒计时结束！"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "余烬"
           }
         }
       }
     },
-    "Daily": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每天"
+    "Ended %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रोज़"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ শেষ হয়েছে"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diario"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminó %@"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يوميًا"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tous les jours"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर समाप्त"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "প্রতিদিন"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selesai %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diariamente"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminou %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ежедневно"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закончился %@"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Harian"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已于 %@ 结束"
           }
         }
       }
     },
-    "Dawn": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فجر"
+    "Ends %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينتهي %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ভোর"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ শেষ হবে"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Amanecer"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aube"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se termine %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "भोर"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर समाप्त होगा"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fajar"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berakhir %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aurora"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Рассвет"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закончится %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "黎明"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 结束"
           }
         }
       }
     },
-    "Done": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم"
+    "Finished %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "সম্পন্ন"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেষ হয়েছে %@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminó a las %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé à %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "हो गया"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर समाप्त"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selesai"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selesai %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OK"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluído às %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готово"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завершено в %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完成"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已结束"
           }
         }
       }
     },
-    "Ember": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جمر"
+    "From %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "من %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "অঙ্গার"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এর কাছ থেকে"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brasa"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Braise"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अंगारा"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ की ओर से"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bara"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dari %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brasa"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Угли"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "От %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "余烬"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自 %@"
           }
         }
       }
     },
-    "Finished %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انتهى %@"
+    "Glass" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "زجاج"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "শেষ হয়েছে %@"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কাচ"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminó a las %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cristal"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminé à %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verre"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ पर समाप्त"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कांच"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Selesai %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaca"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Concluído às %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidro"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Завершено в %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стекло"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 已结束"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "玻璃"
           }
         }
       }
     },
-    "Glass": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "زجاج"
+    "Keep Screen On" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إبقاء الشاشة مضاءة"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "কাচ"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিন চালু রাখুন"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cristal"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantener pantalla encendida"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verre"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder l’écran allumé"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कांच"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन चालू रखें"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kaca"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biarkan Layar Menyala"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vidro"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter tela ligada"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Стекло"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не гасить экран"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "玻璃"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持屏幕常亮"
           }
         }
       }
     },
-    "Keep Screen On": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إبقاء الشاشة مضاءة"
+    "Marimba" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ماريمبا"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "স্ক্রিন চালু রাখুন"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "মারিম্বা"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantener pantalla encendida"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marimba"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Garder l’écran allumé"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marimba"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "स्क्रीन चालू रखें"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मरिम्बा"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Biarkan Layar Menyala"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marimba"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manter tela ligada"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marimba"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не гасить экран"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Маримба"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保持屏幕常亮"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "马林巴"
           }
         }
       }
     },
-    "Live countdown from a shared timer": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عد تنازلي مباشر من مؤقت مشترك"
+    "Monthly" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شهريًا"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "শেয়ার করা টাইমারের লাইভ কাউন্টডাউন"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "মাসিক"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuenta atrás en directo de un temporizador compartido"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensual"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compte à rebours en direct d’un minuteur partagé"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les mois"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "शेयर किए गए टाइमर का लाइव काउंटडाउन"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मासिक"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hitung mundur langsung dari timer yang dibagikan"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bulanan"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contagem ao vivo de um timer compartilhado"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensalmente"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Живой отсчет общего таймера"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ежемесячно"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "来自共享计时器的实时倒计时"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月"
           }
         }
       }
     },
-    "Marimba": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "马林巴"
+    "Next Day" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اليوم التالي"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "मरिम्बा"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরের দিন"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marimba"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Día siguiente"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ماريمبا"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jour suivant"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marimba"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगला दिन"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "মারিম্বা"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hari Berikutnya"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marimba"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo dia"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Маримба"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующий день"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marimba"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一天"
           }
         }
       }
     },
-    "Monthly": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每月"
+    "Next Month" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشهر التالي"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "मासिक"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরের মাস"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mensual"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes siguiente"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "شهريًا"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mois suivant"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tous les mois"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगला महीना"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "মাসিক"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bulan Berikutnya"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mensalmente"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo mês"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ежемесячно"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующий месяц"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bulanan"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下个月"
           }
         }
       }
     },
-    "Next Day": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一天"
+    "Next Week" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأسبوع التالي"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अगला दिन"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরের সপ্তাহ"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Día siguiente"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semana siguiente"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اليوم التالي"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semaine suivante"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jour suivant"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगला सप्ताह"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "পরের দিন"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minggu Berikutnya"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próximo dia"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próxima semana"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Следующий день"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующая неделя"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hari Berikutnya"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一周"
           }
         }
       }
     },
-    "Next Month": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下个月"
+    "Next Year" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السنة التالية"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अगला महीना"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরের বছর"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mes siguiente"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo año"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الشهر التالي"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Année suivante"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mois suivant"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगला साल"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "পরের মাস"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tahun Depan"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próximo mês"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo Ano"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Следующий месяц"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующий год"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bulan Berikutnya"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一年"
           }
         }
       }
     },
-    "Next Week": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一周"
+    "Next year" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العام القادم"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अगला सप्ताह"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরের বছর"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Semana siguiente"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El año que viene"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الأسبوع التالي"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’an prochain"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Semaine suivante"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगले साल"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "পরের সপ্তাহ"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tahun depan"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próxima semana"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ano que vem"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Следующая неделя"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В следующем году"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minggu Berikutnya"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明年"
           }
         }
       }
     },
-    "Next Year": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下一年"
+    "Off" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अगला साल"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বন্ধ"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próximo año"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "السنة التالية"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Année suivante"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बंद"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "পরের বছর"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mati"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próximo Ano"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Следующий год"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выкл."
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tahun Depan"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关"
           }
         }
       }
     },
-    "Off": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متوقف"
+    "On" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعمل"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "বন্ধ"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "চালু"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oui"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "बंद"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चालू"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mati"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyala"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sim"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выкл."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вкл."
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开"
           }
         }
       }
     },
-    "On": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يعمل"
+    "Open a shared timer link to see the live countdown." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح رابط مؤقت مشترك لمشاهدة العد التنازلي المباشر."
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "চালু"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লাইভ কাউন্টডাউন দেখতে একটি শেয়ার করা টাইমার লিঙ্ক খুলুন।"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sí"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre el enlace de un temporizador compartido para ver la cuenta atrás en directo."
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oui"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez le lien d’un minuteur partagé pour voir le compte à rebours en direct."
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "चालू"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइव काउंटडाउन देखने के लिए शेयर किया गया टाइमर लिंक खोलें।"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nyala"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka tautan timer yang dibagikan untuk melihat hitung mundur langsung."
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sim"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra o link de um timer compartilhado para ver a contagem ao vivo."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вкл."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откройте ссылку на общий таймер, чтобы увидеть живой отсчет."
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开共享的计时器链接即可查看实时倒计时。"
           }
         }
       }
     },
-    "Open a shared timer link to see the live countdown.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "افتح رابط مؤقت مشترك لمشاهدة العد التنازلي المباشر."
+    "Paused" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف مؤقتًا"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "লাইভ কাউন্টডাউন দেখতে একটি শেয়ার করা টাইমার লিঙ্ক খুলুন।"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বিরতিতে"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre el enlace de un temporizador compartido para ver la cuenta atrás en directo."
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pausa"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrez le lien d’un minuteur partagé pour voir le compte à rebours en direct."
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pause"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "लाइव काउंटडाउन देखने के लिए शेयर किया गया टाइमर लिंक खोलें।"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पॉज़ है"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buka tautan timer yang dibagikan untuk melihat hitung mundur langsung."
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dijeda"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abra o link de um timer compartilhado para ver a contagem ao vivo."
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausado"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Откройте ссылку на общий таймер, чтобы увидеть живой отсчет."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На паузе"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开共享的计时器链接即可查看实时倒计时。"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停"
           }
         }
       }
     },
-    "Paused": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متوقف مؤقتًا"
+    "Paused, %@ left" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف مؤقتًا، متبقٍ %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "বিরতিতে"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বিরতিতে, %@ বাকি"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En pausa"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pausa, queda %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En pause"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pause, il reste %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पॉज़ है"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पॉज़ है, %@ बाकी"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dijeda"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dijeda, sisa %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausado"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausado, faltam %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "На паузе"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На паузе, осталось %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已暂停"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停，剩余 %@"
           }
         }
       }
     },
-    "Paused, %@ left": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متوقف مؤقتًا، متبقٍ %@"
+    "Phase %lld of %lld · Loop %lld of %lld" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المرحلة %lld من %lld · الدورة %lld من %lld"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "বিরতিতে, %@ বাকি"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ধাপ %lld/%lld · লুপ %lld/%lld"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En pausa, queda %@"
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Phase %1$lld of %2$lld · Loop %3$lld of %4$lld"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En pause, il reste %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fase %lld de %lld · Vuelta %lld de %lld"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पॉज़ है, %@ बाकी"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phase %lld sur %lld · Boucle %lld sur %lld"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dijeda, sisa %@"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चरण %lld/%lld · लूप %lld/%lld"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausado, faltam %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fase %lld dari %lld · Putaran %lld dari %lld"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "На паузе, осталось %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fase %lld de %lld · Ciclo %lld de %lld"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已暂停，剩余 %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фаза %lld из %lld · Цикл %lld из %lld"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阶段 %lld/%lld · 第 %lld/%lld 轮"
+          }
         }
       }
     },
-    "Phase %lld of %lld · Loop %lld of %lld": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "المرحلة %lld من %lld · الدورة %lld من %lld"
+    "Phases per loop: %lld · Loops: %lld" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المراحل في كل دورة: %lld · الدورات: %lld"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ধাপ %lld/%lld · লুপ %lld/%lld"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতি লুপে ধাপ: %lld · লুপ: %lld"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Phase %1$lld of %2$lld · Loop %3$lld of %4$lld"
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Phases per loop: %1$lld · Loops: %2$lld"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fase %lld de %lld · Vuelta %lld de %lld"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fases por vuelta: %lld · Vueltas: %lld"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phase %lld sur %lld · Boucle %lld sur %lld"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phases par boucle : %lld · Boucles : %lld"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "चरण %lld/%lld · लूप %lld/%lld"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर लूप में चरण: %lld · लूप: %lld"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fase %lld dari %lld · Putaran %lld dari %lld"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fase per putaran: %lld · Putaran: %lld"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fase %lld de %lld · Ciclo %lld de %lld"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fases por ciclo: %lld · Ciclos: %lld"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фаза %lld из %lld · Цикл %lld из %lld"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фаз в цикле: %lld · Циклов: %lld"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "阶段 %lld/%lld · 第 %lld/%lld 轮"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每轮阶段数：%lld · 轮数：%lld"
           }
         }
       }
     },
-    "Phases per loop: %lld · Loops: %lld": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "المراحل في كل دورة: %lld · الدورات: %lld"
+    "Play again" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل مرة أخرى"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আবার চালান"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejouer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फिर से चलाएँ"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "প্রতি লুপে ধাপ: %lld · লুপ: %lld"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Putar lagi"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ещё раз"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再放一次"
+          }
+        }
+      }
+    },
+    "Repeats daily" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتكرر يوميًا"
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Phases per loop: %1$lld · Loops: %2$lld"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতিদিন পুনরাবৃত্তি"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fases por vuelta: %lld · Vueltas: %lld"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se repite cada día"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phases par boucle : %lld · Boucles : %lld"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se répète chaque jour"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "हर लूप में चरण: %lld · लूप: %lld"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रोज़ दोहराता है"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fase per putaran: %lld · Putaran: %lld"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berulang setiap hari"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fases por ciclo: %lld · Ciclos: %lld"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repete diariamente"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фаз в цикле: %lld · Циклов: %lld"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторяется ежедневно"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每轮阶段数：%lld · 轮数：%lld"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每天重复"
           }
         }
       }
     },
-    "Repeats daily": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每天重复"
+    "Repeats monthly" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتكرر شهريًا"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रोज़ दोहराता है"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতি মাসে পুনরাবৃত্তি"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se repite cada día"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se repite cada mes"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتكرر يوميًا"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se répète chaque mois"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se répète chaque jour"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर महीने दोहराता है"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "প্রতিদিন পুনরাবৃত্তি"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berulang setiap bulan"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repete diariamente"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repete mensalmente"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Повторяется ежедневно"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторяется ежемесячно"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berulang setiap hari"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每月重复"
           }
         }
       }
     },
-    "Repeats monthly": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每月重复"
+    "Repeats weekly" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتكرر أسبوعيًا"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "हर महीने दोहराता है"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতি সপ্তাহে পুনরাবৃত্তি"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se repite cada mes"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se repite cada semana"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتكرر شهريًا"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se répète chaque semaine"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se répète chaque mois"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर हफ़्ते दोहराता है"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "প্রতি মাসে পুনরাবৃত্তি"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berulang setiap minggu"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repete mensalmente"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repete semanalmente"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Повторяется ежемесячно"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторяется еженедельно"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berulang setiap bulan"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每周重复"
           }
         }
       }
     },
-    "Repeats weekly": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每周重复"
+    "Repeats yearly" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتكرر سنويًا"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "हर हफ़्ते दोहराता है"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতি বছর পুনরাবৃত্তি হয়"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se repite cada semana"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se repite cada año"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتكرر أسبوعيًا"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se répète chaque année"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se répète chaque semaine"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर साल दोहराता है"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "প্রতি সপ্তাহে পুনরাবৃত্তি"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berulang setiap tahun"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repete semanalmente"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repete todo ano"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Повторяется еженедельно"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторяется ежегодно"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berulang setiap minggu"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每年重复"
           }
         }
       }
     },
-    "Repeats yearly": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتكرر سنويًا"
+    "Rise" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صعود"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "প্রতি বছর পুনরাবৃত্তি হয়"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "উত্থান"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se repite cada año"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ascenso"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se répète chaque année"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envol"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "हर साल दोहराता है"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "उदय"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berulang setiap tahun"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naik"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Repete todo ano"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ascensão"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Повторяется ежегодно"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подъём"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每年重复"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "升起"
           }
         }
       }
     },
-    "Rise": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "升起"
+    "Scheduled" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مجدول"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "उदय"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "নির্ধারিত"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ascenso"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programado"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "صعود"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programmé"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Envol"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शेड्यूल किया गया"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "উত্থান"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terjadwal"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ascensão"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agendado"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подъём"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запланировано"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Naik"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已排程"
           }
         }
       }
     },
-    "Scheduled": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مجدول"
+    "Scheduled, starts %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مجدول، يبدأ %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "নির্ধারিত"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "নির্ধারিত, শুরু হবে %@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Programado"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programado, empieza %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Programmé"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programmé, commence %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "शेड्यूल किया गया"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शेड्यूल किया गया, %@ शुरू होगा"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terjadwal"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terjadwal, mulai %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agendado"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agendado, começa %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запланировано"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запланировано, начало %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已排程"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已排程，%@ 开始"
           }
         }
       }
     },
-    "Scheduled, starts %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مجدول، يبدأ %@"
+    "Screen can sleep" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن أن تُقفل الشاشة"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "নির্ধারিত, শুরু হবে %@"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিন ঘুমাতে পারে"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Programado, empieza %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pantalla puede apagarse"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Programmé, commence %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’écran peut se mettre en veille"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "शेड्यूल किया गया, %@ शुरू होगा"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन बंद हो सकती है"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terjadwal, mulai %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layar boleh tidur"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agendado, começa %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tela pode bloquear"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запланировано, начало %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экран может погаснуть"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已排程，%@ 开始"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕可自动锁定"
           }
         }
       }
     },
-    "Screen can sleep": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يمكن أن تُقفل الشاشة"
+    "Screen stays on" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ستبقى الشاشة مضاءة"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "স্ক্রিন ঘুমাতে পারে"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিন চালু থাকবে"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La pantalla puede apagarse"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pantalla seguirá encendida"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’écran peut se mettre en veille"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’écran reste allumé"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "स्क्रीन बंद हो सकती है"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन चालू रहेगी"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Layar boleh tidur"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layar tetap menyala"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tela pode bloquear"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tela ficará ligada"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Экран может погаснуть"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экран не будет гаснуть"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕可自动锁定"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕将保持常亮"
           }
         }
       }
     },
-    "Screen stays on": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ستبقى الشاشة مضاءة"
+    "Sequence phase finished!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت مرحلة التسلسل!"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "স্ক্রিন চালু থাকবে"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সিকোয়েন্সের ধাপ শেষ!"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La pantalla seguirá encendida"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Fase de la secuencia terminada!"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’écran reste allumé"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phase de la séquence terminée !"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "स्क्रीन चालू रहेगी"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सीक्वेंस का चरण पूरा हुआ!"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Layar tetap menyala"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fase urutan selesai!"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A tela ficará ligada"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fase da sequência concluída!"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Экран не будет гаснуть"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фаза последовательности завершена!"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕将保持常亮"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "序列阶段已结束！"
           }
         }
       }
     },
-    "Sequence phase finished!": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انتهت مرحلة التسلسل!"
+    "Shared Countdown" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عد تنازلي مشترك"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "সিকোয়েন্সের ধাপ শেষ!"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেয়ার করা কাউন্টডাউন"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¡Fase de la secuencia terminada!"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta atrás compartida"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phase de la séquence terminée !"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte à rebours partagé"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सीक्वेंस का चरण पूरा हुआ!"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शेयर किया गया काउंटडाउन"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fase urutan selesai!"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitung Mundur Bersama"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fase da sequência concluída!"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contagem Compartilhada"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Фаза последовательности завершена!"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Общий отсчет"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "序列阶段已结束！"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享的倒计时"
           }
         }
       }
     },
-    "Shared Countdown": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عد تنازلي مشترك"
+    "Shared Timer" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مؤقت مشترك"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "শেয়ার করা কাউন্টডাউন"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেয়ার করা টাইমার"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuenta atrás compartida"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporizador compartido"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compte à rebours partagé"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuteur partagé"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "शेयर किया गया काउंटडाउन"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शेयर किया गया टाइमर"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hitung Mundur Bersama"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer Bersama"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contagem Compartilhada"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer Compartilhado"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Общий отсчет"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Общий таймер"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "共享的倒计时"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享的计时器"
           }
         }
       }
     },
-    "Shared Timer": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مؤقت مشترك"
+    "Someone asked to join." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طلب شخص ما الانضمام."
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "শেয়ার করা টাইমার"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কেউ যোগ দেওয়ার অনুরোধ করেছেন।"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Temporizador compartido"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien pidió unirse."
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minuteur partagé"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelqu’un a demandé à rejoindre."
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "शेयर किया गया टाइमर"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "किसी ने शामिल होने का अनुरोध किया।"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer Bersama"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seseorang meminta bergabung."
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer Compartilhado"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguém pediu para participar."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Общий таймер"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кто-то просит доступ."
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "共享的计时器"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有人请求加入。"
           }
         }
       }
     },
-    "Someone asked to join.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "طلب شخص ما الانضمام."
+    "Starts %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبدأ %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "কেউ যোগ দেওয়ার অনুরোধ করেছেন।"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ শুরু হবে"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alguien pidió unirse."
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quelqu’un a demandé à rejoindre."
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commence %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "किसी ने शामिल होने का अनुरोध किया।"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ शुरू होगा"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seseorang meminta bergabung."
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alguém pediu para participar."
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Começa %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Кто-то просит доступ."
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начнется %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有人请求加入。"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@开始"
           }
         }
       }
     },
-    "Starts %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يبدأ %@"
+    "Stop" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ শুরু হবে"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "থামান"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empieza %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commence %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ शुरू होगा"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रोकें"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mulai %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hentikan"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Começa %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Начнется %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Стоп"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@开始"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止"
           }
         }
       }
     },
-    "Stop": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إيقاف"
+    "This link can't be opened." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن فتح هذا الرابط."
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "থামান"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই লিংকটি খোলা যাচ্ছে না।"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detener"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir este enlace."
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrêter"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir ce lien."
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रोकें"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह लिंक नहीं खोला जा सकता।"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hentikan"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tautan ini tidak dapat dibuka."
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parar"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir este link."
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Стоп"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удаётся открыть эту ссылку."
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "停止"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开此链接。"
           }
         }
       }
     },
-    "Time's up": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انتهى الوقت"
+    "Time's up" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى الوقت"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "সময় শেষ"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সময় শেষ"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se acabó el tiempo"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se acabó el tiempo"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Temps écoulé"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps écoulé"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "समय समाप्त"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "समय समाप्त"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waktu habis"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waktu habis"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tempo esgotado"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo esgotado"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Время вышло"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Время вышло"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "时间到"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时间到"
           }
         }
       }
     },
-    "Timer": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مؤقت"
+    "Timer" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مؤقت"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "টাইমার"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টাইমার"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Temporizador"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporizador"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minuteur"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuteur"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "टाइमर"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमर"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Таймер"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таймер"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "计时器"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计时器"
           }
         }
       }
     },
-    "Timer finished": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انتهى المؤقت"
+    "Timer finished" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى المؤقت"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "টাইমার শেষ হয়েছে"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টাইমার শেষ হয়েছে"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Temporizador terminado"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporizador terminado"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minuteur terminé"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuteur terminé"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "टाइमर समाप्त"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमर समाप्त"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer selesai"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer selesai"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer concluído"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer concluído"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Таймер завершен"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таймер завершен"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "计时器已结束"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计时器已结束"
           }
         }
       }
     },
-    "Timer finished!": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انتهى المؤقت!"
+    "Timer finished!" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى المؤقت!"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "টাইমার শেষ!"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টাইমার শেষ!"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¡Temporizador terminado!"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Temporizador terminado!"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minuteur terminé !"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuteur terminé !"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "टाइमर पूरा हुआ!"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमर पूरा हुआ!"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer selesai!"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer selesai!"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timer concluído!"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer concluído!"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Таймер завершен!"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таймер завершен!"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "计时器结束！"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计时器结束！"
           }
         }
       }
     },
-    "Today %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اليوم %@"
+    "Today %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اليوم %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "আজ %@"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আজ %@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hoy %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aujourd’hui %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aujourd’hui %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "आज %@"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज %@"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hari ini %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hari ini %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hoje %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoje %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сегодня %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сегодня %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天 %@"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天 %@"
           }
         }
       }
     },
-    "Tomorrow %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "غدًا %@"
+    "Tomorrow %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غدًا %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "আগামীকাল %@"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আগামীকাল %@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mañana %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mañana %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Demain %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demain %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कल %@"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कल %@"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Besok %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Besok %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Amanhã %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amanhã %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Завтра %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завтра %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "明天 %@"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明天 %@"
           }
         }
       }
     },
-    "Weekly": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每周"
+    "Weekly" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أسبوعيًا"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "साप्ताहिक"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সাপ্তাহিক"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Semanal"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semanal"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أسبوعيًا"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les semaines"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toutes les semaines"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साप्ताहिक"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "সাপ্তাহিক"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mingguan"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Semanalmente"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semanalmente"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Еженедельно"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Еженедельно"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mingguan"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每周"
           }
         }
       }
     },
-    "Yearly": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每年"
+    "Yearly" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سنويًا"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "वार्षिक"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "বার্ষিক"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anual"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anual"
           }
         },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سنويًا"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les ans"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tous les ans"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वार्षिक"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "বার্ষিক"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tahunan"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anualmente"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anualmente"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ежегодно"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ежегодно"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tahunan"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每年"
           }
         }
       }
     },
-    "countdown": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عد تنازلي"
+    "countdown" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عد تنازلي"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "কাউন্টডাউন"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কাউন্টডাউন"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "cuenta atrás"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cuenta atrás"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "compte à rebours"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "compte à rebours"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "काउंटडाउन"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "काउंटडाउन"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "hitung mundur"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hitung mundur"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "contagem regressiva"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "contagem regressiva"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "отсчет"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "отсчет"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "倒计时"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倒计时"
           }
         }
       }
     },
-    "ends %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ينتهي %@"
+    "ends %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينتهي %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "শেষ হবে %@"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেষ হবে %@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "termina %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "termina %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "fin à %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fin à %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ पर खत्म"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर खत्म"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "berakhir %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "berakhir %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "termina às %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "termina às %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "конец в %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "конец в %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 结束"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 结束"
           }
         }
       }
     },
-    "ends at %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ينتهي عند %@"
+    "ends at %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينتهي عند %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "শেষ হবে %@"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেষ হবে %@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "termina a las %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "termina a las %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "fin à %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fin à %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ पर खत्म"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर खत्म"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "berakhir pukul %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "berakhir pukul %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "termina às %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "termina às %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "конец в %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "конец в %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 结束"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 结束"
           }
         }
       }
     },
-    "finished %@": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انتهى %@"
+    "finished %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى %@"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "শেষ হয়েছে %@"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেষ হয়েছে %@"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "terminó %@"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "terminó %@"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "terminé à %@"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "terminé à %@"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ पर खत्म हुआ"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर खत्म हुआ"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "selesai %@"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "selesai %@"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "terminou às %@"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "terminou às %@"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "завершен в %@"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "завершен в %@"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 已结束"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已结束"
           }
         }
       }
     },
-    "held": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متوقف"
+    "held" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "থামানো"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "থামানো"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "en pausa"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en pausa"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "en pause"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "en pause"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रुका"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रुका"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "dijeda"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dijeda"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pausado"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pausado"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "пауза"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "пауза"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂停"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停"
           }
         }
       }
     },
-    "sequence": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تسلسل"
+    "sequence" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسلسل"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "সিকোয়েন্স"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সিকোয়েন্স"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "secuencia"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "secuencia"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "séquence"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "séquence"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सीक्वेंस"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सीक्वेंस"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "urutan"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "urutan"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sequência"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sequência"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "последовательность"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "последовательность"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "序列"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "序列"
           }
         }
       }
     },
-    "timer": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مؤقت"
+    "timer" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مؤقت"
           }
         },
-        "bn": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "টাইমার"
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টাইমার"
           }
         },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "temporizador"
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "temporizador"
           }
         },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "minuteur"
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minuteur"
           }
         },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "टाइमर"
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमर"
           }
         },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "timer"
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "timer"
           }
         },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "timer"
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "timer"
           }
         },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "таймер"
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "таймер"
           }
         },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "计时器"
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计时器"
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

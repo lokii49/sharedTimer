@@ -30,4 +30,9 @@ struct TimerAlarmMetadata: AlarmMetadata {
     /// time left when the alarm was (re)armed — after a resume or an extend the ring
     /// would restart full. nil from older builds: the ring falls back to that total.
     var span: TimeInterval? = nil
+    /// True for a celebration, so the card shows sparkles. nil otherwise and from older
+    /// builds (the kind's symbol).
+    var isCelebration: Bool? = nil
+
+    var symbolName: String { (kind ?? .timer).symbolName(celebration: isCelebration) }
 }

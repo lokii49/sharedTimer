@@ -190,25 +190,15 @@ struct CountUpCard: View {
     let big: String
     let detail: String
     let sky: LinearGradient
+    /// Glass Room G1: a full dusk ring with a flag for a count of days, mist with a
+    /// stopwatch for the stopwatch; days read as words, the stopwatch as digits.
+    var symbol = "flag"
+    var ring = GlassRoom.dusk
+    var digits = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title).skyLabel(12).lineLimit(1).foregroundStyle(.white.opacity(0.85))
-            Spacer(minLength: 0)
-            HStack(alignment: .lastTextBaseline) {
-                Text(big).skyDigits(34, weight: .regular).lineLimit(1).minimumScaleFactor(0.5)
-                Spacer(minLength: 8)
-                Text(detail).skyLabel(10).lineLimit(1).foregroundStyle(.white.opacity(0.85))
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
-        .background(sky, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue("\(big), \(detail)")
-        .accessibilityAddTraits(.isButton)
+        GlassCard(title: title, symbol: symbol, ringColor: ring, fraction: 1, time: big, timeIsDigits: digits,
+                  subtitle: detail, speech: (title, "\(big), \(detail)"))
     }
 
     static func days(_ item: DaysSince, at date: Date) -> CountUpCard {
@@ -218,7 +208,8 @@ struct CountUpCard: View {
 
     static func stopwatch(_ watch: Stopwatch, at date: Date) -> CountUpCard {
         CountUpCard(title: String(localized: "Stopwatch"), big: Stopwatch.text(watch.elapsed(at: date), hundredths: false),
-                    detail: watch.isRunning ? String(localized: "Running") : String(localized: "Paused"), sky: stopwatchSky)
+                    detail: watch.isRunning ? String(localized: "Running") : String(localized: "Paused"), sky: stopwatchSky,
+                    symbol: "stopwatch", ring: GlassRoom.mist, digits: true)
     }
 }
 

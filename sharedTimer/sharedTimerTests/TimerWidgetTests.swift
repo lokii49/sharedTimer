@@ -227,3 +227,76 @@ struct TimerWidgetTests {
         }
     }
 }
+
+/// Glass Room for the All Timers widget (owner's feedback 2026-12-18): Mine's glass cards
+/// in the room's sky. Renders a medium widget before (sky rows, replicated here) and after.
+@MainActor
+struct GlassWidgetRenderTests {
+    @Test func renderAllTimersBeforeAndAfterForVisualReview() throws {
+        let now = Date()
+        let pasta = TimerPayload(id: UUID().uuidString, label: "Pasta", endDate: now.addingTimeInterval(402), duration: 480)
+        let laundry = TimerPayload(id: UUID().uuidString, label: "Laundry", endDate: now.addingTimeInterval(1080), duration: 3600).paused(at: now)
+        let trip = TimerPayload(id: UUID().uuidString, label: "Trip to Goa", endDate: now.addingTimeInterval(86_400 * 6 + 3600 * 4), duration: 86_400 * 30, kind: .countdown)
+        let tea = TimerPayload(id: UUID().uuidString, label: "Tea", endDate: now.addingTimeInterval(-20), duration: 180)
+        let payloads = [pasta, laundry, trip, tea]
+        func time(_ p: TimerPayload) -> String {
+            p.remaining > 0 ? TimeFormat.display(p.remaining) : "0:00"
+        }
+        let pause = Circle().fill(.white.opacity(0.18)).frame(width: 28, height: 28)
+            .overlay(Image(systemName: "pause.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(.white))
+        let before = VStack(spacing: 7) {
+            ForEach(payloads) { p in
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(p.label).skyLabel(10).lineLimit(1).foregroundStyle(.white.opacity(0.9))
+                        Text(Sky.endText(for: p, at: now)).skyLabel(9.5).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
+                    }
+                    Spacer(minLength: 6)
+                    Text(time(p)).font(.system(size: 22, weight: .medium)).monospacedDigit().foregroundStyle(.white)
+                    pause
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background { ZStack { Sky.gradient(for: p, at: now); SkyCornerScrim() }.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+                .frame(height: 54)
+            }
+        }
+        .padding(14).frame(width: 364, height: 382, alignment: .top).background(Sky.room)
+        let after = VStack(spacing: 7) {
+            ForEach(payloads) { p in
+                GlassWidgetRow(payload: p, date: now, liveRing: false) { Text(time(p)) } trailing: { pause }
+                    .frame(height: 54)
+            }
+        }
+        .padding(14).frame(width: 364, height: 382, alignment: .top).background(GlassRoomBackground())
+        let card = HStack(spacing: 10) {
+            ForEach(payloads.prefix(3)) { p in
+                GlassWidgetCard(payload: p, date: now, liveRing: false) { Text(time(p)) } trailing: { pause }.frame(height: 150)
+            }
+        }
+        .padding(14).frame(width: 560, height: 180).background(GlassRoomBackground())
+        for (name, view) in [("before", AnyView(before)), ("after", AnyView(after)), ("after-xl-cards", AnyView(card))] {
+            let renderer = ImageRenderer(content: view.environment(\.colorScheme, .dark))
+            renderer.scale = 3
+            let data = try #require(renderer.uiImage?.pngData())
+            Attachment.record(data, named: "all-timers-\(name).png")
+        }
+    }
+}
+
+/// 1.0.14 D2 B: the All Timers widget offers iOS 27's extra-large portrait size as a
+/// tall list; the other sizes keep their row counts.
+struct TimerListWidgetLayoutTests {
+    @Test func extraLargePortraitIsATallListAndOtherSizesKeepTheirRows() {
+        #expect(TimerListWidgetLayout.maxRows(for: .systemMedium) == 2)
+        #expect(TimerListWidgetLayout.maxRows(for: .systemLarge) == 5)
+        #expect(TimerListWidgetLayout.families.starts(with: [.systemMedium, .systemLarge, .systemExtraLarge]))
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) {
+            #expect(TimerListWidgetLayout.families.last == .systemExtraLargePortrait)
+            #expect(TimerListWidgetLayout.maxRows(for: .systemExtraLargePortrait) == 10)
+            #expect(TimerListWidgetLayout.isExtraLargePortrait(.systemExtraLargePortrait))
+        }
+        #endif
+        #expect(!TimerListWidgetLayout.isExtraLargePortrait(.systemExtraLarge))
+    }
+}

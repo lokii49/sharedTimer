@@ -17,6 +17,35 @@ struct ShareInvitesTests {
 
     private let owner = Member(id: "own", isOwner: true, status: .accepted, access: .canChange, name: "Lokesh")
 
+    /// People's owner row: iCloud's name for the owner when the share gives it, else the
+    /// one it last gave (iCloud leaves it out at times, and there's no share before the
+    /// first invite), else the typed display name, else plain "You".
+    @Test func theOwnerRowFallsBackToTheLastICloudNameThenTheTypedOne() {
+        #expect(ShareInvites.ownerShownName(live: "Alex", remembered: "Old", typed: "Sam") == "Alex")
+        #expect(ShareInvites.ownerShownName(live: nil, remembered: "Alex", typed: "Sam") == "Alex")
+        #expect(ShareInvites.ownerShownName(live: " ", remembered: nil, typed: "Sam") == "Sam")
+        #expect(ShareInvites.ownerShownName(live: nil, remembered: nil, typed: nil) == nil)
+    }
+
+    /// The name is remembered for this account only: blank names are ignored and an
+    /// iCloud account change forgets it.
+    @Test func theOwnICloudNameIsRememberedAndForgotten() {
+        let saved = ShareInvites.OwnICloudName.defaults
+        let suite = "own-name-\(UUID().uuidString)"
+        ShareInvites.OwnICloudName.defaults = UserDefaults(suiteName: suite)
+        defer {
+            UserDefaults().removePersistentDomain(forName: suite)
+            ShareInvites.OwnICloudName.defaults = saved
+        }
+        #expect(ShareInvites.OwnICloudName.get() == nil)
+        ShareInvites.OwnICloudName.remember("Alex")
+        ShareInvites.OwnICloudName.remember(nil)
+        ShareInvites.OwnICloudName.remember("  ")
+        #expect(ShareInvites.OwnICloudName.get() == "Alex")
+        ShareInvites.OwnICloudName.forget()
+        #expect(ShareInvites.OwnICloudName.get() == nil)
+    }
+
     @Test func ownerFirstThenMembersInOrderWithTypedNames() {
         var memory = ShareInvites.Memory()
         memory.labels["g"] = "Grandma"
@@ -316,6 +345,19 @@ struct ShareInvitesTests {
         let landed = await ShareInvites.sendInvite(retrying: failing, timeout: 5, lookup: { id in id == "f" ? url : nil }, start: start)
         #expect(landed.outcome == .link(url, participantID: "f"))
         #expect(made.count == 2)
+
+        // L3: a fresh attempt that fails is kept, so Try Again finds it if its save
+        // landed after all, instead of making a second invite.
+        func failingStart() -> ShareInvites.InviteAttempt {
+            _ = made.next()
+            return ShareInvites.InviteAttempt(participantID: "late") { .failed }
+        }
+        let failed = await ShareInvites.sendInvite(retrying: nil, timeout: 5, lookup: { _ in nil }, start: failingStart)
+        #expect(failed.outcome == .failed)
+        #expect(failed.pending?.participantID == "late")
+        let found = await ShareInvites.sendInvite(retrying: failed.pending, timeout: 5, lookup: { id in id == "late" ? url : nil }, start: failingStart)
+        #expect(found.outcome == .link(url, participantID: "late"))
+        #expect(made.count == 3)
     }
 
     /// B7: answering from the alert says "iCloud didn't respond" only when it didn't.
@@ -356,6 +398,16 @@ struct ShareInvitesTests {
         ShareInvites.PendingRequests.endRetry(timerID: id)
         #expect(ShareInvites.PendingRequests.beginRetry(timerID: id))
         ShareInvites.PendingRequests.endRetry(timerID: id)
+    }
+
+    /// Owner's pick (2026-12-17): the two refusals that no retry can fix say only why;
+    /// Try Again stays where trying again can work (iCloud down, slow).
+    @Test func theInviteSheetOffersTryAgainOnlyWhereItCanWork() {
+        #expect(!InviteSheet.offersRetry(after: .notOwner))
+        #expect(!InviteSheet.offersRetry(after: .everyoneShare))
+        #expect(InviteSheet.offersRetry(after: .failed))
+        #expect(InviteSheet.offersRetry(after: .timedOut(participantID: "p")))
+        #expect(InviteSheet.offersRetry(after: nil))
     }
 }
 
@@ -468,5 +520,24 @@ struct ShareInviteStoreTests {
             if CloudSyncController.AccessRequestClaims.claim(timerID: "race", requesterID: "r") { lock.withLock { wins += 1 } }
         }
         #expect(wins == 1)
+    }
+}
+
+/// 1.0.13 B8: a request whose metadata had no root record must still name a timer,
+/// or the app's PendingRequests would store it under "" and never add the timer.
+struct AccessRequestTimerIDTests {
+    private let url = URL(string: "https://www.icloud.com/share/0abcDEF#Timer")!
+
+    @Test func anEmptyTimerIDTakesTheLinksOwn() {
+        let request = CloudSyncController.AccessRequestNeeded(shareURL: url, timerID: "", label: "Pasta", ownerName: "Sam")
+        let filled = request.withTimerID(fallback: "LINK-ID")
+        #expect(filled.timerID == "LINK-ID")
+        #expect(filled.id == "LINK-ID")
+        #expect(filled.shareURL == url && filled.label == "Pasta" && filled.ownerName == "Sam")
+    }
+
+    @Test func aKnownTimerIDIsKept() {
+        let request = CloudSyncController.AccessRequestNeeded(shareURL: url, timerID: "ROOT-ID", label: "Pasta", ownerName: nil)
+        #expect(request.withTimerID(fallback: "LINK-ID") == request)
     }
 }

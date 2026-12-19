@@ -2,9 +2,10 @@
 //  SettingsView.swift
 //  sharedTimer
 //
-//  "Sky Stack" Settings (direction B of three pitched mockups, chosen 2026-10-18,
-//  https://claude.ai/artifact/Bne46iEsrKYGREVFPaqoR1): each section is a sky card like
-//  the timer rows. Card skies are fixed per section, never timed, so nothing drains.
+//  Settings: the system's grouped Form over the Glass Room sky, laid out like iOS
+//  Settings (owner's pick A, 2026-12-18, https://claude.ai/artifact/SZUmGBEES4ZXVPJjKftkGP):
+//  tinted icon tiles, the name edited in place, Alarm Sound on its own screen like
+//  Clock's, so the root fits one screen (iPad's sheet included). Native controls only.
 //  Main app only.
 //
 
@@ -15,14 +16,16 @@ import UserNotifications
 
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var name = DisplayNameStore.name
-    @State private var editingName = false
-    @State private var nameInput = ""
+    @State private var nameInput = DisplayNameStore.name ?? ""
+    @FocusState private var nameFocused: Bool
     @State private var tone = AlarmTone.selected
     @State private var showingWhatsNew = false
     @State private var preview: AVAudioPlayer?
     @State private var alarmsAllowed = AlarmManager.shared.authorizationState != .denied
     @State private var notificationsAllowed = true
+    /// iOS hasn't asked yet: "On" was shown then (UI audit B13; owner, 2026-12-17).
+    @State private var alarmsNotAsked = AlarmManager.shared.authorizationState == .notDetermined
+    @State private var notificationsNotAsked = false
     @State private var syncOwnTimers = CloudSyncController.syncOwnTimers
     /// N2 "Test my alarm" (owner's pick B): count down, ring, then ask.
     private enum AlarmTest: Equatable { case idle, counting(until: Date), asking, passed, help, refused, failed }
@@ -34,51 +37,39 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    nameCard
-                    alertsCard
-                    iCloudCard
-                    toneCard
-                    whatsNewCard
-                    aboutCard
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+            // The system's grouped form over the room's sky (owner, 2026-12-18: native
+            // controls everywhere, not painted copies of them).
+            Form {
+                nameCard
+                alertsCard
+                soundAndSyncCard
+                aboutCard
             }
-            .background(Sky.room)
+            // On the Form, not a Section: a Section's modifiers can apply per row.
+            .task(id: scenePhase) { await refreshAlertStatus() }
+            .onChange(of: syncOwnTimers) { _, on in
+                CloudSyncController.syncOwnTimers = on
+                // Off only stops syncing new timers (see CloudSyncController).
+                if on {
+                    CloudSyncController.refetchOwnRecords()
+                    CloudSyncController.adoptAllOwnTimers()
+                }
+            }
+            .sensoryFeedback(.selection, trigger: tone)
+            .scrollContentBackground(.hidden)
+            .background(GlassRoomBackground())
+            // The room's accent on the form's controls (links, checkmark, "Not set up yet").
+            .tint(GlassRoom.peach)
             .navigationTitle("Settings")
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { saveName(); dismiss() }
                 }
             }
-        }
-        .alert("Your name", isPresented: $editingName) {
-            TextField("Your name", text: $nameInput)
-            Button("Save") {
-                let trimmed = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty {
-                    // As the message says: empty shows "Someone" (same as Clear).
-                    DisplayNameStore.name = nil
-                    DisplayNameStore.declined = true
-                    name = nil
-                } else {
-                    DisplayNameStore.name = trimmed
-                    name = trimmed
-                }
+            .navigationDestination(for: SettingsPage.self) { _ in
+                AlarmSoundView(tone: $tone, play: play, stop: stopPreview)
             }
-            if name != nil {
-                Button("Clear", role: .destructive) {
-                    DisplayNameStore.name = nil
-                    DisplayNameStore.declined = true
-                    name = nil
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Shown to people you share timers with. Leave it empty to show “Someone”.")
         }
         .fullScreenCover(isPresented: $showingWhatsNew) {
             WhatsNewView { showingWhatsNew = false }
@@ -98,119 +89,151 @@ struct SettingsView: View {
                 AlarmController.reschedule(for: payload)
             }
         }
-        .onDisappear { stopPreview() }
+        .onDisappear { saveName(); stopPreview() }
+        .preferredColorScheme(.dark)
     }
 
     // MARK: Cards
 
+    /// The name, edited in place beside its initial (iOS Settings' Apple Account row).
     private var nameCard: some View {
-        SettingsCard(colors: Sky.dusk.stops(drain: 0)) {
-            Text("Your name").skyLabel(11).opacity(0.8)
-            HStack(alignment: .center) {
-                Text(name ?? String(localized: "Not set"))
-                    .font(.system(size: 34, weight: .thin))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Spacer()
-                Button(name == nil ? "Set" : "Change") {
-                    nameInput = name ?? ""
-                    editingName = true
-                }
-                .buttonStyle(.glassPill)
+        Section {
+            HStack(spacing: 14) {
+                NameInitial(name: nameInput)
+                TextField("Your name", text: $nameInput)
+                    .font(.title3.weight(.semibold))
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .focused($nameFocused)
+                    .onSubmit(saveName)
+                    .onChange(of: nameInput) { _, typed in
+                        // The share-name limit, as everywhere a name is typed.
+                        if typed.count > ComposeRules.maxLabelLength { nameInput = String(typed.prefix(ComposeRules.maxLabelLength)) }
+                    }
+                    .onChange(of: nameFocused) { _, focused in if !focused { saveName() } }
+                    .accessibilityIdentifier("nameRow")
             }
-            // The exact sentence people receive explains the setting better than a footnote.
-            Text("\(name ?? String(localized: "Someone")) paused Pasta · 4:12 left")
-                .font(.subheadline)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(.white.opacity(0.16), in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 4, bottomTrailingRadius: 16, topTrailingRadius: 16))
-                .accessibilityLabel("Preview: \(name ?? String(localized: "Someone")) paused Pasta")
+            .padding(.vertical, 4)
+        } footer: {
+            Text("Shown to people you share timers with. Leave it empty to show “Someone”.")
         }
     }
 
-    /// Whether alerts can actually reach the person. Without it, a denied permission
-    /// only showed up as a timer that finished quietly.
+    /// Empty shows "Someone" and stops the app asking again (as Clear did).
+    private func saveName() {
+        let trimmed = nameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != (DisplayNameStore.name ?? "") else { return }
+        if trimmed.isEmpty {
+            DisplayNameStore.name = nil
+            DisplayNameStore.declined = true
+        } else {
+            DisplayNameStore.name = trimmed
+        }
+        nameInput = trimmed
+    }
+
+    /// Whether alerts can actually reach the person, and the test that proves it.
+    /// Without it, a denied permission only showed up as a timer that finished quietly.
     private var alertsCard: some View {
-        SettingsCard(colors: Sky.night.stops(drain: 0)) {
-            Text("Alerts").skyLabel(11).opacity(0.8)
-            VStack(spacing: 0) {
-                aboutRow { Text("Full-screen alarms") } trailing: { Text(alarmsAllowed ? "On" : "Off") }
-                Divider().overlay(.white.opacity(0.15))
-                aboutRow { Text("Notifications") } trailing: { Text(notificationsAllowed ? "On" : "Off") }
+        Section {
+            permissionRow(title: "Full-screen alarms", symbol: "alarm.fill", color: .red,
+                          notAsked: alarmsNotAsked, allowed: alarmsAllowed,
+                          settingsURL: UIApplication.openSettingsURLString) {
+                _ = try? await AlarmManager.shared.requestAuthorization()
+            }
+            permissionRow(title: "Notifications", symbol: "bell.badge.fill", color: Color(red: 1, green: 0.27, blue: 0.23),
+                          notAsked: notificationsNotAsked, allowed: notificationsAllowed,
+                          settingsURL: UIApplication.openNotificationSettingsURLString) {
+                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
             }
             alarmTestControls
-            if !alarmsAllowed || !notificationsAllowed {
-                Text(alarmsAllowed
-                     ? "Quiet timers and timers shared with you can't alert you while notifications are off."
-                     : "Timers can't ring through silent mode or Focus while full-screen alarms are off.")
-                    .font(.footnote)
-                    .opacity(0.8)
-                if let settings = URL(string: UIApplication.openSettingsURLString) {
-                    Link(destination: settings) {
-                        Text("Open Settings")
-                    }
-                    .buttonStyle(.glassPill)
-                }
+        } header: {
+            Text("Alerts")
+        } footer: {
+            if !alarmsAllowed {
+                Text("Timers can't ring through silent mode or Focus while full-screen alarms are off.")
+            } else if !notificationsAllowed {
+                Text("Quiet timers and timers shared with you can't alert you while notifications are off.")
+            } else {
+                alarmTestFooter
             }
         }
-        .task(id: scenePhase) { await refreshAlertStatus() }
+    }
+
+    /// A permission's row: "Not set up yet" asks iOS; Off (with a warning) opens Settings.
+    @ViewBuilder
+    private func permissionRow(title: LocalizedStringKey, symbol: String, color: Color, notAsked: Bool, allowed: Bool,
+                               settingsURL: String, ask: @escaping () async -> Void) -> some View {
+        if notAsked {
+            Button {
+                Task { await ask(); await refreshAlertStatus() }
+            } label: {
+                SettingsRow(title, symbol: symbol, color: color) { Text("Not set up yet").foregroundStyle(.tint) }
+            }
+        } else if !allowed, let url = URL(string: settingsURL) {
+            Link(destination: url) {
+                SettingsRow(title, symbol: symbol, color: color, chevron: true) {
+                    Label { Text("Off") } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                        .labelStyle(.titleAndIcon)
+                        .foregroundStyle(.orange)
+                }
+            }
+            .accessibilityHint("Open Settings")
+        } else {
+            SettingsRow(title, symbol: symbol, color: color) { Text("On") }
+        }
     }
 
     @ViewBuilder
     private var alarmTestControls: some View {
+        let tile = SettingsTile(symbol: "waveform", color: GlassRoom.ember)
         switch alarmTest {
-        case .idle, .refused, .failed:
-            Button(String(localized: "Test my alarm")) { startAlarmTest() }
-                .buttonStyle(.glassPill)
-            // Refused: the card's own "full-screen alarms are off" note below says why.
-            if alarmTest != .refused {
-                Text(alarmTest == .failed
-                     ? String(localized: "The test alarm couldn't be set. Try again.")
-                     : String(localized: "Rings full-screen in 5 seconds, even with the phone locked."))
-                    .font(.footnote)
-                    .opacity(0.8)
+        case .idle, .refused, .failed, .passed:
+            Button { startAlarmTest() } label: {
+                Label { Text("Test my alarm").foregroundStyle(.tint) } icon: { tile }
             }
         case .counting(let until):
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let left = Int(max(0, until.timeIntervalSince(context.date)).rounded(.up))
-                Text(left > 0 ? String(localized: "Ringing in \(left)…") : String(localized: "Ringing…"))
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .glassEffect(.regular, in: Capsule())
-                    .accessibilityAddTraits(.updatesFrequently)
+                Label {
+                    Text(left > 0 ? String(localized: "Ringing in \(left)…") : String(localized: "Ringing…"))
+                        .font(.body.weight(.semibold))
+                        .monospacedDigit()
+                } icon: { tile }
+                .accessibilityAddTraits(.updatesFrequently)
             }
         case .asking:
-            Text("Did it ring and show full-screen?")
-                .font(.subheadline.weight(.semibold))
-            HStack(spacing: 10) {
-                Button(String(localized: "Yes")) { alarmTest = .passed }
-                    .buttonStyle(.glassPill)
-                Button(String(localized: "No, help me")) {
-                    alarmTest = .help
-                    Task { await refreshAlertStatus() }
-                }
-                .buttonStyle(.glassPill)
+            Label { Text("Did it ring and show full-screen?").font(.body.weight(.semibold)) } icon: { tile }
+            Button(String(localized: "Yes")) { alarmTest = .passed }
+            Button(String(localized: "No, help me")) {
+                alarmTest = .help
+                Task { await refreshAlertStatus() }
             }
-        case .passed:
-            Text("Your alarms ring. You're set.")
-                .font(.footnote)
-                .opacity(0.8)
+        case .help:
+            Button { startAlarmTest() } label: {
+                Label { Text("Try again").foregroundStyle(.tint) } icon: { tile }
+            }
+            if alarmsAllowed && notificationsAllowed, let settings = URL(string: UIApplication.openSettingsURLString) {
+                Link(destination: settings) { Text("Open Settings") }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var alarmTestFooter: some View {
+        switch alarmTest {
+        case .idle: Text("Rings full-screen in 5 seconds, even when locked.")
+        case .failed: Text("The test alarm couldn't be set. Try again.")
+        // Refused: the permission row above says full-screen alarms are off.
+        case .refused, .counting, .asking: EmptyView()
+        case .passed: Text("Your alarms ring. You're set.")
         case .help:
             // Nothing here can tell why a permitted alarm stayed quiet, so it says what is
-            // known and offers what can be checked (the sound is the card below).
+            // known and offers what can be checked (the sound is below).
             Text(alarmsAllowed && notificationsAllowed
                  ? String(localized: "Both are on, so Timer is allowed to ring. Check the alarm sound below, then try again.")
-                 : String(localized: "Turn on what's off below, then try again."))
-                .font(.footnote)
-                .opacity(0.8)
-            HStack(spacing: 10) {
-                Button(String(localized: "Try again")) { startAlarmTest() }
-                    .buttonStyle(.glassPill)
-                if alarmsAllowed && notificationsAllowed, let settings = URL(string: UIApplication.openSettingsURLString) {
-                    Link(destination: settings) { Text("Open Settings") }
-                        .buttonStyle(.glassPill)
-                }
-            }
+                 : String(localized: "Turn on what's off above, then try again."))
         }
     }
 
@@ -237,88 +260,55 @@ struct SettingsView: View {
         }
     }
 
-    /// D12 · A: "Sync with iCloud" — every timer, not only shared ones, follows the
-    /// person to their other devices on the same iCloud account. Off by default:
-    /// each device arms its own alarm, so each one rings.
-    private var iCloudCard: some View {
-        SettingsCard(colors: Sky.dusk.stops(drain: 0.3)) {
-            Text("iCloud").skyLabel(11).opacity(0.8)
+    /// The sound (its own screen, like Clock's) and D12 · A "Sync with iCloud": every
+    /// timer, not only shared ones, follows the person to their other devices on the
+    /// same iCloud account. Off by default: each device arms its own alarm, so each rings.
+    private var soundAndSyncCard: some View {
+        Section {
+            NavigationLink(value: SettingsPage.alarmSound) {
+                SettingsRow("Alarm Sound", symbol: "speaker.wave.2.fill", color: .pink) { Text(tone.title) }
+            }
+            .accessibilityIdentifier("alarmSoundRow")
             Toggle(isOn: $syncOwnTimers) {
-                Text("Sync with iCloud").font(.subheadline.weight(.semibold))
+                Label { Text("Sync with iCloud") } icon: { SettingsTile(symbol: "icloud.fill", color: .blue) }
             }
-            // System green when on, like Settings: a white tint vanished against the sky.
-            .tint(.green)
-            Text("Your timers follow you to your iPad and other iPhones signed in to the same iCloud account. Each device rings.")
-                .font(.footnote)
-                .opacity(0.8)
-        }
-        .onChange(of: syncOwnTimers) { _, on in
-            CloudSyncController.syncOwnTimers = on
-            // Off only stops syncing new timers (see CloudSyncController).
-            if on {
-                CloudSyncController.refetchOwnRecords()
-                CloudSyncController.adoptAllOwnTimers()
-            }
+            .tint(.green)  // like Settings
+        } footer: {
+            Text("Your timers follow you to your other devices signed in to the same iCloud account. Each device rings.")
         }
     }
 
     private func refreshAlertStatus() async {
         alarmsAllowed = AlarmManager.shared.authorizationState != .denied
+        alarmsNotAsked = AlarmManager.shared.authorizationState == .notDetermined
         let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         notificationsAllowed = status != .denied
-    }
-
-    private var toneCard: some View {
-        SettingsCard(colors: Sky.ember.stops(drain: 0)) {
-            Text("Alarm sound · this iPhone").skyLabel(11).opacity(0.8)
-            FlowChips(tones: AlarmTone.allCases, selected: $tone) { play($0) }
-            Text("People you share with hear their own choice.")
-                .font(.footnote)
-                .opacity(0.75)
-        }
-    }
-
-    private var whatsNewCard: some View {
-        SettingsCard(colors: Sky.night.stops(drain: 0.6)) {
-            Text("What's New").skyLabel(11).opacity(0.8)
-            HStack(spacing: 12) {
-                Text("Take the tour of this version again.")
-                    .font(.subheadline)
-                Spacer()
-                Button("Replay") { showingWhatsNew = true }
-                    .buttonStyle(.glassPill)
-            }
-        }
+        notificationsNotAsked = status == .notDetermined
     }
 
     private var aboutCard: some View {
-        SettingsCard(colors: Sky.overcast) {
-            Text("About").skyLabel(11).opacity(0.8)
-            VStack(spacing: 0) {
-                aboutRow { Text("Version") } trailing: { Text(Self.versionText).monospacedDigit() }
-                Divider().overlay(.white.opacity(0.15))
-                Link(destination: Self.privacyURL) {
-                    aboutRow { Text("Privacy Policy") } trailing: { Image(systemName: "arrow.up.right") }
-                }
-                Divider().overlay(.white.opacity(0.15))
-                Link(destination: Self.supportURL) {
-                    aboutRow { Text("Support") } trailing: { Text(verbatim: "hello@mirrornotes.org") }
-                }
-                .accessibilityHint("Writes an email to hello@mirrornotes.org")
+        Section {
+            Button { showingWhatsNew = true } label: {
+                SettingsRow("What's New", symbol: "sparkles", color: .purple) { Text("Replay") }
             }
+            .accessibilityHint("Takes the tour of this version again")
+            Link(destination: Self.privacyURL) {
+                SettingsRow("Privacy Policy", symbol: "hand.raised.fill", color: .blue, chevron: true) { EmptyView() }
+            }
+            Link(destination: Self.supportURL) {
+                SettingsRow("Support", symbol: "envelope.fill", color: .teal, chevron: true) { EmptyView() }
+            }
+            .accessibilityHint("Writes an email to hello@mirrornotes.org")
+        } header: {
+            Text("About")
+        } footer: {
+            // The app's name and version under the list, as iOS apps sign theirs.
+            Text(verbatim: "Timer \(Self.versionText)")
+                .monospacedDigit()
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+                .accessibilityLabel(Text("Version \(Self.versionText)"))
         }
-    }
-
-    private func aboutRow<L: View, T: View>(@ViewBuilder _ leading: () -> L, @ViewBuilder trailing: () -> T) -> some View {
-        HStack {
-            leading()
-            Spacer()
-            trailing().opacity(0.8)
-        }
-        .font(.subheadline)
-        .foregroundStyle(.white)
-        .padding(.vertical, 8)
-        .contentShape(Rectangle())
     }
 
     private static var versionText: String {
@@ -364,63 +354,126 @@ struct SettingsView: View {
     }
 }
 
-/// A fixed sky behind one Settings section — SkyCard's shape without the timer.
-private struct SettingsCard<Content: View>: View {
-    let colors: [Color]
-    @ViewBuilder let content: Content
+private enum SettingsPage: Hashable { case alarmSound }
+
+/// iOS Settings' tinted rounded square behind a white symbol.
+struct SettingsTile: View {
+    let symbol: String
+    let color: Color
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 29
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            content
-        }
-        .foregroundStyle(.white)
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-        )
+        let edge = min(side, 44)
+        Image(systemName: symbol)
+            .font(.system(size: edge * 0.52, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: edge, height: edge)
+            .background(color.gradient, in: .rect(cornerRadius: edge * 0.24, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
-/// Tone chips: one row when they fit, otherwise a 2×2 grid (one column at the
-/// largest text sizes).
-private struct FlowChips: View {
-    let tones: [AlarmTone]
-    @Binding var selected: AlarmTone
-    let onReplay: (AlarmTone) -> Void
+/// A Settings row: tile, title, and its value at the trailing edge (a chevron where it
+/// leaves the app). At accessibility sizes the value moves under the title, as in iOS
+/// Settings, so neither breaks mid-word.
+struct SettingsRow<Value: View>: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let color: Color
+    var chevron = false
+    @ViewBuilder let value: Value
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { chips }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading),
-                                     count: typeSize.isAccessibilitySize ? 1 : 2),
-                      alignment: .leading, spacing: 8) { chips }
-        }
+    init(_ title: LocalizedStringKey, symbol: String, color: Color, chevron: Bool = false, @ViewBuilder value: () -> Value) {
+        self.title = title
+        self.symbol = symbol
+        self.color = color
+        self.chevron = chevron
+        self.value = value()
     }
 
-    @ViewBuilder private var chips: some View {
-        ForEach(tones) { tone in
-            let isSelected = tone == selected
-            Button {
-                if isSelected { onReplay(tone) } else { selected = tone }
-            } label: {
-                Label {
-                    Text(tone.title)
-                } icon: {
-                    Image(systemName: isSelected ? "checkmark" : "waveform")
+    var body: some View {
+        HStack(spacing: 12) {
+            SettingsTile(symbol: symbol, color: color)
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Color.white)
+                    value.foregroundStyle(.secondary)
                 }
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .foregroundStyle(isSelected ? Color(red: 0.23, green: 0.08, blue: 0.19) : .white)
-                .background(isSelected ? AnyShapeStyle(.white.opacity(0.92)) : AnyShapeStyle(.white.opacity(0.12)), in: Capsule())
-                .overlay(Capsule().strokeBorder(.white.opacity(isSelected ? 0 : 0.18)))
+                Spacer(minLength: 0)
+            } else {
+                Text(title).foregroundStyle(Color.white)
+                Spacer(minLength: 8)
+                value.foregroundStyle(.secondary).lineLimit(1)
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-            .accessibilityHint(isSelected ? "Plays it again" : "Selects and plays this tone")
+            if chevron {
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
         }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The name's initial in an ember circle, or a person when there's none yet.
+private struct NameInitial: View {
+    let name: String
+    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 52
+
+    var body: some View {
+        let edge = min(side, 76)
+        Group {
+            if let first = name.trimmingCharacters(in: .whitespaces).first {
+                Text(String(first).uppercased()).font(.system(size: edge * 0.42, weight: .semibold))
+            } else {
+                Image(systemName: "person.fill").font(.system(size: edge * 0.4))
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(width: edge, height: edge)
+        .background(GlassRoom.ember.gradient, in: .circle)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Alarm Sound, like Clock's sound list: a row per tone, a checkmark on the chosen one,
+/// and a tap plays it (again, on the chosen one).
+private struct AlarmSoundView: View {
+    @Binding var tone: AlarmTone
+    let play: (AlarmTone) -> Void
+    let stop: () -> Void
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(AlarmTone.allCases) { option in
+                    let isSelected = option == tone
+                    Button {
+                        if isSelected { play(option) } else { tone = option }
+                    } label: {
+                        HStack {
+                            Text(option.title).foregroundStyle(Color.white)
+                            Spacer()
+                            if isSelected {
+                                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(option.title)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    .accessibilityHint(isSelected ? "Plays it again" : "Selects and plays this tone")
+                }
+            } footer: {
+                Text("People you share with hear their own choice.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(GlassRoomBackground())
+        .tint(GlassRoom.peach)
+        .navigationTitle("Alarm Sound")
+        .onDisappear(perform: stop)
     }
 }

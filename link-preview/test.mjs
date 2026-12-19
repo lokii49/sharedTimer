@@ -41,12 +41,17 @@ test("sequence", () => {
   const seq = JSON.stringify({ version: 1, sequence: { phases: [{ label: "Focus" }, { label: "Break" }], loopCount: 4, phaseIndex: 0, loopIndex: 0 } });
   assert.equal(describe(p({ label: "Focus", end: "1", dur: "1500", kind: "timer", seq }), now).description, "2 phases · 4 loops");
   assert.equal(describe(p({ label: "Focus", end: "1", dur: "1500", kind: "timer", seq: "{" }), now), null);
+  // Core F11: one phase is "1 phase".
+  const one = JSON.stringify({ version: 1, sequence: { phases: [{ label: "Focus" }], loopCount: 1, phaseIndex: 0, loopIndex: 0 } });
+  assert.equal(describe(p({ label: "Focus", end: "1", dur: "1500", kind: "timer", seq: one }), now).description, "1 phase · 1 loop");
 });
 
 test("a sequence start is checked like the app checks it", () => {
   const seq = (o = {}) => JSON.stringify({ version: 1, sequence: { phases: [{ label: "Focus" }, { label: "Break" }], loopCount: 2, phaseIndex: 0, loopIndex: 0, ...o } });
   const base = { label: "Focus", end: String(now + 60), dur: "60", kind: "timer" };
-  assert.ok(describe(p({ ...base, seq: seq(), start: String(now + 3600) }), now));
+  assert.ok(describe(p({ ...base, seq: seq(), start: String(now + 3600), end: String(now + 3660) }), now));
+  // Core F3: a future start needs an end after it (the app rejects an end before it).
+  assert.equal(describe(p({ ...base, seq: seq(), start: String(now + 3600) }), now), null);
   assert.ok(describe(p({ ...base, seq: seq({ phaseIndex: 1 }), start: String(now - 60) }), now));
   for (const start of ["abc", "inf", "1e300", ""]) assert.equal(describe(p({ ...base, seq: seq(), start }), now), null, start);
   // A future start only for a running sequence still at phase 0, loop 0.
@@ -60,6 +65,13 @@ test("a literal + from an older link stays a +, as in the app and the page", () 
   assert.equal(describe("?id=t1&label=C++&end=1&dur=60", now).title, "C++");
   const annual = rule({ timeZoneID: "GMT+0530" }).replace(/%2B/g, "+");
   assert.equal(describe(`?id=t1&label=Mum&end=${now + 86400 * 3}&dur=1&kind=countdown&annual=${annual}`, now).description, "3 days to go · every year");
+});
+
+test("a long label is cut between characters, never inside an emoji (core F10)", () => {
+  const label = "a".repeat(79) + "🎉" + "b";
+  const title = describe(p({ label, end: "1", dur: "60", kind: "timer" }), now).title;
+  assert.equal(title, "a".repeat(79) + "🎉");
+  assert.ok(title.isWellFormed());
 });
 
 test("no label or bad end leaves the page alone", () => {
@@ -153,4 +165,9 @@ test("status.json comes from KV, with a 503 until the first publish", async () =
   assert.equal(res.status, 200);
   assert.equal(await res.text(), '{"version":1}');
   assert.match(res.headers.get("cache-control"), /max-age=300/);
+});
+
+test("a celebration link previews like its countdown (the Worker reads no `cel`)", () => {
+  const cel = encodeURIComponent(JSON.stringify({ version: 1, celebration: { message: "Happy New Year 2027!", emoji: ["🎆"], effect: "confetti", floating: true, zone: "Europe/London" } }));
+  assert.equal(describe(p(`label=New%20Year&end=${now + 3 * 86400}&dur=1&kind=countdown&cel=${cel}`), now).description, "3 days to go");
 });

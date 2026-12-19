@@ -12,8 +12,39 @@ struct ContentView: View {
     @State private var navigationPath: [String] = []
     @State private var timers: [TimerPayload] = TimerStore.loadAll()
     @State private var showingNewSequence = false
-    @State private var showingHistory = false
-    @State private var pendingNewTimerKind: TimerKind?
+    /// Glass Room (stage 1): the iPhone's tabs. iPad keeps its split view for now.
+    @State private var selectedTab: AppTab = .mine
+    /// The Shared tab's own stack: Back from a timer opened there returns to Shared.
+    @State private var sharedPath: [String] = []
+    /// Who is on each shared timer and who changed it last, read from the App Group off
+    /// the main thread (Mine's cards and the Shared tab).
+    @State private var sharedSnapshot = SharedRoom.Snapshot()
+    @State private var sharedLoaded = false
+    @State private var sharedReloads = 0
+    @State private var showingHowInvites = false
+    @State private var showingPickToShare = false
+    /// The New Timer / New Countdown sheet to open. G2's "From Calendar" rides in the
+    /// request itself: a separate flag beside the item reached the sheet stale on iPad
+    /// (seen 2026-12-18), so the import never opened there.
+    @State private var pendingNew: NewTimerRequest?
+    /// G2: the glass New panel above the tab bar (iPhone).
+    @State private var showingNewMenu = false
+    /// iPhone: a Mine card zooms into its timer screen, as Photos and the App Store do.
+    @Namespace private var cardZoom
+    /// iPad: all three columns when the window is wide (G13); list + detail when it's
+    /// narrow (portrait, Split View), with the sidebar behind Show Sidebar and closed
+    /// again by a pick. Chosen by width, never left to `.automatic`.
+    @State private var columnVisibility = NavigationSplitViewVisibility.all
+    @State private var wideSplit = true
+    @State private var launchRoutineRan = false
+    @State private var deletingDaysSinceID: String?
+    /// A link or Quick Action that would present a sheet while another is open waits for
+    /// it to close (UI audit B5; owner, 2026-12-17). Seen on iOS 27.2 with the system
+    /// opening the link: Settings (a sheet on another view) was closed for the offer;
+    /// New Timer happened to hold it until closed. One slot: a later one replaces it.
+    @State private var waitingOpen: WaitingOpen?
+    @State private var waitingDrain: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sharingPayload: TimerPayload?
     /// A People sheet about to open (`openPeople`, after the previous one closes): a
     /// second tap for it meanwhile (foreground plus the posted notification) is a no-op.
@@ -32,8 +63,9 @@ struct ContentView: View {
     @State private var deepLinkArrived = false
     @State private var incomingPayload: TimerPayload?
     /// A link to a per-person share this account isn't on: Ask to Join instead of Add.
-    @State private var accessRequest: CloudSyncController.AccessRequestNeeded?
-    @State private var accessRequestPreview: TimerPayload?
+    /// Ask to Join, with the timer it's for: one item, so the sheet never reads a
+    /// preview set beside it stale (the iPad From Calendar lesson, 2026-12-18).
+    @State private var accessRequest: AskToJoinRequest?
     /// Live shares the person dismissed without adding. `acceptShare` runs before they
     /// decide (so the sheet shows the authoritative state), which joins the share zone —
     /// without leaving again, the declined timer appeared on the next pull anyway.
@@ -48,6 +80,13 @@ struct ContentView: View {
     /// The last removed timer, for the Undo toast (local timers and ones shared with
     /// this phone; "Delete for Everyone" has its own confirmation instead).
     @State private var undoableDeletion: TimerPayload?
+    @State private var undoableAcknowledged = false
+    /// The removal leaves a share once Undo is over (a timer shared with this person):
+    /// the toast says getting it back later goes through the owner.
+    @State private var undoableLeavesShare = false
+    /// Undo found the shared timer deleted by its owner meanwhile (F11): its label, shown
+    /// for a few seconds in place of the Undo toast.
+    @State private var ownerDeletedLabel: String?
     /// N5: this phone's tags and notes, and the list filter (view state only — a stale
     /// stored filter would hide a ringing timer on the next launch).
     @State private var organizer = TimerTagStore.load()
@@ -55,6 +94,11 @@ struct ContentView: View {
     /// N6 / N7: days-since counts and the stopwatch (CountUps.swift — not timers).
     @State private var countUps = CountUpStore.load()
     @State private var showingNewDaysSince = false
+    @State private var showingNewCelebration = false
+    /// A celebration that just reached zero (or did while away, within the hour): its
+    /// moment covers the app until Done or Back.
+    @State private var celebrating: TimerPayload?
+    @State private var celebrationWait: Task<Void, Never>?
     @State private var openDaysSinceID: String?
     @State private var showingStopwatch = false
     @State private var taggingPayload: TimerPayload?
@@ -81,6 +125,23 @@ struct ContentView: View {
     // (swipe/context menus included — their closures aren't lazy) every second.
     // Each card ticks on its own (`LiveSkyCard`); the list re-evaluates only when
     // `timers`, `armedIDs` or `pendingIDs` change — a finish or a scheduled start.
+    /// Opens New Timer / New Countdown. The calendar flag is set on every opening: reset
+    /// in the previous sheet's onDismiss, it landed after a quick next pick and dropped
+    /// From Calendar's import.
+    private func openNew(_ kind: TimerKind, fromCalendar: Bool = false) {
+        pendingNew = NewTimerRequest(kind: kind, fromCalendar: kind == .countdown && fromCalendar)
+    }
+
+    /// Each listed timer's id with its section, in list order.
+    private func listOrderKey(at now: Date) -> [String] {
+        let listed = organizer.filter(timers, tagID: tagFilter).shown
+        let pending = listed.filter { $0.isPending(at: now) }
+            .sorted { ($0.scheduledStartDate ?? .distantFuture) < ($1.scheduledStartDate ?? .distantFuture) }
+        let active = listed.filter { !$0.isFinished && !$0.isPending(at: now) }.sorted { $0.endDate < $1.endDate }
+        let expired = listed.filter { $0.isFinished }.sorted { $0.endDate > $1.endDate }
+        return active.map { "a" + $0.id } + pending.map { "p" + $0.id } + expired.map { "f" + $0.id }
+    }
+
     private var timerList: some View {
         let now = Date()
         return Group {
@@ -95,7 +156,8 @@ struct ContentView: View {
                         // sorted by start date, soonest first.
                         let split = organizer.filter(timers, tagID: tagFilter)
                         let listed = split.shown
-                        if !organizer.tags.isEmpty {
+                        // iPad's sidebar lists the tags (G13).
+                        if !organizer.tags.isEmpty && !isRegular {
                             TagFilterBar(tags: organizer.tags, selection: $tagFilter, onRename: renameTag, onDelete: deleteTag)
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
@@ -122,21 +184,21 @@ struct ContentView: View {
                             Section {
                                 ForEach(active) { row(for: $0) }
                             } header: {
-                                Text("Active").skyLabel().foregroundStyle(Sky.roomInk)
+                                Text("Active").glassSectionTitle()
                             }
                         }
                         if !pending.isEmpty {
                             Section {
                                 ForEach(pending) { row(for: $0) }
                             } header: {
-                                Text("Scheduled").skyLabel().foregroundStyle(Sky.roomInk)
+                                Text("Scheduled").glassSectionTitle()
                             }
                         }
                         if !expired.isEmpty {
                             Section {
                                 ForEach(expired) { row(for: $0) }
                             } header: {
-                                Text("Finished").skyLabel().foregroundStyle(Sky.roomInk)
+                                Text("Finished").glassSectionTitle()
                             }
                         }
                         if !split.hidden.isEmpty {
@@ -145,17 +207,10 @@ struct ContentView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
-                    .background(Sky.room)
-                }
-            }
-            // The 1s expiry tick, on its own: it must keep running with an empty list
-            // and see every zero-crossing and scheduled start (TimelineView localizes
-            // invalidation to its closure, so only this clear view re-evaluates).
-            .background {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Color.clear.onChange(of: context.date) { _, date in
-                        checkForNewlyExpired(at: date)
-                    }
+                    .background(GlassRoomBackground())
+                    // Rows glide between Active, Scheduled and Finished. Keyed on the
+                    // order alone, so the 1 s tick and in-place changes don't animate.
+                    .animation(GlassMotion.list(reduceMotion), value: listOrderKey(at: now))
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: TimerTagStore.changed)) { _ in
@@ -163,11 +218,6 @@ struct ContentView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: CountUpStore.changed)) { _ in
                 countUps = CountUpStore.load()
-            }
-            .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet() }
-            .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView() }
-            .fullScreenCover(isPresented: Binding(get: { openDaysSinceID != nil }, set: { if !$0 { openDaysSinceID = nil } })) {
-                if let id = openDaysSinceID { DaysSinceDetail(itemID: id) }
             }
             .alert("New Tag", isPresented: Binding(get: { taggingPayload != nil }, set: { if !$0 { taggingPayload = nil } })) {
                 TextField("Name", text: $newTagName)
@@ -225,16 +275,25 @@ struct ContentView: View {
                     .contentShape(Rectangle())
                     .onTapGesture { openDaysSinceID = item.id }
                     .contextMenu {
+                        // Asks first, as its own screen does (UI audit B18; owner, 2026-12-17).
                         Button(role: .destructive) {
-                            CountUpStore.update { $0.daysSince.removeAll { $0.id == item.id } }
+                            deletingDaysSinceID = item.id
                         } label: { Label("Delete", systemImage: "trash") }
+                    }
+                    .confirmationDialog(String(localized: "Delete this count?"),
+                                        isPresented: Binding(get: { deletingDaysSinceID == item.id },
+                                                             set: { if !$0 { deletingDaysSinceID = nil } }),
+                                        titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) {
+                            CountUpStore.update { $0.daysSince.removeAll { $0.id == item.id } }
+                        }
                     }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                 }
             } header: {
-                Text("Since").skyLabel().foregroundStyle(Sky.roomInk)
+                Text("Counting up").glassSectionTitle()
             }
         }
     }
@@ -298,6 +357,40 @@ struct ContentView: View {
     /// landscape is regular width too, and keeps the iPhone layout.
     private var isRegular: Bool { UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular }
 
+    /// Wide enough for G13's three columns (an 11-inch iPad in landscape is 1180).
+    static let wideSplitWidth: CGFloat = 1000
+
+    /// How far toasts and the New panel sit above the bottom safe area on iPhone, to
+    /// clear the system's floating tab bar.
+    static let systemTabBarClearance: CGFloat = 70
+
+    /// "+" in the bar's detached trailing circle: iOS 27's prominent role, else the
+    /// search slot (iOS 26 detaches that one).
+    static var newTabRole: TabRole {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) { return .prominent }
+        #endif
+        return .search
+    }
+
+    /// G13's middle column: the list the sidebar picked.
+    @ViewBuilder private var regularContent: some View {
+        switch selectedTab {
+        case .mine, .new:
+            columnContent
+        case .shared:
+            SharedRoomView(timers: timers, snapshot: sharedSnapshot, loaded: sharedLoaded,
+                           onReview: { openPeople($0.id) },
+                           onShareATimer: { showingPickToShare = true },
+                           onHowInvitesWork: { showingHowInvites = true },
+                           onOpen: { navigationPath = [$0] }, selectedID: navigationPath.last)
+                .navigationTitle(Text("Shared"))
+        case .history:
+            TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) },
+                             onOpen: { openTimerDetails($0) })
+        }
+    }
+
     /// The detail column on iPad: the selected timer, or a prompt to pick one.
     @ViewBuilder private var splitDetail: some View {
         if let timerID = navigationPath.last {
@@ -306,12 +399,36 @@ struct ContentView: View {
                 .id(timerID)
         } else {
             ContentUnavailableView("Choose a timer", systemImage: "timer", description: Text("Pick a timer on the left, or start a new one with +."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(GlassRoomBackground())
         }
     }
 
+    /// The timer detail in front, if any: on iPhone Mine's or Shared's own stack,
+    /// whichever tab is in front; on iPad the detail column.
+    static func shownDetailID(tab: AppTab, path: [String], sharedPath: [String] = [], regular: Bool = false) -> String? {
+        // iPad: the detail column shows `path.last` whichever list the sidebar picked.
+        if regular { return path.last }
+        switch tab {
+        case .mine: return path.last
+        case .shared: return sharedPath.last
+        case .history, .new: return nil
+        }
+    }
+
+    /// The iPhone's tab bar is on screen: not on iPad, not under a pushed detail.
+    private var tabBarShowing: Bool {
+        !isRegular && Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath) == nil
+    }
+
     @ViewBuilder private func detailDestination(_ timerID: String) -> some View {
+        detailScreen(timerID)
+            .toolbarVisibility(isRegular ? .automatic : .hidden, for: .tabBar)
+    }
+
+    @ViewBuilder private func detailScreen(_ timerID: String) -> some View {
         if let payload = timers.first(where: { $0.id == timerID }) {
-            TimerDetailView(payload: payload, onUpdate: applyMutation, onSequenceAdvance: { apply($0, action: "sequenceAdvanced", rearm: $1) }, onDelete: delete, onShare: { payload in withDisplayName { sharingPayload = payload } })
+            TimerDetailView(payload: payload, onUpdate: applyMutation, onSequenceAdvance: { if Self.isStillStored($0.id, in: TimerStore.loadAll()) { apply($0, action: "sequenceAdvanced", rearm: $1) } }, onDelete: delete, onShare: { payload in withDisplayName { sharingPayload = payload } })
         } else {
             ContentUnavailableView("Timer unavailable", systemImage: "timer", description: Text("This timer has been deleted or has expired."))
         }
@@ -323,60 +440,121 @@ struct ContentView: View {
             timerList
             .navigationDestination(for: String.self) { timerID in
                 detailDestination(timerID)
+                    // A fresh detail for each timer, as on iPad: a link replacing the
+                    // path ([A] → [B], a widget tap) otherwise kept A's @State copy.
+                    .id(timerID)
+                    .modifier(CardZoomDestination(id: timerID, namespace: cardZoom, enabled: !isRegular && !reduceMotion))
             }
-            .navigationTitle("Timers")
+            // The tab's own name, on iPhone and in iPad's middle column (G13).
+            .navigationTitle(Text("Mine"))
             .toolbar {
                 // D9 · A: History on the leading side, so the trailing side keeps
                 // just Settings and +.
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { showingHistory = true } label: {
-                        Image(systemName: "clock.arrow.circlepath")
-                    }
-                    .accessibilityLabel("History")
-                    .accessibilityIdentifier("historyButton")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showingSettings = true } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
-                    .accessibilityIdentifier("settingsButton")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            pendingNewTimerKind = .timer
-                        } label: {
-                            Label("New Timer", systemImage: "timer")
+                // iPhone: History is a tab.
+                // G1: the gear alone on the left; "+" lives in the tab bar. On iPad
+                // (G13) History, Settings and + are in the sidebar.
+                if !isRegular {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { showingSettings = true } label: {
+                            Image(systemName: "gearshape")
                         }
-                        Button {
-                            pendingNewTimerKind = .countdown
-                        } label: {
-                            Label("New Countdown", systemImage: "calendar")
-                        }
-                        Button {
-                            showingNewSequence = true
-                        } label: {
-                            Label("New Sequence", systemImage: "arrow.triangle.2.circlepath")
-                        }
-                        Button {
-                            showingNewDaysSince = true
-                        } label: {
-                            Label("Days Since…", systemImage: "calendar.badge.clock")
-                        }
-                        Button {
-                            showingStopwatch = true
-                        } label: {
-                            Label("Stopwatch", systemImage: "stopwatch")
-                        }
-                    } label: {
-                        Image(systemName: "plus")
-                            .accessibilityLabel("New")
+                        .accessibilityLabel("Settings")
+                        .accessibilityIdentifier("settingsButton")
                     }
                 }
             }
-            .sheet(item: $pendingNewTimerKind) { kind in
-                NewTimerSheet(initialKind: kind, initialTagID: tagFilter) { payload in
+    }
+
+    @ViewBuilder private var newMenuItems: some View {
+        Button {
+            openNew(.timer)
+        } label: {
+            Label("New Timer", systemImage: "timer")
+        }
+        Button {
+            openNew(.countdown)
+        } label: {
+            Label("New Countdown", systemImage: "calendar")
+        }
+        Button {
+            showingNewSequence = true
+        } label: {
+            Label("New Sequence", systemImage: "arrow.triangle.2.circlepath")
+        }
+        Button {
+            showingNewDaysSince = true
+        } label: {
+            Label("Days Since…", systemImage: "calendar.badge.clock")
+        }
+        Button {
+            showingStopwatch = true
+        } label: {
+            Label("Stopwatch", systemImage: "stopwatch")
+        }
+        Button {
+            openNew(.countdown, fromCalendar: true)
+        } label: {
+            Label("From Calendar", systemImage: "calendar.badge.plus")
+        }
+        Button {
+            showingNewCelebration = true
+        } label: {
+            Label("Celebration", systemImage: "sparkles")
+        }
+        .accessibilityIdentifier("New Celebration")
+    }
+
+    /// G2's panel: what "+" offers on iPhone. Each choice closes the panel first.
+    private var glassNewMenu: some View {
+        func pick(_ action: @escaping () -> Void) -> () -> Void {
+            // No spring here: the sheet rises over the panel anyway, and a presentation
+            // made while it animated out dropped From Calendar's nested import sheet.
+            { showingNewMenu = false; action() }
+        }
+        return GlassNewMenu(big: newChoices(pick), small: [
+                .init(id: "Days Since…", title: "Days Since", symbol: "flag", action: pick { showingNewDaysSince = true }),
+                .init(id: "Stopwatch", title: "Stopwatch", symbol: "stopwatch", action: pick { showingStopwatch = true }),
+                .init(id: "From Calendar", title: "From Calendar", symbol: "calendar",
+                      action: pick { openNew(.countdown, fromCalendar: true) })
+            ])
+    }
+
+    /// The four big things to make: the New panel's rows and the empty Mine tab's.
+    private func newChoices(_ pick: (@escaping () -> Void) -> () -> Void) -> [GlassNewMenu.Item] {
+        [
+                .init(id: "New Timer", title: "Timer", detail: "A length: 8 min, 1 h 30 m", symbol: "timer", tint: GlassRoom.ember,
+                      action: pick { openNew(.timer) }),
+                .init(id: "New Countdown", title: "Countdown", detail: "To a date and time", symbol: "calendar", tint: GlassRoom.dusk,
+                      action: pick { openNew(.countdown) }),
+                .init(id: "New Sequence", title: "Sequence", detail: "Phases in a loop: work, break", symbol: "arrow.triangle.2.circlepath",
+                      tint: GlassRoom.night, action: pick { showingNewSequence = true }),
+                .init(id: "New Celebration", title: "Celebration", detail: "Counts to a moment, then celebrates", symbol: "sparkles",
+                      tint: Color(red: 1, green: 0.78, blue: 0.42), action: pick { showingNewCelebration = true })
+        ]
+    }
+
+    /// Every sheet, alert and notification the list answered, attached above the tabs:
+    /// inside a tab they'd only work while that tab is showing.
+    private func withPresentations<V: View>(_ content: V) -> some View {
+        content
+            // On the tabs, not the Mine list: + opens these from any tab, and a moment
+            // can come while History or Shared is in front.
+            .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet() }
+            .fullScreenCover(isPresented: $showingStopwatch) { StopwatchView() }
+            .fullScreenCover(isPresented: Binding(get: { openDaysSinceID != nil }, set: { if !$0 { openDaysSinceID = nil } })) {
+                if let id = openDaysSinceID { DaysSinceDetail(itemID: id) }
+            }
+            .sheet(isPresented: $showingNewCelebration) { NewCelebrationSheet { startNew($0) } }
+            .fullScreenCover(item: $celebrating) { payload in
+                CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
+                                      fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
+                                      onNextYear: Self.celebrationNextYear(payload).map { next in { finishCelebration(payload); apply(next, action: "edited") } },
+                                      onDone: { finishCelebration(payload) },
+                                      onBack: { celebrating = nil })
+            }
+            .sheet(item: $pendingNew) { request in
+                NewTimerSheet(initialKind: request.kind, initialTagID: tagFilter,
+                              startsWithCalendarImport: request.fromCalendar) { payload in
                     startNew(payload)
                 }
             }
@@ -411,6 +589,7 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showingNewSequence) {
                 NewSequenceSheet { payload in
+                    selectedTab = .mine
                     apply(payload)
                 }
             }
@@ -423,6 +602,21 @@ struct ContentView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .spotlightTimerOpened)) { notification in
                 if let identifier = notification.object as? String { afterWhatsNewYields { openSpotlightTimer(identifier) } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                // Each person's own midnight: a floating celebration moves to the new
+                // clock and its alert with it.
+                NSTimeZone.resetSystemTimeZone()
+                let rederived = Self.rederivedSequences(timers)
+                timers = rederived.timers
+                for moved in rederived.moved {
+                    TimerStore.save(moved)
+                    armAlerts(for: moved)
+                }
+                if !rederived.moved.isEmpty {
+                    WatchSyncController.pushCurrentState()
+                    NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in
                 // Watch-relayed mutation or CloudKit silent push landed while this view
@@ -475,9 +669,6 @@ struct ContentView: View {
             } message: {
                 Text("Timers won't alert you while the app is in the background until notifications are allowed.")
             }
-            .sheet(isPresented: $showingHistory) {
-                TimerHistoryView(onRunAgain: { startNew($0) }, onOpen: { openTimerDetails($0) })
-            }
             .sheet(item: $incomingPayload, onDismiss: leaveDeclinedShares) { payload in
                 AddSharedTimerSheet(
                     payload: payload,
@@ -488,13 +679,133 @@ struct ContentView: View {
                     onDismiss: { incomingPayload = nil }
                 )
             }
-            .sheet(item: $accessRequest) { request in
-                AskToJoinSheet(request: request, preview: accessRequestPreview)
+            .sheet(item: $accessRequest) { ask in
+                AskToJoinSheet(request: ask.request, preview: ask.preview)
             }
             .onReceive(NotificationCenter.default.publisher(for: ShareInvites.openPeopleRequested)) { note in
                 guard let id = note.object as? String else { return }
                 openPeople(id)
             }
+    }
+
+    /// Glass Room stage 1: Mine (the list as it was), Shared, History.
+    /// The system bar's selection: "+" opens (or closes) the New panel and never
+    /// becomes the selected tab, so the bar's pill stays on the tab in front.
+    private var tabSelection: Binding<AppTab> {
+        Binding(get: { selectedTab }, set: { tab in
+            if tab == .new {
+                withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu.toggle() }
+            } else {
+                if showingNewMenu { showingNewMenu = false }
+                selectedTab = tab
+            }
+        })
+    }
+
+    /// G2: the tab's own screen blurs under the New panel, edge to edge. It sits inside
+    /// the tab, so it runs under the system bar like the content does: the bar's glass
+    /// keeps refracting it, × stays in reach, and there's no seam above the bar. A tap
+    /// on it closes the panel.
+    @ViewBuilder private var newPanelBackdrop: some View {
+        if showingNewMenu && tabBarShowing {
+            Rectangle().fill(.ultraThinMaterial)
+                .overlay(Color.black.opacity(0.25))
+                .ignoresSafeArea()
+                .onTapGesture { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
+                .accessibilityHidden(true)
+                .transition(.opacity)
+        }
+    }
+
+    private var timerTabs: some View {
+        TabView(selection: tabSelection) {
+            Tab("Mine", systemImage: "timer", value: AppTab.mine) {
+                NavigationStack(path: $navigationPath) {
+                    columnContent
+                        // Each tab's root decides the bar outright from its own path: shown
+                        // at the root, hidden under a detail. The bar was seen gone on the
+                        // 14 Pro after a detail closed (owner, 2026-12-18; not reproduced in
+                        // the simulator); a plain `.visible` here also showed it on details.
+                        .toolbarVisibility(navigationPath.isEmpty ? .visible : .hidden, for: .tabBar)
+                }
+                .overlay { newPanelBackdrop }
+            }
+            .accessibilityIdentifier("tab-mine")
+            Tab("Shared", systemImage: "person.2", value: AppTab.shared) {
+                NavigationStack(path: $sharedPath) {
+                    SharedRoomView(timers: timers, snapshot: sharedSnapshot, loaded: sharedLoaded,
+                                   onReview: { openPeople($0.id) },
+                                   onShareATimer: { showingPickToShare = true },
+                                   onHowInvitesWork: { showingHowInvites = true },
+                                   zoom: reduceMotion ? nil : cardZoom)
+                        .navigationDestination(for: String.self) { timerID in
+                            detailDestination(timerID)
+                                .id(timerID)
+                                .modifier(CardZoomDestination(id: SharedRoom.zoomID(timerID), namespace: cardZoom, enabled: !reduceMotion))
+                        }
+                        .navigationTitle(Text("Shared"))
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button { showingSettings = true } label: { Image(systemName: "gearshape") }
+                                    .accessibilityLabel("Settings")
+                            }
+                        }
+                        .toolbarVisibility(sharedPath.isEmpty ? .visible : .hidden, for: .tabBar)
+                }
+                .overlay { newPanelBackdrop }
+            }
+            .accessibilityIdentifier("tab-shared")
+            Tab("History", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
+                TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) }, onOpen: { openTimerDetails($0) },
+                                 onSettings: { showingSettings = true })
+                    .toolbarVisibility(.visible, for: .tabBar)
+                    .overlay { newPanelBackdrop }
+            }
+            .accessibilityIdentifier("tab-history")
+            // The system's detached trailing slot (Apple's own apps put Search there).
+            Tab(value: AppTab.new, role: Self.newTabRole) {
+                Color.clear
+            } label: {
+                Label(showingNewMenu ? "Close" : "New", systemImage: showingNewMenu ? "xmark" : "plus")
+            }
+            .accessibilityIdentifier("newButton")
+        }
+        // The system bar (owner, 2026-12-18, after the custom one felt laggy and had
+        // no hold-and-drag): its Liquid Glass, touch-down response and drag between
+        // tabs come from iOS.
+        // The New panel rises from "+", just above the system bar.
+        .overlay(alignment: .bottom) {
+            if showingNewMenu && tabBarShowing {
+                glassNewMenu
+                    .padding(.bottom, Self.systemTabBarClearance)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
+                    .accessibilityAction(.escape) { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
+            }
+        }
+        // On opening only: a pick or a detail opening closes it too, without a tap here.
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: showingNewMenu) { _, open in open }
+        .onChange(of: tabBarShowing) { _, showing in if !showing { showingNewMenu = false } }
+        .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet() }
+        .sheet(isPresented: $showingPickToShare) {
+            PickTimerToShareSheet(timers: timers.filter { !$0.isFinished && !(SharedRoom.side(of: sharedSnapshot.links[$0.id]) == .withYou) }) { payload in
+                // After the picker has gone: a sheet presented while another closes is dropped.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { withDisplayName { sharingPayload = payload } }
+            }
+        }
+        // Every deep link and Open sets the path: show it on Mine.
+        .onChange(of: navigationPath) { _, path in
+            // One detail screen per timer: the other tab's is popped. iPad shows it in
+            // the detail column whatever the sidebar picked, so it stays where it is
+            // (a Shared row tap sets the path too).
+            if !path.isEmpty, !isRegular { selectedTab = .mine; sharedPath = [] }
+        }
+        .onChange(of: sharedPath) { _, path in
+            if !path.isEmpty { navigationPath = [] }
+        }
+    }
+
+    private var sharedLoadKey: String {
+        timers.map { "\($0.id)|\($0.updatedAt?.timeIntervalSince1970 ?? 0)" }.joined(separator: ",") + "#\(sharedReloads)"
     }
 
     var body: some View {
@@ -503,15 +814,73 @@ struct ContentView: View {
                 // D10 · A (iPad): the list as a sidebar, the selected timer's sky on the
                 // right. Selection is `navigationPath.last`, so every deep link that sets
                 // the path (Spotlight, widget URL, Quick Action, History's Open) selects.
-                NavigationSplitView {
-                    columnContent
-                } detail: {
-                    NavigationStack { splitDetail }
-                }
-                .navigationSplitViewStyle(.balanced)
+                // G13: three columns — the glass sidebar (tabs, tags, Settings, +), the
+                // chosen tab's list, and the selected timer's sky.
+                withPresentations(
+                    NavigationSplitView(columnVisibility: $columnVisibility) {
+                        GlassSidebar(selection: $selectedTab, tagFilter: $tagFilter, tags: organizer.tags,
+                                     mineCount: timers.count,
+                                     sharedCount: SharedRoom.sections(timers, links: sharedSnapshot.links).youShare.count
+                                        + SharedRoom.sections(timers, links: sharedSnapshot.links).withYou.count,
+                                     tagCount: { id in timers.filter { organizer.tags(for: $0.id).contains { $0.id == id } }.count },
+                                     onSettings: { showingSettings = true },
+                                     onPicked: { if !wideSplit { columnVisibility = .doubleColumn } },
+                                     onRename: renameTag, onDelete: deleteTag) { newMenuItems }
+                            .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 300)
+                    } content: {
+                        regularContent
+                            .toolbar {
+                                // Narrow: the sidebar is folded, so + and Settings stay one tap away.
+                                if !wideSplit {
+                                    // Same identifiers as the sidebar's, which isn't on screen then.
+                                    ToolbarItem(placement: .topBarLeading) {
+                                        Button { showingSettings = true } label: { Image(systemName: "gearshape") }
+                                            .accessibilityLabel("Settings")
+                                            .accessibilityIdentifier("settingsButton")
+                                    }
+                                    ToolbarItem(placement: .topBarTrailing) {
+                                        Menu { newMenuItems } label: {
+                                            Image(systemName: "plus").accessibilityLabel("New")
+                                        }
+                                        .accessibilityIdentifier("newButton")
+                                    }
+                                }
+                            }
+                            .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 480)
+                    } detail: {
+                        NavigationStack { splitDetail }
+                    }
+                    .navigationSplitViewStyle(.balanced)
+                    .onGeometryChange(for: Bool.self) { $0.size.width >= Self.wideSplitWidth } action: { wide in
+                        wideSplit = wide
+                        columnVisibility = wide ? .all : .doubleColumn
+                    }
+                )
             } else {
-                NavigationStack(path: $navigationPath) {
-                    columnContent
+                withPresentations(timerTabs)
+            }
+        }
+        // Shared facts (links, last changes, people) for Mine's cards and the Shared tab.
+        .task(id: sharedLoadKey) {
+            let current = timers
+            sharedSnapshot = await Task.detached(priority: .userInitiated) { SharedRoom.Snapshot.load(for: current) }.value
+            sharedLoaded = true
+        }
+        // iPhone's New panel lives on the tabs, which aren't on screen in the regular
+        // layout: a Split View resize must not bring it back open later.
+        .onChange(of: isRegular) { _, _ in showingNewMenu = false }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.permissionsChanged)) { _ in sharedReloads += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.sharingChanged)) { _ in sharedReloads += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.revertedToServer)) { _ in sharedReloads += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in sharedReloads += 1 }
+        // The 1s expiry tick, on its own, above the tabs: it must keep running with an
+        // empty list, on another tab and under a pushed detail, and see every
+        // zero-crossing and scheduled start (TimelineView localizes invalidation to its
+        // closure, so only this clear view re-evaluates).
+        .background {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Color.clear.onChange(of: context.date) { _, date in
+                    checkForNewlyExpired(at: date)
                 }
             }
         }
@@ -545,20 +914,35 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 if let deleted = undoableDeletion {
                     undoToast(for: deleted)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
-                if alarm.isPlaying || vibration.isVibrating {
+                if let label = ownerDeletedLabel {
+                    ownerDeletedToast(label)
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
+                if alarm.isPlaying || vibration.isVibrating, !Self.detailShowsItsOwnStop(shownID: Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: isRegular), timers: timers) {
                     alarmBanner
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            // Above the iPhone's tab bar (the overlay sits outside the tabs); a detail
+            // screen hides the bar.
+            .padding(.bottom, tabBarShowing ? Self.systemTabBarClearance : 0)
         }
-        .animation(.easeOut(duration: 0.2), value: undoableDeletion?.id)
+        .animation(GlassMotion.toast(reduceMotion), value: undoableDeletion?.id)
+        .animation(GlassMotion.toast(reduceMotion), value: ownerDeletedLabel)
+        .animation(GlassMotion.toast(reduceMotion), value: alarm.isPlaying || vibration.isVibrating)
         .sensoryFeedback(.impact(weight: .light), trigger: timers.count)
         .onChange(of: TimerChoiceQuery.choices(from: timers)) { _, _ in
             TimerShortcuts.updateAppShortcutParameters()
             TimerSpotlightIndex.shared.requestRefresh()
         }
         .onAppear {
+            // Once per launch: on iPad a regular ↔ compact resize (Split View, Stage
+            // Manager) swaps the Group's child and ran it all again — re-arm, sweep, pull
+            // (UI audit B10). The move to the front still runs its own reload.
+            guard !launchRoutineRan else { return }
+            launchRoutineRan = true
             checkPendingAccessRequests()
             if let id = ShareInvites.openPeopleFor { openPeople(id) }
             TimerShortcuts.updateAppShortcutParameters()
@@ -587,6 +971,8 @@ struct ContentView: View {
             for payload in timers where !payload.isExpired || payload.sequence != nil {
                 armAlerts(for: payload)
             }
+            // Every timer was just armed for the current permission: remember it.
+            _ = AlarmController.authorizationChangedSinceLastCheck()
             // After arming: cancels AlarmKit alarms no stored timer explains (e.g. a paused
             // one left by a timer deleted in Messages, which can't reach AlarmKit).
             AlarmController.sweepStrayAlarms()
@@ -599,6 +985,7 @@ struct ContentView: View {
                 deepLinkArrived = true
             }
             presentWhatsNewIfNeeded()
+            if !showingWhatsNew && !deepLinkArrived { presentMissedCelebration() }
             if let identifier = SceneDelegate.pendingSpotlightIdentifier {
                 SceneDelegate.pendingSpotlightIdentifier = nil
                 openSpotlightTimer(identifier)
@@ -611,6 +998,7 @@ struct ContentView: View {
                 openQuickAction(type)
             }
         }
+        .task { await AlarmController.watchAuthorization { rearmAfterPermissionChange() } }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
                 // The Undo window ends when the app leaves the screen.
@@ -661,6 +1049,8 @@ struct ContentView: View {
                 WatchSyncController.pushCurrentState()
             }
             for payload in timers where payload.recurrence != nil { armAlerts(for: payload) }
+            // Full-screen alarms allowed or turned off in Settings meanwhile.
+            if AlarmController.authorizationChangedSinceLastCheck() { rearmAfterPermissionChange() }
             // A change made while backgrounded by something that can't move AlarmKit (an
             // extend/pause in Messages, a timer composed there) left AlarmKit at its old
             // time or unarmed. Re-arm only new or changed payloads that aren't finished — re-arming an unchanged or
@@ -676,11 +1066,18 @@ struct ContentView: View {
             for payload in timers where Self.sequenceNeedsRearm(before: beforeBackground[payload.id], now: payload) {
                 armAlerts(for: payload)
             }
+            // A scheduled quiet sequence that has come within the card's window since it was
+            // armed (N8 requests it only then; alerts F8). `start` reuses a card already
+            // waiting, so this only fills the gap.
+            for payload in Self.needingScheduledCard(timers, usesCustomCard: AlarmController.usesCustomCard(for:)) {
+                LiveActivityController.start(for: payload)
+            }
             // An open TimerDetailView holds its own copy; without this it kept showing
             // (and on Pause/+1:00, saving and pushing) the pre-background state.
             NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
             // Runs that ended while the app was away (TimerHistory.swift).
             TimerHistory.scan()
+            presentMissedCelebration()
             // A timer deleted in Messages while the app was away leaves its alarm behind.
             AlarmController.sweepStrayAlarms()
             pullCloudChanges()
@@ -756,12 +1153,13 @@ struct ContentView: View {
         // Show the unavailable destination for a stale deleted result; never import
         // or recreate a timer from search metadata.
         navigationPath = [timerID]
+        selectedTab = .mine
         TimerSpotlightIndex.shared.requestRefresh()
     }
 
-    /// The empty room holds one deep-night sky, waiting.
-    /// C7 · A (1.0.7 mockup): one tile per kind, each opening its existing sheet, plus
-    /// one-tap starts — Recent timers, or a few presets on a fresh install.
+    /// The empty room: the same four choices as the New panel, on glass (owner,
+    /// 2026-12-18), plus one-tap starts — Recent timers, or a few presets on a fresh
+    /// install.
     private var emptyState: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -769,18 +1167,20 @@ struct ContentView: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.bottom, 4)
-                EmptyStateTile(title: "Timer", detail: "Minutes and seconds. Rings when it ends.", sample: "08:00",
-                               colors: Sky.ember.stops(drain: 0.2)) { pendingNewTimerKind = .timer }
-                EmptyStateTile(title: "Countdown", detail: "To a date. Birthdays, trips, launches.", sample: "12d",
-                               colors: Sky.night.stops(drain: 0.2)) { pendingNewTimerKind = .countdown }
-                EmptyStateTile(title: "Sequence", detail: "Phases on a loop. Pomodoro, fasting.", sample: "25 · 5",
-                               colors: Sky.dusk.stops(drain: 0.2)) { showingNewSequence = true }
+                GlassEffectContainer(spacing: 10) {
+                    VStack(spacing: 10) {
+                        ForEach(newChoices { $0 }) { item in
+                            GlassChoiceRow(item: item, identifier: "empty-" + item.id)
+                        }
+                    }
+                }
 
                 let recents = RecentTimersStore.all()
                 Text(recents.isEmpty ? "Quick start" : "Recent")
                     .skyLabel(11)
                     .foregroundStyle(Sky.roomInk)
                     .padding(.top, 10)
+                GlassEffectContainer(spacing: 8) {
                 ChipFlowLayout(spacing: 8) {
                     if recents.isEmpty {
                         ForEach([3.0, 5, 10, 25], id: \.self) { minutes in
@@ -798,6 +1198,7 @@ struct ContentView: View {
                         }
                     }
                 }
+                }
                 Text("Timers shared with you in Messages show up here too.")
                     .font(.footnote)
                     .foregroundStyle(Sky.roomInk)
@@ -808,7 +1209,7 @@ struct ContentView: View {
             .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
         }
-        .background(Sky.room.ignoresSafeArea())
+        .background(GlassRoomBackground())
     }
 
     private func emptyStateChip(_ title: Text, symbol: String?, action: @escaping () -> Void) -> some View {
@@ -818,10 +1219,11 @@ struct ContentView: View {
                 title
             }
             .font(.subheadline.weight(.medium))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(.white.opacity(0.14), in: Capsule())
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
             .foregroundStyle(.white)
+            .contentShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityHint("Starts right away")
@@ -829,13 +1231,32 @@ struct ContentView: View {
 
     /// Bar shown while the foreground alarm loop (AlarmPlayer) is sounding —
     /// same "Time is up" role the native Clock app's Stop button plays.
+    /// The finished timer's own detail screen is on top and has its own Stop: the banner
+    /// there was a second Stop that could cover Repeat or Delete (UI audit B11; owner,
+    /// 2026-12-17). Only when that timer is the one ringing: with another finished timer
+    /// still unacknowledged, the banner (which stops them all) stays.
+    static func detailShowsItsOwnStop(shownID: String?, timers: [TimerPayload],
+                                      acknowledged: (String) -> Bool = TimerStore.isFinishAcknowledged(id:)) -> Bool {
+        guard let shownID, timers.contains(where: { $0.id == shownID && $0.isExpired }) else { return false }
+        return timers.allSatisfy { $0.id == shownID || !$0.isExpired || acknowledged($0.id) }
+    }
+
+    /// G1: an ember banner, "Tea · Time's up", with a dark Stop. It stays at the bottom
+    /// (not under the tags as drawn) so it shows on every tab.
     private var alarmBanner: some View {
-        HStack {
-            Label("Time's up", systemImage: "alarm.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-            Spacer()
-            Button("Stop") {
+        HStack(spacing: 10) {
+            Image(systemName: "bell.fill").accessibilityHidden(true)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let ringing = ringingTimer
+                let over = ringing.flatMap { Sky.overtimeText(for: $0, at: context.date, acknowledged: false) }
+                Text([ringing?.label, [String(localized: "Time's up"), over].compactMap { $0 }.joined(separator: " ")]
+                        .compactMap { $0 }.joined(separator: " · "))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Button {
                 alarm.stop()
                 vibration.stop()
                 // Same acknowledgment as the detail screen's Stop. The banner covers every
@@ -843,14 +1264,86 @@ struct ContentView: View {
                 for payload in timers where payload.isExpired {
                     TimerStore.acknowledgeFinish(id: payload.id)
                 }
+            } label: {
+                Text("Stop")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color(red: 1, green: 0.89, blue: 0.81))
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(GlassRoom.emberInk))  // solid on the glass banner
             }
-            .buttonStyle(.glassPill)
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, 16)
+        .foregroundStyle(GlassRoom.emberInk)
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: Capsule())
-        .padding(.horizontal, 20)
+        .glassEffect(.regular.tint(GlassRoom.ember.opacity(0.9)), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(.horizontal, 16)
         .padding(.bottom, 12)
+    }
+
+    /// A one-off celebration that reached zero while the app was away, within the hour
+    /// and not yet seen: its moment, once.
+    private func presentMissedCelebration() {
+        guard let missed = Self.missedCelebration(in: timers, at: Date()) else { return }
+        showCelebration(missed)
+    }
+
+    /// A cover can't present over a sheet (it's dropped, never retried), so a moment
+    /// that comes while one is open waits for it to close.
+    private func showCelebration(_ moment: TimerPayload) {
+        guard celebrating == nil, celebrationWait == nil else { return }
+        guard presentsSomething() else { celebrating = moment; return }
+        celebrationWait = Task { @MainActor in
+            while !Task.isCancelled, presentsSomething() {
+                try? await Task.sleep(for: .milliseconds(400))
+            }
+            celebrationWait = nil
+            // Deleting clears the acknowledgment, so check it's still here too.
+            guard !Task.isCancelled, celebrating == nil,
+                  TimerStore.loadAll().contains(where: { $0.id == moment.id }),
+                  !TimerStore.isFinishAcknowledged(id: moment.id) else { return }
+            celebrating = moment
+        }
+    }
+
+    static func missedCelebration(in timers: [TimerPayload], at date: Date) -> TimerPayload? {
+        timers.filter { $0.celebration != nil && $0.isExpired && $0.overtime(at: date) != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }
+            .max { $0.endDate < $1.endDate }
+    }
+
+    /// Done (or Next year) on a celebration's moment: the finish is seen. A yearly one
+    /// has already moved to next year, whose finish must still alert, so only a copy
+    /// that is still finished is acknowledged.
+    private func finishCelebration(_ payload: TimerPayload) {
+        celebrating = nil
+        guard TimerStore.loadAll().first(where: { $0.id == payload.id })?.isExpired ?? false else { return }
+        TimerStore.acknowledgeFinish(id: payload.id)
+        LiveActivityController.end(id: payload.id)
+        let id = payload.id
+        Task { await AlarmController.dismissRinging(timerID: id, reason: "done") }
+    }
+
+    /// "Next year" on a one-off celebration's moment: the same wall-clock time a year
+    /// later, with a year in the message moved on too ("Happy New Year 2027!" → 2028).
+    /// nil for a repeating one (it already counts to its next occurrence).
+    static func celebrationNextYear(_ payload: TimerPayload, calendar: Calendar = .current) -> TimerPayload? {
+        guard var celebration = payload.celebration, payload.recurrence == nil, payload.sequence == nil,
+              let target = calendar.date(byAdding: .year, value: 1, to: payload.endDate), target > Date() else { return nil }
+        var next = payload.edited(label: payload.label, alarmEnabled: payload.alarmEnabled, vibrationEnabled: payload.vibrationEnabled,
+                                  targetDate: target)
+        let year = String(calendar.component(.year, from: payload.endDate))
+        let nextYear = String(calendar.component(.year, from: target))
+        celebration.message = celebration.message.replacingOccurrences(of: year, with: nextYear)
+        next.celebration = celebration
+        return next
+    }
+
+    /// The timer that's ringing, for the banner: the latest finished one not stopped.
+    private var ringingTimer: TimerPayload? {
+        timers.filter { $0.isExpired && $0.overtime() != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }
+            .max { $0.endDate < $1.endDate }
     }
 
     /// Fires the foreground alarm loop the moment a timer this screen has actually
@@ -904,6 +1397,10 @@ struct ContentView: View {
         // shouldVibrateInApp key on auth state, not alarm-dismissed state, for exactly
         // this reason).
         let finished = timers.filter { justFinished.contains($0.id) }
+        // A celebration's moment: before anything advances a yearly one to next year.
+        if let moment = finished.first(where: { $0.celebration != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }) {
+            showCelebration(moment)
+        }
         // Plain timers only: a sequence's custom Live Activity carries on into the next
         // phase (armAlerts below updates it in place). Exhausted sequences are ended on
         // the next launch/foreground pass.
@@ -949,8 +1446,9 @@ struct ContentView: View {
     /// a tap gesture installed on iPhone rows too (even with a gated body) can take the
     /// tap away from the NavigationLink.
     @ViewBuilder private func selectableCard(_ payload: TimerPayload) -> some View {
-        let card = LiveSkyCard(payload: payload, tags: organizer.tags(for: payload.id).map(\.name))
-            .accessibilityAddTraits(.isButton)
+        let card = LiveGlassCard(payload: payload, tags: organizer.tags(for: payload.id).map(\.name),
+                                 shared: SharedRoom.side(of: sharedSnapshot.links[payload.id]) != nil,
+                                 change: SharedRoom.lastChange(sharedSnapshot.facts[payload.id], stored: payload))
             // C9 · A: landscape (and iPad) cards stop at 560 pt, centered.
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
@@ -969,7 +1467,9 @@ struct ContentView: View {
                     }
                 }
         } else {
-            card.background(NavigationLink("", value: payload.id).opacity(0))
+            card
+                .matchedTransitionSource(id: payload.id, in: cardZoom) { $0.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)) }
+                .background(NavigationLink("", value: payload.id).opacity(0))
         }
     }
 
@@ -989,7 +1489,9 @@ struct ContentView: View {
             // default red fill drops out and the button reveals as a white slab.
             .tint(.red)
         }
-        .swipeActions(edge: .leading) {
+        // No full swipe: a long right swipe paused a shared timer for everyone (UI audit
+        // B9; owner, 2026-12-17). Pause stays one tap away.
+        .swipeActions(edge: .leading, allowsFullSwipe: false) {
             // A view-only share offers no changes — only Delete (remove from this phone).
             if TimerStore.isReadOnly(id: payload.id) {
                 EmptyView()
@@ -1100,6 +1602,22 @@ struct ContentView: View {
     /// starting ours too would double it up (the "too many Live Activities" bug). See
     /// AlarmController.ownsAlert. Paused/expired payloads are handled inside
     /// `reschedule`.
+    /// The AlarmKit permission changed: every timer was armed for the old answer (alarms
+    /// or fallback notifications). Unfinished ones only — re-arming a finished timer
+    /// cancels an alert that may be ringing (sequences keep a ringing occurrence anyway).
+    private func rearmAfterPermissionChange() {
+        for payload in timers.map({ $0.advancedSequence() }) where !payload.isExpired {
+            armAlerts(for: payload)
+        }
+    }
+
+    /// Scheduled sequences whose waiting card is due now (within
+    /// `LiveActivityController.scheduleWindow`) and that use the custom card at all.
+    static func needingScheduledCard(_ payloads: [TimerPayload], at date: Date = Date(),
+                                     usesCustomCard: (TimerPayload) -> Bool) -> [TimerPayload] {
+        payloads.filter { LiveActivityController.shouldSchedule($0, at: date) && usesCustomCard($0) }
+    }
+
     private func armAlerts(for payload: TimerPayload) {
         TimerArming.arm(payload)
     }
@@ -1147,10 +1665,13 @@ struct ContentView: View {
         timers.removeAll { $0.id == payload.id }
         // iPad: don't leave the detail column on a deleted timer.
         navigationPath.removeAll { $0 == payload.id }
+        sharedPath.removeAll { $0 == payload.id }
     }
 
     private func delete(_ payload: TimerPayload) {
         let link = CloudLinkStore.get(timerID: payload.id)
+        // `TimerStore.delete` clears a Stop; Undo puts it back (1.0.14 C5 #8).
+        let acknowledged = TimerStore.isFinishAcknowledged(id: payload.id)
         removeLocally(payload)
         if let link, link.isOwner, link.isShared {
             // Already confirmed in a dialog, and it reaches everyone — no Undo.
@@ -1165,11 +1686,21 @@ struct ContentView: View {
             CloudLinkStore.setUndoPending(timerID: payload.id, true)
         }
         undoableDeletion = payload
+        undoableLeavesShare = link.map { !$0.isOwner } ?? false
+        undoableAcknowledged = acknowledged
+        UndoWindow.announce(String(localized: "Removed “\(payload.label)”"))
         undoTask = Task {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(UndoWindow.seconds))
             guard !Task.isCancelled else { return }
             finishUndoableDeletion()
         }
+        #if DEBUG && targetEnvironment(simulator)
+        // UI test: the owner's Delete for Everyone arriving inside the Undo window, as a
+        // pull applies it (`TimerArming.removeDeleted` drops the link).
+        if ProcessInfo.processInfo.arguments.contains("-OwnerDeletesDuringUndo"), link != nil {
+            CloudLinkStore.remove(timerID: payload.id)
+        }
+        #endif
     }
 
     private func finishUndoableDeletion() {
@@ -1188,9 +1719,18 @@ struct ContentView: View {
         guard let deleted = undoableDeletion else { return }
         undoableDeletion = nil
         CloudLinkStore.setUndoPending(timerID: deleted.id, false)
+        if CloudLinkStore.undoFindsShareGone(leftShare: undoableLeavesShare, linkNow: CloudLinkStore.get(timerID: deleted.id)) {
+            ownerDeletedLabel = deleted.label
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                if ownerDeletedLabel == deleted.label { ownerDeletedLabel = nil }
+            }
+            return
+        }
         CloudLinkStore.clearLeft(timerID: deleted.id)
         let restored = deleted.advancedSequence()
-        TimerStore.save(restored)
+        // A Stop belongs to one finish: not to a later one the advance moved to.
+        TimerStore.restore(restored, finishAcknowledged: undoableAcknowledged && !TimerStore.finishMoved(from: deleted, to: restored))
         armAlerts(for: restored)
         timers.append(restored)
         if !restored.isExpired { armedIDs.insert(restored.id) }
@@ -1204,19 +1744,43 @@ struct ContentView: View {
         }
     }
 
+    private func ownerDeletedToast(_ label: String) -> some View {
+        Text("“\(label)” was deleted by the owner.")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
+            .padding(.horizontal, 20)
+            .padding(.bottom, 12)
+            .accessibilityIdentifier("ownerDeletedToast")
+    }
+
     private func undoToast(for payload: TimerPayload) -> some View {
         HStack {
-            Text("Removed “\(payload.label)”")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Removed “\(payload.label)”")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                if undoableLeavesShare {
+                    // Leaving a per-person share ends this person's invite; after Undo,
+                    // only the owner can let them back in (owner's pick A, 2026-12-17).
+                    Text("To get it back later, ask the owner.")
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Spacer()
             Button("Undo") { undoDeletion() }
                 .buttonStyle(.glassPill)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: Capsule())
+        .glassEffect(.regular, in: undoableLeavesShare ? AnyShape(RoundedRectangle(cornerRadius: 22)) : AnyShape(Capsule()))
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
         .accessibilityElement(children: .contain)
@@ -1288,9 +1852,18 @@ struct ContentView: View {
     /// not in front of it: if no name is set yet, this push writes "Someone"
     /// (DisplayNameStore's documented fallback) and the next one picks up whatever the
     /// person enters.
+    /// A change to an existing timer applies only while it is stored.
+    static func isStillStored(_ id: String, in stored: [TimerPayload]) -> Bool {
+        stored.contains(where: { $0.id == id })
+    }
+
     private func applyMutation(_ updated: TimerPayload, action: String) {
         // View-only share: the controls are hidden, and CloudKit would refuse the write.
         guard !TimerStore.isReadOnly(id: updated.id) else { return }
+        // Deleted meanwhile (a pull removed it while its detail or Add Time sheet stayed
+        // open): saving brought it back here, and with Sync with iCloud on uploaded it
+        // to every device again (audit 2026-12-17, M2).
+        guard Self.isStillStored(updated.id, in: TimerStore.loadAll()) else { return }
         // A person's change: an earlier occurrence's alert still ringing is over.
         AlarmController.endRingingForChange(timerID: updated.id)
         apply(updated, action: action)
@@ -1357,6 +1930,7 @@ struct ContentView: View {
     /// A newly created plain timer/countdown (sheet, recent chip, Quick Action): apply it
     /// and remember it in RecentTimersStore (timers only — see that file).
     private func startNew(_ payload: TimerPayload, fromRecent recent: RecentTimer? = nil) {
+        selectedTab = .mine
         // Recents carry tags and notes: before `apply`, so the card shows them at once.
         if let key = recent?.id ?? RecentTimer.key(for: payload) {
             TimerTagStore.update { $0.adopt(timerID: payload.id, recentKey: key) }
@@ -1366,6 +1940,43 @@ struct ContentView: View {
         apply(payload)
         RecentTimersStore.record(payload)
         RecentTimersSync.refresh()
+    }
+
+    enum WaitingOpen: Equatable {
+        case link(URL?)
+        case quickAction(String)
+    }
+
+    /// Whether opening a link must wait for an open sheet: only one that would present
+    /// the offer sheet (a timer not here yet), never while that offer is what's showing
+    /// (a second link replaces it, as before).
+    static func linkMustWait(offersSheet: Bool, somethingPresented: Bool, offerShowing: Bool) -> Bool {
+        offersSheet && somethingPresented && !offerShowing
+    }
+
+    /// Anything presented over the list: a sheet, a cover, an alert, the share sheet.
+    private func presentsSomething() -> Bool {
+        let root = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
+        return root?.presentedViewController != nil
+    }
+
+    private func waitForSheets(_ open: WaitingOpen) {
+        waitingOpen = open
+        guard waitingDrain == nil else { return }
+        waitingDrain = Task { @MainActor in
+            drain: while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard waitingOpen != nil else { break drain }
+                if !presentsSomething() { break drain }
+            }
+            waitingDrain = nil
+            guard !Task.isCancelled, let next = waitingOpen else { return }
+            waitingOpen = nil
+            switch next {
+            case .link(let url): handleIncoming(url: url)
+            case .quickAction(let type): openQuickAction(type)
+            }
+        }
     }
 
     private func openQuickAction(_ type: String) {
@@ -1378,9 +1989,11 @@ struct ContentView: View {
             }
             return
         }
+        guard type == "newTimer" || type == "newCountdown" else { return }
+        if presentsSomething() { return waitForSheets(.quickAction(type)) }
         switch type {
-        case "newTimer": pendingNewTimerKind = .timer
-        case "newCountdown": pendingNewTimerKind = .countdown
+        case "newTimer": openNew(.timer)
+        case "newCountdown": openNew(.countdown)
         default: return
         }
     }
@@ -1437,7 +2050,7 @@ struct ContentView: View {
             // sheet was up (foreground, or the share's own push) may have stored and armed
             // it — "stored" doesn't mean added.
             if let copy = stored.first(where: { $0.id == id }) { removeLocally(copy) }
-            CloudSyncController.pushDelete(id: id)
+            CloudSyncController.pushDelete(id: id, leavingShare: false)
             declinedShareIDs.remove(id)
         }
     }
@@ -1450,9 +2063,7 @@ struct ContentView: View {
     /// Replaces the Add sheet with Ask to Join: adding would only make a copy that never
     /// follows the owner's timer.
     private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, preview: TimerPayload, addedThisOpen: Bool) {
-        let request = request.timerID.isEmpty
-            ? CloudSyncController.AccessRequestNeeded(shareURL: request.shareURL, timerID: preview.id, label: request.label, ownerName: request.ownerName)
-            : request
+        let request = request.withTimerID(fallback: preview.id)
         // Not Now was already tapped on this offer: don't bring it back as Ask to Join.
         if incomingPayload?.id != preview.id, declinedShareIDs.contains(preview.id) { return }
         // Add was tapped before iCloud answered. Removed here, in the turn before the
@@ -1464,7 +2075,7 @@ struct ContentView: View {
             removeLocally(copy)
             freshOfferIDs.remove(preview.id)
         }
-        accessRequestPreview = preview
+        let ask = AskToJoinRequest(request: request, preview: preview)
         if incomingPayload?.id == preview.id {
             freshOfferIDs.remove(preview.id)
             // Replacing the Add sheet isn't a decline: without this its onDismiss marked the
@@ -1474,9 +2085,9 @@ struct ContentView: View {
             declinedShareIDs.remove(preview.id)
             incomingPayload = nil
             // A sheet presented while another is dismissing is dropped.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { accessRequest = request }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { accessRequest = ask }
         } else {
-            accessRequest = request
+            accessRequest = ask
         }
     }
 
@@ -1551,7 +2162,10 @@ struct ContentView: View {
             }
             // onAppear and the move to the front both run at launch: one accept per request.
             guard ShareInvites.PendingRequests.beginRetry(timerID: id) else { continue }
+            // As every accept: no invite or private upload of this id meanwhile (H3).
+            CloudLinkStore.setAcceptInFlight(timerID: id, true)
             CloudSyncController.acceptShare(from: entry.shareURL) { payload in
+                CloudLinkStore.setAcceptInFlight(timerID: id, false)
                 DispatchQueue.main.async {
                     ShareInvites.PendingRequests.endRetry(timerID: id)
                     guard let payload else { return }
@@ -1579,6 +2193,7 @@ struct ContentView: View {
     }
 
     private func addOffered(_ accepted: TimerPayload) {
+        selectedTab = .mine
         addedOfferID = accepted.id
         guard CloudLinkStore.get(timerID: accepted.id) != nil else {
             apply(accepted.advancedSequence())
@@ -1602,6 +2217,12 @@ struct ContentView: View {
     /// failed accept) leaves the plain-link snapshot exactly as it was — no regression.
     private func handleIncoming(url: URL?) {
         guard let parsed = TimerPayload.from(url: url) else { return }
+        // Before anything else (no accept, no declined-list change): the offer would close
+        // an open sheet. A stored timer's link presents nothing and runs now.
+        if Self.linkMustWait(offersSheet: !timers.contains(where: { $0.id == parsed.id }),
+                             somethingPresented: presentsSomething(), offerShowing: incomingPayload != nil) {
+            return waitForSheets(.link(url))
+        }
         // Opening the link again is a fresh offer, even after an earlier Not Now.
         declinedShareIDs.remove(parsed.id)
         if let stored = timers.first(where: { $0.id == parsed.id }) {
@@ -1633,6 +2254,8 @@ struct ContentView: View {
             && !timers.contains(where: { $0.id == parsed.id })
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: parsed.id, true)
+        let acceptStarted = Date()
+        let wasOnShare = CloudLinkStore.get(timerID: parsed.id)?.isShared == true
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { request in
             DispatchQueue.main.async { offerAccessRequest(request, preview: parsed, addedThisOpen: newThisOpen) }
         }) { authoritative in
@@ -1681,8 +2304,9 @@ struct ContentView: View {
                     // the sender re-opening their own link) — refresh in place instead of
                     // resurfacing a sheet that's already been dismissed. A change made here
                     // while the accept was in flight (it couldn't push: no CloudLink yet)
-                    // is newer than the record — keep it and push it now instead.
-                    if local.hasChange(newerThan: authoritative) {
+                    // is newer than the record — keep it and push it now instead. Joining,
+                    // one from before the accept (a private copy) loses to the shared timer.
+                    if local.keepsChangeMadeDuringAccept(over: authoritative, acceptStarted: acceptStarted, wasOnShare: wasOnShare) {
                         CloudSyncController.pushUp(local, action: "updated")
                         return
                     }
@@ -1715,7 +2339,8 @@ struct ContentView: View {
     static func rederivedSequences(_ timers: [TimerPayload], at date: Date = Date()) -> (timers: [TimerPayload], moved: [TimerPayload]) {
         var timers = timers
         var moved: [TimerPayload] = []
-        for index in timers.indices where timers[index].sequence != nil || timers[index].recurrence != nil {
+        for index in timers.indices where timers[index].sequence != nil || timers[index].recurrence != nil
+            || timers[index].celebration?.floating == true {
             let advanced = timers[index].advancedSequence(at: date)
             if advanced.endDate != timers[index].endDate || advanced.sequence?.phaseIndex != timers[index].sequence?.phaseIndex {
                 timers[index] = advanced
@@ -1728,6 +2353,9 @@ struct ContentView: View {
     private static func alertShape(_ payload: TimerPayload) -> String {
         "\(payload.endDate.timeIntervalSince1970)|\(payload.pausedRemaining ?? -1)|\(payload.alarmEnabled)|\(payload.vibrationEnabled)|\(payload.label)"
             + "|\(payload.sequence?.phaseIndex ?? -1)|\(payload.sequence?.loopIndex ?? -1)"
+            // Repeat changed in Messages' Edit (the finish unmoved): the next occurrence's
+            // alarm must go, or come.
+            + "|\(payload.recurrence.map { "\($0.frequency.rawValue)\($0.month)/\($0.day)/\($0.weekday ?? 0)" } ?? "-")"
     }
 
     /// Applies remote changes pulled from CloudKit through the same local mutation
@@ -1738,6 +2366,7 @@ struct ContentView: View {
         // pull wrote that environment's change tokens over the real app's.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         CloudSyncController.retryPendingDeletes()
+        CloudSyncController.retryOwedPushes()
         CloudSyncController.pullChanges { updated, deletedIDs in
             // Called on main. Saved right here, in the same turn the pull wrote the sync
             // bases — a hop first left a tap in between pushing old values as edits.
@@ -1776,7 +2405,7 @@ struct ContentView: View {
 /// context menus) isn't rebuilt every second. Paused and finished cards don't change
 /// from second to second; they redraw once a minute (and whenever the list hands them
 /// a new payload).
-private struct LiveSkyCard: View {
+struct LiveSkyCard: View {
     let payload: TimerPayload
     var tags: [String] = []
 
@@ -1785,44 +2414,6 @@ private struct LiveSkyCard: View {
         TimelineView(.periodic(from: .now, by: payload.isPaused || (payload.isFinished && payload.overtime() == nil) ? 60 : 1)) { context in
             SkyCard(payload: payload, date: context.date, tags: tags, photo: TimerPhotos.image(for: payload.id))
         }
-    }
-}
-
-/// A kind tile on the empty list (C7 · A): the kind's sky, its name, one line about
-/// it and a sample of what its digits look like.
-private struct EmptyStateTile: View {
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-    let sample: String
-    let colors: [Color]
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).skyLabel(12)
-                    Text(detail).font(.footnote).opacity(0.9)
-                }
-                Spacer(minLength: 8)
-                Text(verbatim: sample)
-                    .skyDigits(28, weight: .regular)
-                    .lineLimit(1)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(.white)
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay(SkyCornerScrim())
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -1839,6 +2430,7 @@ private struct TagFilterBar: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
+            GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 chip(String(localized: "All"), on: selection == nil) { selection = nil }
                 ForEach(tags) { tag in
@@ -1848,6 +2440,7 @@ private struct TagFilterBar: View {
                             Button(role: .destructive) { deleting = tag } label: { Label("Delete Tag", systemImage: "trash") }
                         }
                 }
+            }
             }
             .padding(.horizontal, 4)
         }
@@ -1869,12 +2462,152 @@ private struct TagFilterBar: View {
             Text(title)
                 .font(.subheadline.weight(.medium))
                 .lineLimit(1)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(on ? Color.white.opacity(0.9) : .white.opacity(0.12), in: Capsule())
-                .foregroundStyle(on ? Color.black : .white)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .foregroundStyle(on ? GlassRoom.ink : .white)
+                .contentShape(Capsule())
+                // G1: the chosen tag white glass, the others clear glass.
+                .glassEffect(on ? .regular.tint(.white.opacity(0.92)).interactive() : .regular.interactive(), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
+}
+
+/// The iPhone's tabs (Glass Room). Mine is everything on this phone.
+/// G13: the iPad sidebar — the app's name and an orange +, the three tabs with
+/// counts, this phone's tags (a tap filters Mine; long-press to rename or delete),
+/// and Settings at the foot. The system's sidebar list (owner, 2026-12-18: native,
+/// not a painted copy): its glass, selection, badges and keyboard focus.
+private struct GlassSidebar<NewMenu: View>: View {
+    @Binding var selection: AppTab
+    @Binding var tagFilter: String?
+    let tags: [TimerTag]
+    let mineCount: Int
+    let sharedCount: Int
+    let tagCount: (String) -> Int
+    let onSettings: () -> Void
+    let onPicked: () -> Void
+    let onRename: (TimerTag, String) -> Void
+    let onDelete: (TimerTag) -> Void
+    @ViewBuilder var newMenu: () -> NewMenu
+    @State private var renaming: TimerTag?
+    @State private var renameText = ""
+    @State private var deleting: TimerTag?
+
+    enum Item: Hashable { case tab(AppTab), tag(String) }
+
+    private var listSelection: Binding<Item?> {
+        Binding(get: {
+            if selection == .mine, let tagFilter { return .tag(tagFilter) }
+            return .tab(selection)
+        }, set: { item in
+            switch item {
+            case .tab(let tab)?: selection = tab; tagFilter = nil
+            case .tag(let id)?: selection = .mine; tagFilter = id
+            case nil: return
+            }
+            onPicked()
+        })
+    }
+
+    var body: some View {
+        List(selection: listSelection) {
+            Section {
+                row(.mine, "Mine", "timer", count: mineCount)
+                row(.shared, "Shared", "person.2", count: sharedCount)
+                row(.history, "History", "clock.arrow.circlepath", count: nil)
+            }
+            if !tags.isEmpty {
+                Section("Tags") {
+                    ForEach(tags) { tag in
+                        Label { Text(verbatim: tag.name) } icon: { Image(systemName: "tag") }
+                            .badge(tagCount(tag.id))
+                            .tag(Item.tag(tag.id))
+                            .accessibilityIdentifier("sidebarTag-" + tag.name)
+                            .contextMenu {
+                                Button { renameText = tag.name; renaming = tag } label: { Label("Rename…", systemImage: "pencil") }
+                                Button(role: .destructive) { deleting = tag } label: { Label("Delete Tag", systemImage: "trash") }
+                            }
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .tint(GlassRoom.emberDeep)
+        .navigationTitle(Text("Timer"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                // G13's filled ember circle.
+                Menu { newMenu() } label: { Image(systemName: "plus").fontWeight(.semibold) }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.circle)
+                    .tint(GlassRoom.ember)
+                    .accessibilityLabel("New")
+                    .accessibilityIdentifier("newButton")
+            }
+            ToolbarItem(placement: .bottomBar) {
+                // G13 names it: a bar shows a Label's icon alone, so both are drawn.
+                Button(action: onSettings) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "gearshape")
+                        Text("Settings")
+                    }
+                }
+                .accessibilityIdentifier("settingsButton")
+            }
+        }
+        .alert("Rename Tag", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $renameText)
+            Button("Save") { if let tag = renaming { onRename(tag, renameText) }; renaming = nil }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+        .confirmationDialog(String(localized: "Delete this tag?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button("Delete Tag", role: .destructive) { if let tag = deleting { onDelete(tag) }; deleting = nil }
+        }
+    }
+
+    private func row(_ tab: AppTab, _ title: LocalizedStringKey, _ symbol: String, count: Int?) -> some View {
+        Label(title, systemImage: symbol)
+            .badge(count ?? 0)
+            .tag(Item.tab(tab))
+            .accessibilityIdentifier("tab-\(tab)")
+    }
+}
+
+enum AppTab: Hashable {
+    case mine, shared, history
+    /// iPhone's "+": the system bar's detached trailing slot. Never a selection —
+    /// `ContentView.tabSelection` turns a tap on it into the New panel.
+    case new
+}
+
+/// The zoom from a Mine card into its timer screen (iPhone). iPad selects into the
+/// detail column instead, and Reduce Motion keeps the plain push.
+private struct CardZoomDestination: ViewModifier {
+    let id: String
+    let namespace: Namespace.ID
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.navigationTransition(.zoom(sourceID: id, in: namespace))
+        } else {
+            content
+        }
+    }
+}
+
+/// What "+" asked the New Timer sheet for.
+struct NewTimerRequest: Identifiable {
+    let id = UUID()
+    let kind: TimerKind
+    let fromCalendar: Bool
+}
+
+/// The Ask to Join sheet's item: the request and the timer it's for.
+struct AskToJoinRequest: Identifiable {
+    let request: CloudSyncController.AccessRequestNeeded
+    let preview: TimerPayload?
+    var id: String { request.id }
 }

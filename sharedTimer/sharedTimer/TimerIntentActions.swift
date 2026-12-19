@@ -80,6 +80,9 @@ enum TimerIntentActions {
         if case .pause = mutation, stored?.isPaused == true { return updated }
         if case .resume = mutation, stored?.isPaused == false { return updated }
         TimerStore.save(updated)
+        // Reserved with the save, sent after arming (S1, see `reservePush`).
+        let push = CloudSyncController.reservePush(updated, action: mutation.action)
+        defer { push.open() }
         // A person's change (Siri / Shortcuts): end an earlier occurrence still ringing.
         await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
         await TimerArming.armAwaiting(updated)
@@ -91,7 +94,7 @@ enum TimerIntentActions {
         }
         // iCloud before Spotlight: the people sharing it matter more than search,
         // and Spotlight's wait can run to its timeout.
-        await CloudSyncController.pushUpAwaiting(updated, action: mutation.action)
+        await push.send()
         await TimerSpotlightIndex.shared.refreshAwaiting()
         return updated
     }

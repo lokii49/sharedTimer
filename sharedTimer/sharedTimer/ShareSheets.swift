@@ -43,54 +43,41 @@ struct ShareTimerSheet: View {
         _isOwnerView = State(initialValue: link == nil || link?.isOwner == true)
     }
 
+    /// The owner's People list is what the sheet shows (not the too-long note alone).
+    private var showsPeople: Bool {
+        isOwnerView && (newest().linkCarriesWholeSequence || CloudLinkStore.get(timerID: payload.id)?.shareRecordName != nil)
+    }
+
     private func newest() -> TimerPayload {
         (TimerStore.loadAll().first { $0.id == payload.id } ?? payload).advancedSequence()
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    SkyCard(payload: payload, date: Date())
-                        .padding(.horizontal, 20)
-
-                    DisplayModeSetup(payload: payload)
-
-                    // D11 · B: only during a FaceTime call, never for a view-only share —
-                    // nor one already shared live through iCloud: its owner's device
-                    // ignores changes arriving from the call (CloudKit is authoritative
-                    // there), so a call member's Pause would only pause their own copy.
-                    if sharePlay.isEligible && !TimerStore.isReadOnly(id: payload.id)
-                        && CloudLinkStore.get(timerID: payload.id)?.isShared != true {
-                        Button {
-                            Task { await sharePlay.start(payload) }
-                        } label: {
-                            Label(sharePlay.sharedTimerID == payload.id ? "Shared with the Call" : "Start SharePlay", systemImage: "shareplay")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassPill)
-                        .disabled(sharePlay.sharedTimerID == payload.id)
-                        .padding(.horizontal, 20)
-                    }
-
-                    if isOwnerView {
-                        PeopleShareSection(payload: payload, current: newest, previewImage: previewImage)
-                    } else {
-                        participantSection
-                    }
+            Group {
+                if showsPeople {
+                    // The owner's People sheet is one real List (PeopleShareSection), with
+                    // SharePlay and the too-long note as its first rows.
+                    PeopleShareSection(payload: payload, current: newest, previewImage: previewImage,
+                                       leading: peopleLeading)
+                } else {
+                    scrollingBody
                 }
-                .padding(.top, 26)
-                .padding(.bottom, 20)
             }
-            .background(Sky.room)
+            .background(GlassRoomBackground())
+            .navigationTitle(showsPeople ? Text("People · \(payload.label)") : Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // iPad: full height only. Its half-height sheet (compact inside, so the size
+        // class can't tell) didn't scroll its list or grow from a drag on it, so Invite
+        // Someone and Stop Sharing were out of reach (iOS 27.2 simulator, portrait).
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
         .sheet(item: $cloudShare) { item in
             CloudSharingView(item: item, title: payload.label) {
                 CloudSyncController.didStopSharing(timerID: payload.id)
@@ -114,9 +101,69 @@ struct ShareTimerSheet: View {
         }
     }
 
+    /// Everything but the owner's People: the sky card, Show on Screen's setup, and the
+    /// participant's links, scrolling.
+    private var scrollingBody: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                SkyCard(payload: payload, date: Date())
+                    .padding(.horizontal, 20)
+
+                DisplayModeSetup(payload: payload)
+
+                // D11 · B: only during a FaceTime call, never for a view-only share —
+                // nor one already shared live through iCloud: its owner's device
+                // ignores changes arriving from the call (CloudKit is authoritative
+                // there), so a call member's Pause would only pause their own copy.
+                if sharePlay.isEligible && !TimerStore.isReadOnly(id: payload.id)
+                    && CloudLinkStore.get(timerID: payload.id)?.isShared != true {
+                    sharePlayButton
+                        .padding(.horizontal, 20)
+                }
+
+                if isOwnerView {
+                    // Not People: a sequence too long to share, never shared.
+                    TooLongToShareNote()
+                } else {
+                    participantSection
+                }
+            }
+            .padding(.top, 26)
+            .padding(.bottom, 20)
+        }
+    }
+
+    /// SharePlay (during a call) and the too-long note, above People.
+    private var peopleLeading: AnyView? {
+        let note = !newest().linkCarriesWholeSequence
+        let call = sharePlay.isEligible && !TimerStore.isReadOnly(id: payload.id)
+            && CloudLinkStore.get(timerID: payload.id)?.isShared != true
+        guard note || call else { return nil }
+        return AnyView(VStack(spacing: 12) {
+            if call { sharePlayButton }
+            if note { TooLongToShareNote() }
+        })
+    }
+
+    private var sharePlayButton: some View {
+        Button {
+            Task { await sharePlay.start(payload) }
+        } label: {
+            Label(sharePlay.sharedTimerID == payload.id ? "Shared with the Call" : "Start SharePlay", systemImage: "shareplay")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassPill)
+        .disabled(sharePlay.sharedTimerID == payload.id)
+    }
+
     @ViewBuilder
     private var participantSection: some View {
-        if let preparedURL {
+        // A sequence too long to encode arrives as one plain timer by link and by iCloud
+        // alike; the builder no longer makes one, this is the backstop (core F7).
+        let fits = (prepared ?? payload).linkCarriesWholeSequence
+        if preparedURL != nil, !fits {
+            TooLongToShareNote()
+        } else if let preparedURL {
             Label(isLive ? (asksOwner ? "Live link · new people ask the owner to join"
                             : TimerStore.isReadOnly(id: payload.id) ? "Live link · view only" : "Live link · changes sync for everyone")
                          : "Snapshot · won't update after sending",
@@ -136,7 +183,7 @@ struct ShareTimerSheet: View {
             .padding(.horizontal, 20)
 
             HStack(spacing: 12) {
-                if let snapshotURL, QRCode.fits(snapshotURL) {
+                if let snapshotURL, fits, QRCode.fits(snapshotURL) {
                     Button {
                         withAnimation { showingQR.toggle() }
                     } label: {
@@ -158,7 +205,7 @@ struct ShareTimerSheet: View {
             }
             .padding(.horizontal, 20)
 
-            if showingQR, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
+            if showingQR, fits, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
                 VStack(spacing: 8) {
                     Image(uiImage: image)
                         .interpolation(.none)
@@ -221,6 +268,18 @@ struct ShareTimerSheet: View {
         let renderer = ImageRenderer(content: SkyCard(payload: prepared ?? payload, date: Date()).frame(width: 340))
         renderer.scale = 3
         return renderer.uiImage.map(Image.init(uiImage:))
+    }
+}
+
+/// A sequence too long for links and iCloud (core F7): only this phone's screen or a
+/// TV with AirPlay show all its phases.
+struct TooLongToShareNote: View {
+    var body: some View {
+        Label("Too long to share: show it on this screen or a TV.", systemImage: "exclamationmark.triangle")
+            .font(.footnote)
+            .foregroundStyle(Sky.roomInk)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 28)
     }
 }
 
@@ -349,7 +408,7 @@ struct AddSharedTimerSheet: View {
                 .padding(.bottom, 16)
             }
             .padding(.top, 26)
-            .background(Sky.room)
+            .background(GlassRoomBackground())
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium])
