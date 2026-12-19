@@ -23,7 +23,7 @@ struct TimerPayload: Codable, Identifiable {
     /// next ran (audit 2026-12-19, Watch #2). Older phones send none.
     struct Next: Codable, Equatable {
         let label: String
-        let endDate: Date
+        var endDate: Date
         let duration: TimeInterval
         let kind: TimerKind
     }
@@ -193,6 +193,15 @@ struct TimerPayload: Codable, Identifiable {
             copy.pausedRemaining = max(0, pausedRemaining + interval)
         } else {
             copy.endDate = copy.endDate.addingTimeInterval(interval)
+            // A sequence's later phases follow this one, as on the phone; a repeating
+            // countdown's later occurrences keep their rule's dates.
+            if !repeats {
+                copy.next = next.map { run in
+                    var run = run
+                    run.endDate = run.endDate.addingTimeInterval(interval)
+                    return run
+                }
+            }
         }
         copy.extraTime = max(0, copy.extraTime + interval)
         return copy

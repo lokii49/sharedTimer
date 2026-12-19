@@ -267,4 +267,14 @@ struct sharedTimerWatch_Watch_AppTests {
         #expect(WatchTimerLink.id(from: URL(string: "https://timer/tea")!) == nil)
         #expect(WatchTimerLink.id(from: URL(string: "sharedtimer-watch://user@timer/tea")!) == nil)
     }
+
+    /// Cross-check: +1:00 on a sequence moves the phases after it too, as the phone
+    /// does, so the watch doesn't jump to the next phase a minute early.
+    @Test func extendingMovesTheNextPhases() {
+        var tea = timer("tea", seconds: 100)
+        tea.next = [.init(label: "Break", endDate: now.addingTimeInterval(400), duration: 300, kind: .timer)]
+        let longer = tea.extended(by: 60)
+        #expect(longer.next.first?.endDate == now.addingTimeInterval(460))
+        #expect(longer.current(at: now.addingTimeInterval(130)).label == "tea")
+    }
 }
