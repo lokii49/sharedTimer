@@ -316,7 +316,9 @@ enum ShareInvites {
         #if DEBUG
         if let seeded = seeded[payload.id] { return seeded }
         #endif
-        guard let link = CloudLinkStore.get(timerID: payload.id) else { return .notShared }
+        var stored = CloudLinkStore.get(timerID: payload.id)
+        if stored == nil { stored = await adoptUnlinkedShare(timerID: payload.id) }
+        guard let link = stored else { return .notShared }
         guard link.isOwner else { return nil }
         do {
             let (_, found) = try await ownerRecordAndShare(link)
@@ -328,6 +330,37 @@ enum ShareInvites {
             CloudSyncController.log("ShareInvites.load(\(payload.id)) failed: \(error)")
             return nil
         }
+    }
+
+    /// A share of this timer in this account's own zone that the phone has no link for
+    /// (an earlier invite whose reply was lost, or Sync with iCloud off): People said
+    /// "not shared" and Try Again looped (audit M1). Linked only when it has a share, so a
+    /// synced-only record never turns syncing on.
+    private static func adoptUnlinkedShare(timerID: String) async -> CloudLink? {
+        guard !CloudLinkStore.hasLeft(timerID: timerID), !CloudLinkStore.isAcceptInFlight(timerID: timerID),
+              TimerStore.loadAll().contains(where: { $0.id == timerID }) else { return nil }
+        let zoneID = CKRecordZone.ID(zoneName: CloudSyncController.zoneName, ownerName: CKCurrentUserDefaultName)
+        guard let record = try? await database.record(for: CKRecord.ID(recordName: timerID, zoneID: zoneID)),
+              let shareID = record.share?.recordID, !CloudLinkStore.isStoppedShare(shareID.recordName),
+              CloudLinkStore.get(timerID: timerID) == nil else { return nil }
+        let link = CloudLink(timerID: timerID, recordName: timerID, zoneName: zoneID.zoneName,
+                             zoneOwnerName: zoneID.ownerName, isOwner: true, shareRecordName: shareID.recordName)
+        CloudLinkStore.set(link)
+        // Whichever copy is newer wins, as a pull would decide: the record (a person on
+        // the share changed it) is stored with its base; this phone's (changed since the
+        // lost reply) goes up.
+        let local = TimerStore.loadAll().first(where: { $0.id == timerID })
+        if let server = CloudSyncController.makePayload(from: record),
+           (server.updatedAt ?? .distantPast) >= (local?.updatedAt ?? .distantPast) {
+            CloudSyncController.SyncBase.store(record, timerID: timerID)
+            TimerStore.save(server)
+            // Reload and re-arm on every open screen, as after any server copy taken in.
+            await MainActor.run { NotificationCenter.default.post(name: CloudSyncController.revertedToServer, object: server) }
+        } else if let local {
+            CloudSyncController.pushUp(local, action: "updated")
+        }
+        CloudSyncController.log("ShareInvites: linked an unlinked share of \(timerID)")
+        return link
     }
 
     /// The name People's owner row shows: iCloud's for the owner when this share gives
