@@ -401,8 +401,11 @@ enum AlarmController {
         return planned
     }
     private static func performAnnualReschedule(for payload: TimerPayload) async {
-        guard let recurrence = payload.recurrence else { return }
-        let current = payload.advancedRecurrence()
+        // This clock's reading (a floating celebration's yearly rule moves into this
+        // zone), as the notification fallback reads it: unprojected, the alarms and the
+        // excluded dates disagreed after a zone change and both rang.
+        let current = payload.advancedSequence()
+        guard let recurrence = current.recurrence else { return }
         // Both toggles off plans no AlarmKit slot, so the sweep below cancels any armed
         // before the edit — otherwise it kept ringing next to the quiet notification.
         let dates = ownsAlert(for: current) ? current.upcomingAnnualDates(limit: recurrence.frequency.armedAhead) : []
@@ -1211,7 +1214,8 @@ enum AlarmController {
                 continue
             }
             let length = alarm.countdownDuration?.postAlert ?? timers[index].duration
-            var revived = timers[index]
+            // Its end is an instant on this clock: a floating celebration's zone moves here.
+            var revived = timers[index].stampingCelebrationZone(.current)
             // The countdown started at the Repeat tap, maybe long before this foreground:
             // its own end, read from AlarmKit's card. "Now + length" made the copy end
             // late here and for everyone it syncs to, and the re-arm then moved the alarm

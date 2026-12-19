@@ -614,6 +614,15 @@ enum CloudSyncController {
     /// Every reservation must be opened — pushes of the same timer queue behind it.
     /// Callers `defer { push.open() }` so a throw can't strand the queue.
     static func reservePush(_ payload: TimerPayload, action: String, completion: @escaping () -> Void = {}) -> ReservedPush {
+        // Each person's own clock (owner's pick, 2026-12-19): moving a shared floating
+        // celebration on to its next run stays on this phone. Pushed, the first person
+        // past midnight moved everyone further west on before their own moment came.
+        if staysOnThisPhone(payload, action: action, isShared: CloudLinkStore.get(timerID: payload.id)?.isShared == true) {
+            let skipped = ReservedPush()
+            skipped.finish()
+            completion()
+            return skipped
+        }
         // The base goes with the snapshot: read now, not after the fetch. A pull landing
         // in between moves the stored base to another phone's change, and planning
         // against that would hide it — the stale push would overwrite it.
@@ -707,6 +716,14 @@ enum CloudSyncController {
             guard retried.contains(where: { CloudLinkStore.owedPush(timerID: $0) == nil }) else { return }
             NotificationCenter.default.post(name: pullRequested, object: nil)
         }
+    }
+
+    /// Actions that start a celebration's next run: Repeat, Next Year (the alert's, the
+    /// card's, the moment's).
+    static let nextRunActions: Set<String> = ["repeated", "advanced", "nextYear"]
+
+    static func staysOnThisPhone(_ payload: TimerPayload, action: String, isShared: Bool) -> Bool {
+        isShared && payload.celebration?.floating == true && nextRunActions.contains(action)
     }
 
     final class ReservedPush: @unchecked Sendable {

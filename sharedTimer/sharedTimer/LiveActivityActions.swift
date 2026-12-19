@@ -70,7 +70,7 @@ enum LiveActivityActions {
         if let skipped = payload.skippingOccurrence(endingAt: payload.endDate) {
             return await commit(skipped, action: "advanced")
         }
-        var updated = payload
+        var updated = payload.stampingCelebrationZone(.current)
         updated.recurrence = nil
         updated.endDate = Date()
         updated.pausedRemaining = nil
@@ -166,7 +166,9 @@ enum LiveActivityActions {
         if occurrenceEnd.isFinite, abs(occurrenceEnd) <= 253_402_300_799 {
             await AlarmController.dismissRinging(timerID: timerID, ids: AlarmController.annualAlarmIDs(timerID: timerID, around: Date(timeIntervalSince1970: occurrenceEnd)), reason: "next-occurrence")
         }
-        guard let payload = await stored(timerID, project: false),
+        // This clock's reading of a floating celebration, without rolling past the
+        // occurrence the button belongs to.
+        guard let payload = await stored(timerID, project: false)?.projectedCelebration(),
               occurrenceEnd.isFinite, abs(occurrenceEnd) <= 253_402_300_799,
               let skipped = payload.skippingOccurrence(endingAt: Date(timeIntervalSince1970: occurrenceEnd)) else { return await refreshUI() }
         await commit(skipped, action: "advanced")

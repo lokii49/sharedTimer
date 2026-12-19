@@ -75,6 +75,7 @@ enum TimerStore {
             all.removeAll { $0.id == id }
             persist(all, storeWasComplete: complete)
             clearAcknowledgedFinish(id: id)
+            forgetCelebrationMoments(id: id)
             updateIDSet(alarmKitArmedKey, id: id, member: false)
             updateIDSet(readOnlyKey, id: id, member: false)
         }
@@ -113,6 +114,9 @@ enum TimerStore {
                 let kept = ids.filter { timerIDs.contains($0) }
                 if kept.count != ids.count { defaults?.set(kept, forKey: key) }
             }
+            let seen = defaults?.stringArray(forKey: seenMomentsKey) ?? []
+            let keptSeen = seen.filter { timerIDs.contains(String($0.split(separator: "|").first ?? "")) }
+            if keptSeen.count != seen.count { defaults?.set(keptSeen, forKey: seenMomentsKey) }
         }
     }
 
@@ -192,6 +196,46 @@ enum TimerStore {
 
     static func isFinishAcknowledged(id: String) -> Bool {
         (defaults?.stringArray(forKey: acknowledgedFinishKey) ?? []).contains(id)
+    }
+
+    // MARK: Celebration moments seen (1.0.16)
+
+    /// The moments this phone has shown, as "id|end" (end in whole seconds). A one-off's
+    /// finish has `acknowledgeFinish`, but a repeating celebration moves its finish on to
+    /// next year at once, which clears that, so its moment on open (owner, 2026-12-19:
+    /// "within the hour, like New Year") is kept per occurrence here.
+    static let seenMomentsKey = "celebrationMomentsSeen.v1"
+
+    static func markCelebrationSeen(id: String, end: Date) {
+        withWriteLock {
+            var seen = (defaults?.stringArray(forKey: seenMomentsKey) ?? []).filter { !$0.hasPrefix(id + "|") }
+            seen.append("\(id)|\(Int(end.timeIntervalSince1970.rounded()))")
+            defaults?.set(Array(seen.suffix(200)), forKey: seenMomentsKey)
+        }
+    }
+
+    static func isCelebrationSeen(id: String, end: Date) -> Bool {
+        (defaults?.stringArray(forKey: seenMomentsKey) ?? []).contains { entry in
+            let parts = entry.split(separator: "|")
+            guard parts.count == 2, parts[0] == Substring(id), let seconds = Double(parts[1]) else { return false }
+            return abs(seconds - end.timeIntervalSince1970) < 60
+        }
+    }
+
+    /// Caller holds the write lock.
+    private static func forgetCelebrationMoments(id: String) {
+        let seen = defaults?.stringArray(forKey: seenMomentsKey) ?? []
+        let kept = seen.filter { !$0.hasPrefix(id + "|") }
+        if kept.count != seen.count { defaults?.set(kept, forKey: seenMomentsKey) }
+    }
+
+    /// The celebration moment to show for `payload` when it's opened at `date`: one that
+    /// ended within the hour, not yet shown on this phone and, for a one-off, not stopped.
+    static func unseenCelebrationMoment(_ payload: TimerPayload, at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload? {
+        guard let moment = payload.recentCelebrationMoment(at: date, timeZone: timeZone),
+              !isCelebrationSeen(id: moment.id, end: moment.endDate) else { return nil }
+        if moment.recurrence == nil, isFinishAcknowledged(id: moment.id) { return nil }
+        return moment
     }
 
     /// CloudKit records don't carry `extraTime`, so a pulled copy arrives with 0. When it

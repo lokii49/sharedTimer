@@ -317,9 +317,13 @@ struct TimerPayload: Codable, Identifiable {
     static let latestEnd = Date(timeIntervalSince1970: 253_402_300_799)
     static let longestInterval: TimeInterval = 1_000_000_000_000
 
-    func resumed(at date: Date = Date()) -> TimerPayload {
+    /// `timeZone`: the clock the new end is read on. A floating celebration's paused copy
+    /// still names the zone it was paused in (the projection leaves paused copies
+    /// alone), and its new end is an instant on this clock, so the zone moves here too
+    /// (1.0.16: resumed in another zone, it was read as that zone's wall time, hours off).
+    func resumed(at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload {
         guard let pausedRemaining else { return self }
-        var copy = self
+        var copy = stampingCelebrationZone(timeZone)
         copy.endDate = min(date.addingTimeInterval(pausedRemaining), Self.latestEnd)
         copy.pausedRemaining = nil
         copy.updatedAt = date
@@ -368,18 +372,21 @@ struct TimerPayload: Codable, Identifiable {
     /// (keeping the occurrence it shows); `.some(f)` makes it repeat at `f`.
     func edited(label newLabel: String, alarmEnabled: Bool, vibrationEnabled: Bool,
                 targetDate: Date? = nil, repeatFrequency: AnnualRecurrence.Frequency?? = nil,
-                at date: Date = Date()) -> TimerPayload {
+                at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload {
         guard sequence == nil else { return self }
-        var copy = self
+        // The sheet shows this clock's reading of a floating celebration; its picked
+        // target is an instant on this clock.
+        var copy = projectedCelebration(in: timeZone)
         let trimmed = newLabel.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { copy.label = trimmed }
         copy.alarmEnabled = alarmEnabled
         copy.vibrationEnabled = vibrationEnabled
-        if kind == .countdown, !isPaused, let targetDate, abs(targetDate.timeIntervalSince(endDate)) >= 1 {
-            let start = min(endDate.addingTimeInterval(-span), date)
+        // Compared with this clock's reading (`copy`), the end the sheet showed.
+        if kind == .countdown, !isPaused, let targetDate, abs(targetDate.timeIntervalSince(copy.endDate)) >= 1 {
+            let start = min(copy.endDate.addingTimeInterval(-copy.span), date)
             var end = max(targetDate, date)
-            if let recurrence {
-                let anchor = recurrence.reanchored(from: endDate, to: targetDate)
+            if let recurrence = copy.recurrence {
+                let anchor = recurrence.reanchored(from: copy.endDate, to: targetDate)
                 copy.recurrence = anchor
                 end = targetDate > date ? targetDate : (anchor.nextDate(after: date) ?? end)
             }
@@ -391,8 +398,11 @@ struct TimerPayload: Codable, Identifiable {
                 let rule = copy.recurrence?.changingFrequency(to: frequency, shown: copy.endDate)
                     ?? AnnualRecurrence(date: copy.endDate, timeZone: .current, frequency: frequency)
                 copy.recurrence = rule
-                // Already over: the repeat starts at its next occurrence, as a new one would.
-                if !copy.isPaused, copy.endDate <= date, let next = rule.nextDate(after: date) {
+                // Already over, or the new rule comes round sooner (yearly → daily used to
+                // wait for the old date, months away, while saying "Repeats daily"): the
+                // repeat counts to its next occurrence, as a new one would.
+                if !copy.isPaused, let next = rule.nextDate(after: date),
+                   copy.endDate <= date || next < copy.endDate.addingTimeInterval(-1) {
                     copy.endDate = next
                     copy.duration = max(1, next.timeIntervalSince(date))
                     copy.extraTime = 0
@@ -409,8 +419,10 @@ struct TimerPayload: Codable, Identifiable {
     /// `duration`, running again from now. Keeps the CloudLink and any shared link valid.
     /// For a sequence-owning payload, restarts the whole sequence at phase 0/loop 0
     /// (never "repeat the phase that happened to be current") — see CLAUDE.md.
-    func repeated(at date: Date = Date()) -> TimerPayload {
-        var copy = self
+    /// `timeZone`: as in `resumed`; a floating celebration's new run, and its yearly
+    /// rule's next date, are read on this clock.
+    func repeated(at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload {
+        var copy = stampingCelebrationZone(timeZone)
         if var seq = copy.sequence, let first = seq.phases.first {
             seq.phaseIndex = 0
             seq.loopIndex = 0
@@ -421,7 +433,7 @@ struct TimerPayload: Codable, Identifiable {
             copy.vibrationEnabled = first.vibrationEnabled
             copy.endDate = date.addingTimeInterval(first.duration)
             copy.sequence = seq
-        } else if let recurrence, let next = recurrence.nextDate(after: date) {
+        } else if let recurrence = copy.recurrence, let next = recurrence.nextDate(after: date) {
             copy.endDate = next
             copy.duration = max(1, next.timeIntervalSince(date))
         } else {

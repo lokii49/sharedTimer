@@ -87,7 +87,7 @@ struct NewCelebrationSheet: View {
             return Values(name: String(localized: "Birthday"), target: tomorrow,
                           message: String(localized: "Happy birthday!"), emoji: "🎂🎈🎉", floating: true, yearly: true)
         case .launch:
-            return Values(name: String(localized: "Launch"), target: calendar.date(byAdding: .hour, value: 9, to: tomorrow)!,
+            return Values(name: String(localized: "Launch"), target: calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) ?? tomorrow,
                           message: String(localized: "We’re live!"), emoji: "🚀🎉💜", floating: false, yearly: false)
         case .custom:
             return Values(name: "", target: tomorrow, message: "", emoji: "", floating: true, yearly: false)

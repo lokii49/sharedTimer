@@ -48,6 +48,10 @@ struct TimerRunningView: View {
     @State private var confirmingDeleteForEveryone = false
     @State private var confirmingDeleteEverywhere = false
     @State private var showingEdit = false
+    /// A moment that came while Edit or Custom extend was open: shown when it closes
+    /// (a cover can't present over a sheet; it was dropped).
+    @State private var waitingMoment: TimerPayload?
+    private var anySheetOpen: Bool { showingEdit || showingCustomExtend }
     /// The finish "Done" was tapped for here, so the count and the pill go at once.
     @State private var acknowledgedEnd: Date?
 
@@ -260,7 +264,10 @@ struct TimerRunningView: View {
                 guard isExpired, !hasBuzzedFinish else { return }
                 hasBuzzedFinish = true
                 // Before a yearly one advances: the moment is the one that just passed.
-                if payload.celebration != nil, !TimerStore.isFinishAcknowledged(id: payload.id) { celebrating = payload }
+                if payload.celebration != nil, !TimerStore.isFinishAcknowledged(id: payload.id),
+                   !TimerStore.isCelebrationSeen(id: payload.id, end: payload.endDate) {
+                    if anySheetOpen { waitingMoment = payload } else { celebrating = payload }
+                }
                 // The app arms this timer through AlarmKit: its full-screen alert already
                 // rings and buzzes. Our loop on top was a second alarm, and stopping one
                 // left the other going (the app checks the same: shouldSoundInAppAlarm).
@@ -295,6 +302,15 @@ struct TimerRunningView: View {
                                       celebrating = nil
                                   },
                                   onBack: { celebrating = nil })
+        }
+        .onChange(of: anySheetOpen) { _, open in
+            guard !open, let moment = waitingMoment else { return }
+            waitingMoment = nil
+            Task { @MainActor in
+                // After the sheet's dismissal has finished, or the cover is dropped too.
+                try? await Task.sleep(for: .milliseconds(450))
+                celebrating = moment
+            }
         }
         // Presented from here, outside the 1s TimelineView's running branch, so it stays
         // open if the timer ends mid-pick (the add is then skipped).
@@ -361,10 +377,8 @@ struct TimerRunningView: View {
             payload = payload.advancedSequence()
             hasBuzzedFinish = payload.isExpired
             // Opened after zero, within the hour and not yet seen: the moment.
-            if payload.celebration != nil, payload.isExpired, payload.overtime() != nil,
-               !TimerStore.isFinishAcknowledged(id: payload.id) {
-                celebrating = payload
-            }
+            // Yearly ones too (1.0.16): the occurrence that just passed.
+            if let moment = TimerStore.unseenCelebrationMoment(payload) { celebrating = moment }
             CloudSyncController.fetchParticipantCount(for: payload) { participantCount = $0 }
         }
         .onDisappear {

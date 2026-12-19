@@ -548,7 +548,8 @@ struct ContentView: View {
             .fullScreenCover(item: $celebrating) { payload in
                 CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
                                       fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
-                                      onNextYear: Self.celebrationNextYear(payload).map { next in { finishCelebration(payload); apply(next, action: "edited") } },
+                                      onNextYear: TimerStore.isReadOnly(id: payload.id) || Self.celebrationNextYear(payload) == nil
+                                          ? nil : { nextYear(after: payload) },
                                       onDone: { finishCelebration(payload) },
                                       onBack: { celebrating = nil })
             }
@@ -1283,8 +1284,8 @@ struct ContentView: View {
         .padding(.bottom, 12)
     }
 
-    /// A one-off celebration that reached zero while the app was away, within the hour
-    /// and not yet seen: its moment, once.
+    /// A celebration that reached zero while the app was away, within the hour and not
+    /// yet seen: its moment, once.
     private func presentMissedCelebration() {
         guard let missed = Self.missedCelebration(in: timers, at: Date()) else { return }
         showCelebration(missed)
@@ -1308,8 +1309,10 @@ struct ContentView: View {
         }
     }
 
-    static func missedCelebration(in timers: [TimerPayload], at date: Date) -> TimerPayload? {
-        timers.filter { $0.celebration != nil && $0.isExpired && $0.overtime(at: date) != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }
+    /// A one-off or repeating celebration whose moment came within the hour while the
+    /// app was away, not yet shown here (yearly ones too since 1.0.16, owner's pick).
+    static func missedCelebration(in timers: [TimerPayload], at date: Date, timeZone: TimeZone = .current) -> TimerPayload? {
+        timers.compactMap { TimerStore.unseenCelebrationMoment($0, at: date, timeZone: timeZone) }
             .max { $0.endDate < $1.endDate }
     }
 
@@ -1327,17 +1330,35 @@ struct ContentView: View {
 
     /// "Next year" on a one-off celebration's moment: the same wall-clock time a year
     /// later, with a year in the message moved on too ("Happy New Year 2027!" → 2028).
-    /// nil for a repeating one (it already counts to its next occurrence).
-    static func celebrationNextYear(_ payload: TimerPayload, calendar: Calendar = .current) -> TimerPayload? {
-        guard var celebration = payload.celebration, payload.recurrence == nil, payload.sequence == nil,
-              let target = calendar.date(byAdding: .year, value: 1, to: payload.endDate), target > Date() else { return nil }
-        var next = payload.edited(label: payload.label, alarmEnabled: payload.alarmEnabled, vibrationEnabled: payload.vibrationEnabled,
-                                  targetDate: target)
-        let year = String(calendar.component(.year, from: payload.endDate))
+    /// nil for a repeating one (it already counts to its next occurrence). Gregorian,
+    /// like the presets, whatever calendar the phone shows: a year on in Umm al-Qura
+    /// landed 11 days early and left "2027" in the message.
+    static func celebrationNextYear(_ payload: TimerPayload, at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let shown = payload.projectedCelebration(in: timeZone)
+        guard var celebration = shown.celebration, shown.recurrence == nil, shown.sequence == nil,
+              let target = calendar.date(byAdding: .year, value: 1, to: shown.endDate), target > date else { return nil }
+        var next = shown.edited(label: shown.label, alarmEnabled: shown.alarmEnabled, vibrationEnabled: shown.vibrationEnabled,
+                                targetDate: target, at: date, timeZone: timeZone)
+        let year = String(calendar.component(.year, from: shown.endDate))
         let nextYear = String(calendar.component(.year, from: target))
         celebration.message = celebration.message.replacingOccurrences(of: year, with: nextYear)
+        // `edited` moved a floating one's zone to this clock with its new target.
+        celebration.zone = next.celebration?.zone ?? celebration.zone
         next.celebration = celebration
         return next
+    }
+
+    /// Next year on the moment: from the newest stored copy (a rename or toggle pulled
+    /// in while the moment showed is kept), through `applyMutation`'s checks (view-only,
+    /// deleted meanwhile, an alert still ringing). On a shared floating celebration it
+    /// stays on this phone (`CloudSyncController.staysOnThisPhone`).
+    private func nextYear(after moment: TimerPayload) {
+        finishCelebration(moment)
+        guard let latest = TimerStore.loadAll().first(where: { $0.id == moment.id }),
+              let next = Self.celebrationNextYear(latest) else { return }
+        applyMutation(next, action: "nextYear")
     }
 
     /// The timer that's ringing, for the banner: the latest finished one not stopped.
@@ -1398,7 +1419,8 @@ struct ContentView: View {
         // this reason).
         let finished = timers.filter { justFinished.contains($0.id) }
         // A celebration's moment: before anything advances a yearly one to next year.
-        if let moment = finished.first(where: { $0.celebration != nil && !TimerStore.isFinishAcknowledged(id: $0.id) }) {
+        if let moment = finished.first(where: { $0.celebration != nil && !TimerStore.isFinishAcknowledged(id: $0.id)
+                                                && !TimerStore.isCelebrationSeen(id: $0.id, end: $0.endDate) }) {
             showCelebration(moment)
         }
         // Plain timers only: a sequence's custom Live Activity carries on into the next

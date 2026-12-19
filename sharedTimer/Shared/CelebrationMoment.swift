@@ -49,7 +49,12 @@ struct CelebrationMomentView: View {
         }
         .overlay(alignment: .bottom) { buttons }
         .preferredColorScheme(.dark)
-        .onAppear { play() }
+        .onAppear {
+            // Shown once per occurrence on this phone (a yearly one's finish moves on at
+            // once, so the finish acknowledgment can't say it was seen).
+            TimerStore.markCelebrationSeen(id: payload.id, end: payload.endDate)
+            play()
+        }
         // Contain first: an identifier on a plain container is given to every
         // child, which hid Done / Next year's own identifiers.
         .accessibilityElement(children: .contain)

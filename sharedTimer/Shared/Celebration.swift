@@ -107,6 +107,41 @@ extension TimerPayload {
         return copy
     }
 
+    /// A floating celebration whose end is about to be set as an instant on the clock in
+    /// `timeZone` (resume, repeat, a revived alarm): its zone, and a repeating rule's,
+    /// become that clock's. Anything else comes back unchanged.
+    func stampingCelebrationZone(_ timeZone: TimeZone) -> TimerPayload {
+        guard var celebration, celebration.floating else { return self }
+        var copy = self
+        celebration.zone = timeZone.identifier
+        copy.celebration = celebration
+        if var rule = recurrence {
+            rule.timeZoneID = timeZone.identifier
+            copy.recurrence = rule
+        }
+        return copy
+    }
+
+    /// The moment that ended within the last hour at `date`, read on this clock: a
+    /// one-off's own finish, or a repeating one's occurrence that just passed (its stored
+    /// copy may already count to the next). Only an occurrence after the last change to
+    /// the timer (`updatedAt`): a daily one made at 10:10 never had a 10:00 moment. The
+    /// result is this copy with its `endDate` at that moment. Pure.
+    func recentCelebrationMoment(at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload? {
+        guard celebration != nil, sequence == nil, !isPaused else { return nil }
+        let shown = projectedCelebration(in: timeZone)
+        guard let rule = shown.recurrence else {
+            return shown.endDate <= date && shown.overtime(at: date) != nil ? shown : nil
+        }
+        let since = date.addingTimeInterval(-Self.overtimeLimit)
+        let candidates = [shown.endDate] + [rule.nextDate(after: since.addingTimeInterval(-1))].compactMap { $0 }
+        guard let end = candidates.filter({ $0 > since && $0 <= date }).max(),
+              end > (updatedAt ?? .distantPast) else { return nil }
+        var moment = shown
+        moment.endDate = end
+        return moment
+    }
+
     func withCelebration(_ celebration: Celebration?) -> TimerPayload {
         var copy = self
         copy.celebration = kind == .countdown && sequence == nil ? celebration : nil

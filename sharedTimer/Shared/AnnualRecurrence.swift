@@ -144,10 +144,16 @@ struct AnnualRecurrence: Codable, Equatable {
     /// The same rule repeating at another frequency (Edit's Repeat). Month, day and time
     /// stay as they were (a clamped occurrence doesn't bake its clamp in); a weekly rule
     /// takes the shown occurrence's weekday.
+    /// A daily or weekly rule's month and day are only the day it was made, and a
+    /// monthly rule's month too: those come from the shown occurrence (1.0.16 — weekly →
+    /// yearly rang on the creation date, daily → monthly on the creation day).
     func changingFrequency(to newFrequency: Frequency, shown: Date) -> AnnualRecurrence {
         var result = self
+        let parts = calendar.dateComponents([.month, .day, .weekday], from: shown)
+        if frequency != .yearly, let month = parts.month { result.month = month }
+        if frequency == .daily || frequency == .weekly, let day = parts.day { result.day = day }
         result.frequency = newFrequency
-        result.weekday = newFrequency == .weekly ? calendar.component(.weekday, from: shown) : nil
+        result.weekday = newFrequency == .weekly ? parts.weekday : nil
         return result
     }
 

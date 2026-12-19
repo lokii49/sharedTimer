@@ -47,8 +47,71 @@ struct CelebrationTests {
     @Test func aResumeIsNotUndoneByTheProjection() {
         let paused = newYear().paused(at: now)
         #expect(paused.advancedSequence(at: now, timeZone: pune).pausedRemaining == paused.pausedRemaining)
-        let resumed = paused.resumed(at: now.addingTimeInterval(600))
+        let resumed = paused.resumed(at: now.addingTimeInterval(600), timeZone: london)
         #expect(resumed.advancedSequence(at: now.addingTimeInterval(600), timeZone: london).endDate == resumed.endDate)
+    }
+
+    /// 1.0.15.1: a paused copy keeps the zone it was paused in; resumed in another zone,
+    /// its new end is an instant on the resumer's clock. It used to be read as wall-clock
+    /// time in the pauser's zone: London paused with 1 h left, resumed in Pune, read as
+    /// 4.5 h in the past, and the moment never came.
+    @Test func aResumeInAnotherZoneKeepsTheTimeLeft() throws {
+        let paused = newYear().paused(at: now)                       // zone London
+        let left = try #require(paused.pausedRemaining)
+        let t = now.addingTimeInterval(600)
+        let resumed = paused.resumed(at: t, timeZone: pune)
+        #expect(resumed.celebration?.zone == "Asia/Kolkata")
+        #expect(resumed.advancedSequence(at: t, timeZone: pune).endDate == t.addingTimeInterval(left))
+        // Every other reader sees the same wall-clock end on their own clock.
+        let inLondon = resumed.advancedSequence(at: t, timeZone: london)
+        #expect(inLondon.endDate.timeIntervalSince(t.addingTimeInterval(left)) == 5.5 * 3600)
+        // Yearly: the rule moves with it, so next year is the same wall time in Pune.
+        let yearly = newYear(yearly: true).paused(at: now).resumed(at: t, timeZone: pune)
+        #expect(yearly.recurrence?.timeZoneID == "Asia/Kolkata")
+        #expect(yearly.advancedSequence(at: t, timeZone: pune).endDate == t.addingTimeInterval(left))
+        // The new zone travels: iCloud and the link carry Pune, so New York reads the
+        // same wall-clock end on its own clock instead of London's.
+        let record = CKRecord(recordType: "Timer", recordID: CKRecord.ID(recordName: resumed.id))
+        CloudSyncController.applyFields(from: resumed, to: record)
+        let sent = try #require((record["celebrationData"] as? Data).flatMap(Celebration.decode))
+        #expect(sent.zone == "Asia/Kolkata")
+        let linked = try #require(TimerPayload.from(url: resumed.url()))
+        #expect(linked.projectedCelebration(in: pune).endDate == resumed.endDate)
+    }
+
+    @Test func aYearlyRepeatInAnotherZoneIsNextYearsWallTimeHere() {
+        let made = newYear(yearly: true)                              // zone London
+        let t = date("2027-01-01T00:30:00Z")
+        let again = made.repeated(at: t, timeZone: pune)
+        #expect(again.recurrence?.timeZoneID == "Asia/Kolkata")
+        // Midnight on 1 Jan 2028 in Pune, not London's midnight relabelled.
+        #expect(again.endDate == date("2027-12-31T18:30:00Z"))
+    }
+
+    /// An edit picks its target on this clock: the zone moves here with it, and an
+    /// unchanged target on a copy read from another zone isn't a move.
+    @Test func editingOnAnotherClockKeepsTheShownEnd() {
+        let made = newYear()                                          // zone London
+        let inPune = made.advancedSequence(at: now, timeZone: pune)
+        let renamed = made.edited(label: "NYE", alarmEnabled: false, vibrationEnabled: false,
+                                  targetDate: inPune.endDate, at: now, timeZone: pune)
+        #expect(renamed.advancedSequence(at: now, timeZone: pune).endDate == inPune.endDate)
+        #expect(renamed.duration == inPune.duration)
+        let moved = made.edited(label: "NYE", alarmEnabled: false, vibrationEnabled: false,
+                                targetDate: date("2027-01-01T00:00:00Z"), at: now, timeZone: pune)
+        #expect(moved.celebration?.zone == "Asia/Kolkata")
+        #expect(moved.endDate == date("2027-01-01T00:00:00Z"))
+        #expect(moved.advancedSequence(at: now, timeZone: pune).endDate == date("2027-01-01T00:00:00Z"))
+    }
+
+    /// Repeat on a one-off floating celebration starts a run of its length on the
+    /// repeater's clock, wherever the copy came from.
+    @Test func aRepeatInAnotherZoneRunsItsLengthFromNow() {
+        let made = newYear()                                          // zone London
+        let t = date("2027-01-01T00:30:00Z")
+        let again = made.repeated(at: t, timeZone: pune)
+        #expect(again.celebration?.zone == "Asia/Kolkata")
+        #expect(again.advancedSequence(at: t, timeZone: pune).endDate == t.addingTimeInterval(again.duration))
     }
 
     @Test func yearlyFloatingMovesItsRuleIntoTheReadersZone() {
@@ -210,15 +273,41 @@ struct CelebrationTests {
     }
 
     @MainActor @Test func nextYearMovesAOneOffOnAYearAndItsMessage() throws {
-        var made = newYear(zone: .current)
-        made.endDate = Date().addingTimeInterval(-60)
-        let next = try #require(ContentView.celebrationNextYear(made))
-        #expect(abs(next.endDate.timeIntervalSince(Calendar.current.date(byAdding: .year, value: 1, to: made.endDate)!)) < 1)
-        let year = Calendar.current.component(.year, from: made.endDate)
-        if made.celebration!.message.contains(String(year)) {
-            #expect(next.celebration?.message.contains(String(year + 1)) == true)
+        let made = newYear()
+        let t = date("2027-01-01T00:01:00Z")
+        let next = try #require(ContentView.celebrationNextYear(made, at: t, timeZone: london))
+        #expect(next.endDate == date("2028-01-01T00:00:00Z"))
+        #expect(next.celebration?.message == "Happy New Year 2028!")
+        #expect(ContentView.celebrationNextYear(newYear(yearly: true), at: t, timeZone: london) == nil)
+        // Read on a Pune clock: next year's midnight there.
+        let inPune = try #require(ContentView.celebrationNextYear(made, at: t, timeZone: pune))
+        #expect(inPune.endDate == date("2027-12-31T18:30:00Z"))
+        #expect(inPune.celebration?.zone == "Asia/Kolkata")
+    }
+
+    /// Owner's pick (2026-12-19): Next year / Repeat on a shared floating celebration
+    /// stays on this phone, so the first person past midnight doesn't move everyone
+    /// further west on before their moment.
+    @Test func aSharedCelebrationsNextRunStaysOnThisPhone() {
+        let made = newYear()
+        for action in ["repeated", "advanced", "nextYear"] {
+            #expect(CloudSyncController.staysOnThisPhone(made, action: action, isShared: true))
+            #expect(!CloudSyncController.staysOnThisPhone(made, action: action, isShared: false))
         }
-        #expect(ContentView.celebrationNextYear(newYear(yearly: true)) == nil)
+        #expect(!CloudSyncController.staysOnThisPhone(made, action: "paused", isShared: true))
+        #expect(!CloudSyncController.staysOnThisPhone(newYear(floating: false), action: "repeated", isShared: true))
+        var plain = made
+        plain.celebration = nil
+        #expect(!CloudSyncController.staysOnThisPhone(plain, action: "repeated", isShared: true))
+    }
+
+    /// Launch at 09:00 the next day, even when clocks go forward that night.
+    @Test func launchIsNineInTheMorningOnADSTDay() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = newYork
+        let values = NewCelebrationSheet.values(for: .launch, at: date("2027-03-13T17:00:00Z"), calendar: calendar)
+        #expect(calendar.component(.hour, from: values.target) == 9)
+        #expect(calendar.component(.day, from: values.target) == 14)
     }
 
     @MainActor @Test func theForegroundMovesAFloatingCelebrationToThisClock() {
