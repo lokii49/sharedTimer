@@ -65,7 +65,9 @@ struct Celebration: Codable, Equatable {
 
     /// The emoji, at most three single characters, from whatever was typed.
     static func emoji(from text: String) -> [String] {
-        Array(text.filter { !$0.isWhitespace }.prefix(maxEmoji)).map(String.init)
+        // Only what a celebration keeps (a family emoji with skin tones is 41 bytes: it
+        // showed in the field, then vanished on Start).
+        Array(text.filter { !$0.isWhitespace }.map(String.init).filter { $0.utf8.count <= 32 }.prefix(maxEmoji))
     }
 
     private struct Envelope: Codable { let version: Int; let celebration: Celebration }
@@ -90,14 +92,24 @@ extension TimerPayload {
               zoneID != timeZone.identifier, let from = TimeZone(identifier: zoneID) else { return self }
         var source = Calendar(identifier: .gregorian)
         source.timeZone = from
-        var target = Calendar(identifier: .gregorian)
-        target.timeZone = timeZone
-        let wall = source.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: endDate)
-        guard let end = target.date(from: wall) else { return self }
+        let wall = source.dateComponents([.year, .month, .day, .nanosecond], from: endDate)
+        // The same wall time on this clock, by AnnualRecurrence's rule (the web page's
+        // too): a time a spring change skips moves to the first minute that exists.
+        // `Calendar.date(from:)` moved it by the gap instead (03:30 for 02:30 in New
+        // York, where the page said 03:00).
+        var rule = AnnualRecurrence(date: endDate, timeZone: from)
+        rule.timeZoneID = timeZone.identifier
+        guard let year = wall.year, let month = wall.month, let day = wall.day,
+              let whole = rule.wallTime(year: year, month: month, day: day) else { return self }
+        let end = whole.addingTimeInterval(Double(wall.nanosecond ?? 0) / 1_000_000_000)
         var copy = self
-        let start = endDate.addingTimeInterval(-duration)
+        // The run keeps its start and its extends (assigning `duration` zeroes
+        // `extraTime`; the ring of an extended celebration jumped when read elsewhere).
+        let extra = extraTime
+        let start = endDate.addingTimeInterval(-(duration + extra))
         copy.endDate = min(end, Self.latestEnd)
-        copy.duration = max(1, copy.endDate.timeIntervalSince(start))
+        copy.duration = max(1, copy.endDate.timeIntervalSince(start) - extra)
+        copy.extraTime = extra
         if var rule = recurrence {
             rule.timeZoneID = timeZone.identifier
             copy.recurrence = rule
@@ -153,6 +165,7 @@ extension TimerPayload {
                                    floating: Bool, yearly: Bool, alarmEnabled: Bool, from: String?,
                                    timeZone: TimeZone = .current, at date: Date = Date()) -> TimerPayload {
         var payload: TimerPayload
+        let label = label.trimmingCharacters(in: .whitespacesAndNewlines)
         if yearly {
             payload = composeAnnual(label: label, targetDate: target, timeZone: timeZone, alarmEnabled: alarmEnabled, vibrationEnabled: false, at: date)
         } else {

@@ -178,6 +178,12 @@ enum NotificationScheduler {
             let content = UNMutableNotificationContent()
             content.title = phase.label
             content.body = current.recurrence?.frequency == .yearly ? String(localized: "Anniversary reached!") : current.recurrence != nil ? String(localized: "Countdown complete!") : index == nil ? (phase.kind == .countdown ? String(localized: "Countdown complete!") : String(localized: "Timer finished!")) : String(localized: "Sequence phase finished!")
+            // A celebration's message is the banner, loud fallback included (it said
+            // "Countdown complete!" when the alarm was on and AlarmKit wasn't allowed).
+            if let celebration = current.celebration {
+                let line = ([celebration.message] + [celebration.emoji.joined(separator: " ")]).filter { !$0.isEmpty }.joined(separator: " ")
+                if !line.isEmpty { content.body = line }
+            }
             content.userInfo["timerID"] = current.id
             if let index { content.userInfo[current.recurrence != nil ? "annualYear" : "sequenceGlobalIndex"] = index }
             if phase.alarmEnabled || phase.vibrationEnabled {
@@ -191,12 +197,10 @@ enum NotificationScheduler {
                 // target that schedules these) keeps the buzz without an audible tone.
                 content.sound = UNNotificationSound(named: UNNotificationSoundName("vibration_silent.caf"))
                 content.categoryIdentifier = finishEndsRun(current, occurrence: index) ? vibrationFinishCategoryID : vibrationFinishStopOnlyCategoryID
-            } else if let celebration = current.celebration {
+            } else if current.celebration != nil {
                 // A celebration ends with a notification and the person's tone, nothing
-                // full screen (owner's P3): its message is the banner.
+                // full screen (owner's P3).
                 content.sound = UNNotificationSound(named: UNNotificationSoundName(AlarmTone.selected.fileName))
-                let line = ([celebration.message] + [celebration.emoji.joined(separator: " ")]).filter { !$0.isEmpty }.joined(separator: " ")
-                if !line.isEmpty { content.body = line }
             } else {
                 content.sound = .default
             }

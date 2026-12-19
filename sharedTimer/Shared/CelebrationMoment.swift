@@ -84,8 +84,12 @@ struct CelebrationMomentView: View {
 
     private var caption: String {
         let time = payload.endDate.formatted(date: .omitted, time: .shortened)
-        let city = TimeZone.current.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") }
-            ?? TimeZone.current.identifier
+        // The city in the reader's language ("VVV": Kolkata, कोलकाता, كولكاتا).
+        let formatter = DateFormatter()
+        formatter.locale = .current
+        formatter.timeZone = .current
+        formatter.dateFormat = "VVV"
+        let city = formatter.string(from: payload.endDate)
         return String(localized: "\(payload.label) · \(time) in \(city)")
     }
 

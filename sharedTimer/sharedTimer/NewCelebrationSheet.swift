@@ -155,7 +155,10 @@ struct NewCelebrationSheet: View {
                             .foregroundStyle(GlassRoom.sub)
                             .accessibilityIdentifier("celebrationMessage")
                             .onChange(of: message) { _, value in
-                                if value.count > 140 { message = String(value.prefix(140)) }
+                                // What travels (280 bytes, ~93 Chinese characters), so
+                                // nothing is cut silently on Start.
+                                let kept = TimerPayload.clampedLabel(value, maxBytes: Celebration.maxMessageBytes)
+                                if kept != value { message = kept }
                             }
                     }
                     divider

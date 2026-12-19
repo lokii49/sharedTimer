@@ -80,7 +80,7 @@ struct AnnualRecurrence: Codable, Equatable {
     /// 04:00 for 02:50 instead of 03:45. A result that isn't the rule's exact wall time
     /// on that day is redone minute by minute from the rule's time (seconds dropped
     /// after the first minute), keeping the earliest instant that exists.
-    private func wallTime(year: Int, month: Int, day: Int) -> Date? {
+    func wallTime(year: Int, month: Int, day: Int) -> Date? {
         guard let dayStart = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
         if let exact = calendar.nextDate(after: dayStart.addingTimeInterval(-1),
                                          matching: DateComponents(hour: hour, minute: minute, second: second),

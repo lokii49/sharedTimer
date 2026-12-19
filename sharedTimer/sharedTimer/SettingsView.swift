@@ -85,7 +85,8 @@ struct SettingsView: View {
             // Live Activity step, which re-requested quiet cards the person had
             // swiped away although the tone never applies to them.
             for payload in TimerStore.loadAll().map({ $0.advancedSequence() })
-            where !payload.isExpired && (payload.alarmEnabled || payload.sequence?.phases.contains(where: \.alarmEnabled) == true) {
+            where !payload.isExpired && (payload.alarmEnabled || payload.celebration != nil
+                                         || payload.sequence?.phases.contains(where: \.alarmEnabled) == true) {
                 AlarmController.reschedule(for: payload)
             }
         }

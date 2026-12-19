@@ -129,7 +129,8 @@ struct CelebrationTests {
         var made = TimerPayload.composeCelebration(label: "Gap", target: date("2027-03-14T02:30:00Z"), message: "", emoji: [], effect: .calm,
                                                    floating: true, yearly: false, alarmEnabled: false, from: nil, timeZone: .gmt, at: now)
         made = made.advancedSequence(at: now, timeZone: newYork)
-        #expect(made.endDate == date("2027-03-14T07:30:00Z"))
+        // The first minute that exists, 03:00, as AnnualRecurrence and the web page.
+        #expect(made.endDate == date("2027-03-14T07:00:00Z"))
     }
 
     @Test func linkRoundTripKeepsTheCelebration() throws {
@@ -175,6 +176,22 @@ struct CelebrationTests {
     @Test func emojiKeepsThreeSingleCharacters() {
         #expect(Celebration.emoji(from: "🎆 🥂✨🎉") == ["🎆", "🥂", "✨"])
         #expect(Celebration.emoji(from: "👨‍👩‍👧🇮🇳") == ["👨‍👩‍👧", "🇮🇳"])
+        // One the celebration can't carry (41 bytes) is left out in the field too.
+        #expect(Celebration.emoji(from: "👨🏽‍👩🏽‍👧🏽‍👦🏽🎉") == ["🎉"])
+    }
+
+    /// An extended celebration read in another zone keeps its extends and its start.
+    @Test func anExtendedCelebrationKeepsItsRingInAnotherZone() {
+        let extended = newYear().extended(by: 600)
+        let inPune = extended.advancedSequence(at: now, timeZone: pune)
+        #expect(inPune.extraTime == 600)
+        #expect(abs(inPune.endDate.addingTimeInterval(-inPune.span).timeIntervalSince(now)) < 0.001)
+    }
+
+    @Test func aNameIsTrimmed() {
+        let made = TimerPayload.composeCelebration(label: "  Party \n", target: now.addingTimeInterval(3600), message: "Hi", emoji: [],
+                                                   effect: .calm, floating: true, yearly: false, alarmEnabled: false, from: nil, timeZone: london, at: now)
+        #expect(made.label == "Party")
     }
 
     @Test func jsonStoreKeepsItAndToleratesJunk() throws {
@@ -328,5 +345,10 @@ struct CelebrationTests {
         #expect(request.content.body == "Happy New Year 2027! 🎆 🥂")
         #expect(request.content.sound != nil)
         #expect(request.content.sound != .default)
+        // Alarm on, AlarmKit not allowed: the loud fallback keeps the words too.
+        let loud = TimerPayload.composeCelebration(label: "New Year", target: now.addingTimeInterval(3600), message: "Happy New Year 2027!",
+                                                   emoji: [], effect: .fireworks, floating: false, yearly: false,
+                                                   alarmEnabled: true, from: nil, timeZone: london, at: now)
+        #expect(try #require(NotificationScheduler.requests(for: loud, at: now).first).content.body == "Happy New Year 2027!")
     }
 }
