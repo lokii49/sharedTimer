@@ -985,4 +985,31 @@ import UserNotifications
         defaults?.set(Data([1, 2, 3]), forKey: key)
         #expect(CloudSyncController.storedTokenData(key: key) == nil)
     }
+
+    /// Owner's pick 2A: a one-off moment stopped from the Lock Screen alarm (finish
+    /// acknowledged, moment never shown) shows once on open within the hour; seen or
+    /// past the hour, it doesn't.
+    @Test func aStoppedOneOffMomentStillShowsOnceWithinTheHour() {
+        let id = "2a-\(UUID().uuidString)"
+        defer { TimerStore.delete(id: id) }
+        let made = TimerPayload.composeCelebration(label: "Launch", target: Date().addingTimeInterval(600), message: "", emoji: [], effect: .confetti,
+                                                   floating: false, yearly: false, alarmEnabled: true, from: nil)
+        let ended = TimerPayload(id: id, label: "Launch", endDate: Date().addingTimeInterval(-600), duration: 3600, kind: .countdown)
+            .withCelebration(made.celebration)
+        TimerStore.save(ended)
+        TimerStore.acknowledgeFinish(id: id)
+        #expect(TimerStore.unseenCelebrationMoment(ended) != nil)
+        #expect(TimerStore.unseenCelebrationMoment(ended, at: ended.endDate.addingTimeInterval(TimerPayload.overtimeLimit + 60)) == nil)
+        TimerStore.markCelebrationSeen(id: id, end: ended.endDate)
+        #expect(TimerStore.unseenCelebrationMoment(ended) == nil)
+    }
+
+    /// Owner's pick 1A: only the Not Now button, on a share this offer's accept joined,
+    /// leaves it; a swipe or a share already joined only hides it.
+    @Test func notNowLeavesOnlyAShareThisOfferJoined() {
+        #expect(ContentView.notNowLeavesShare(tappedNotNow: true, joinedByThisOffer: true))
+        #expect(!ContentView.notNowLeavesShare(tappedNotNow: false, joinedByThisOffer: true))
+        #expect(!ContentView.notNowLeavesShare(tappedNotNow: true, joinedByThisOffer: false))
+        #expect(!CloudSyncController.joinedByThisAccept("never-\(UUID().uuidString)"))
+    }
 }

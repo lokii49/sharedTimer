@@ -506,6 +506,14 @@ enum CloudSyncController {
     /// work (offline, iCloud busy). A share that's gone, or a link this phone can't use,
     /// is not retried: retried, it kept the copy from being invited from or uploaded for
     /// two weeks (cross-check of M6).
+    /// Timers this process's accepts joined (the account wasn't on the share before):
+    /// only such a join may be undone by leaving when the person then says Not Now
+    /// (owner's pick 1A, 2026-12-20). Leaving is account-wide, so a share this Apple ID
+    /// had already joined (on another device, or earlier) is only hidden.
+    private static let freshJoins = OSAllocatedUnfairLock(initialState: Set<String>())
+    static func joinedByThisAccept(_ timerID: String) -> Bool { freshJoins.withLock { $0.contains(timerID) } }
+    static func forgetFreshJoin(_ timerID: String) { _ = freshJoins.withLock { $0.remove(timerID) } }
+
     static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
                             failed: ((_ retryable: Bool) -> Void)? = nil,
                             followedElsewhere: (() -> Void)? = nil,
@@ -592,10 +600,12 @@ enum CloudSyncController {
                 .map { PersonNameComponentsFormatter.localizedString(from: $0, style: .short) }
                 .flatMap { $0.isEmpty ? nil : $0 }
 
+            let wasOnShare = metadata.participantStatus == .accepted
             let acceptOp = CKAcceptSharesOperation(shareMetadatas: [metadata])
             acceptOp.acceptSharesResultBlock = { result in
                 switch result {
                 case .success:
+                    if !wasOnShare { _ = freshJoins.withLock { $0.insert(payload.id) } }
                     // Opening the link again is an explicit re-join.
                     CloudLinkStore.clearLeft(timerID: payload.id)
                     // The accepted record is the copy every caller stores (or, for a change

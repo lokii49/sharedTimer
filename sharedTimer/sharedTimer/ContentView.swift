@@ -79,6 +79,9 @@ struct ContentView: View {
     /// Offered with no CloudLink and no stored copy: an owner link that appears for one
     /// was set by this offer's accept, and Not Now drops it (see `leaveDeclinedShares`).
     @State private var freshOfferIDs: Set<String> = []
+    /// Offers the person answered with the Not Now button (not a swipe, not a second
+    /// link replacing the sheet): owner's pick 1A.
+    @State private var notNowTapped: Set<String> = []
     @State private var lastOfferedShareID: String?
     /// The offered timer the person tapped Add for — anything else offered was declined,
     /// even when a pull already stored it while the sheet was up.
@@ -784,7 +787,11 @@ struct ContentView: View {
                         addOffered(accepted)
                         incomingPayload = nil
                     },
-                    onDismiss: { incomingPayload = nil }
+                    onDismiss: { incomingPayload = nil },
+                    onNotNow: {
+                        notNowTapped.insert(payload.id)
+                        incomingPayload = nil
+                    }
                 )
                 .inAppAlarmStop()
             }
@@ -2333,6 +2340,10 @@ struct ContentView: View {
     /// still missing from the store was declined: leave its share the same way
     /// "Remove from My Timers" does (`pushDelete` on a participant link only marks it
     /// left and drops the CloudLink — it never touches the shared record).
+    static func notNowLeavesShare(tappedNotNow: Bool, joinedByThisOffer: Bool) -> Bool {
+        tappedNotNow && joinedByThisOffer
+    }
+
     private func leaveDeclinedShares() {
         // A real dismissal (Add, Not Now, swipe) has already cleared `incomingPayload`.
         // Still set means a second link replaced the sheet, or an accept callback called
@@ -2366,7 +2377,15 @@ struct ContentView: View {
             // sheet was up (foreground, or the share's own push) may have stored and armed
             // it — "stored" doesn't mean added.
             if let copy = stored.first(where: { $0.id == id }) { removeLocally(copy) }
-            CloudSyncController.pushDelete(id: id, leavingShare: false)
+            // Not Now on a share this offer joined leaves it (owner's pick 1A,
+            // 2026-12-20): the owner's People then shows "Removed it" and change alerts
+            // stop. A swipe, a replaced sheet, or a share this Apple ID was already on
+            // only hides it (leaving is account-wide; a used one-time link can't come back).
+            let leaves = Self.notNowLeavesShare(tappedNotNow: notNowTapped.contains(id),
+                                                joinedByThisOffer: CloudSyncController.joinedByThisAccept(id))
+            CloudSyncController.pushDelete(id: id, leavingShare: leaves)
+            CloudSyncController.forgetFreshJoin(id)
+            notNowTapped.remove(id)
             declinedShareIDs.remove(id)
         }
     }

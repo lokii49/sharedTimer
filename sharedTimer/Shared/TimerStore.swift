@@ -378,12 +378,15 @@ enum TimerStore {
     }
 
     /// The celebration moment to show for `payload` when it's opened at `date`: one that
-    /// ended within the hour, not yet shown on this phone and, for a one-off, not stopped.
+    /// ended within the hour and not yet shown on this phone.
     static func unseenCelebrationMoment(_ payload: TimerPayload, at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload? {
         guard let moment = payload.recentCelebrationMoment(at: date, timeZone: timeZone, runEnd: celebrationRunEnd(id: payload.id)),
               !isCelebrationSeen(id: moment.id, end: moment.endDate,
                                  after: moment.recurrence == nil ? 0 : TimerPayload.overtimeLimit) else { return nil }
-        if moment.recurrence == nil, isFinishAcknowledged(id: moment.id) { return nil }
+        // A Stop doesn't count as seen, a one-off's included (owner's pick 2A,
+        // 2026-12-20, reversing K14): Stop on the Lock Screen alarm silenced it while
+        // nobody saw the moment. The moment marks itself seen when it shows; a stop made
+        // on another phone is marked seen when it's stored (`noteStoppedEarly`).
         return moment
     }
 

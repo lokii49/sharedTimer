@@ -413,6 +413,9 @@ struct AddSharedTimerSheet: View {
     var joinProblem: JoinProblem?
     let onAdd: (TimerPayload) -> Void
     let onDismiss: () -> Void
+    /// The Not Now button itself (a swipe down calls neither): it may leave a share
+    /// this offer joined (owner's pick 1A).
+    var onNotNow: (() -> Void)? = nil
 
     var body: some View {
         NavigationStack {
@@ -468,7 +471,7 @@ struct AddSharedTimerSheet: View {
                     .padding(.horizontal, 20)
 
                     Button("Not Now") {
-                        onDismiss()
+                        (onNotNow ?? onDismiss)()
                     }
                     .font(.footnote)
                     .foregroundStyle(Sky.roomInk)
