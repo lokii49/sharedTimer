@@ -991,6 +991,9 @@ struct TwoDeviceClashTests {
         guard let id = env["CLASH_TIMER_ID"] else { return }
         CloudSyncController.pushDelete(id: id)
         TimerStore.delete(id: id)
+        // An aborted `NN_ANSWER=kill` run leaves its offer remembered: it would pop up
+        // over later device UI tests.
+        UnansweredOffers.remove(id)
         try? await Task.sleep(for: .seconds(5))
         print("CLASH_CLEANUP id=\(id) linkLeft=\(CloudLinkStore.get(timerID: id) != nil)")
     }

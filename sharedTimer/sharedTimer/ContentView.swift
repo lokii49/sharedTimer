@@ -1310,10 +1310,15 @@ struct ContentView: View {
         let stored = TimerStore.loadAll()
         for (id, entry) in UnansweredOffers.all().sorted(by: { $0.value.at > $1.value.at }) {
             guard acceptingOffers[id, default: 0] == 0 else { continue }
-            let decision = UnansweredOffers.reoffer(entry, link: CloudLinkStore.get(timerID: id))
+            let decision = UnansweredOffers.reoffer(entry, link: CloudLinkStore.get(timerID: id),
+                                                    left: CloudLinkStore.hasLeft(timerID: id))
             guard decision != .drop, let url = URL(string: entry.url), let parsed = TimerPayload.from(url: url),
                   parsed.id == id else {
                 UnansweredOffers.remove(id)
+                continue
+            }
+            if decision == .leaveQuietly {
+                leaveQuietly(id, url: url)
                 continue
             }
             guard decision == .offerJoined, let copy = stored.first(where: { $0.id == id }) else {
@@ -1323,8 +1328,8 @@ struct ContentView: View {
                 return
             }
             // Linked and stored by a pull meanwhile: shown as it is (no accept to run).
-            // Left by an earlier run unanswered, its link came from that offer's accept.
-            if entry.at < UnansweredOffers.launchedAt { UnansweredOffers.markJoined(id) }
+            // Joined by this offer only if the account wasn't on the share when it asked.
+            if entry.wasMember == false { UnansweredOffers.markJoined(id) }
             declinedShareIDs.remove(id)
             notNowTapped.remove(id)
             hiddenOffers.remove(id)
@@ -2005,6 +2010,8 @@ struct ContentView: View {
         let acknowledged = TimerStore.isFinishAcknowledged(id: payload.id)
         let readOnly = TimerStore.isReadOnly(id: payload.id)
         let seenEnd = TimerStore.celebrationSeenEnd(id: payload.id)
+        // Removed from the list: an unanswered offer of it is answered.
+        UnansweredOffers.remove(payload.id)
         removeLocally(payload)
         if let link, link.isOwner, link.isShared {
             // Already confirmed in a dialog, and it reaches everyone — no Undo.
@@ -2430,6 +2437,55 @@ struct ContentView: View {
         tappedNotNow && joinedByThisOffer
     }
 
+    /// A declined offer with no link and no accept in flight (iCloud didn't answer). Not
+    /// Now on an offer whose first accept found the account off the share leaves it once
+    /// iCloud answers (its accept may have landed unseen); anything else is hidden (left
+    /// mark, so a later pull doesn't bring it in).
+    private func settleUnlinkedDecline(_ id: String) {
+        switch UnansweredOffers.unlinkedDecline(entry: UnansweredOffers.get(id), notNowTapped: notNowTapped.contains(id)) {
+        // A plain link's offer: nothing to leave or hide (marked left, a copy added later
+        // from the same link never synced).
+        case .none: return
+        case .leaveLater: UnansweredOffers.markDeclined(id)
+        case .hide:
+            UnansweredOffers.remove(id)
+            CloudLinkStore.markLeft(timerID: id)
+        }
+        notNowTapped.remove(id)
+        declinedShareIDs.remove(id)
+    }
+
+    /// Not Now tapped offline on a share this offer may have joined: its accept runs now
+    /// with no sheet, then leaves (and drops any copy a pull stored meanwhile).
+    private func leaveQuietly(_ id: String, url: URL) {
+        guard let shareString = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "ckshare" })?.value,
+              let shareURL = URL(string: shareString) else { return UnansweredOffers.remove(id) }
+        acceptingOffers[id, default: 0] += 1
+        // No private-copy upload while it runs, as for any accept.
+        CloudLinkStore.setAcceptInFlight(timerID: id, true)
+        let gone = OnceBox()
+        let mayRetry = OSAllocatedUnfairLock(initialState: false)
+        // A share that now needs a request ends with neither: removed, nothing to leave.
+        CloudSyncController.acceptShare(from: shareURL, failed: { retryable in mayRetry.withLock { $0 = retryable } },
+                                        followedElsewhere: { gone.set() }, shareGone: { gone.set() }) { accepted in
+            CloudLinkStore.setAcceptInFlight(timerID: id, false)
+            DispatchQueue.main.async {
+                let left = acceptingOffers[id, default: 1] - 1
+                acceptingOffers[id] = left > 0 ? left : nil
+                guard accepted != nil else {
+                    // Gone, or a refusal that won't pass: nothing to leave.
+                    if gone.isSet || !mayRetry.withLock({ $0 }) { UnansweredOffers.remove(id) }
+                    return
+                }
+                if let copy = TimerStore.loadAll().first(where: { $0.id == id }) { removeLocally(copy) }
+                CloudSyncController.pushDelete(id: id, leavingShare: true)
+                UnansweredOffers.remove(id)
+                sharedReloads += 1
+            }
+        }
+    }
+
     /// This offer's accept joined the share: in this run, or an earlier one that went
     /// away unanswered (UnansweredOffers).
     static func offerJoined(_ id: String) -> Bool {
@@ -2454,7 +2510,11 @@ struct ContentView: View {
             // No link yet: the accept is still in flight and calls back in here when it
             // lands (its result decides whether the offer joined, so the remembered offer
             // stays until then).
-            guard let link = CloudLinkStore.get(timerID: id) else { continue }
+            guard let link = CloudLinkStore.get(timerID: id) else {
+                // Nothing in flight either (it failed offline): settled now.
+                if acceptingOffers[id] == nil { settleUnlinkedDecline(id) }
+                continue
+            }
             if link.isOwner {
                 UnansweredOffers.remove(id)
                 // This person's own timer, opened on a device that didn't have it. Nothing
@@ -2485,8 +2545,8 @@ struct ContentView: View {
             CloudSyncController.pushDelete(id: id, leavingShare: leaves)
             if leaves { hiddenOffers.remove(id) } else { hiddenOffers.insert(id) }
             // A joined offer a second link replaced wasn't answered: asked again at the
-            // next open (pick 1). Anything answered, or never joined, is settled.
-            if tapped || !joined { UnansweredOffers.remove(id) }
+            // next open (pick 1), though hidden. Anything answered, or never joined, is settled.
+            if tapped || !joined { UnansweredOffers.remove(id) } else { UnansweredOffers.markHidden(id) }
             CloudSyncController.forgetFreshJoin(id)
             notNowTapped.remove(id)
             declinedShareIDs.remove(id)
@@ -2790,7 +2850,6 @@ struct ContentView: View {
         // Timer that goes away mid-accept still asks again; this accept's result then
         // marks it joined or drops it (`UnansweredOffers.outcome`). An offer already
         // remembered (a re-tap, a re-offer) keeps its date and mark.
-        let fromEarlierRun = (UnansweredOffers.get(parsed.id)?.at).map { $0 < UnansweredOffers.launchedAt } ?? false
         var createdHere = false
         if incomingPayload?.id == parsed.id, !wasOnShare {
             createdHere = UnansweredOffers.add(parsed.id, url: url)
@@ -2805,6 +2864,7 @@ struct ContentView: View {
             DispatchQueue.main.async { offerAccessRequest(request, preview: parsed, addedThisOpen: newThisOpen) }
         }, failed: { retryable in mayRetry.withLock { $0 = retryable } },
            joinedFresh: { joinedFresh.set() },
+           checkedMembership: { UnansweredOffers.recordMembership(parsed.id, wasMember: $0) },
            followedElsewhere: { followed.set() }, shareGone: { gone.set() }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
             // The sheet reads the new link and join mark on this re-render (the accepted
@@ -2814,11 +2874,17 @@ struct ContentView: View {
                 acceptingOffers[parsed.id] = left > 0 ? left : nil
                 if authoritative != nil { joinProblems[parsed.id] = nil }
                 switch UnansweredOffers.outcome(entry: UnansweredOffers.get(parsed.id), createdHere: createdHere,
-                                                fromEarlierRun: fromEarlierRun, accepted: authoritative != nil,
-                                                joinedNow: joinedFresh.isSet, retryable: mayRetry.withLock { $0 }) {
+                                                accepted: authoritative != nil, joinedNow: joinedFresh.isSet,
+                                                settled: gone.isSet || followed.isSet || askedToJoin.isSet) {
                 case .markJoined: UnansweredOffers.markJoined(parsed.id)
                 case .remove: UnansweredOffers.remove(parsed.id)
                 case .keep: break
+                }
+                // Not Now (or a swipe) while this accept couldn't reach iCloud: settled
+                // now, since no link will come to settle it by (audit 2026-12-20).
+                if authoritative == nil, declinedShareIDs.contains(parsed.id), acceptingOffers[parsed.id] == nil,
+                   CloudLinkStore.get(timerID: parsed.id) == nil {
+                    settleUnlinkedDecline(parsed.id)
                 }
                 sharedReloads += 1
             }

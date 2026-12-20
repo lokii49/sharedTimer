@@ -157,6 +157,9 @@ enum CloudSyncController {
                     SyncBase.remove(timerID: id)
                 }
                 forgetHeardRequests(timerID: nil)
+                // Offers remembered for the old Apple ID: re-offered, their accept would
+                // run on the new one (audit 2026-12-20).
+                UnansweredOffers.removeAll()
                 CloudLinkStore.forgetQueuedWorkAfterAccountChange()
                 groupDefaults?.set(name, forKey: accountUserKey)
                 accountChanged?()
@@ -516,10 +519,12 @@ enum CloudSyncController {
     /// is not retried: retried, it kept the copy from being invited from or uploaded for
     /// two weeks (cross-check of M6).
     /// `joinedFresh`: called before `completion` when this accept joined a share the
-    /// account wasn't on.
+    /// account wasn't on. `checkedMembership`: whether the account was already on the
+    /// share, as iCloud said before the accept runs (off the main queue).
     static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
                             failed: ((_ retryable: Bool) -> Void)? = nil,
                             joinedFresh: (() -> Void)? = nil,
+                            checkedMembership: ((_ wasMember: Bool) -> Void)? = nil,
                             followedElsewhere: (() -> Void)? = nil,
                             shareGone: (() -> Void)? = nil,
                             completion: @escaping (TimerPayload?) -> Void) {
@@ -605,6 +610,7 @@ enum CloudSyncController {
                 .flatMap { $0.isEmpty ? nil : $0 }
 
             let wasOnShare = metadata.participantStatus == .accepted
+            checkedMembership?(wasOnShare)
             let acceptOp = CKAcceptSharesOperation(shareMetadatas: [metadata])
             acceptOp.acceptSharesResultBlock = { result in
                 switch result {
@@ -2532,7 +2538,12 @@ enum CloudSyncController {
             // E4: the app's pull removes what it hands over (a peek's caller decides:
             // Messages notes before its own deletions, the notification service deletes
             // nothing). Before `removeGoneLinks`, which drops the links it reads.
-            if !peek { noteGoneShares(deletedIDs: deletedIDs) }
+            if !peek {
+                noteGoneShares(deletedIDs: deletedIDs)
+                // An unanswered offer of a timer deleted for everyone isn't offered again
+                // with its stale snapshot (audit 2026-12-20).
+                for id in deletedIDs { UnansweredOffers.remove(id) }
+            }
             batch.removeGoneLinks()
             let heldForUndo = updated.contains { CloudLinkStore.isUndoPending(timerID: $0.id) }
             let tokens = kept.count == notLeft.count && !heldForUndo

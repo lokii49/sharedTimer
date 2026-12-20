@@ -386,6 +386,9 @@ class MessagesViewController: MSMessagesAppViewController {
                 return
             }
             CloudLinkStore.setAcceptRetry(timerID: localPayloadID, link: nil)
+            // Joined (or removed) here: the app's Add sheet for this invite is answered,
+            // whichever branch below runs.
+            UnansweredOffers.remove(authoritative.id)
             DispatchQueue.main.async {
                 // Removed here while the accept was in flight (there was no link yet, so
                 // the removal couldn't leave the share): leave it now instead of
@@ -459,6 +462,8 @@ class MessagesViewController: MSMessagesAppViewController {
     /// Everyone (already confirmed) also reaches everyone now and has no Undo.
     private func remove(_ deleted: TimerPayload) {
         finishPendingRemoval()
+        // Removed here: the app doesn't offer it again.
+        UnansweredOffers.remove(deleted.id)
         let link = CloudLinkStore.get(timerID: deleted.id)
         let snapshot = RemovalSnapshot(payload: TimerStore.loadAll().first { $0.id == deleted.id } ?? deleted,
                                        readOnly: TimerStore.isReadOnly(id: deleted.id),

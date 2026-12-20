@@ -1062,48 +1062,75 @@ import UserNotifications
     }
 
     /// Owner's pick 1 (2026-12-20): an unanswered offer is shown again for two weeks,
-    /// unless it's this person's own timer. Stored isn't answered (audit 2026-12-20: a
-    /// pull that stored the joined timer behind the sheet lost the re-offer).
+    /// unless it's this person's own timer or they removed it. Stored isn't answered.
     @Test func anUnansweredJoinIsOfferedAgainOnlyWhileItStillApplies() {
         let participant = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: false, shareRecordName: "s")
         let owner = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: true, shareRecordName: "s")
         let now = Date()
         let entry = UnansweredOffers.Entry(url: "sharedtimer://share?id=t", at: now.addingTimeInterval(-60))
-        #expect(UnansweredOffers.reoffer(entry, link: participant, now: now) == .offerJoined)
+        #expect(UnansweredOffers.reoffer(entry, link: participant, left: false, now: now) == .offerJoined)
         // Timer went away before the accept landed: offered as the link would be.
-        #expect(UnansweredOffers.reoffer(entry, link: nil, now: now) == .offerLink)
-        #expect(UnansweredOffers.reoffer(entry, link: owner, now: now) == .drop)
+        #expect(UnansweredOffers.reoffer(entry, link: nil, left: false, now: now) == .offerLink)
+        #expect(UnansweredOffers.reoffer(entry, link: owner, left: false, now: now) == .drop)
+        // Removed outside the sheet (Remove from My Timers, Remove Me, Messages): answered.
+        #expect(UnansweredOffers.reoffer(entry, link: nil, left: true, now: now) == .drop)
+        // Hidden by a second link: still owed an answer.
+        var hidden = entry; hidden.hidden = true
+        #expect(UnansweredOffers.reoffer(hidden, link: nil, left: true, now: now) == .offerLink)
+        // Not Now tapped offline: left quietly, never shown again.
+        var declined = entry; declined.declined = true
+        #expect(UnansweredOffers.reoffer(declined, link: nil, left: false, now: now) == .leaveQuietly)
+        // Even once a pull linked it: the answer was given.
+        #expect(UnansweredOffers.reoffer(declined, link: participant, left: false, now: now) == .leaveQuietly)
         let stale = UnansweredOffers.Entry(url: entry.url, at: now.addingTimeInterval(-UnansweredOffers.lifetime - 1))
-        #expect(UnansweredOffers.reoffer(stale, link: participant, now: now) == .drop)
+        #expect(UnansweredOffers.reoffer(stale, link: participant, left: false, now: now) == .drop)
     }
 
-    /// An accept's result can make an offer "joined", never take it back (audit
-    /// 2026-12-20, finding 1: a re-tap of the same link found the account on the share
-    /// and dropped the entry, so the sheet could be swiped and Not Now only hid it).
+    /// Not Now offline on an offer whose first accept found the account off the share is
+    /// left once iCloud answers; anything else unlinked is hidden; a plain link's offer
+    /// isn't touched (audit 2026-12-20: it was marked left, and a copy never synced).
+    @Test func aDeclineWithoutALinkIsSettledByWhatTheOfferKnew() {
+        let offShare = UnansweredOffers.Entry(url: "u", at: Date(), wasMember: false)
+        let onShare = UnansweredOffers.Entry(url: "u", at: Date(), wasMember: true)
+        let unknown = UnansweredOffers.Entry(url: "u", at: Date())
+        #expect(UnansweredOffers.unlinkedDecline(entry: offShare, notNowTapped: true) == .leaveLater)
+        #expect(UnansweredOffers.unlinkedDecline(entry: offShare, notNowTapped: false) == .hide)
+        #expect(UnansweredOffers.unlinkedDecline(entry: onShare, notNowTapped: true) == .hide)
+        // Never asked iCloud: no accept can have landed.
+        #expect(UnansweredOffers.unlinkedDecline(entry: unknown, notNowTapped: true) == .hide)
+        #expect(UnansweredOffers.unlinkedDecline(entry: nil, notNowTapped: true) == .none)
+    }
+
+    /// An accept's result can make an offer "joined", never take it back; and only an
+    /// offer whose first accept found the account off the share is "joined" (audit
+    /// 2026-12-20: a share joined on another device was left by Not Now).
     @Test func anAcceptNeverTakesBackAJoinedOffer() {
         let fresh = UnansweredOffers.Entry(url: "u", at: Date())
         let joined = UnansweredOffers.Entry(url: "u", at: Date(), joined: true)
-        func outcome(_ entry: UnansweredOffers.Entry?, created: Bool = false, earlier: Bool = false,
-                     accepted: Bool = true, now: Bool = false, retryable: Bool = false) -> UnansweredOffers.AcceptOutcome {
-            UnansweredOffers.outcome(entry: entry, createdHere: created, fromEarlierRun: earlier,
-                                     accepted: accepted, joinedNow: now, retryable: retryable)
+        let offShare = UnansweredOffers.Entry(url: "u", at: Date(), wasMember: false)
+        let onShare = UnansweredOffers.Entry(url: "u", at: Date(), wasMember: true)
+        func outcome(_ entry: UnansweredOffers.Entry?, created: Bool = false, accepted: Bool = true,
+                     now: Bool = false, settled: Bool = false) -> UnansweredOffers.AcceptOutcome {
+            UnansweredOffers.outcome(entry: entry, createdHere: created, accepted: accepted, joinedNow: now, settled: settled)
         }
         // First open that joins.
-        #expect(outcome(fresh, created: true, now: true) == .markJoined)
-        // First open, already on the share: only hides, not asked again.
-        #expect(outcome(fresh, created: true) == .remove)
+        #expect(outcome(offShare, created: true, now: true) == .markJoined)
+        // First open, already on the share (another device): only hides, not asked again.
+        #expect(outcome(onShare, created: true) == .remove)
         // A re-tap after the first joined: kept.
         #expect(outcome(joined) == .keep)
         // A re-tap racing the first accept: kept for the first to decide.
         #expect(outcome(fresh) == .keep)
-        // Re-offered after Timer went away mid-accept: the join was that offer's.
-        #expect(outcome(fresh, earlier: true) == .markJoined)
-        // Offline: a joined offer stays; a fresh one this open made goes.
-        #expect(outcome(joined, accepted: false, retryable: true) == .keep)
-        #expect(outcome(fresh, created: true, accepted: false, retryable: true) == .remove)
-        #expect(outcome(fresh, earlier: true, accepted: false, retryable: true) == .keep)
-        // Gone (or Ask to Join): nothing to answer.
-        #expect(outcome(joined, accepted: false) == .remove)
+        // Re-offered after Timer went away mid-accept: joined only if the first accept
+        // found the account off the share.
+        #expect(outcome(offShare) == .markJoined)
+        #expect(outcome(onShare) == .keep)
+        // Offline or a refusal that may pass: a joined offer stays; a fresh one this open made goes.
+        #expect(outcome(joined, accepted: false) == .keep)
+        #expect(outcome(fresh, created: true, accepted: false) == .remove)
+        #expect(outcome(fresh, accepted: false) == .keep)
+        // Gone, followed elsewhere, or Ask to Join: nothing to answer.
+        #expect(outcome(joined, accepted: false, settled: true) == .remove)
         #expect(outcome(nil, created: true, now: true) == .keep)
     }
 
@@ -1133,9 +1160,25 @@ import UserNotifications
         #expect(!UnansweredOffers.add("a", url: url))
         #expect(UnansweredOffers.get("a") == UnansweredOffers.Entry(url: url.absoluteString, at: Date(timeIntervalSince1970: 100), joined: true))
         #expect(UnansweredOffers.joined("a") && !UnansweredOffers.joined("b"))
+        UnansweredOffers.recordMembership("a", wasMember: false)
+        UnansweredOffers.recordMembership("a", wasMember: true)
+        #expect(UnansweredOffers.get("a")?.wasMember == false)
+        UnansweredOffers.markDeclined("b")
+        #expect(UnansweredOffers.get("b")?.declined == true)
+        UnansweredOffers.markHidden("b")
+        #expect(UnansweredOffers.get("b")?.hidden == true)
+        // Marks on an id with no entry create nothing.
+        UnansweredOffers.markJoined("none")
+        UnansweredOffers.recordMembership("none", wasMember: false)
+        #expect(UnansweredOffers.get("none") == nil)
+        UnansweredOffers.removeAll()
+        #expect(UnansweredOffers.all().isEmpty)
+        UnansweredOffers.add("a", url: url, at: Date(timeIntervalSince1970: 100))
+        UnansweredOffers.markJoined("a")
+        UnansweredOffers.add("b", url: url)
         // Written before `joined` existed.
         UnansweredOffers.defaults?.set(Data(#"{"d":{"url":"x","at":0}}"#.utf8), forKey: UnansweredOffers.key)
-        #expect(UnansweredOffers.get("d")?.joined == false)
+        #expect(UnansweredOffers.get("d") == UnansweredOffers.Entry(url: "x", at: Date(timeIntervalSinceReferenceDate: 0)))
         UnansweredOffers.remove("d")
         UnansweredOffers.add("a", url: url)
         UnansweredOffers.add("b", url: url)
