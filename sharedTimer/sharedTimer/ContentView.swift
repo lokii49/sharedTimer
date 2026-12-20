@@ -1100,74 +1100,7 @@ struct ContentView: View {
             TimerShortcuts.updateAppShortcutParameters()
             TimerSpotlightIndex.shared.requestRefresh()
         }
-        .onAppear {
-            // Once per launch: on iPad a regular ↔ compact resize (Split View, Stage
-            // Manager) swaps the Group's child and ran it all again — re-arm, sweep, pull
-            // (UI audit B10). The move to the front still runs its own reload.
-            guard !launchRoutineRan else { return }
-            launchRoutineRan = true
-            checkPendingAccessRequests()
-            tellGoneShares()
-            if let id = ShareInvites.openPeopleFor { openPeople(id) }
-            TimerShortcuts.updateAppShortcutParameters()
-            TimerSpotlightIndex.shared.requestRefresh()
-            timers = TimerStore.loadAll()
-            // Re-derive every sequence's current phase from scratch before anything
-            // else touches `timers` — correct no matter how long the app was closed
-            // (even having missed several whole phases), and must run before
-            // reconcileRepeat so a legitimately mid-sequence payload never reaches it
-            // still reading as merely "finished" (see AlarmController.reconcileRepeat).
-            let rederived = Self.rederivedSequences(timers)
-            timers = rederived.timers
-            for advanced in rederived.moved { TimerStore.save(advanced) }
-            // Fold any "Repeat" tapped on a fired timer's AlarmKit panel back in before
-            // arming — the arm loop below then re-aligns the alarm to the revived endDate.
-            for id in AlarmController.reconcileRepeat(into: &timers) {
-                if let revived = timers.first(where: { $0.id == id }) {
-                    TimerStore.save(revived)
-                    // Other participants of a shared timer never saw this Repeat before.
-                    CloudSyncController.pushUp(revived, action: "repeated")
-                }
-            }
-            // Finished sequences too: one cancelled elsewhere (Messages, the notification
-            // service) still has pre-armed phase alarms; re-arming a finished sequence only
-            // cancels those, never an occurrence that is ringing.
-            for payload in timers where !payload.isExpired || payload.sequence != nil {
-                armAlerts(for: payload)
-            }
-            // Every timer was just armed for the current permission: remember it.
-            _ = AlarmController.authorizationChangedSinceLastCheck()
-            // After arming: cancels AlarmKit alarms no stored timer explains (e.g. a paused
-            // one left by a timer deleted in Messages, which can't reach AlarmKit).
-            AlarmController.sweepStrayAlarms()
-            LiveActivityController.endFinished(timers.filter { AlarmController.usesCustomCard(for: $0) })
-            SharePlayController.shared.onReceive = { receiveFromSharePlay($0) }
-            RecentTimersStore.seedIfNeeded(from: timers)
-            RecentTimersSync.refresh()
-            pullCloudChanges()
-            retryFailedAccepts()
-            // After the launch's own link (and the tour's 0.6 s beat) had their turn.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { reofferAfterAccountCheck() }
-            if SceneDelegate.pendingSpotlightIdentifier != nil || SceneDelegate.pendingShortcutType != nil {
-                deepLinkArrived = true
-            }
-            // The tour is set 0.6 s later, so `showingWhatsNew` was always false here: a
-            // missed moment covered first, dropped the tour, and the tour was marked seen.
-            // With a tour coming, the moment waits until it closes.
-            let touring = presentWhatsNewIfNeeded()
-            if !touring && !deepLinkArrived { presentMissedCelebration() }
-            if let identifier = SceneDelegate.pendingSpotlightIdentifier {
-                SceneDelegate.pendingSpotlightIdentifier = nil
-                openSpotlightTimer(identifier)
-            }
-            // Cold-launch Quick Action: SceneDelegate's willConnectTo runs before this
-            // .onAppear (and before .onReceive's subscriber exists), so it buffers the
-            // shortcut type in a static var instead of posting — drain it here.
-            if let type = SceneDelegate.pendingShortcutType {
-                SceneDelegate.pendingShortcutType = nil
-                openQuickAction(type)
-            }
-        }
+        .onAppear { handleFirstAppear() }
         .task { await AlarmController.watchAuthorization { rearmAfterPermissionChange() } }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
@@ -1307,6 +1240,77 @@ struct ContentView: View {
         guard showingWhatsNew else { return action() }
         showingWhatsNew = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: action)
+    }
+
+    /// The list's first appearance (moved out of `.onAppear`: inside the long modifier
+    /// chain, Xcode 26.6 gave up type-checking `body`).
+    private func handleFirstAppear() {
+        // Once per launch: on iPad a regular ↔ compact resize (Split View, Stage
+        // Manager) swaps the Group's child and ran it all again — re-arm, sweep, pull
+        // (UI audit B10). The move to the front still runs its own reload.
+        guard !launchRoutineRan else { return }
+        launchRoutineRan = true
+        checkPendingAccessRequests()
+        tellGoneShares()
+        if let id = ShareInvites.openPeopleFor { openPeople(id) }
+        TimerShortcuts.updateAppShortcutParameters()
+        TimerSpotlightIndex.shared.requestRefresh()
+        timers = TimerStore.loadAll()
+        // Re-derive every sequence's current phase from scratch before anything
+        // else touches `timers` — correct no matter how long the app was closed
+        // (even having missed several whole phases), and must run before
+        // reconcileRepeat so a legitimately mid-sequence payload never reaches it
+        // still reading as merely "finished" (see AlarmController.reconcileRepeat).
+        let rederived = Self.rederivedSequences(timers)
+        timers = rederived.timers
+        for advanced in rederived.moved { TimerStore.save(advanced) }
+        // Fold any "Repeat" tapped on a fired timer's AlarmKit panel back in before
+        // arming — the arm loop below then re-aligns the alarm to the revived endDate.
+        for id in AlarmController.reconcileRepeat(into: &timers) {
+            if let revived = timers.first(where: { $0.id == id }) {
+                TimerStore.save(revived)
+                // Other participants of a shared timer never saw this Repeat before.
+                CloudSyncController.pushUp(revived, action: "repeated")
+            }
+        }
+        // Finished sequences too: one cancelled elsewhere (Messages, the notification
+        // service) still has pre-armed phase alarms; re-arming a finished sequence only
+        // cancels those, never an occurrence that is ringing.
+        for payload in timers where !payload.isExpired || payload.sequence != nil {
+            armAlerts(for: payload)
+        }
+        // Every timer was just armed for the current permission: remember it.
+        _ = AlarmController.authorizationChangedSinceLastCheck()
+        // After arming: cancels AlarmKit alarms no stored timer explains (e.g. a paused
+        // one left by a timer deleted in Messages, which can't reach AlarmKit).
+        AlarmController.sweepStrayAlarms()
+        LiveActivityController.endFinished(timers.filter { AlarmController.usesCustomCard(for: $0) })
+        SharePlayController.shared.onReceive = { receiveFromSharePlay($0) }
+        RecentTimersStore.seedIfNeeded(from: timers)
+        RecentTimersSync.refresh()
+        pullCloudChanges()
+        retryFailedAccepts()
+        // After the launch's own link (and the tour's 0.6 s beat) had their turn.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { reofferAfterAccountCheck() }
+        if SceneDelegate.pendingSpotlightIdentifier != nil || SceneDelegate.pendingShortcutType != nil {
+            deepLinkArrived = true
+        }
+        // The tour is set 0.6 s later, so `showingWhatsNew` was always false here: a
+        // missed moment covered first, dropped the tour, and the tour was marked seen.
+        // With a tour coming, the moment waits until it closes.
+        let touring = presentWhatsNewIfNeeded()
+        if !touring && !deepLinkArrived { presentMissedCelebration() }
+        if let identifier = SceneDelegate.pendingSpotlightIdentifier {
+            SceneDelegate.pendingSpotlightIdentifier = nil
+            openSpotlightTimer(identifier)
+        }
+        // Cold-launch Quick Action: SceneDelegate's willConnectTo runs before this
+        // .onAppear (and before .onReceive's subscriber exists), so it buffers the
+        // shortcut type in a static var instead of posting — drain it here.
+        if let type = SceneDelegate.pendingShortcutType {
+            SceneDelegate.pendingShortcutType = nil
+            openQuickAction(type)
+        }
     }
 
     /// An Apple ID switched while Timer was closed: the old account's links and offers go
