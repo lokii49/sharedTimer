@@ -866,6 +866,155 @@ final class sharedTimerUITests: XCTestCase {
         let b = XCTAttachment(screenshot: app.screenshot()); b.name = "After answer"; b.lifetime = .keepAlways; add(b)
     }
 
+    /// Turns Airplane Mode on or off from Control Center (device only). Returns the state
+    /// read back, nil when the switch wasn't found (its labels are printed).
+    @MainActor
+    @discardableResult
+    func setAirplaneMode(_ on: Bool) -> Bool? {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let start = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.005))
+        start.press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.6)))
+        sleep(2)
+        let toggle = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == 'airplane-mode-button' OR label == 'Airplane Mode'")).firstMatch
+        guard toggle.waitForExistence(timeout: 5) else {
+            print("NN airplane switch not found; labels: \(springboard.buttons.allElementsBoundByIndex.prefix(40).map(\.label))")
+            XCUIDevice.shared.press(.home)
+            return nil
+        }
+        // Reads "On"/"Off" on iOS 27 (1/0 elsewhere).
+        func isOn() -> Bool { ["1", "On"].contains(toggle.value as? String ?? "") || toggle.isSelected }
+        if isOn() != on { toggle.tap(); sleep(2) }
+        let state = isOn()
+        print("NN airplane wanted=\(on) now=\(state) value=\(String(describing: toggle.value))")
+        // Close Control Center.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+            .press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        sleep(1)
+        return state
+    }
+
+    /// An invite answered with no connection (device only; NN_URL from the `nn-invite`
+    /// role on the other phone). NN_OFFLINE:
+    /// - `probe`: Airplane Mode on and off, nothing else.
+    /// - `notnow`: opened and Not Now while offline; back online it isn't offered again.
+    /// - `rejoin`: opened online (joins), app closed, reopened offline: offered again;
+    ///   Not Now offline; the leave goes out once online.
+    /// - `add`: Add while offline: Shared shows it joining; online, it joins.
+    /// Airplane Mode is always turned off at the end, failed or not.
+    @MainActor
+    func testDeviceOfflineInvite() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let mode = env["NN_OFFLINE"] else { throw XCTSkip("NN_OFFLINE not set") }
+        addTeardownBlock { @MainActor in
+            for _ in 0..<2 where self.setAirplaneMode(false) != false { sleep(2) }
+        }
+        if mode == "probe" {
+            XCTAssertEqual(setAirplaneMode(true), true)
+            sleep(3)
+            XCTAssertEqual(setAirplaneMode(false), false)
+            return
+        }
+        guard let raw = env["NN_URL"], let parsed = URLComponents(string: raw) else { throw XCTSkip("NN_URL not set") }
+        var own = URLComponents(string: "sharedtimer://share")!
+        own.queryItems = parsed.queryItems
+        let link = try XCTUnwrap(own.url)
+        let label = parsed.queryItems?.first(where: { $0.name == "label" })?.value ?? "Not Now test"
+        let app = XCUIApplication()
+        let addButton = app.buttons["Add to My Timers"]
+        let anywhere = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        func shot(_ name: String) {
+            let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+        }
+        func backOnline() {
+            XCTAssertEqual(setAirplaneMode(false), false, "Airplane Mode off")
+            // Wi-Fi/cellular take a while to come back.
+            sleep(20)
+            XCUIDevice.shared.press(.home)
+            sleep(3)
+            app.activate()
+        }
+        switch mode {
+        case "notnow":
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            XCTAssertEqual(setAirplaneMode(true), true, "Airplane Mode on")
+            app.activate()
+            XCUIDevice.shared.system.open(link)
+            XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet offline")
+            sleep(8)  // the accept fails (no network)
+            shot("Offline offer")
+            app.buttons["Not Now"].tap()
+            XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
+            backOnline()
+            let offered = addButton.waitForExistence(timeout: 15)
+            print("NN offline notnow reoffered online=\(offered)")
+            XCTAssertFalse(offered, "an offline Not Now was offered again")
+            tab(app, "shared").tap()
+            sleep(15)  // a pull
+            print("NN offline notnow absent=\(!anywhere.exists)")
+            XCTAssertFalse(anywhere.exists, "an offline Not Now came into Shared")
+            shot("Online after Not Now")
+        case "rejoin":
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            XCUIDevice.shared.system.open(link)
+            let headline = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "invited you")).firstMatch
+            XCTAssertTrue(headline.waitForExistence(timeout: 30), "joined online")
+            app.terminate()
+            XCTAssertEqual(setAirplaneMode(true), true, "Airplane Mode on")
+            app.launch()
+            let offered = addButton.waitForExistence(timeout: 25)
+            print("NN offline rejoin reoffered=\(offered)")
+            XCTAssertTrue(offered, "not offered again offline")
+            sleep(6)
+            // Still joined: a swipe doesn't close it.
+            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            sleep(2)
+            print("NN offline rejoin swipe kept=\(addButton.exists)")
+            XCTAssertTrue(addButton.exists, "a swipe closed a joined offer offline")
+            shot("Offline re-offer")
+            app.buttons["Not Now"].tap()
+            XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
+            backOnline()
+            sleep(20)  // the queued leave goes out
+            let again = addButton.exists
+            print("NN offline rejoin reoffered online=\(again) absent=\(!anywhere.exists)")
+            XCTAssertFalse(again, "offered again after Not Now")
+            XCTAssertFalse(anywhere.exists, "Not Now left it here")
+        case "add":
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            XCTAssertEqual(setAirplaneMode(true), true, "Airplane Mode on")
+            app.activate()
+            XCUIDevice.shared.system.open(link)
+            XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet offline")
+            sleep(8)
+            addButton.tap()
+            XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
+            tab(app, "shared").tap()
+            let joining = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "joining-")).firstMatch
+            let showsJoining = joining.waitForExistence(timeout: 10)
+            print("NN offline add joiningRow=\(showsJoining)")
+            XCTAssertTrue(showsJoining, "no Joining row offline")
+            shot("Offline add: Joining")
+            backOnline()
+            tab(app, "shared").tap()
+            let joined = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            var done = false
+            for _ in 0..<12 where !done {
+                sleep(5)
+                done = joined.exists && !joining.exists
+            }
+            print("NN offline add joined=\(done)")
+            XCTAssertTrue(done, "it didn't join once online")
+            shot("Online: joined")
+        default:
+            XCTFail("unknown NN_OFFLINE \(mode)")
+        }
+    }
+
     /// Owner's pick 5 (2026-12-20): a copy whose live link waits for iCloud shows in
     /// Shared as "Joining…", and Share Another Timer sits under the list. Default,
     /// largest text and Arabic.
