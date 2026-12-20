@@ -380,7 +380,8 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(text("label ==[c] %@", "You share").waitForExistence(timeout: 10))
         XCTAssertTrue(text("label ==[c] %@", "Shared with you").exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch.exists)
-        XCTAssertTrue(text("label == %@", "2 joined · 2 invites not opened").exists)
+        // Lee was let in: joined, not an invite waiting (deeper audit O7).
+        XCTAssertTrue(text("label == %@", "3 joined · 1 invite not opened").exists)
         XCTAssertTrue(text("label == %@", "Rita asks to join").exists)
         XCTAssertTrue(text("label BEGINSWITH %@", "From Sam · Maya extended · ").exists)
         // The card speaks as one element; its rights badge is in the value.
@@ -696,11 +697,12 @@ final class sharedTimerUITests: XCTestCase {
     /// largest text and Arabic.
     @MainActor
     func testJoiningRowAndShareAnother() throws {
-        let looks: [(String, [String])] = [
+        var looks: [(String, [String])] = [
             ("default", []),
-            ("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]),
-            ("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])
+            ("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         ]
+        // On iPad the sidebar's Show Sidebar button is found by its English label.
+        if UIDevice.current.userInterfaceIdiom == .phone { looks.append(("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])) }
         for (name, extra) in looks {
             let app = XCUIApplication()
             // An instance left running (an earlier run's last launch) was sometimes the
