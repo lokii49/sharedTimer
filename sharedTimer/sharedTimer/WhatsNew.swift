@@ -88,7 +88,7 @@ enum WhatsNew {
     /// tab scenes are in git history.
     static let features: [Feature] = [
         Feature(id: 0, title: String(localized: "Invites say who and what"),
-                body: String(localized: "See who invited you and whether you can change the timer. Not Now leaves it, so its changes stop coming."),
+                body: String(localized: "See who invited you and whether you can change the timer. Not Now takes it off your phone, so its changes stop coming."),
                 art: .invites),
         Feature(id: 1, title: String(localized: "Tap to see who's on it"),
                 body: String(localized: "On a shared timer, tap the line under the time: who joined, who asks to join, and what each person can do."),

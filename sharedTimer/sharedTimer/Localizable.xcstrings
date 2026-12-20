@@ -31410,60 +31410,60 @@
         }
       }
     },
-    "See who invited you and whether you can change the timer. Not Now leaves it, so its changes stop coming." : {
+    "See who invited you and whether you can change the timer. Not Now takes it off your phone, so its changes stop coming." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "查看是谁邀请了你，以及你能否更改此计时器。选择“以后”会退出共享，之后不会再收到它的更改。"
+            "value" : "查看是谁邀请了你，以及你能否更改此计时器。选择“以后”会将它从你的手机上移除，之后不会再收到它的更改。"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "देखें किसने आपको न्योता दिया और क्या आप टाइमर बदल सकते हैं। “अभी नहीं” से आप इससे हट जाते हैं, ताकि इसके बदलाव आना बंद हो जाएँ।"
+            "value" : "देखें किसने आपको न्योता दिया और क्या आप टाइमर बदल सकते हैं। “अभी नहीं” से यह आपके फ़ोन से हट जाता है, ताकि इसके बदलाव आना बंद हो जाएँ।"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mira quién te invitó y si puedes cambiar el temporizador. Ahora no te saca de él, así que dejan de llegar sus cambios."
+            "value" : "Mira quién te invitó y si puedes cambiar el temporizador. Ahora no lo quita de tu teléfono, así que dejan de llegar sus cambios."
           }
         },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اعرف مَن دعاك وهل يمكنك تغيير المؤقت. «ليس الآن» يُخرجك منه، فتتوقف تغييراته عن الوصول."
+            "value" : "اعرف مَن دعاك وهل يمكنك تغيير المؤقت. «ليس الآن» يزيله من هاتفك، فتتوقف تغييراته عن الوصول."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voyez qui vous a invité et si vous pouvez modifier le minuteur. Plus tard vous en retire : ses changements ne vous parviennent plus."
+            "value" : "Voyez qui vous a invité et si vous pouvez modifier le minuteur. Plus tard le retire de votre téléphone : ses changements ne vous parviennent plus."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "দেখুন কে আপনাকে আমন্ত্রণ জানিয়েছে এবং আপনি টাইমারটি বদলাতে পারবেন কি না। “এখন নয়” দিলে আপনি এটি ছেড়ে যান, তাই এর পরিবর্তন আর আসে না।"
+            "value" : "দেখুন কে আপনাকে আমন্ত্রণ জানিয়েছে এবং আপনি টাইমারটি বদলাতে পারবেন কি না। “এখন নয়” দিলে এটি আপনার ফোন থেকে সরে যায়, তাই এর পরিবর্তন আর আসে না।"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Veja quem convidou você e se você pode mudar o timer. Agora Não sai dele, então as mudanças param de chegar."
+            "value" : "Veja quem convidou você e se você pode mudar o timer. Agora Não o tira do seu iPhone, então as mudanças param de chegar."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Видно, кто вас пригласил и можете ли вы менять таймер. «Не сейчас» выводит вас из него, и его изменения больше не приходят."
+            "value" : "Видно, кто вас пригласил и можете ли вы менять таймер. «Не сейчас» убирает его с вашего телефона, и его изменения больше не приходят."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lihat siapa yang mengundang Anda dan apakah Anda bisa mengubah timer. Jangan Sekarang membuat Anda keluar, jadi perubahannya berhenti datang."
+            "value" : "Lihat siapa yang mengundang Anda dan apakah Anda bisa mengubah timer. Jangan Sekarang menghapusnya dari ponsel Anda, jadi perubahannya berhenti datang."
           }
         }
       }

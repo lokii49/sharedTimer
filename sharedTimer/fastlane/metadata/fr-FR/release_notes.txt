@@ -1,4 +1,4 @@
-• Les invitations disent qui et quoi : voyez qui vous a invité et si vous pouvez modifier le minuteur. Plus tard vous en retire : ses changements ne vous parviennent plus. Un minuteur en cours d’ajout s’affiche dans Partagés jusqu’à ce qu’iCloud soit joignable.
+• Les invitations disent qui et quoi : voyez qui vous a invité et si vous pouvez modifier le minuteur. Plus tard le retire de votre téléphone : ses changements ne vous parviennent plus. Un minuteur en cours d’ajout s’affiche dans Partagés jusqu’à ce qu’iCloud soit joignable.
 • Touchez pour voir qui y participe : sur un minuteur partagé, touchez la ligne sous l’heure pour voir qui a rejoint, qui demande à rejoindre et ce que chacun peut faire.
-• Une invitation restée sans réponse revient la prochaine fois que vous ouvrez Timer.
+• Si une invitation vous a ajouté à un minuteur mais que Timer s’est fermé avant que vous choisissiez Ajouter ou Plus tard, la question revient la prochaine fois que vous ouvrez Timer.
 • Et de nombreuses corrections pour le partage, les alarmes, les séquences, les célébrations et les widgets.

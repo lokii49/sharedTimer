@@ -1,4 +1,4 @@
-• Undangan menyebut siapa dan apa: lihat siapa yang mengundang Anda dan apakah Anda bisa mengubah timer. Jangan Sekarang membuat Anda keluar, jadi perubahannya berhenti datang. Timer yang masih bergabung tampil di Dibagikan sampai iCloud bisa dihubungi.
+• Undangan menyebut siapa dan apa: lihat siapa yang mengundang Anda dan apakah Anda bisa mengubah timer. Jangan Sekarang menghapusnya dari ponsel Anda, jadi perubahannya berhenti datang. Timer yang masih bergabung tampil di Dibagikan sampai iCloud bisa dihubungi.
 • Ketuk untuk melihat siapa saja di dalamnya: di timer bersama, ketuk baris di bawah waktu untuk melihat siapa yang bergabung, siapa yang minta bergabung, dan apa yang bisa dilakukan tiap orang.
-• Undangan yang belum Anda jawab muncul lagi saat Anda membuka Timer berikutnya.
+• Jika undangan sudah menggabungkan Anda ke timer tetapi Timer tertutup sebelum Anda memilih Tambahkan atau Jangan Sekarang, Timer menanyakannya lagi saat Anda membukanya berikutnya.
 • Ditambah banyak perbaikan untuk berbagi, alarm, urutan, perayaan, dan widget.

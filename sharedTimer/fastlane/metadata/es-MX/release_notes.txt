@@ -1,4 +1,4 @@
-• Las invitaciones dicen quién y qué: ve quién te invitó y si puedes cambiar el temporizador. Ahora no te saca de él, así que dejan de llegar sus cambios. Un temporizador que todavía se está uniendo aparece en Compartidos hasta que se pueda conectar con iCloud.
+• Las invitaciones dicen quién y qué: ve quién te invitó y si puedes cambiar el temporizador. Ahora no lo quita de tu teléfono, así que dejan de llegar sus cambios. Un temporizador que todavía se está uniendo aparece en Compartidos hasta que se pueda conectar con iCloud.
 • Toca para ver quién está: en un temporizador compartido, toca la línea debajo de la hora para ver quién se unió, quién pide unirse y qué puede hacer cada persona.
-• Una invitación que no respondiste regresa la próxima vez que abras Timer.
+• Si una invitación te unió a un temporizador pero Timer se cerró antes de que eligieras Añadir o Ahora no, te lo vuelve a preguntar la próxima vez que abras Timer.
 • Además, muchas correcciones en compartir, alarmas, secuencias, celebraciones y widgets.
