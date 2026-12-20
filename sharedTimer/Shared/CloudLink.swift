@@ -86,8 +86,8 @@ enum CloudLinkStore {
         }
     }
 
-    /// Serializes this process's read-modify-writes of the links dictionary.
-    private static let lock = NSLock()
+    /// Serializes read-modify-writes of the links dictionary, across processes.
+    private static let lock = AppGroupLock("CloudLinks")
 
     static func remove(timerID: String) {
         lock.withLock {
@@ -99,6 +99,7 @@ enum CloudLinkStore {
         setShareViewOnly(false, timerID: timerID)
         TimerStore.setReadOnly(id: timerID, false)
         ShareInviteMemoryStore.remove(timerID)
+        setPushOwed(timerID: timerID, action: nil)
     }
 
     // MARK: - Share URL cache
@@ -130,13 +131,34 @@ enum CloudLinkStore {
     }
 
     static func setShareURL(_ url: URL?, timerID: String) {
-        var urls = defaults?.dictionary(forKey: shareURLKey) as? [String: String] ?? [:]
-        guard urls[timerID] != url?.absoluteString else { return }
-        urls[timerID] = url?.absoluteString
-        defaults?.set(urls, forKey: shareURLKey)
+        marksLock.withLock {
+            var urls = defaults?.dictionary(forKey: shareURLKey) as? [String: String] ?? [:]
+            guard urls[timerID] != url?.absoluteString else { return }
+            urls[timerID] = url?.absoluteString
+            defaults?.set(urls, forKey: shareURLKey)
+        }
     }
 
     // MARK: - Pending owner deletes
+
+    /// Undo of a removal that was leaving a share, with the timer's link gone since: the
+    /// owner deleted it for everyone (or stopped sharing) during the Undo window — a pull
+    /// applied that and dropped the link. Undo then says so instead of restoring a copy
+    /// that no longer follows anyone (owner's call F11, 2026-12-17).
+    static func undoFindsShareGone(leftShare: Bool, linkNow: CloudLink?) -> Bool {
+        leftShare && linkNow == nil
+    }
+
+    /// Signed in to another Apple ID (`CloudSyncController.checkAccount`): deletes and
+    /// leaves queued for the old account's records, and its left marks, mean nothing
+    /// in the new one; retried there they only fail, every pull.
+    static func forgetQueuedWorkAfterAccountChange() {
+        lock.withLock {
+            defaults?.removeObject(forKey: pendingDeleteKey)
+            defaults?.removeObject(forKey: pendingLeaveKey)
+        }
+        marksLock.withLock { defaults?.removeObject(forKey: leftKey) }
+    }
 
     private static let pendingDeleteKey = "cloudPendingDeletes"
 
@@ -165,6 +187,35 @@ enum CloudLinkStore {
         }
     }
 
+    // MARK: - Leaving a share (Remove from My Timers)
+
+    private static let pendingLeaveKey = "cloudPendingLeaves"
+
+    /// Participant removals whose leave (deleting the share from the shared database,
+    /// what Remove Me does) hasn't reached iCloud yet. Before this a removal only hid the
+    /// timer: the owner kept seeing the person as joined, and their other devices kept
+    /// it (audit 2026-12-17, sync F3). Drained with the owner deletes.
+    static func pendingLeaves() -> [CloudLink] {
+        guard let data = defaults?.data(forKey: pendingLeaveKey) else { return [] }
+        return (try? JSONDecoder().decode([CloudLink].self, from: data)) ?? []
+    }
+
+    static func addPendingLeave(_ link: CloudLink) {
+        lock.withLock {
+            var links = pendingLeaves().filter { $0.timerID != link.timerID }
+            links.append(link)
+            defaults?.set(try? JSONEncoder().encode(links), forKey: pendingLeaveKey)
+        }
+    }
+
+    static func removePendingLeave(timerID: String) {
+        lock.withLock {
+            let links = pendingLeaves()
+            guard links.contains(where: { $0.timerID == timerID }) else { return }
+            defaults?.set(try? JSONEncoder().encode(links.filter { $0.timerID != timerID }), forKey: pendingLeaveKey)
+        }
+    }
+
     // MARK: - Left shares (participant-side tombstones)
 
     private static let leftKey = "cloudLinksLeft"
@@ -177,7 +228,7 @@ enum CloudLinkStore {
     /// share (opening its link again) clears the mark.
     /// One writer at a time for the left marks and Undo marks (read-modify-write of
     /// App Group arrays; `clearLeft` runs on CloudKit callback threads too).
-    private static let marksLock = NSLock()
+    private static let marksLock = AppGroupLock("CloudLinkMarks")
 
     static func markLeft(timerID: String) {
         marksLock.lock(); defer { marksLock.unlock() }
@@ -214,6 +265,52 @@ enum CloudLinkStore {
 
     static func setPushInFlight(timerID: String, _ inFlight: Bool, now: Date = Date()) {
         setMark(pushInFlightKey, timerID: timerID, inFlight, lifetime: pushInFlightLifetime, now: now)
+        if !inFlight { setMark(pushSettledKey, timerID: timerID, true, lifetime: pushSettledLifetime, now: now) }
+    }
+
+    /// When a push of this timer last settled (any process). A pull that began before it
+    /// fetched the record before that push's save, and storing it put the older copy over
+    /// the settled one (a pause undone here, ringing at the old time) until a later pull
+    /// (audit 2026-12-17, sync F6).
+    private static let pushSettledKey = "cloudPushSettled"
+    private static let pushSettledLifetime: TimeInterval = 600
+
+    static func pushSettled(timerID: String, since date: Date, now: Date = Date()) -> Bool {
+        guard hasMark(pushSettledKey, timerID: timerID, now: now),
+              let until = (defaults?.dictionary(forKey: pushSettledKey) as? [String: Double])?[timerID] else { return false }
+        return until - pushSettledLifetime >= date.timeIntervalSince1970
+    }
+
+    /// A push of this timer failed for a passing reason (offline, iCloud busy, a second
+    /// conflict) and is owed, with the action it named. Before this nothing re-sent it:
+    /// a pause made offline stayed on this phone only, and the next pull put the
+    /// server's copy over it (audit 2026-12-17, S2). While owed, pulls leave the stored
+    /// copy alone; the app re-sends it on its next pull (`retryOwedPushes`), through the
+    /// usual merge. Expires after a day, so a push that can't go doesn't hold the
+    /// timer's pulls back for ever.
+    private static let pushOwedKey = "cloudPushOwed"
+    private static let pushOwedActionKey = "cloudPushOwedAction"
+    static let pushOwedLifetime: TimeInterval = 86_400
+
+    static func setPushOwed(timerID: String, action: String?, now: Date = Date()) {
+        setMark(pushOwedKey, timerID: timerID, action != nil, lifetime: pushOwedLifetime, now: now)
+        marksLock.lock(); defer { marksLock.unlock() }
+        var actions = (defaults?.dictionary(forKey: pushOwedActionKey) as? [String: String]) ?? [:]
+        guard actions[timerID] != action else { return }
+        actions[timerID] = action
+        defaults?.set(actions, forKey: pushOwedActionKey)
+    }
+
+    /// The action of the push owed for this timer, nil when none is owed.
+    static func owedPush(timerID: String, now: Date = Date()) -> String? {
+        guard hasMark(pushOwedKey, timerID: timerID, now: now) else { return nil }
+        return (defaults?.dictionary(forKey: pushOwedActionKey) as? [String: String])?[timerID] ?? "updated"
+    }
+
+    static func owedPushes(now: Date = Date()) -> [String: String] {
+        let marks = (defaults?.dictionary(forKey: pushOwedKey) as? [String: Double]) ?? [:]
+        let actions = (defaults?.dictionary(forKey: pushOwedActionKey) as? [String: String]) ?? [:]
+        return Dictionary(uniqueKeysWithValues: marks.filter { $0.value > now.timeIntervalSince1970 }.map { ($0.key, actions[$0.key] ?? "updated") })
     }
 
     static func isPushInFlight(timerID: String, now: Date = Date()) -> Bool {
@@ -254,6 +351,8 @@ enum CloudLinkStore {
     }
 
     static func clearLeft(timerID: String) {
+        // A re-join (or Undo): a queued leave would take the person off it again.
+        removePendingLeave(timerID: timerID)
         marksLock.lock(); defer { marksLock.unlock() }
         guard let ids = defaults?.stringArray(forKey: leftKey), ids.contains(timerID) else { return }
         defaults?.set(ids.filter { $0 != timerID }, forKey: leftKey)
@@ -292,6 +391,12 @@ struct ShareInviteMemory: Codable, Equatable {
     /// the share: its typed name and rights are kept meanwhile, so an invite that lands
     /// after a timeout (or after a pull read the share first) keeps its name.
     var pendingInvites: [String: Double] = [:]
+    /// Who is on the share, as last read (People, the owner's pull, an answer to a
+    /// request, the foreground check), so the Shared tab can show it without iCloud.
+    var summary: PeopleSummary?
+    /// The owner's name, on a timer shared with this person: read at accept and when
+    /// permissions are refreshed. Names only, never contact details.
+    var ownerName: String?
 
     init() {}
 
@@ -303,13 +408,40 @@ struct ShareInviteMemory: Codable, Equatable {
         lastAccess = (try? c.decodeIfPresent([String: String].self, forKey: .lastAccess)) ?? [:]
         announced = (try? c.decodeIfPresent([String].self, forKey: .announced)) ?? []
         pendingInvites = (try? c.decodeIfPresent([String: Double].self, forKey: .pendingInvites)) ?? [:]
+        summary = try? c.decodeIfPresent(PeopleSummary.self, forKey: .summary)
+        ownerName = try? c.decodeIfPresent(String.self, forKey: .ownerName)
+    }
+}
+
+/// A share's people, reduced to what a row shows. Names are only those iCloud gave or
+/// the owner typed; counts include people without one.
+struct PeopleSummary: Codable, Equatable {
+    var joinedNames: [String] = []
+    var joined = 0
+    /// Invites sent and not opened yet (and people let in who haven't joined).
+    var notOpened = 0
+    var askingNames: [String] = []
+    var asking = 0
+
+    init(joinedNames: [String] = [], joined: Int = 0, notOpened: Int = 0, askingNames: [String] = [], asking: Int = 0) {
+        self.joinedNames = joinedNames; self.joined = joined; self.notOpened = notOpened
+        self.askingNames = askingNames; self.asking = asking
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        joinedNames = (try? c.decodeIfPresent([String].self, forKey: .joinedNames)) ?? []
+        joined = (try? c.decodeIfPresent(Int.self, forKey: .joined)) ?? 0
+        notOpened = (try? c.decodeIfPresent(Int.self, forKey: .notOpened)) ?? 0
+        askingNames = (try? c.decodeIfPresent([String].self, forKey: .askingNames)) ?? []
+        asking = (try? c.decodeIfPresent(Int.self, forKey: .asking)) ?? 0
     }
 }
 
 enum ShareInviteMemoryStore {
     static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
     private static let key = "shareInviteMemory.v1"
-    private static let lock = NSLock()
+    private static let lock = AppGroupLock("ShareInviteMemory")
 
     private static func all() -> [String: ShareInviteMemory] {
         guard let data = defaults?.data(forKey: key) else { return [:] }
@@ -317,7 +449,8 @@ enum ShareInviteMemoryStore {
     }
 
     static func get(_ timerID: String) -> ShareInviteMemory {
-        lock.withLock { all()[timerID] ?? ShareInviteMemory() }
+        // Unlocked, like the other reads: one key is read whole.
+        all()[timerID] ?? ShareInviteMemory()
     }
 
     static func update(_ timerID: String, _ change: (inout ShareInviteMemory) -> Void) {
@@ -336,5 +469,43 @@ enum ShareInviteMemoryStore {
     static func remove(_ timerID: String) {
         update(timerID) { $0 = ShareInviteMemory() }
         CloudSyncController.forgetHeardRequests(timerID: timerID)
+    }
+}
+
+/// A lock that also holds other processes off: an `NSLock` for this process's threads
+/// plus an exclusive `flock` on a file in the App Group container, like
+/// `TimerStore.withWriteLock`. The app, Messages and the notification service all
+/// read-modify-write the same App Group dictionaries (links, marks, invite memory,
+/// tags), and an in-process lock alone let one process's write drop another's — a
+/// removed link could come back (audit 2026-12-17, sync F9). Not re-entrant, like
+/// `NSLock`. Runs unlocked across processes if the container can't be opened.
+final class AppGroupLock: NSLocking, @unchecked Sendable {
+    private let threads = NSLock()
+    private let path: String?
+    private var fd: Int32 = -1
+
+    init(_ name: String) {
+        path = FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer")?
+            .appendingPathComponent("\(name).lock").path
+    }
+
+    func lock() {
+        threads.lock()
+        guard let path else { return }
+        // Opened per hold: a descriptor kept open would be shared by this process's
+        // threads, and flock grants a held lock to its own descriptor again.
+        fd = open(path, O_CREAT | O_RDWR, 0o644)
+        guard fd >= 0 else { return }
+        while flock(fd, LOCK_EX) != 0 && errno == EINTR {}
+    }
+
+    func unlock() {
+        if fd >= 0 {
+            flock(fd, LOCK_UN)
+            close(fd)
+            fd = -1
+        }
+        threads.unlock()
     }
 }

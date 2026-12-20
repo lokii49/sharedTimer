@@ -88,7 +88,9 @@ private struct KeepAwakeModifier: ViewModifier {
                 }
             }
             .onChange(of: finished) { _, done in if done { isOn = false } }
-            .onChange(of: scenePhase) { _, phase in if phase != .active { isOn = false } }
+            // Only on leaving for the background: .inactive is Control Center or a
+            // notification pulled down for a moment (UI audit B12).
+            .onChange(of: scenePhase) { _, phase in if phase == .background { isOn = false } }
             .onAppear { leaving = false }
             .onDisappear {
                 leaving = true

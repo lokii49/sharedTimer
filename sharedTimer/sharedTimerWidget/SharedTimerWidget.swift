@@ -294,14 +294,11 @@ struct TimerListProvider: TimelineProvider {
         completion(Timeline(entries: entries, policy: .after(reload)))
     }
 
-    /// Unfinished timers at `date`, soonest first. `advancedSequence(at:)` first (pure,
+    /// Unfinished timers at `date`, what rings next first (`listOrder`). `advancedSequence(at:)` first (pure,
     /// no-op for a plain payload): the raw stored endDate of a sequence on a stale phase,
     /// or a repeating countdown's passed occurrence, would read as expired.
     static func active(in stored: [TimerPayload], at date: Date) -> [TimerPayload] {
-        stored
-            .map { $0.advancedSequence(at: date) }
-            .filter { TimerWidgetSnapshot(payload: $0, at: date).status != .finished }
-            .sorted { $0.endDate < $1.endDate }
+        TimerWidgetSnapshot.listOrder(stored, at: date)
     }
 }
 
@@ -311,7 +308,7 @@ struct TimerListWidgetView: View {
     @Environment(\.widgetRenderingMode) private var widgetRenderingMode
     let entry: TimerListEntry
 
-    private var maxRows: Int { family == .systemLarge ? 5 : 2 }
+    private var maxRows: Int { TimerListWidgetLayout.maxRows(for: family) }
 
     /// Tinted / clear Home Screen (`.accented`) and StandBy night (`.vibrant`) draw by
     /// opacity or brightness only, so an opaque sky fill under white text became one
@@ -328,7 +325,7 @@ struct TimerListWidgetView: View {
     var body: some View {
         ZStack {
             if needsStandBySkyLayer {
-                Sky.room
+                GlassRoomBackground()
             }
             Group {
                 if entry.payloads.isEmpty {
@@ -338,18 +335,22 @@ struct TimerListWidgetView: View {
                 } else {
                     // As many rows as fit with the "N more…" line: two rows plus that line
                     // overflowed a medium widget, five a large one on smaller phones.
+                    // The extra-large portrait page tries more steps down from its ten.
                     ViewThatFits(in: .vertical) {
                         rows(limit: maxRows)
-                        rows(limit: maxRows - 1)
+                        rows(limit: max(1, maxRows - 1))
                         rows(limit: max(1, maxRows - 2))
+                        rows(limit: max(1, maxRows - 3))
+                        rows(limit: max(1, maxRows - 4))
+                        rows(limit: max(1, maxRows - 5))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
             }
         }
-        // The dark room, fixed — each row hangs in it as its own small sky. Ignored in
-        // StandBy — see needsStandBySkyLayer above.
-        .containerBackground(Sky.room, for: .widget)
+        // Glass Room: the room's sky, each timer a glass card in it, as in Mine.
+        // Ignored in StandBy — see needsStandBySkyLayer above.
+        .containerBackground(for: .widget) { GlassRoomBackground() }
     }
 
     private func rows(limit: Int) -> some View {
@@ -368,68 +369,26 @@ struct TimerListWidgetView: View {
         }
     }
 
-    /// A miniature sky card: label and end info on the left, live remaining time on the
-    /// right. The live text claims all offered width, so it's capped. Tapping the card
-    /// (not its Pause button) opens that timer.
+    /// Mine's glass card in miniature: ring, label and end line, live time on the right
+    /// (capped: live text claims all offered width). Tapping the card (not its Pause
+    /// button) opens that timer.
     private func row(_ payload: TimerPayload) -> some View {
-        HStack(spacing: 10) {
-            Link(destination: TimerAppLink.url(for: payload.id)) {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(payload.label)
-                            .skyLabel(10)
-                            .lineLimit(1)
-                            .foregroundStyle(.white.opacity(outlined ? 0.75 : 0.9))
-                        Text(Sky.endText(for: payload, at: entry.date))
-                            .skyLabel(9.5)
-                            .foregroundStyle(.white.opacity(outlined ? 0.6 : 0.8))
-                            .lineLimit(1)
-                    }
-
-                    Spacer(minLength: 6)
-
-                    pendingAwareRemaining(payload, at: entry.date)
-                        // Shimmers while a tapped button's update is in flight (pause/resume
-                        // only lands after the app runs the intent and the timeline reloads).
-                        .invalidatableContent()
-                        .font(.system(size: 22, weight: .medium))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                        .multilineTextAlignment(.trailing)
-                        .foregroundStyle(.white)
-                        .widgetAccentable()
-                        .frame(maxWidth: 92, alignment: .trailing)
-                }
-            }
-
+        let controls = !payload.isPending(at: entry.date) && !TimerStore.isReadOnly(id: payload.id)
+        return GlassWidgetRow(payload: payload, date: entry.date, outlined: outlined,
+                              link: TimerAppLink.url(for: payload.id)) {
+            pendingAwareRemaining(payload, at: entry.date)
+                // Shimmers while a tapped button's update is in flight (pause/resume
+                // only lands after the app runs the intent and the timeline reloads).
+                .invalidatableContent()
+        } trailing: {
             // Pause/Resume only — no Stop on the list, so it can't be mis-tapped.
-            if !payload.isPending(at: entry.date) && !TimerStore.isReadOnly(id: payload.id) {
-                PauseToggle(timerID: payload.id, isPaused: payload.isPaused, size: 28)
+            if controls {
+                PauseToggle(timerID: payload.id, isPaused: payload.isPaused, size: 28, timerName: payload.label)
             }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background { cardBackground(for: payload, cornerRadius: 14) }
-    }
-
-    /// The row/card's sky, with the C6 corner scrim under its small text — or, in tinted
-    /// and night modes, a hairline outline.
-    @ViewBuilder
-    private func cardBackground(for payload: TimerPayload, cornerRadius: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        if outlined {
-            shape.strokeBorder(.white.opacity(0.55), lineWidth: 1.5)
-        } else {
-            ZStack {
-                Sky.gradient(for: payload, at: entry.date)
-                SkyCornerScrim()
-            }
-            .clipShape(shape)
         }
     }
 
-    // MARK: iPad extra large (owner's pick A: a grid of sky cards)
+    // MARK: iPad extra large (owner's pick A: a grid of cards; glass since Glass Room)
 
     private var grid: some View {
         VStack(spacing: 10) {
@@ -447,40 +406,19 @@ struct TimerListWidgetView: View {
         }
     }
 
-    /// One timer as its own small sky: name top, big time bottom, Pause on the corner.
-    /// The card opens the timer; the button only pauses.
+    /// One timer as a glass card: ring and name on top, big time below, Pause on the
+    /// corner. The card opens the timer; the button only pauses.
     private func card(_ payload: TimerPayload) -> some View {
-        ZStack(alignment: .topTrailing) {
-            Link(destination: TimerAppLink.url(for: payload.id)) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(payload.label)
-                        .skyLabel(10)
-                        .lineLimit(1)
-                        .foregroundStyle(.white.opacity(outlined ? 0.75 : 0.9))
-                        .padding(.trailing, 36)
-                    Text(Sky.endText(for: payload, at: entry.date))
-                        .skyLabel(9.5)
-                        .lineLimit(1)
-                        .foregroundStyle(.white.opacity(outlined ? 0.6 : 0.8))
-                    Spacer(minLength: 0)
-                    pendingAwareRemaining(payload, at: entry.date)
-                        .invalidatableContent()
-                        .font(.system(size: 32, weight: .regular))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                        .foregroundStyle(.white)
-                        .widgetAccentable()
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(12)
-            }
-            if !payload.isPending(at: entry.date) && !TimerStore.isReadOnly(id: payload.id) {
-                PauseToggle(timerID: payload.id, isPaused: payload.isPaused, size: 28)
-                    .padding(8)
+        let controls = !payload.isPending(at: entry.date) && !TimerStore.isReadOnly(id: payload.id)
+        return GlassWidgetCard(payload: payload, date: entry.date, outlined: outlined,
+                              link: TimerAppLink.url(for: payload.id)) {
+            pendingAwareRemaining(payload, at: entry.date)
+                .invalidatableContent()
+        } trailing: {
+            if controls {
+                PauseToggle(timerID: payload.id, isPaused: payload.isPaused, size: 28, timerName: payload.label)
             }
         }
-        .background { cardBackground(for: payload, cornerRadius: 16) }
     }
 
     private var emptyView: some View {
@@ -508,6 +446,8 @@ struct SharedTimerWidget: Widget {
         .configurationDisplayName("All Timers")
         .description("Lists every active timer and countdown, soonest first.")
         // Extra large: iPad only (owner's pick A, a grid of up to six sky cards).
-        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
+        // Extra-large portrait (iOS 27, a full iPhone page): the list, up to ten rows
+        // (1.0.14 D2 B, Claude's pick).
+        .supportedFamilies(TimerListWidgetLayout.families)
     }
 }

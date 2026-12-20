@@ -139,12 +139,26 @@ enum TimerStore {
     /// so Resume / Repeat stay on screen right where they tapped — otherwise the widget
     /// jumped to another timer, or to "No Timers", the moment they hit Pause.
     /// Written by the app (LiveActivityActions); read by the widget.
-    static func setWidgetFocus(id: String) {
+    /// It holds for `widgetFocusHolds` after the tap, then the widget picks the soonest
+    /// timer again: before, one tap pinned an unconfigured widget to that timer for good
+    /// (a countdown months out stayed over a 5-minute timer started later; ext F6).
+    static func setWidgetFocus(id: String, at date: Date = Date()) {
         defaults?.set(id, forKey: widgetFocusKey)
+        defaults?.set(date.timeIntervalSince1970, forKey: widgetFocusKey + ".at")
     }
 
+    static let widgetFocusHolds: TimeInterval = 3600
+
     static var widgetFocusID: String? {
-        defaults?.string(forKey: widgetFocusKey)
+        focus(defaults?.string(forKey: widgetFocusKey),
+              setAt: defaults?.object(forKey: widgetFocusKey + ".at") as? TimeInterval, now: Date())
+    }
+
+    /// The focus still in force at `now` (pure, tested). One stored before its time
+    /// was (no `setAt`) has expired.
+    static func focus(_ id: String?, setAt: TimeInterval?, now: Date) -> String? {
+        guard let id, let setAt else { return nil }
+        return now.timeIntervalSince1970 - setAt < widgetFocusHolds ? id : nil
     }
 
     static func isAlarmKitArmed(id: String) -> Bool {
@@ -184,7 +198,9 @@ enum TimerStore {
     /// describes the same run as the stored copy (same length and end — this device's
     /// own change echoing back), keep the stored extends so the ring
     /// doesn't jump back to full.
-    static func keepingExtraTime(of prior: TimerPayload?, in payload: TimerPayload) -> TimerPayload {
+    static func keepingExtraTime(of stored: TimerPayload?, in payload: TimerPayload) -> TimerPayload {
+        // A floating celebration's copies are compared as read on this clock.
+        let prior = stored?.projectedCelebration()
         guard payload.extraTime == 0, let prior, prior.extraTime > 0, prior.duration == payload.duration,
               prior.isPaused == payload.isPaused else { return payload }
         let sameRun = payload.isPaused
@@ -196,8 +212,37 @@ enum TimerStore {
         return copy
     }
 
-    static func finishMoved(from prior: TimerPayload?, to payload: TimerPayload) -> Bool {
-        guard let prior else { return true }
+    /// Whether a reload should silence a foreground finish loop (Messages, Clip) that may
+    /// be ringing for `shown`. A sequence phase or yearly occurrence that just ended is
+    /// already advanced to the next one, so "not expired" doesn't mean the finish went
+    /// away: only a moved finish, a pause or a Stop does (1.0.14 C5 #3).
+    /// A change made in Messages moved the finish of a timer the app arms through
+    /// AlarmKit, so Messages took the alert over (armed flag cleared, its own
+    /// notification). iCloud refused the change and put back `reverted`: if that's the
+    /// copy the app's alarm was armed for (`armedFor`, the finish unmoved), that alarm
+    /// still covers it — the flag goes back and Messages' own alert goes, or both rang
+    /// (1.0.14, a Messages audit item confirmed by reading).
+    static func revertRestoresAlarmKitArmed(armedFor: TimerPayload?, reverted: TimerPayload) -> Bool {
+        guard let armedFor else { return false }
+        return !finishMoved(from: armedFor, to: reverted)
+    }
+
+    static func shouldStopFinishLoop(shown: TimerPayload, stored: TimerPayload, acknowledged: Bool) -> Bool {
+        acknowledged || stored.isPaused || finishMoved(from: shown, to: stored)
+    }
+
+    /// Puts back a timer an Undo restores. `delete` cleared its Stop acknowledgment, and
+    /// the save alone can't bring it back: a finish that was already stopped must not count
+    /// overtime or alert again after Undo (1.0.14 C5 #8).
+    static func restore(_ payload: TimerPayload, finishAcknowledged: Bool) {
+        save(payload)
+        if finishAcknowledged { acknowledgeFinish(id: payload.id) }
+    }
+
+    static func finishMoved(from stored: TimerPayload?, to saved: TimerPayload) -> Bool {
+        // A floating celebration read in another time zone hasn't moved its finish.
+        guard let prior = stored?.projectedCelebration() else { return true }
+        let payload = saved.projectedCelebration()
         return abs(prior.endDate.timeIntervalSince(payload.endDate)) >= 1 || prior.isPaused != payload.isPaused
     }
 

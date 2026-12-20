@@ -113,7 +113,15 @@ struct NewSequenceSheet: View {
     /// rather than crash. The name only labels a saved template (a running sequence
     /// shows its phase names), so only Save requires one.
     private var canStart: Bool {
-        !draftPhases.isEmpty
+        !draftPhases.isEmpty && fitsToShare
+    }
+
+    /// Past the envelope limit a share or iCloud sync would arrive as one plain timer:
+    /// the builder stops it here, so every sequence can be shared (core F7; owner's
+    /// pick 2026-12-17).
+    private var fitsToShare: Bool {
+        draftPhases.isEmpty || TimerSequenceWire.fitsInEnvelope(
+            SequenceInfo(phases: normalizedPhases(), loopCount: loopCount, phaseIndex: 0, loopIndex: 0))
     }
 
     private var canSave: Bool {
@@ -271,7 +279,7 @@ struct NewSequenceSheet: View {
                                     .foregroundStyle(draft.phase.kind.accentColor)
                                 VStack(alignment: .leading) {
                                     Text(draft.phase.label.isEmpty ? String(localized: "Untitled phase") : draft.phase.label)
-                                    Text(TimeFormat.daysHours(draft.phase.duration))
+                                    Text(TimeFormat.phaseLength(draft.phase.duration))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -287,6 +295,9 @@ struct NewSequenceSheet: View {
                 } footer: {
                     if draftPhases.isEmpty {
                         Text("Add at least one phase to start this sequence.")
+                    } else if !fitsToShare {
+                        Text("Too long to share. Shorten some phase names or remove a phase.")
+                            .foregroundStyle(.orange)
                     }
                 }
 
@@ -298,7 +309,7 @@ struct NewSequenceSheet: View {
                     }
                     // Links and CloudKit carry at most this many; a bigger sequence was
                     // shared as a single-phase timer.
-                    .disabled(draftPhases.count >= TimerSequenceWire.maximumPhases)
+                    .disabled(draftPhases.count >= TimerSequenceWire.maximumPhases || !fitsToShare)
                 }
 
                 Section {

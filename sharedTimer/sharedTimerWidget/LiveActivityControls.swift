@@ -62,9 +62,10 @@ struct LiveActivityControls: View {
             switch secondary {
             case .stop:
                 // ✕ on a repeating countdown skips to its next occurrence and keeps
-                // the series (LiveActivityActions.stop) — say so, not "Stop".
+                // the series, and on a quiet sequence's card ends the whole sequence for
+                // everyone (LiveActivityActions.stop) — say so, not "Stop" (audit ext F4).
                 Button(intent: StopTimerIntent(timerID: timerID)) { symbol("xmark") }
-                    .accessibilityLabel(repeats ? Text("Skip to next") : Text("Stop"))
+                    .accessibilityLabel(stopLabel)
             case .next(let phaseIndex):
                 Button(intent: AdvanceSequenceIntent(timerID: timerID, phaseIndex: phaseIndex)) { symbol("forward.end.fill") }
                     .accessibilityLabel("Next phase")
@@ -76,8 +77,11 @@ struct LiveActivityControls: View {
         .buttonStyle(.plain)
     }
 
-    private var repeats: Bool {
-        TimerStore.loadAll().first { $0.id == timerID }?.recurrence != nil
+    private var stopLabel: Text {
+        let stored = TimerStore.loadAll().first { $0.id == timerID }
+        if stored?.recurrence != nil { return Text("Skip to next") }
+        if stored?.sequence != nil { return Text("End sequence") }
+        return Text("Stop")
     }
 
     private func symbol(_ name: String) -> some View {
@@ -135,6 +139,9 @@ struct PauseToggle: View {
     let timerID: String
     let isPaused: Bool
     var size: CGFloat = 44
+    /// Set where several timers' buttons sit together (All Timers), so VoiceOver says
+    /// which one it pauses (ext F12).
+    var timerName: String? = nil
 
     var body: some View {
         Button(intent: SetTimerPausedIntent(timerID: timerID, paused: !isPaused)) {
@@ -145,7 +152,12 @@ struct PauseToggle: View {
                 .background(ink.opacity(0.18), in: Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isPaused ? "Resume" : "Pause")
+        .accessibilityLabel(label)
+    }
+
+    private var label: Text {
+        guard let timerName else { return isPaused ? Text("Resume") : Text("Pause") }
+        return isPaused ? Text("Resume \(timerName)") : Text("Pause \(timerName)")
     }
 }
 

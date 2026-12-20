@@ -49,7 +49,7 @@ enum WatchSyncController {
     static func pushCurrentState() {
         guard WCSession.isSupported(), session.activationState == .activated,
               session.isPaired, session.isWatchAppInstalled else { return }
-        guard let data = try? JSONEncoder().encode(watchSnapshot(TimerStore.loadAll())) else { return }
+        guard let data = fittedContext(watchSnapshot(TimerStore.loadAll())) else { return }
         do {
             try session.updateApplicationContext(["timers": data])
         } catch {
@@ -69,10 +69,44 @@ enum WatchSyncController {
             .map(WatchTimer.init)
     }
 
+    /// WatchConnectivity refuses an application context past a limit it doesn't publish
+    /// (`payloadTooLarge`), and a refused context leaves the watch on its last one for
+    /// good. Kept well under the 64 KB usually quoted.
+    static let contextBudget = 48_000
+
+    /// The snapshot encoded within `contextBudget`: past it, finished timers go first
+    /// (longest finished first), then the ones that could ring furthest away (a paused
+    /// one counts at its time left). Labels are cut to 200 characters (the watch shows
+    /// one line).
+    static func fittedContext(_ timers: [WatchTimer], at date: Date = Date(), budget: Int = contextBudget) -> Data? {
+        let encoder = JSONEncoder()
+        let trimmed = timers.map { $0.trimmedLabel(200) }
+        if let whole = try? encoder.encode(trimmed), whole.count <= budget { return whole }
+        // Smaller goes first: by how soon it could ring (a paused one at its time left,
+        // the earliest it could), finished last (the longest finished last of all).
+        func rank(_ t: WatchTimer) -> (Int, TimeInterval) {
+            if t.pausedRemaining == nil, t.endDate <= date { return (1, -t.endDate.timeIntervalSince1970) }
+            return (0, t.pausedRemaining ?? t.endDate.timeIntervalSince(date))
+        }
+        // Each sized once: "[" + items joined by "," + "]".
+        var kept: [WatchTimer] = []
+        var size = 2
+        for timer in trimmed.sorted(by: { rank($0) < rank($1) }) {
+            guard let item = try? encoder.encode(timer) else { continue }
+            let added = item.count + (kept.isEmpty ? 0 : 1)
+            guard size + added <= budget else { break }
+            kept.append(timer)
+            size += added
+        }
+        // Original order for the ones kept (the watch sorts on its own).
+        let keptIDs = Set(kept.map(\.id))
+        return try? encoder.encode(trimmed.filter { keptIDs.contains($0.id) })
+    }
+
     /// The watch's `TimerPayload` coding keys, nothing else (WatchShared/TimerModel.swift).
     struct WatchTimer: Encodable {
         let id: String
-        let label: String
+        var label: String
         let endDate: Date
         let duration: TimeInterval
         let pausedRemaining: TimeInterval?
@@ -82,6 +116,13 @@ enum WatchSyncController {
         let kind: TimerKind
         let alarmEnabled: Bool
         let vibrationEnabled: Bool
+
+        func trimmedLabel(_ limit: Int) -> WatchTimer {
+            guard label.count > limit else { return self }
+            var copy = self
+            copy.label = String(label.prefix(limit))
+            return copy
+        }
 
         init(_ payload: TimerPayload) {
             id = payload.id; label = payload.label; endDate = payload.endDate
@@ -168,6 +209,7 @@ enum WatchSyncController {
                     return
                 }
                 TimerStore.save(updated)
+                let push = CloudSyncController.reservePush(updated, action: action)
                 // Same arming sequence as ContentView.armAlerts: AlarmKit alarm when
                 // either toggle is on (either kind), local notification only when both
                 // are off, custom Live Activity only for that both-off case (AlarmKit
@@ -182,7 +224,7 @@ enum WatchSyncController {
                     pushCurrentState()
                     NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
                     replyHandler(["ok": true])
-                    await CloudSyncController.pushUpAwaiting(updated, action: action)
+                    await push.send()
                 }
             }
         }

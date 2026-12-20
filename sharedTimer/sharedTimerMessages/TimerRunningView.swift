@@ -22,6 +22,8 @@ struct TimerRunningView: View {
     let onSendUpdate: (TimerPayload) -> Void
     @State private var participantCount: Int?
     @State private var hasBuzzedFinish = false
+    /// A celebration at zero (or opened within its hour): its moment.
+    @State private var celebrating: TimerPayload?
     @ObservedObject private var alarm = AlarmPlayer.shared
     @ObservedObject private var vibration = VibrationPlayer.shared
 
@@ -44,6 +46,7 @@ struct TimerRunningView: View {
     @State private var showingCustomExtend = false
     @State private var isShared = false
     @State private var confirmingDeleteForEveryone = false
+    @State private var confirmingDeleteEverywhere = false
     @State private var showingEdit = false
     /// The finish "Done" was tapped for here, so the count and the pill go at once.
     @State private var acknowledgedEnd: Date?
@@ -92,6 +95,10 @@ struct TimerRunningView: View {
                         Text(payload.label)
                             .skyLabel(12)
                             .foregroundStyle(.white.opacity(0.85))
+                            // A link label can be 512 bytes; this screen doesn't scroll,
+                            // and a long one pushed Stop / Done off it (ext F10).
+                            .lineLimit(3)
+                            .multilineTextAlignment(.center)
                         if let recurrence = payload.recurrence { Text(recurrence.frequency.repeatsCaption).font(.caption).foregroundStyle(.white.opacity(0.6)) }
                         if let caption = payload.sequenceCaption {
                             Text(pending ? Sky.pendingSequenceCaption(payload.sequence!) : caption)
@@ -112,6 +119,12 @@ struct TimerRunningView: View {
                         Text(subtitle(done: done))
                             .font(.footnote)
                             .foregroundStyle(.white.opacity(0.75))
+                        // 1.0.14 D4 B: when a scheduled run ends (text only here).
+                        if let endText = TimerSubtitle.pendingRunEndText(of: payload, at: context.date) {
+                            Text(endText)
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
                         // Only a live share stays in step with the friend's copy.
                         if done || isShared {
                             Text(done ? "Timer finished" : "This matches what your friend sees")
@@ -203,9 +216,19 @@ struct TimerRunningView: View {
                         // Same words and confirmation as the app: the owner of a shared
                         // timer deletes it for everyone, anyone else removes their copy.
                         Button {
-                            if isShared && !isParticipant {
-                                confirmingDeleteForEveryone = true
-                            } else {
+                            // Their own iCloud record not known to be shared: Delete
+                            // reaches anyone another of their devices shared it with,
+                            // which Messages may not know yet (before the bubble's check
+                            // answers, or offline). Ask first (#9).
+                            // Read fresh, as `remove` does: a share learned since the
+                            // view's last refresh must still get its confirmation.
+                            let link = CloudLinkStore.get(timerID: payload.id)
+                            switch CloudSyncController.deletePrompt(isOwner: link?.isOwner == true, isShared: link?.isShared == true,
+                                                                   linked: link != nil,
+                                                                   sharingChecked: CloudSyncController.ownerSharingChecked) {
+                            case .forEveryone: confirmingDeleteForEveryone = true
+                            case .everywhere: confirmingDeleteEverywhere = true
+                            case .none:
                                 onDelete(payload)
                             }
                         } label: {
@@ -219,6 +242,11 @@ struct TimerRunningView: View {
                         } message: {
                             Text("It stops for everyone you shared it with.")
                         }
+                        .confirmationDialog(String(localized: "Delete everywhere?"), isPresented: $confirmingDeleteEverywhere, titleVisibility: .visible) {
+                            Button(String(localized: "Delete Everywhere"), role: .destructive) { onDelete(payload) }
+                        } message: {
+                            Text("It goes from your other devices too, and from anyone it was shared with.")
+                        }
                     }
                     .padding(.top, 14)
                     .padding(.bottom, 18)
@@ -231,6 +259,8 @@ struct TimerRunningView: View {
             .onChange(of: done) { _, isExpired in
                 guard isExpired, !hasBuzzedFinish else { return }
                 hasBuzzedFinish = true
+                // Before a yearly one advances: the moment is the one that just passed.
+                if payload.celebration != nil, !TimerStore.isFinishAcknowledged(id: payload.id) { celebrating = payload }
                 // The app arms this timer through AlarmKit: its full-screen alert already
                 // rings and buzzes. Our loop on top was a second alarm, and stopping one
                 // left the other going (the app checks the same: shouldSoundInAppAlarm).
@@ -255,6 +285,16 @@ struct TimerRunningView: View {
             if isParticipant {
                 CloudSyncController.refreshPermissions(for: [payload.id]) { refreshPermissionState() }
             }
+        }
+        .fullScreenCover(item: $celebrating) { moment in
+            CelebrationMomentView(payload: moment, fromName: moment.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
+                                  onDone: {
+                                      alarm.stop()
+                                      vibration.stop()
+                                      if payload.isExpired { TimerStore.acknowledgeFinish(id: moment.id) }
+                                      celebrating = nil
+                                  },
+                                  onBack: { celebrating = nil })
         }
         // Presented from here, outside the 1s TimelineView's running branch, so it stays
         // open if the timer ends mid-pick (the add is then skipped).
@@ -320,6 +360,11 @@ struct TimerRunningView: View {
             wasStored = TimerStore.loadAll().contains { $0.id == payload.id }
             payload = payload.advancedSequence()
             hasBuzzedFinish = payload.isExpired
+            // Opened after zero, within the hour and not yet seen: the moment.
+            if payload.celebration != nil, payload.isExpired, payload.overtime() != nil,
+               !TimerStore.isFinishAcknowledged(id: payload.id) {
+                celebrating = payload
+            }
             CloudSyncController.fetchParticipantCount(for: payload) { participantCount = $0 }
         }
         .onDisappear {
@@ -338,9 +383,14 @@ struct TimerRunningView: View {
     private func reloadFromStore() {
         refreshPermissionState()
         if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }) {
+            let shown = payload
             payload = stored.advancedSequence()
             hasBuzzedFinish = payload.isExpired
-            if payload.isPaused || !payload.isExpired { alarm.stop(); vibration.stop() }
+            // A phase or occurrence that just ended is already advanced (not expired)
+            // while its alert rings: only a moved finish, a pause or a Stop silences it.
+            if TimerStore.shouldStopFinishLoop(shown: shown, stored: payload, acknowledged: TimerStore.isFinishAcknowledged(id: payload.id)) {
+                alarm.stop(); vibration.stop()
+            }
         } else if wasStored {
             // Deleted meanwhile (a remote delete, or elsewhere on this phone): leave it,
             // or its Pause/+1:00 saved the deleted timer back into the store.

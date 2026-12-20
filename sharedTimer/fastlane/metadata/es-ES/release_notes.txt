@@ -1,4 +1,4 @@
-• Mostrar en pantalla: pon un temporizador a pantalla completa en un iPad, un televisor o un navegador, lo bastante grande para toda la sala. Los demás escanean su código QR para seguirlo en su propio teléfono, sin necesidad de app. Está en Compartir.
-• Televisor con AirPlay: envía el temporizador a un televisor con AirPlay sin duplicar la pantalla y luego bloquea o deja el teléfono. Cuando termina un temporizador con la alarma activada, el televisor hace sonar la alarma; si nadie la detiene en un minuto, suena tu teléfono.
-• ¿No tienes AirPlay? Elige «Navegador o pantalla publicitaria» para obtener un enlace que abre el temporizador a pantalla completa en cualquier navegador.
-• Y otras mejoras menores.
+• Celebraciones: cuenta atrás para Año Nuevo, Navidad, un cumpleaños, unas fiestas o un lanzamiento. Cuando llega el momento, tu mensaje y tus emojis aparecen con fuegos artificiales, confeti, lluvia de emojis o un brillo suave, para todas las personas con quienes lo compartes y, si quieres, a la medianoche de cada una. Los cumpleaños y la Navidad vuelven cada año.
+• Un nuevo aspecto: Míos, Compartidos e Historial tienen cada uno su pestaña, y + inicia un temporizador, una cuenta atrás, una secuencia o una celebración.
+• Ve quién está en cada temporizador: la pestaña Compartidos muestra quién se unió, el último cambio y quién pide unirse.
+• Y otras correcciones.

@@ -38,7 +38,9 @@ final class NotificationService: UNNotificationServiceExtension {
         // Projected like the pulled copies (decode advances them to the current phase or
         // occurrence): a stored sequence that only the clock moved on is not a change.
         let prior = Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first })
-        CloudSyncController.pullChanges(peek: true) { [weak self] updated, _ in
+        // Own records another device synced come in linked (not as unlinked copies whose
+        // Delete or Pause never reached iCloud; 1.0.14, Messages audit #6).
+        CloudSyncController.pullChanges(peek: true, linksOwnRecords: true) { [weak self] updated, _ in
             guard let self else { return }
             // Only what actually changed here. CloudKit keeps dates to the millisecond,
             // so compare with a tolerance — an echo of this phone's own change, or a
@@ -96,9 +98,9 @@ final class NotificationService: UNNotificationServiceExtension {
     /// extension can't drop a notification without an Apple-granted entitlement.
     private func describe(_ payload: TimerPayload?, more: Int) {
         guard let payload else { return quiet() }
-        CloudSyncController.fetchAttribution(for: payload) { [weak self] attribution in
+        CloudSyncController.fetchLastChange(for: payload) { [weak self] attribution, byThisAccount in
             guard let self else { return }
-            if let attribution, attribution.name == DisplayNameStore.name { return self.quiet() }
+            if byThisAccount { return self.quiet() }
             self.lock.withLock {
                 guard let content = self.content else { return }
                 content.title = payload.label

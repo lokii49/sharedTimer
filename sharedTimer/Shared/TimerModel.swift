@@ -137,12 +137,18 @@ struct TimerPayload: Codable, Identifiable {
     var updatedAt: Date?
     /// Annual date/time anchor; absent on all older countdowns. Mutually exclusive with sequence.
     var recurrence: AnnualRecurrence?
+    /// A countdown that ends in a celebration (message, emoji, effect; maybe each
+    /// person's own clock). Countdowns only, never with a sequence. See Celebration.swift.
+    var celebration: Celebration?
 
     init(id: String = UUID().uuidString, label: String, duration: TimeInterval, kind: TimerKind = .timer, alarmEnabled: Bool = true, vibrationEnabled: Bool = true, sequence: SequenceInfo? = nil, scheduledStartDate: Date? = nil, recurrence: AnnualRecurrence? = nil) {
         self.id = id
         self.label = label
-        self.duration = duration
-        self.endDate = Date().addingTimeInterval(duration)
+        // Clamped like resume, repeat and extend: Siri/Shortcuts take any number of
+        // minutes, and an end past the year 9999 made a link no device decodes and a
+        // record other devices drop (core F5).
+        self.duration = min(duration, Self.longestInterval)
+        self.endDate = min(Date().addingTimeInterval(self.duration), Self.latestEnd)
         self.pausedRemaining = nil
         self.kind = kind
         self.alarmEnabled = alarmEnabled
@@ -169,7 +175,7 @@ struct TimerPayload: Codable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, label, endDate, duration, pausedRemaining, extraTime, kind, alarmEnabled, vibrationEnabled, sequence, scheduledStartDate, updatedAt, recurrence
+        case id, label, endDate, duration, pausedRemaining, extraTime, kind, alarmEnabled, vibrationEnabled, sequence, scheduledStartDate, updatedAt, recurrence, celebration
     }
 
     init(from decoder: Decoder) throws {
@@ -201,6 +207,10 @@ struct TimerPayload: Codable, Identifiable {
         if let recurrence, (!recurrence.isValid || kind != .countdown || sequence != nil) {
             throw DecodingError.dataCorruptedError(forKey: .recurrence, in: container, debugDescription: "Invalid annual countdown")
         }
+        // Lenient: an unreadable or invalid celebration leaves a plain countdown rather
+        // than dropping the timer.
+        let decoded = (try? container.decodeIfPresent(Celebration.self, forKey: .celebration)) ?? nil
+        celebration = decoded.flatMap { $0.isValid && kind == .countdown && sequence == nil ? $0 : nil }
     }
 
     /// Whether `incoming` (e.g. the snapshot in a re-opened share link) should replace
@@ -216,6 +226,17 @@ struct TimerPayload: Codable, Identifiable {
         guard let stamp = updatedAt else { return false }
         guard let serverStamp = authoritative.updatedAt else { return true }
         return stamp.timeIntervalSince(serverStamp) >= 1
+    }
+
+    /// Accepting a share: whether this copy is pushed over the shared timer. Joining
+    /// (this phone wasn't on the share): only a change made while the accept was in
+    /// flight, a tap it couldn't upload yet — a private copy changed before it loses to
+    /// the shared timer everyone sees (owner's call, 1.0.14 Messages #2). Already on the
+    /// share (a re-tapped link, the owner opening their own): any newer change, as before
+    /// (a push still in flight or made offline).
+    func keepsChangeMadeDuringAccept(over authoritative: TimerPayload, acceptStarted: Date, wasOnShare: Bool) -> Bool {
+        guard hasChange(newerThan: authoritative), let stamp = updatedAt else { return false }
+        return wasOnShare || stamp >= acceptStarted
     }
 
     func shouldAdopt(_ incoming: TimerPayload) -> Bool {
@@ -343,8 +364,11 @@ struct TimerPayload: Codable, Identifiable {
     /// The countdown keeps its original start (`endDate - duration`, never later than
     /// now) and only `duration` grows/shrinks, so the progress ring still means "elapsed
     /// since created".
+    /// `repeatFrequency`: nil leaves Repeat alone; `.some(nil)` makes a countdown one-off
+    /// (keeping the occurrence it shows); `.some(f)` makes it repeat at `f`.
     func edited(label newLabel: String, alarmEnabled: Bool, vibrationEnabled: Bool,
-                targetDate: Date? = nil, at date: Date = Date()) -> TimerPayload {
+                targetDate: Date? = nil, repeatFrequency: AnnualRecurrence.Frequency?? = nil,
+                at date: Date = Date()) -> TimerPayload {
         guard sequence == nil else { return self }
         var copy = self
         let trimmed = newLabel.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -361,6 +385,21 @@ struct TimerPayload: Codable, Identifiable {
             }
             copy.endDate = end
             copy.duration = max(1, end.timeIntervalSince(start))
+        }
+        if kind == .countdown, let change = repeatFrequency, change != copy.recurrence?.frequency {
+            if let frequency = change {
+                let rule = copy.recurrence?.changingFrequency(to: frequency, shown: copy.endDate)
+                    ?? AnnualRecurrence(date: copy.endDate, timeZone: .current, frequency: frequency)
+                copy.recurrence = rule
+                // Already over: the repeat starts at its next occurrence, as a new one would.
+                if !copy.isPaused, copy.endDate <= date, let next = rule.nextDate(after: date) {
+                    copy.endDate = next
+                    copy.duration = max(1, next.timeIntervalSince(date))
+                    copy.extraTime = 0
+                }
+            } else {
+                copy.recurrence = nil
+            }
         }
         copy.updatedAt = date
         return copy
@@ -404,7 +443,9 @@ struct TimerPayload: Codable, Identifiable {
     /// is what makes correctness independent of how long the app was backgrounded:
     /// reopening after missing several whole phases still lands on the right one.
     /// No-op for a plain (non-sequence) payload, a paused one, or one not yet expired.
-    func advancedSequence(at date: Date = Date()) -> TimerPayload {
+    func advancedSequence(at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload {
+        // Each person's own clock: this device's reading of the moment first.
+        if celebration?.floating == true { return projectedCelebration(in: timeZone).advancedRecurrence(at: date) }
         guard var seq = sequence, !seq.phases.isEmpty else { return advancedRecurrence(at: date) }
         var copy = self
         // Bounded by index (phases.count * loopCount), not by the clock, so a
@@ -480,6 +521,9 @@ struct TimerPayload: Codable, Identifiable {
         seq.loopIndex = clamped / count
         let next = seq.phases[seq.phaseIndex]
         copy.endDate = date.addingTimeInterval(next.duration)
+        // The phase starts running at `date`: a paused copy kept the old phase's time
+        // left under the new phase's label (core F14; its one caller cleared it itself).
+        copy.pausedRemaining = nil
         copy.duration = next.duration
         copy.label = next.label
         copy.kind = next.kind
@@ -610,6 +654,9 @@ struct TimerPayload: Codable, Identifiable {
         if let recurrence, let data = AnnualRecurrence.encodeRepeat(recurrence), let json = String(data: data, encoding: .utf8) {
             items.append(URLQueryItem(name: "repeat", value: json))
         }
+        if kind == .countdown, sequence == nil, let celebration, let data = Celebration.encode(celebration), let json = String(data: data, encoding: .utf8) {
+            items.append(URLQueryItem(name: "cel", value: json))
+        }
         components.queryItems = items
         // URLComponents leaves "+" literal in query values, and the web page's
         // URLSearchParams reads a literal "+" as a space ("C++" showed as "C  ").
@@ -645,7 +692,15 @@ struct TimerPayload: Codable, Identifiable {
         return copy
     }
 
-    func alignedToCurrentPhase() -> TimerPayload {
+    func alignedToCurrentPhase(at date: Date = Date()) -> TimerPayload {
+        if let sequence, sequence.loopIndex >= sequence.loopCount, endDate > date, !isPaused {
+            // A finished sequence with an end still ahead (a hand-made link, or Cancel
+            // stamped by a device whose clock runs ahead) read as running with time left
+            // and no caption; the page already says "Sequence complete" (core F4).
+            var copy = self
+            copy.endDate = date
+            return copy
+        }
         guard let sequence, sequence.loopIndex < sequence.loopCount,
               sequence.phases.indices.contains(sequence.phaseIndex) else { return self }
         let phase = sequence.phases[sequence.phaseIndex]
@@ -699,18 +754,24 @@ struct TimerPayload: Codable, Identifiable {
                   let value = AnnualRecurrence.decodeRepeat(Data(json.utf8)) else { return nil }
             recurrence = value
         }
+        // An unreadable celebration leaves a plain countdown (older apps ignore `cel`).
+        let celebration = kind == .countdown && sequence == nil
+            ? items.first(where: { $0.name == "cel" })?.value.flatMap { Celebration.decode(Data($0.utf8)) } : nil
         var start: Date?
         if sequence != nil, let value = items.first(where: { $0.name == "start" })?.value {
             guard let seconds = Double(value), seconds.isFinite, abs(seconds) <= 253_402_300_799 else { return nil }
             start = Date(timeIntervalSince1970: seconds)
             // A scheduled sequence starts at phase zero, running (not paused).
-            if start! > Date(), (sequence!.loopIndex != 0 || sequence!.phaseIndex != 0 || pausedRemaining != nil) { return nil }
+            // …and ends after it starts: an end before a future start armed phase 0's
+            // alarm before the sequence began (core F3; the page and the Worker agree).
+            if start! > Date(), (sequence!.loopIndex != 0 || sequence!.phaseIndex != 0 || pausedRemaining != nil || endDate <= start!) { return nil }
         }
         let extraTime = items.first(where: { $0.name == "ext" })?.value.flatMap(Double.init)
             .flatMap { $0.isFinite && $0 >= 0 && $0 <= 1_000_000_000_000 ? $0 : nil } ?? 0
         let updatedAt = items.first(where: { $0.name == "upd" })?.value.flatMap(Double.init).flatMap { $0.isFinite && abs($0) <= 253_402_300_799 ? Date(timeIntervalSince1970: $0) : nil }
-        return TimerPayload(id: id, label: label, endDate: endDate, duration: duration, pausedRemaining: pausedRemaining, kind: kind, alarmEnabled: alarmEnabled, vibrationEnabled: vibrationEnabled, sequence: sequence, scheduledStartDate: start, updatedAt: updatedAt, recurrence: recurrence)
-            .withExtraTime(extraTime).alignedToCurrentPhase().advancedSequence()
+        var payload = TimerPayload(id: id, label: label, endDate: endDate, duration: duration, pausedRemaining: pausedRemaining, kind: kind, alarmEnabled: alarmEnabled, vibrationEnabled: vibrationEnabled, sequence: sequence, scheduledStartDate: start, updatedAt: updatedAt, recurrence: recurrence)
+        payload.celebration = celebration
+        return payload.withExtraTime(extraTime).alignedToCurrentPhase().advancedSequence()
     }
 }
 
@@ -753,13 +814,26 @@ extension TimerPayload {
 extension TimerPayload {
     /// The line that goes with a shared link, e.g. "⏱️ Pasta — 8 min timer". Used by the
     /// app's share sheet and the Messages extension's plain-link mode, so both match.
+    /// A copy's link carries the whole sequence. `url()` leaves the phases out when they
+    /// can't be encoded (past 64 KiB: 64 long names; `/` doubles under JSON escaping), and
+    /// a copy then arrives as one plain timer (core F7). Messages asks the same of a
+    /// saved template (`SavedSequence.shareablePayload`).
+    var linkCarriesWholeSequence: Bool {
+        // The encoder's own verdict, not a round trip through `from(url:)`: a paused,
+        // pending or finished sequence can fail that decode for other reasons.
+        guard let sequence else { return true }
+        return TimerSequenceWire.encode(sequence) != nil
+    }
+
     var shareMessage: String {
         "\(kind == .countdown && sequence == nil ? "📅" : "⏱️") \(label) — \(shareSummary)"
     }
 
     var shareSummary: String {
         if let sequence {
-            return "\(sequence.phases.count) phases · \(sequence.loopCount) \(sequence.loopCount == 1 ? "loop" : "loops")"
+            // English, like the rest of the share text (it goes to other people).
+            let phases = sequence.phases.count == 1 ? "1 phase" : "\(sequence.phases.count) phases"
+            return "\(phases) · \(sequence.loopCount) \(sequence.loopCount == 1 ? "loop" : "loops")"
         }
         switch kind {
         case .timer:
@@ -806,6 +880,16 @@ enum TimeFormat {
         let days = total / 86400
         let h = (total % 86400) / 3600
         return h > 0 ? String(localized: "\(days)d \(h)h", comment: "Compact days and hours") : String(localized: "\(days)d", comment: "Compact days")
+    }
+
+    /// A phase's length: under a day "0d" said nothing (1.0.14, owner's call), so hours,
+    /// minutes and seconds in the system's own narrow units ("10m", "1h 30m", "5h"; no new
+    /// catalog keys); a day or more keeps "1d 4h". The scheduled-plan line and the
+    /// sequence builder's phase rows (UI audit B1: every phase read "0d" there).
+    static func phaseLength(_ interval: TimeInterval) -> String {
+        interval < 86400
+            ? Duration.seconds(max(1, interval.rounded())).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
+            : daysHours(interval)
     }
 
     /// "1y 2mo", "2mo 15d", "21d" — calendar-aware breakdown for far-out countdowns.
@@ -873,6 +957,11 @@ extension TimerKind {
 
     var symbolName: String {
         self == .countdown ? "calendar" : "timer"
+    }
+
+    /// A celebration (a countdown underneath) shows sparkles; nil or false keeps the kind's.
+    func symbolName(celebration: Bool?) -> String {
+        celebration == true ? "sparkles" : symbolName
     }
 }
 

@@ -241,7 +241,17 @@ struct PhotoBackgroundRow: View {
         .onChange(of: item) { _, picked in
             guard let picked else { return }
             Task {
-                if let data = try? await picked.loadTransferable(type: Data.self) { onPick(data) }
+                if let data = try? await picked.loadTransferable(type: Data.self) {
+                    // Decoded and downscaled off the main thread, like `adopt`: a big
+                    // HEIC hitched the sheet, and again at Start/Save, which downscaled
+                    // it once more (UI audit B8). Both now work on the small JPEG.
+                    let small = await withCheckedContinuation { continuation in
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            continuation.resume(returning: TimerPhotos.downscaledJPEG(data))
+                        }
+                    }
+                    onPick(small ?? data)
+                }
                 item = nil
             }
         }

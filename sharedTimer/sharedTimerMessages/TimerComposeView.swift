@@ -33,6 +33,11 @@ struct TimerComposeView: View {
     /// Just removed from its bubble's view (owner's pick 4A): an Undo shows for 5 s.
     /// The controller keeps the real window and finishes it on its own.
     var removed: TimerPayload? = nil
+    /// The removal leaves a share once Undo is over: say the owner lets them back.
+    var removedLeavesShare = false
+    /// Undo found the shared timer deleted by its owner meanwhile (F11).
+    var ownerDeletedLabel: String? = nil
+    @State private var ownerNoteVisible = true
     var onUndo: () -> Void = {}
     @State private var undoVisible = true
     /// People in the conversation besides this person (a group chat when more than one).
@@ -109,7 +114,7 @@ struct TimerComposeView: View {
                     yearlyCountdown: repeatFrequency != nil && kind == .countdown,
                     repeatFrequency: kind == .countdown ? repeatFrequency : nil,
                     notificationOnlyHere: true,
-                    whenItEndsExtra: AnyView(ReminderChips(kind: kind, span: kind == .timer ? minutes * 60 : max(0, targetDate.timeIntervalSinceNow), repeating: repeatFrequency, selection: $reminders))
+                    whenItEndsExtra: AnyView(ReminderChips(kind: kind, span: kind == .timer ? minutes * 60 : max(0, targetDate.timeIntervalSinceNow), repeating: repeatFrequency, end: kind == .countdown ? targetDate : nil, selection: $reminders))
                 )
 
                 if kind == .countdown {
@@ -174,10 +179,18 @@ struct TimerComposeView: View {
             VStack(spacing: 10) {
             if let removed, undoVisible {
                 HStack {
-                    Text("Removed “\(removed.label)”")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Removed “\(removed.label)”")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        if removedLeavesShare {
+                            Text("To get it back later, ask the owner.")
+                                .font(.footnote)
+                                .foregroundStyle(.white.opacity(0.8))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     Spacer()
                     Button("Undo") {
                         undoVisible = false
@@ -187,17 +200,39 @@ struct TimerComposeView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .glassEffect(.regular, in: Capsule())
+                .glassEffect(.regular, in: removedLeavesShare ? AnyShape(RoundedRectangle(cornerRadius: 22)) : AnyShape(Capsule()))
                 .accessibilityElement(children: .contain)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task {
-                    try? await Task.sleep(for: .seconds(5))
+                    try? await Task.sleep(for: .seconds(UndoWindow.seconds))
                     withAnimation(.easeOut(duration: 0.2)) { undoVisible = false }
                 }
+            }
+            if let ownerDeletedLabel, ownerNoteVisible {
+                Text("“\(ownerDeletedLabel)” was deleted by the owner.")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22))
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task {
+                        try? await Task.sleep(for: .seconds(4))
+                        withAnimation(.easeOut(duration: 0.2)) { ownerNoteVisible = false }
+                    }
             }
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Button {
                     guard canStart(at: Date()) else { return }
+                    // The list is refreshed only on appear and store changes: a picked
+                    // timer may have finished (or been deleted) since (ext F11).
+                    if let picked = pickedExisting, !ComposeRules.canReshare(TimerStore.loadAll().first { $0.id == picked.id }) {
+                        pickedExisting = nil
+                        activeTimers = TimerStore.loadAll().map { $0.advancedSequence() }.filter { !$0.isExpired }
+                        return
+                    }
                     labelFocused = false
                     let toShare = pickedExisting ?? composedPayload
                     if pickedExisting == nil {

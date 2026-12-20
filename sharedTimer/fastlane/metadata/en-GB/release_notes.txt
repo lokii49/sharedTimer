@@ -1,4 +1,4 @@
-• Show on Screen: put one timer full screen on an iPad, a TV or a browser, big enough for the whole room. People scan its QR code to follow it on their own phones, no app needed. Find it under Share.
-• TV with AirPlay: send the timer to an AirPlay TV without mirroring, then lock your phone or put it down. When a timer with its alarm on ends, the TV plays the alarm; if nobody stops it within a minute, your phone rings.
-• No AirPlay? Choose "A browser or billboard" for a link that opens the timer full screen in any browser.
+• Celebrations: count down to New Year, Christmas, a birthday, a holiday or a launch. When the moment comes, your message and emoji appear with fireworks, confetti, emoji rain or a calm glow, for everyone you share it with, at each person's own midnight if you like. Birthdays and Christmas come back every year.
+• A new look: Mine, Shared and History each have a tab, and + starts a timer, countdown, sequence or celebration.
+• See who's on each timer: the Shared tab shows who joined, the last change and who is asking to join.
 • Plus smaller fixes.

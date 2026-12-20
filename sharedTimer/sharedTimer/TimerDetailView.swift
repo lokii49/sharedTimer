@@ -19,6 +19,9 @@ struct TimerDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var lowPower = SwayingSkyGradient.isLowPower
+    /// Whether every alarm of a scheduled run is set (AlarmController.coversWholeScheduledRun),
+    /// read once per change rather than every tick: it asks AlarmKit for its alarms.
+    @State private var scheduledRunArmed = false
     /// This phone's display name, cached for `statusLine` (read every tick).
     @State private var myName = DisplayNameStore.name
     @State private var keepAwake = false
@@ -47,6 +50,11 @@ struct TimerDetailView: View {
     /// The finish "Done" was tapped for here, so the orange count and the pill go at
     /// once instead of on the next tick (the stored acknowledgment isn't observed).
     @State private var acknowledgedEnd: Date?
+    @State private var replayingCelebration = false
+    /// G7/G8, from what's stored on this phone: who's on it and who changed it last.
+    @State private var joinedNames: [String] = []
+    @State private var ownerName: String?
+    @State private var lastFacts: SharedRoom.BaseFacts?
     @ObservedObject private var alarm = AlarmPlayer.shared
     @ObservedObject private var vibration = VibrationPlayer.shared
 
@@ -70,6 +78,8 @@ struct TimerDetailView: View {
             let colors = Sky.colors(for: payload, at: context.date)
             let acknowledged = acknowledgedEnd == payload.endDate || TimerStore.isFinishAcknowledged(id: payload.id)
             let overtime = done ? Sky.overtimeText(for: payload, at: context.date, acknowledged: acknowledged) : nil
+            // G11: a finished timer shows one glass card (Time's up, Done / Repeat).
+            let finishCard = done && !pending && payload.recurrence == nil
 
             ZStack {
                 Group {
@@ -93,6 +103,10 @@ struct TimerDetailView: View {
                 VStack {
                     Spacer()
 
+                    if finishCard {
+                        finishCardView(overtime: overtime)
+                            .transition(reduceMotion ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
+                    } else {
                     VStack(spacing: 10) {
                         Text(payload.label)
                             .skyLabel(13)
@@ -109,6 +123,7 @@ struct TimerDetailView: View {
                         }
                         Text(pending ? (payload.scheduledStartDate.map { Sky.pendingStartText(for: $0, at: context.date) } ?? "") : overtime ?? TimeFormat.display(remaining))
                             .skyDigits(72, weight: .thin)
+                            .contentTransition(reduceMotion ? .identity : .numericText(value: remaining))
                             .foregroundStyle(overtime == nil ? Color.white : Sky.overtimeInk)
                             .lineLimit(1)
                             .minimumScaleFactor(0.4)
@@ -127,10 +142,35 @@ struct TimerDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
                         if let recurrence = payload.recurrence {
-                            Text("\(String(localized: recurrence.frequency.repeatsCaption)) · \(recurrence.timeZoneID)")
+                            Text("\(String(localized: recurrence.frequency.repeatsCaption)) · \(TimeZone.displayName(forID: recurrence.timeZoneID))")
                                 .font(.caption).foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
                         }
-                        if let statusLine {
+                        if pending, let sequence = payload.sequence {
+                            // 1.0.14 D4 B: the plan, when it ends, and (only when it's
+                            // true) that it rings without Timer opening again.
+                            if sequence.phases.count <= SequencePlanBar.maxPhases {
+                                SequencePlanBar(phases: sequence.phases)
+                                    .padding(.horizontal, 24)
+                                    .padding(.top, 4)
+                            }
+                            if let endText = TimerSubtitle.pendingRunEndText(of: payload, at: context.date) {
+                                Text(endText)
+                                    .font(.footnote)
+                                    .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
+                            }
+                            if scheduledRunArmed {
+                                Text("Its alarms are set, so they ring even if Timer isn’t opened again.")
+                                    .font(.footnote)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
+                                    .padding(.horizontal, 24)
+                            }
+                        }
+                        if isShared {
+                            peoplePill(at: context.date)
+                                .padding(.top, 6)
+                        } else if let statusLine {
                             Text(statusLine)
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
@@ -139,6 +179,7 @@ struct TimerDetailView: View {
                     // C6 · A: captions at 85% (white with Increase Contrast) over a
                     // soft centered scrim, instead of 55–75% straight on the sky.
                     .background(SkyCenterScrim().padding(.horizontal, -40).padding(.vertical, -20))
+                    }
 
                     // Its own view, keyed by the timer only: inside the 1 s tick a menu
                     // rebuilt every second swallowed taps on its items.
@@ -162,8 +203,20 @@ struct TimerDetailView: View {
                     if isParticipant {
                         // Someone shared this with you: say what you may do with it.
                         // Updates live when the owner changes it in Manage Sharing.
-                        SharePermissionBadge(readOnly: readOnly)
-                            .padding(.bottom, 14)
+                        // G8: a lock pill when only the owner can change it.
+                        if readOnly {
+                            Label("View only", systemImage: "lock.fill")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 34)
+                                .glassEffect(.regular, in: Capsule())
+                                .accessibilityHint(String(localized: "Only the owner can pause or change this timer."))
+                                .padding(.bottom, 14)
+                        } else {
+                            SharePermissionBadge(readOnly: false)
+                                .padding(.bottom, 14)
+                        }
                     }
 
                     // View-only share: the change controls stay in place but disabled
@@ -183,14 +236,27 @@ struct TimerDetailView: View {
                         GlassEffectContainer(spacing: 16) {
                             // One row while it fits; at the largest text sizes Pause moves
                             // under the time controls rather than squeezing "+1:00".
+                            // G7: Pause first, white; the time controls beside it.
                             ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 12) { timeControls; pauseButton }
-                                VStack(spacing: 12) { timeControls; pauseButton }
+                                HStack(spacing: 12) { pauseButton; timeControls }
+                                VStack(spacing: 12) { pauseButton; timeControls }
                             }
                         }
                         .disabled(readOnly)
                         .opacity(readOnly ? 0.45 : 1)
-                    } else {
+                        if readOnly {
+                            // G8: say who can, under the dimmed controls.
+                            Text(ownerName.map { String(localized: "Only \($0) can change this timer.") }
+                                 ?? String(localized: "Only the owner can change this timer."))
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(red: 0.1, green: 0.12, blue: 0.22).opacity(0.85)))
+                                .padding(.top, 10)
+                        }
+                    } else if !finishCard {
                         HStack(spacing: 12) {
                             if alarm.isPlaying || vibration.isVibrating {
                                 Button("Stop") {
@@ -228,7 +294,11 @@ struct TimerDetailView: View {
                     }
 
                     Button(role: .destructive) {
-                        if removal == .deleteForEveryone {
+                        // Read the link at the tap: the timer may have been shared since
+                        // this screen last looked (sent with an invite from Messages), and
+                        // a plain Delete then removed it for everyone with no confirmation.
+                        refreshSharingState()
+                        if Self.removal(for: CloudLinkStore.get(timerID: payload.id)) == .deleteForEveryone {
                             confirmingDeleteForEveryone = true
                         } else {
                             onDelete(payload)
@@ -237,7 +307,7 @@ struct TimerDetailView: View {
                     } label: {
                         Text(removal.title)
                     }
-                    .buttonStyle(.glassPill)
+                    .buttonStyle(GlassDangerPill())
                     .accessibilityIdentifier("Delete")
                     .confirmationDialog(String(localized: "Delete for everyone?"), isPresented: $confirmingDeleteForEveryone, titleVisibility: .visible) {
                         Button(String(localized: "Delete for Everyone"), role: .destructive) {
@@ -253,6 +323,8 @@ struct TimerDetailView: View {
                 // Full width too: inside a ScrollView the stack shrinks to its content
                 // and everything slid to the leading edge.
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+                // The card settles in at zero (and out on Repeat) instead of cutting.
+                .animation(GlassMotion.card(reduceMotion), value: finishCard)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 }
@@ -389,6 +461,12 @@ struct TimerDetailView: View {
             }
             .ignoresSafeArea()
         }
+        .fullScreenCover(isPresented: $replayingCelebration) {
+            CelebrationMomentView(payload: payload, photo: TimerPhotos.image(for: payload.id),
+                                  fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
+                                  onDone: { replayingCelebration = false; if overtimeShowing { finishOvertime() } },
+                                  onBack: { replayingCelebration = false })
+        }
         .sheet(isPresented: $showingEdit) {
             EditTimerSheet(payload: payload, fullScreenAlarmsOff: AlarmController.fullScreenAlarmsDenied, showsTagsAndNote: true) { edited in
                 applyEdit(edited)
@@ -441,6 +519,13 @@ struct TimerDetailView: View {
         }
         // Fallback for a delayed silent push: while someone it was shared with is
         // looking at it, re-check the permission every 30s.
+        .task(id: "\(payload.id)|\(payload.updatedAt?.timeIntervalSince1970 ?? 0)|\(payload.isPending())") {
+            scheduledRunArmed = AlarmController.coversWholeScheduledRun(payload)
+            // The app arms a new run just after saving it; look again once that's had time.
+            guard payload.isPending(), !scheduledRunArmed else { return }
+            try? await Task.sleep(for: .seconds(2))
+            scheduledRunArmed = AlarmController.coversWholeScheduledRun(payload)
+        }
         .task(id: isParticipant) {
             guard isParticipant else { return }
             while !Task.isCancelled {
@@ -457,9 +542,15 @@ struct TimerDetailView: View {
             // open would otherwise sit invisible until the user backs out and re-enters —
             // ContentView's own reload (TimerStore.loadAll() into its `timers` array)
             // doesn't touch this already-pushed view's local copy at all.
-            readOnly = TimerStore.isReadOnly(id: payload.id)
+            refreshSharingState()
             guard let fresh = TimerStore.loadAll().first(where: { $0.id == payload.id }) else { return }
+            // Someone changed it: "Sam paused" was fetched only on appear and kept naming
+            // the previous change (UI audit B16). Only on a new stamp: it's a fetch.
+            let changedBySomeone = fresh.updatedAt != payload.updatedAt
             payload = fresh
+            if changedBySomeone {
+                CloudSyncController.fetchAttribution(for: fresh) { attribution = $0 }
+            }
             // Revived elsewhere (a remote Repeat/Extend/Resume): its next finish must
             // alert, advance and release Keep Screen On like the first one did.
             if !fresh.isExpired { hasBuzzedFinish = false }
@@ -469,7 +560,7 @@ struct TimerDetailView: View {
     /// What the remove button does, which depends on who's looking: the owner of a
     /// shared timer deletes it for everyone (CloudSyncController.pushDelete), someone
     /// it was shared with only removes their own copy, a local timer is just deleted.
-    private enum Removal {
+    enum Removal {
         case delete, removeMine, deleteForEveryone
         var title: String {
             switch self {
@@ -485,6 +576,12 @@ struct TimerDetailView: View {
     private var removal: Removal {
         guard isShared else { return .delete }
         return isParticipant ? .removeMine : .deleteForEveryone
+    }
+
+    /// The same decision from a freshly read link (ContentView.delete reads it fresh too).
+    static func removal(for link: CloudLink?) -> Removal {
+        guard let link, link.isShared else { return .delete }
+        return link.isOwner ? .deleteForEveryone : .removeMine
     }
 
     /// Re-checks the stored permission at the moment of a change: the on-screen
@@ -505,6 +602,10 @@ struct TimerDetailView: View {
         isParticipant = link?.isOwner == false
         readOnly = TimerStore.isReadOnly(id: payload.id)
         myName = DisplayNameStore.name
+        let memory = ShareInviteMemoryStore.get(payload.id)
+        joinedNames = memory.summary?.joinedNames ?? []
+        ownerName = memory.ownerName
+        lastFacts = isShared ? SharedRoom.storedFacts(timerID: payload.id) : nil
     }
 
     private func manageSharing() {
@@ -521,7 +622,7 @@ struct TimerDetailView: View {
 
     private func togglePause() {
         guard canChange() else { return }
-        payload = payload.isPaused ? payload.resumed() : payload.paused()
+        withAnimation(GlassMotion.card(reduceMotion)) { payload = payload.isPaused ? payload.resumed() : payload.paused() }
         onUpdate(payload, payload.isPaused ? "paused" : "resumed")
     }
 
@@ -535,7 +636,8 @@ struct TimerDetailView: View {
 
     private func extend(by interval: TimeInterval) {
         guard canChange() else { return }
-        payload = payload.extended(by: interval)
+        // The digits roll to the new time (numericText), as the Clock app's do.
+        withAnimation(GlassMotion.card(reduceMotion)) { payload = payload.extended(by: interval) }
         onUpdate(payload, "extended")
     }
 
@@ -547,13 +649,123 @@ struct TimerDetailView: View {
     }
 
     private var pauseButton: some View {
-        Button(payload.isPaused ? "Resume" : "Pause") { togglePause() }
-            .buttonStyle(.glassPill)
+        Button { togglePause() } label: {
+            Label(payload.isPaused ? "Resume" : "Pause", systemImage: payload.isPaused ? "play.fill" : "pause.fill")
+        }
+        .buttonStyle(GlassPrimaryPill())
+    }
+
+    /// G7: avatars with who's on it and the last change someone else made.
+    @ViewBuilder private func peoplePill(at date: Date) -> some View {
+        let change = SharedRoom.lastChange(lastFacts, stored: payload).map { "\($0.phrase) \(SharedRoom.relative($0.at, now: date))" }
+            ?? attribution.flatMap { $0.name == myName ? nil : CloudSyncController.attributionPhrase(name: $0.name, action: $0.action) }
+        let line = SharedRoom.detailLine(isOwner: !isParticipant, joinedNames: joinedNames, ownerName: ownerName, change: change)
+        let initials = SharedRoom.initials(isParticipant ? [ownerName].compactMap { $0 } : [myName ?? String(localized: "You")] + joinedNames)
+        if !line.isEmpty {
+            HStack(spacing: 8) {
+                if !isParticipant, !initials.isEmpty { GlassAvatars(initials: initials, size: 26).accessibilityHidden(true) }
+                Text(line)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.leading, isParticipant ? 14 : 6)
+            .padding(.trailing, 14)
+            .padding(.vertical, 6)
+            // Real glass, like the note and tag pills beside it.
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(.horizontal, 24)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// G11: the finished card over the still sky — "Time's up", the count since, when
+    /// it ended, and Done (or Stop while it rings here) beside Repeat.
+    private func finishCardView(overtime: String?) -> some View {
+        VStack(spacing: 8) {
+            Text(payload.label)
+                .skyLabel(13)
+                .foregroundStyle(.white.opacity(0.9))
+            if let celebration = payload.celebration, !celebration.message.isEmpty {
+                // A celebration's card says its own words.
+                Text(celebration.message)
+                    .font(.largeTitle.weight(.light))
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
+                if !celebration.emoji.isEmpty {
+                    Text(celebration.emoji.joined(separator: " ")).font(.title)
+                        .accessibilityLabel(celebration.emoji.joined(separator: ", "))
+                }
+            } else {
+                Text("Time's up")
+                    .font(.largeTitle.weight(.bold))
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
+            }
+            if let overtime {
+                Text(overtime)
+                    .font(.title2)
+                    .monospacedDigit()
+                    .foregroundStyle(Sky.overtimeInk)
+                    .accessibilityLabel(Text(verbatim: Sky.overtimeAccessibilityText(for: payload, at: Date())))
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+            Text(TimerSubtitle.endedText(for: payload))
+                .font(.subheadline)
+                .foregroundStyle(GlassRoom.sub)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { finishButtons(overtime: overtime) }
+                VStack(spacing: 10) { finishButtons(overtime: overtime) }
+            }
+            .padding(.top, 10)
+        }
+        .foregroundStyle(.white)
+        .padding(20)
+        .frame(maxWidth: 460)
+        // Real glass, darkened a little so the white words hold over a bright sky or
+        // photo. Its buttons are the system's solid ones: glass buttons on a glass card
+        // would be glass on glass.
+        .glassEffect(.regular.tint(GlassRoom.hole.opacity(0.35)), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .padding(.horizontal, 20)
+    }
+
+    @ViewBuilder private func finishButtons(overtime: String?) -> some View {
+        if payload.celebration != nil {
+            Button { replayingCelebration = true } label: {
+                Label("Play again", systemImage: "sparkles")
+            }
+            .finishCardSecondary()
+            .accessibilityIdentifier("celebrationReplay")
+        }
+        if alarm.isPlaying || vibration.isVibrating {
+            Button {
+                alarm.stop()
+                vibration.stop()
+                TimerStore.acknowledgeFinish(id: payload.id)
+            } label: {
+                Text("Stop").foregroundStyle(GlassRoom.ink)
+            }
+            .finishCardPrimary()
+        } else if overtime != nil {
+            Button { finishOvertime() } label: {
+                Text("Done").foregroundStyle(GlassRoom.ink)
+            }
+            .finishCardPrimary()
+        }
+        Button { repeatTimer() } label: {
+            Label("Repeat", systemImage: "arrow.clockwise")
+        }
+        .finishCardSecondary()
+        .disabled(readOnly)
+        .opacity(readOnly ? 0.45 : 1)
     }
 
     private func remove(_ interval: TimeInterval) {
         guard canChange(), let shorter = payload.shortened(by: interval) else { return }
-        payload = shorter
+        withAnimation(GlassMotion.card(reduceMotion)) { payload = shorter }
         onUpdate(payload, "shortened")
     }
 
@@ -577,6 +789,11 @@ struct TimerDetailView: View {
     /// writes, plus the finished card goes (it would otherwise keep counting for its
     /// last minutes) and an alarm still ringing for this finish ends — an explicit tap,
     /// like the alert's own buttons. Saves nothing and pushes nothing: this phone only.
+    private var overtimeShowing: Bool {
+        payload.isExpired && acknowledgedEnd != payload.endDate && !TimerStore.isFinishAcknowledged(id: payload.id)
+            && payload.overtime() != nil
+    }
+
     private func finishOvertime() {
         acknowledgedEnd = payload.endDate
         TimerStore.acknowledgeFinish(id: payload.id)
@@ -653,6 +870,32 @@ private struct TimerNoteAndTags: View {
     @State private var namingTag = false
     @State private var newTagName = ""
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder private func noteAndTagButtons(note: String?, tags: [TimerTag]) -> some View {
+                if note == nil {
+                    Button { editingNote = true } label: { Label("Add a note", systemImage: "note.text").detailPill() }
+                        .accessibilityIdentifier("addNoteButton")
+                }
+                Menu {
+                    ForEach(organizer.tags) { tag in
+                        let on = tags.contains(tag)
+                        Button {
+                            TimerTagStore.update { $0.toggle(tagID: tag.id, for: timerID) }
+                            organizer = TimerTagStore.load()
+                        } label: {
+                            if on { Label(tag.name, systemImage: "checkmark") } else { Text(tag.name) }
+                        }
+                    }
+                    Button { newTagName = ""; namingTag = true } label: { Label("New Tag…", systemImage: "plus") }
+                } label: {
+                    Label(tags.isEmpty ? String(localized: "Tags") : tags.map(\.name).joined(separator: ", "), systemImage: "tag")
+                        .lineLimit(1)
+                        .detailPill()
+                }
+                .accessibilityIdentifier("tagsMenu")
+    }
+
     var body: some View {
         let note = organizer.note(for: timerID)
         let tags = organizer.tags(for: timerID)
@@ -673,30 +916,16 @@ private struct TimerNoteAndTags: View {
                 .accessibilityIdentifier("noteBox")
                 .accessibilityHint("Edits the note")
             }
-            HStack(spacing: 10) {
-                if note == nil {
-                    Button { editingNote = true } label: { Label("Add a note", systemImage: "note.text") }
-                        .accessibilityIdentifier("addNoteButton")
+            // Side by side; stacked at accessibility sizes, where "Add a note" broke mid-word.
+            Group {
+                if typeSize.isAccessibilitySize {
+                    VStack(spacing: 10) { noteAndTagButtons(note: note, tags: tags) }
+                } else {
+                    HStack(spacing: 10) { noteAndTagButtons(note: note, tags: tags) }
                 }
-                Menu {
-                    ForEach(organizer.tags) { tag in
-                        let on = tags.contains(tag)
-                        Button {
-                            TimerTagStore.update { $0.toggle(tagID: tag.id, for: timerID) }
-                            organizer = TimerTagStore.load()
-                        } label: {
-                            if on { Label(tag.name, systemImage: "checkmark") } else { Text(tag.name) }
-                        }
-                    }
-                    Button { newTagName = ""; namingTag = true } label: { Label("New Tag…", systemImage: "plus") }
-                } label: {
-                    Label(tags.isEmpty ? String(localized: "Tags") : tags.map(\.name).joined(separator: ", "), systemImage: "tag")
-                        .lineLimit(1)
-                }
-                .accessibilityIdentifier("tagsMenu")
             }
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(.white.opacity(0.85))
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.white)
             .buttonStyle(.plain)
         }
         .sheet(isPresented: $editingNote) {
@@ -723,4 +952,34 @@ private struct TimerNoteAndTags: View {
         }
     }
 
+}
+
+private extension View {
+    /// G7's note and tag pills: light glass capsules.
+    func detailPill() -> some View {
+        padding(.horizontal, 14)
+            .frame(minHeight: 38)
+            .contentShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
+    }
+}
+
+/// G11's buttons on the glass finish card: the system's own capsules, solid (a glass
+/// button on the glass card would be glass on glass).
+private extension View {
+    func finishCardPrimary() -> some View {
+        buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .tint(.white)
+            .fontWeight(.semibold)
+    }
+
+    func finishCardSecondary() -> some View {
+        buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .tint(.white)
+            .fontWeight(.semibold)
+    }
 }

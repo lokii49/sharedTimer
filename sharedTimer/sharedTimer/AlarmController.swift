@@ -95,6 +95,79 @@ enum AlarmController {
         return AlarmManager.shared.authorizationState != .authorized
     }
 
+    /// A finish notification arriving while the app is in front. The app keeps those
+    /// silent (the in-app loop or AlarmKit sounds the finish), but with AlarmKit
+    /// authorized the in-app loop is off, so an occurrence that fell back to a
+    /// notification (AlarmKit at capacity or refusing it) finished in silence (audit
+    /// 2026-12-17, A2). Shown with its sound only when it wanted a loud alert, nothing
+    /// else sounds it (the in-app loop, a TV, an AlarmKit alarm of the same occurrence)
+    /// and it wasn't stopped.
+    static func presentsFallbackFinishInFront(loudness: String?, authorized: Bool, acknowledged: Bool, onTV: Bool, alarmKitHasIt: Bool) -> Bool {
+        loudness != nil && authorized && !acknowledged && !onTV && !alarmKitHasIt
+    }
+
+    /// Reads `presentsFallbackFinishInFront`'s inputs for a delivered notification.
+    static func presentsFallbackFinishInFront(userInfo: [AnyHashable: Any], at date: Date = Date()) -> Bool {
+        guard let timerID = userInfo["timerID"] as? String else { return false }
+        let ids: [UUID]
+        if let index = userInfo["sequenceGlobalIndex"] as? Int {
+            ids = phaseAlarmIDs(timerID: timerID, globalIndex: index)
+        } else if userInfo["annualYear"] != nil {
+            ids = annualAlarmIDs(timerID: timerID, around: date)
+        } else {
+            ids = [alarmID(for: timerID), tvBackupID(for: timerID)]
+        }
+        // An alarm of this occurrence: ringing, counting down to it, or set for about now
+        // (alert-only yearly and pre-armed phase alarms can still read `.scheduled` at
+        // the instant they fire).
+        let listed = ((try? AlarmManager.shared.alarms) ?? []).filter { alarm in
+            guard ids.contains(alarm.id) else { return false }
+            if alarm.state == .alerting || alarm.state == .countdown { return true }
+            guard let end = intendedEnd(for: alarm.id) else { return false }
+            return abs(end.timeIntervalSince(date)) < 60
+        }
+        let onTV = isHeldForTV(id: timerID) || tvShowing.withLock({ $0 }) == timerID
+        return presentsFallbackFinishInFront(loudness: userInfo[NotificationScheduler.finishLoudnessKey] as? String,
+                                             authorized: AlarmManager.shared.authorizationState == .authorized,
+                                             acknowledged: TimerStore.isFinishAcknowledged(id: timerID),
+                                             onTV: onTV, alarmKitHasIt: !listed.isEmpty)
+    }
+
+    // MARK: - Permission changes
+
+    /// The AlarmKit permission seen at the last check (App Group). A change in Settings
+    /// left every timer armed for the old answer: denied → allowed kept plain
+    /// notifications (and the in-app loop went quiet), allowed → denied left timers with
+    /// no notification at all if the system dropped their alarms (A2).
+    private static let lastAuthorizationKey = "alarmKitLastAuthorization"
+
+    static func authorizationChanged(last: String?, current: String) -> Bool {
+        last != nil && last != current
+    }
+
+    /// Records the current permission and says whether it differs from the last one seen.
+    /// Never under XCTest (the suites share the App Group with the real app on a device).
+    static func authorizationChangedSinceLastCheck() -> Bool {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return false }
+        let current: String
+        switch AlarmManager.shared.authorizationState {
+        case .authorized: current = "authorized"
+        case .denied: current = "denied"
+        default: current = "notDetermined"
+        }
+        let last = appGroup?.string(forKey: lastAuthorizationKey)
+        appGroup?.set(current, forKey: lastAuthorizationKey)
+        return authorizationChanged(last: last, current: current)
+    }
+
+    /// Runs `onChange` whenever the permission changes while the app runs (the system may
+    /// instead suspend or relaunch it; the foreground check covers that).
+    static func watchAuthorization(_ onChange: @escaping @MainActor () -> Void) async {
+        for await _ in AlarmManager.shared.authorizationUpdates {
+            if authorizationChangedSinceLastCheck() { await onChange() }
+        }
+    }
+
     /// True only when AlarmKit is actually presenting its own interactive alert for
     /// this payload right now — `ownsAlert` alone isn't enough, since it stays true
     /// even when AlarmKit is denied/unavailable and `reschedule` fell back to
@@ -127,6 +200,13 @@ enum AlarmController {
         !ownsAlert || authorization == .denied
     }
 
+    /// A sequence phase with a toggle on gets AlarmKit's card, so the custom card of a
+    /// quiet phase before it stops there — except once AlarmKit is denied, when the
+    /// custom card is the only one (`usesCustomCard`, alerts F7).
+    static var ringingPhasesGetAlarmKitCard: Bool {
+        AlarmManager.shared.authorizationState != .denied
+    }
+
     /// For the foreground ticks that advance a sequence without re-arming while AlarmKit
     /// owns its alert: true when any occurrence a fresh reschedule would arm (the next
     /// `sequenceWindow` that should ring) has no alarm. Without this a longer sequence
@@ -147,6 +227,20 @@ enum AlarmController {
         guard !ringing.isEmpty else { return false }
         let armed = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
         return ringing.contains { !armed.contains(phaseAlarmID(timerID: advanced.id, globalIndex: $0.globalIndex)) }
+    }
+
+    /// For a scheduled sequence's detail screen (1.0.14 D4 B): true only when every
+    /// occurrence of the whole run fits the pre-armed window, the stored flag says
+    /// AlarmKit took it, and every ringing occurrence really has its alarm now. Anything
+    /// less (a longer run, quiet phases only, AlarmKit refused or full) says nothing,
+    /// rather than promise a ring that depends on Timer opening again.
+    static func coversWholeScheduledRun(_ payload: TimerPayload) -> Bool {
+        guard let sequence = payload.sequence, payload.isPending(),
+              sequence.phases.count * max(1, sequence.loopCount) <= sequenceWindow,
+              sequence.phases.contains(where: { $0.alarmEnabled || $0.vibrationEnabled }),
+              AlarmManager.shared.authorizationState == .authorized,
+              TimerStore.isAlarmKitArmed(id: payload.id) else { return false }
+        return !sequenceWindowRanOut(for: payload)
     }
 
     @discardableResult
@@ -222,6 +316,14 @@ enum AlarmController {
             TimerStore.setAlarmKitArmed(id: payload.id, true)
             return
         }
+        // Ringing for this very finish: a re-arm that leaves the finish where it was (a
+        // rename or tone change pulled from another phone, a re-arm on launch) cancelled
+        // the alert the person was hearing (audit 2026-12-17, A10). A moved finish (Stop
+        // elsewhere, Repeat, Extend) still ends it below.
+        if keepsRingingFinish(for: payload) {
+            TimerStore.setAlarmKitArmed(id: payload.id, true)
+            return
+        }
         await cancelAlarm(id: payload.id)
         // Pessimistic until AlarmKit actually accepts the alarm below — every early
         // return leaves no AlarmKit alarm armed, so extensions must arm their own.
@@ -245,16 +347,26 @@ enum AlarmController {
         }
     }
 
-    // Two independently scheduled years survive the app being closed. The app
-    // refills this window; annual alarms use fixed dates with no year-long countdown.
-    static let annualWindow = 2
+    // `Frequency.armedAhead` occurrences survive the app being closed (two for yearly,
+    // eight for daily/weekly/monthly). The app refills this window; these alarms use
+    // fixed dates with no long countdown.
     static func annualAlarmID(timerID: String, year: Int, slot: Int = 0) -> UUID {
         derivedUUID("\(timerID)#annual.\(year).\(slot)")
     }
+    /// Slots an occurrence in `year` may use: two for yearly (an extension over New
+    /// Year's Eve puts two in one year), one per armed occurrence otherwise.
+    static let annualSlotsPerYear = 8
+    static func annualSlotIDs(timerID: String, year: Int, frequency: AnnualRecurrence.Frequency) -> [UUID] {
+        (0..<(frequency == .yearly ? 2 : annualSlotsPerYear)).map { annualAlarmID(timerID: timerID, year: year, slot: $0) }
+    }
     /// ~20k SHA-256 derivations per timer — computed once per process, then cached.
+    /// Slots past the yearly two are only ever armed for the next eight occurrences of a
+    /// shorter repeat, so a few years around now cover them.
     private static func annualIDs(timerID: String) -> Set<UUID> {
         if let cached = annualIDCache.withLock({ $0[timerID] }) { return cached }
-        let ids = Set((1...9998).flatMap { year in (0...1).map { annualAlarmID(timerID: timerID, year: year, slot: $0) } })
+        var ids = Set((1...9998).flatMap { year in (0...1).map { annualAlarmID(timerID: timerID, year: year, slot: $0) } })
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        ids.formUnion(((year - 2)...(year + 3)).flatMap { y in (2..<annualSlotsPerYear).map { annualAlarmID(timerID: timerID, year: y, slot: $0) } })
         annualIDCache.withLock { $0[timerID] = ids }
         return ids
     }
@@ -293,7 +405,7 @@ enum AlarmController {
         let current = payload.advancedRecurrence()
         // Both toggles off plans no AlarmKit slot, so the sweep below cancels any armed
         // before the edit — otherwise it kept ringing next to the quiet notification.
-        let dates = ownsAlert(for: current) ? current.upcomingAnnualDates(limit: annualWindow) : []
+        let dates = ownsAlert(for: current) ? current.upcomingAnnualDates(limit: recurrence.frequency.armedAhead) : []
         let existing = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let slots = existing.mapValues { alarm -> AnnualSlot in
             var fixed: Date?
@@ -301,12 +413,14 @@ enum AlarmController {
             return AnnualSlot(keptDate: fixed, isAlerting: alarm.state == .alerting)
         }
         let planned = planAnnualSlots(dates: dates, existing: slots) { end in
-            (0...1).map { annualAlarmID(timerID: current.id, year: recurrence.year(of: end), slot: $0) }
+            annualSlotIDs(timerID: current.id, year: recurrence.year(of: end), frequency: recurrence.frequency)
         }
         let wanted = Set(planned.map { $0.1 })
-        var candidates = annualIDs(timerID: current.id)
-        candidates.insert(alarmID(for: current.id))
-        for id in candidates.intersection(Set(existing.keys)) where !wanted.contains(id) {
+        // Checked against the cached set, never copied: inserting into it copied ~20k
+        // ids on every re-arm (alerts F13).
+        let annual = annualIDs(timerID: current.id)
+        let plain = alarmID(for: current.id)
+        for id in existing.keys where (id == plain || annual.contains(id)) && !wanted.contains(id) {
             // A natural rollover leaves the just-fired alert for the person to dismiss.
             if !current.isPaused && existing[id]?.state == .alerting { continue }
             try? AlarmManager.shared.cancel(id: id)
@@ -681,6 +795,8 @@ enum AlarmController {
             // A view-only alert has a different second button; a permission change must
             // re-create kept alarms.
             + (TimerStore.isReadOnly(id: payload.id) ? "|viewonly" : "")
+            // A celebration's card shows sparkles: re-create kept alarms armed without it.
+            + (payload.celebration != nil ? "|party" : "")
     }
 
     /// No recorded signature (an alarm scheduled before this existed) counts as a
@@ -764,6 +880,25 @@ enum AlarmController {
     /// True when `alarm` is the current phase's plain countdown and still fires at
     /// `endDate`. Without this the running phase never matched `matchesPrearmed` (it has
     /// no `.fixed` schedule) and was cancelled and re-created on every foreground.
+    private static func keepsRingingFinish(for payload: TimerPayload) -> Bool {
+        let id = alarmID(for: payload.id)
+        guard let alarm = ((try? AlarmManager.shared.alarms) ?? []).first(where: { $0.id == id }) else { return false }
+        return keepsRingingFinish(payload, alerting: alarm.state == .alerting, intendedEnd: intendedEnd(for: id),
+                                  acknowledged: TimerStore.isFinishAcknowledged(id: payload.id))
+    }
+
+    /// A plain timer whose own alarm is ringing for the end it still has: finished,
+    /// not paused, not stopped on this phone (a Stop acknowledges, then re-arms to
+    /// silence it), alarm or vibrate still on (an edit turning both off ends it, as
+    /// before), and the alarm's recorded end within a second of it. A Stop of a ringing
+    /// timer is never pushed (it is this phone's own), so a pulled copy with the same
+    /// end is an edit.
+    static func keepsRingingFinish(_ payload: TimerPayload, alerting: Bool, intendedEnd: Date?, acknowledged: Bool = false, at date: Date = Date()) -> Bool {
+        guard alerting, !acknowledged, let intendedEnd, payload.sequence == nil, payload.recurrence == nil, ownsAlert(for: payload),
+              !payload.isPaused, payload.endDate <= date else { return false }
+        return abs(intendedEnd.timeIntervalSince(payload.endDate)) < 1
+    }
+
     private static func matchesRunning(_ alarm: Alarm, id: UUID, endDate: Date) -> Bool {
         guard alarm.state == .countdown, let end = intendedEnd(for: id) else { return false }
         return abs(end.timeIntervalSince(endDate)) < 1
@@ -821,12 +956,8 @@ enum AlarmController {
     }
 
     private static func cancelEveryDerivedAlarm(id: String) async {
-        let existing = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
-        guard !existing.isEmpty else { return }
-        var candidates: Set<UUID> = [alarmID(for: id), tvBackupID(for: id)]
-        candidates.formUnion(annualIDs(timerID: id))
-        candidates.formUnion((0..<TimerSequenceWire.maximumOccurrences).map { phaseAlarmID(timerID: id, globalIndex: $0) })
-        for alarmID in candidates.intersection(existing) { try? AlarmManager.shared.cancel(id: alarmID) }
+        let existing = ((try? AlarmManager.shared.alarms) ?? []).map(\.id)
+        for alarmID in existing where isDerivedAlarm(alarmID, of: id) { try? AlarmManager.shared.cancel(id: alarmID) }
     }
 
     // MARK: - A person's tap on the ringing alert
@@ -853,14 +984,17 @@ enum AlarmController {
     }
 
     private static func endRingingNow(timerID: String, ids: [UUID]?, reason: String) {
-        let candidates = Set(ids ?? Array(everyDerivedID(timerID: timerID)))
-        let ringing = ((try? AlarmManager.shared.alarms) ?? []).filter { candidates.contains($0.id) && $0.state == .alerting }
+        // Every change runs this: a membership check against cached sets, not ~26k ids
+        // rebuilt each time (alerts F13).
+        let listed = ids.map(Set.init)
+        let isCandidate = { (alarmID: UUID) in listed?.contains(alarmID) ?? isDerivedAlarm(alarmID, of: timerID) }
+        let ringing = ((try? AlarmManager.shared.alarms) ?? []).filter { isCandidate($0.id) && $0.state == .alerting }
         for alarm in ringing {
             do { try AlarmManager.shared.stop(id: alarm.id) } catch { try? AlarmManager.shared.cancel(id: alarm.id) }
         }
         #if DEBUG
         guard !ringing.isEmpty || reason != "change" else { return }
-        let after = ((try? AlarmManager.shared.alarms) ?? []).filter { candidates.contains($0.id) && $0.state == .alerting }.count
+        let after = ((try? AlarmManager.shared.alarms) ?? []).filter { isCandidate($0.id) && $0.state == .alerting }.count
         logAlertButton("\(reason) timer=\(timerID.prefix(8)) ringing=\(ringing.count) stillRinging=\(after)")
         #endif
     }
@@ -876,15 +1010,26 @@ enum AlarmController {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = .gmt
         let year = utc.component(.year, from: occurrenceEnd)
-        return (year - 1...year + 1).flatMap { y in (0...1).map { annualAlarmID(timerID: timerID, year: y, slot: $0) } } + [alarmID(for: timerID)]
+        return (year - 1...year + 1).flatMap { y in (0..<annualSlotsPerYear).map { annualAlarmID(timerID: timerID, year: y, slot: $0) } } + [alarmID(for: timerID)]
     }
 
-    private static func everyDerivedID(timerID: String) -> Set<UUID> {
-        var ids: Set<UUID> = [alarmID(for: timerID), tvBackupID(for: timerID)]
-        ids.formUnion(annualIDs(timerID: timerID))
-        ids.formUnion((0..<TimerSequenceWire.maximumOccurrences).map { phaseAlarmID(timerID: timerID, globalIndex: $0) })
+    /// Whether `id` is any alarm this timer can have: the plain/legacy id, the TV backup,
+    /// a yearly or repeat slot, or a phase occurrence within the shared format's limits.
+    /// Reads the cached sets; nothing is rebuilt per call.
+    static func isDerivedAlarm(_ id: UUID, of timerID: String) -> Bool {
+        id == alarmID(for: timerID) || id == tvBackupID(for: timerID)
+            || annualIDs(timerID: timerID).contains(id) || phaseIDs(timerID: timerID).contains(id)
+    }
+
+    /// Every phase occurrence id the shared format allows (64 × 99), cached per timer
+    /// like `annualIDs`.
+    private static func phaseIDs(timerID: String) -> Set<UUID> {
+        if let cached = phaseIDCache.withLock({ $0[timerID] }) { return cached }
+        let ids = Set((0..<TimerSequenceWire.maximumOccurrences).map { phaseAlarmID(timerID: timerID, globalIndex: $0) })
+        phaseIDCache.withLock { $0[timerID] = ids }
         return ids
     }
+    private static let phaseIDCache = OSAllocatedUnfairLock<[String: Set<UUID>]>(initialState: [:])
 
     #if DEBUG
     /// Device-check marker: what each alert-button action did (App Group, last 30).
@@ -1027,6 +1172,16 @@ enum AlarmController {
     /// caller persists and re-arms **only those** (calling `reschedule` re-aligns the
     /// alarm to the revived endDate, so the approximation here doesn't compound).
     /// Returns [] in the common case — don't touch the other timers.
+    /// When AlarmKit's countdown for this alarm ends, from the Live Activity AlarmKit
+    /// runs for it (the `Alarm` itself carries no end). nil when there's no card or it
+    /// isn't counting down.
+    static func countdownFireDate(alarmID: UUID) -> Date? {
+        for activity in Activity<AlarmAttributes<TimerAlarmMetadata>>.activities where activity.content.state.alarmID == alarmID {
+            if case .countdown(let countdown) = activity.content.state.mode { return countdown.fireDate }
+        }
+        return nil
+    }
+
     static func reconcileRepeat(into timers: inout [TimerPayload]) -> [String] {
         guard let alarms = try? AlarmManager.shared.alarms else { return [] }
         var revivedIDs: [String] = []
@@ -1057,7 +1212,11 @@ enum AlarmController {
             }
             let length = alarm.countdownDuration?.postAlert ?? timers[index].duration
             var revived = timers[index]
-            revived.endDate = Date().addingTimeInterval(length)
+            // The countdown started at the Repeat tap, maybe long before this foreground:
+            // its own end, read from AlarmKit's card. "Now + length" made the copy end
+            // late here and for everyone it syncs to, and the re-arm then moved the alarm
+            // late too (audit 2026-12-17, A4). Without a card, the old guess.
+            revived.endDate = countdownFireDate(alarmID: id) ?? Date().addingTimeInterval(length)
             revived.pausedRemaining = nil
             // A fresh run, like `repeated()`: the old run's extends don't count against it.
             revived.extraTime = 0
@@ -1188,7 +1347,8 @@ enum AlarmController {
                 sequenceCaption: payload.sequenceCaption,
                 phaseIndex: payload.sequenceGlobalIndex,
                 isFinalPhase: payload.sequence == nil ? nil : isFinalSequencePhase,
-                span: payload.span
+                span: payload.span,
+                isCelebration: payload.celebration != nil ? true : nil
             ),
             tintColor: payload.kind.accentColor
         )
@@ -1290,14 +1450,14 @@ enum AlarmController {
         catch { /* not scheduled, or already fired and dismissed — nothing to do */ }
         // A yearly countdown stopped on another device arrives with `recurrence` nil and
         // lands on this plain path, so its annual slots must go too. Armed slots only
-        // ever cover the next two occurrences (plus a New Year's Eve extension), so a
+        // ever cover the next few occurrences (eight at most, plus a New Year's Eve extension), so a
         // few years around now is enough — `annualIDs` would hash ~20k ids per call.
         let existing = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
         guard !existing.isEmpty else { return }
         // Device-zone year, while slot ids use the recurrence's zone — the -1/+3 margin
         // absorbs that, so don't tighten it.
         let year = Calendar(identifier: .gregorian).component(.year, from: Date())
-        let nearby = ((year - 1)...(year + 3)).flatMap { y in (0...1).map { annualAlarmID(timerID: id, year: y, slot: $0) } }
+        let nearby = ((year - 1)...(year + 3)).flatMap { y in (0..<annualSlotsPerYear).map { annualAlarmID(timerID: id, year: y, slot: $0) } }
         for alarmID in Set(nearby).intersection(existing) { try? AlarmManager.shared.cancel(id: alarmID) }
     }
 
@@ -1323,13 +1483,13 @@ enum AlarmController {
     /// doesn't issue `phases × loops` blind cancels.
     private static func cancelAllAlarms(for payload: TimerPayload) async {
         var ids: Set<UUID> = [alarmID(for: payload.id), tvBackupID(for: payload.id)]
-        if payload.recurrence != nil { ids.formUnion(annualIDs(timerID: payload.id)) }
         if let sequence = payload.sequence {
             let total = sequence.phases.count * sequence.loopCount
             ids.formUnion((0..<total).map { phaseAlarmID(timerID: payload.id, globalIndex: $0) })
         }
-        let existing = Set(((try? AlarmManager.shared.alarms) ?? []).map(\.id))
-        for id in ids.intersection(existing) {
+        // The yearly set is checked in place, not copied into `ids` (alerts F13).
+        let annual = payload.recurrence != nil ? annualIDs(timerID: payload.id) : []
+        for id in ((try? AlarmManager.shared.alarms) ?? []).map(\.id) where ids.contains(id) || annual.contains(id) {
             try? AlarmManager.shared.cancel(id: id)
         }
     }

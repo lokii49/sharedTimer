@@ -73,7 +73,26 @@ struct WatchTimerSnapshot {
         // The last hour gets its own entry so its higher relevance applies (no reload).
         let lastHour = timer.endDate.addingTimeInterval(-3600)
         let middle = lastHour > date ? [Self(date: lastHour, timer: timer)] : []
-        return [first] + middle + [Self(date: timer.endDate, timer: timer)]
+        let hours = hourlyRollovers(until: timer.endDate, from: date).map { Self(date: $0, timer: timer) }
+        return [first] + hours + middle + [Self(date: timer.endDate, timer: timer)]
+    }
+
+    /// A coarse "3d 4h" changes each time the remaining time crosses a whole hour, and
+    /// reads live once under a day. Entries cost no reload budget: up to `limit` of
+    /// those moments, plus the one-day mark when it falls within them, instead of a
+    /// reload every hour (ext F7).
+    static func hourlyRollovers(until end: Date, from date: Date, limit: Int = 24) -> [Date] {
+        let left = end.timeIntervalSince(date)
+        guard left >= 86400 else { return [] }
+        let dayMark = end.addingTimeInterval(-86400)
+        var dates: [Date] = []
+        var next = date.addingTimeInterval(left.truncatingRemainder(dividingBy: 3600) + 1)
+        while dates.count < limit && next < dayMark {
+            dates.append(next)
+            next = next.addingTimeInterval(3600)
+        }
+        if dates.count < limit { dates.append(dayMark) }
+        return dates
     }
 }
 

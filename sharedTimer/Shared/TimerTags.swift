@@ -166,12 +166,14 @@ struct TimerOrganizer: Codable, Equatable {
 enum TimerTagStore {
     static let changed = Notification.Name("SharedTimerTagsChanged")
     private static let key = "timerOrganizer.v1"
-    private static let lock = NSLock()
+    /// Across processes: Messages' Edit writes tags and notes too (audit core F13).
+    private static let lock = AppGroupLock("TimerOrganizer")
     nonisolated(unsafe) static var defaults: UserDefaults? = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
 
+    /// Unlocked: one key's value is read whole (UserDefaults sets are atomic), and
+    /// views call this from `@State` initial values, evaluated on every view init.
     static func load() -> TimerOrganizer {
-        lock.lock(); defer { lock.unlock() }
-        return read()
+        read()
     }
 
     /// Read-modify-write under one lock. A stored blob this build can't decode at all is
@@ -221,8 +223,8 @@ struct TagChipsPicker: View {
                             .lineLimit(1)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
-                            .background(on ? Color.white.opacity(0.9) : .white.opacity(0.14), in: Capsule())
                             .foregroundStyle(on ? Color.black : .white)
+                            .glassEffect(on ? .regular.tint(.white.opacity(0.9)).interactive() : .regular.interactive(), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -238,8 +240,8 @@ struct TagChipsPicker: View {
                         .fixedSize()
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.35)))
                         .foregroundStyle(.white)
+                        .glassEffect(.regular.interactive(), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("newTagButton")

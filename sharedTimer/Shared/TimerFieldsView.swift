@@ -7,7 +7,39 @@ import SwiftUI
 
 /// What "Start" makes from the compose fields — the app's New Timer/Countdown sheet and
 /// Messages' compose sheet use the same rules (pure, unit-tested from the app target).
+/// How long an Undo toast stays (app list, History, Messages). Longer under VoiceOver,
+/// which must reach Undo by swiping (UI audit B6); still inside the removal's
+/// `CloudLinkStore.undoPendingLifetime`, so a pull keeps its tokens all the while.
+enum UndoWindow {
+    static let voiceOverSeconds: TimeInterval = 12
+    static var seconds: TimeInterval { UIAccessibility.isVoiceOverRunning ? voiceOverSeconds : 5 }
+
+    /// VoiceOver says what was removed, so its user knows Undo is there to find.
+    static func announce(_ text: String) {
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+}
+
 enum ComposeRules {
+    /// Longest name typed into New Timer, Edit or Messages compose: a 500-character name
+    /// wrapped over the Clip's and Messages' screens.
+    static let maxLabelLength = 60
+
+    /// `new` cut to the cap, unless it only grew a name already past it (kept as it was)
+    /// or shrank one (allowed, so a long name can be shortened).
+    static func cappedLabel(_ new: String, previous: String) -> String {
+        guard new.count > maxLabelLength, new.count > previous.count else { return new }
+        return previous.count > maxLabelLength ? previous : String(new.prefix(maxLabelLength))
+    }
+
+    /// Whether a running timer picked to share in Messages can still be sent: it must
+    /// still be stored and not over (projected through its sequence or repeat).
+    static func canReshare(_ stored: TimerPayload?, at date: Date = Date()) -> Bool {
+        guard let stored else { return false }
+        return !stored.advancedSequence(at: date).isExpired
+    }
+
     /// A 0:00:00 timer or a countdown target already in the past would ring at once
     /// (compose clamps both to one second). A repeating countdown rolls a past date to
     /// its next occurrence, so it's always fine.
@@ -33,13 +65,21 @@ enum ComposeRules {
     }
 }
 
+extension TimeZone {
+    /// The zone as people read it, in their language ("Pacific Time"), not its id
+    /// ("America/Los_Angeles"; UI audit B21). The id when the system has no name.
+    static func displayName(forID id: String, locale: Locale = .current) -> String {
+        TimeZone(identifier: id)?.localizedName(for: .generic, locale: locale) ?? id
+    }
+}
+
 extension AnnualRecurrence.Frequency {
-    /// "Every Tuesday at 9:00 AM in Europe/Lisbon." — what the rule will do.
+    /// "Every Tuesday at 9:00 AM in Western European Time." — what the rule will do.
     func composeFooter(targetDate: Date, timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let time = targetDate.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: timeZone))
-        let zone = timeZone.identifier
+        let zone = TimeZone.displayName(forID: timeZone.identifier)
         switch self {
         case .daily:
             return String(localized: "Every day at \(time) in \(zone).")
@@ -110,6 +150,11 @@ struct TimerFieldsView: View {
         Section {
             TextField("Label", text: $label)
                 .focused(labelFocused)
+                // Typing stops at `ComposeRules.maxLabelLength`; a longer name a timer
+                // already has is kept, and can only get shorter (owner, 2026-12-17).
+                .onChange(of: label) { old, new in
+                    label = ComposeRules.cappedLabel(new, previous: old)
+                }
 
             if !kindLocked {
                 Picker("Type", selection: $kind) {

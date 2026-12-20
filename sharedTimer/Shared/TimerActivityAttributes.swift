@@ -25,6 +25,9 @@ struct TimerActivityAttributes: ActivityAttributes {
         /// Length of the current run (duration + extends), so the narrow Dynamic Island
         /// can draw a draining ring (`ringStart`). nil from older builds: digits instead.
         var span: TimeInterval? = nil
+        /// True for a celebration, so the card shows sparkles. nil otherwise and from
+        /// older builds (the kind's symbol).
+        var celebration: Bool? = nil
 
         /// When the current run started, for the ring: `endDate - span`.
         var ringStart: Date? { span.map { endDate.addingTimeInterval(-$0) } }
@@ -57,6 +60,7 @@ extension TimerActivityAttributes.ContentState {
         copy.endDate = upcoming[index].endDate
         copy.label = upcoming[index].label
         copy.kind = upcoming[index].kind
+        copy.celebration = nil  // only a sequence has upcoming phases, never a celebration
         copy.upcoming = Array(upcoming[(index + 1)...])
         return copy
     }

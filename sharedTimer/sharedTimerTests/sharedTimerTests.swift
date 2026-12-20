@@ -230,7 +230,7 @@ struct sharedTimerTests {
         let now = Date()
         let finished = TimerPayload(id: "o", label: "Pasta", endDate: now.addingTimeInterval(-133), duration: 480, kind: .timer)
         #expect(finished.overtime(at: now).map { Int($0.rounded()) } == 133)
-        #expect(Sky.overtimeText(for: finished, at: now, acknowledged: false) == "+02:13")
+        #expect(Sky.overtimeText(for: finished, at: now, acknowledged: false) == "+2:13")
         #expect(Sky.overtimeText(for: finished, at: now, acknowledged: true) == nil)
         #expect(finished.overtime(at: now.addingTimeInterval(TimerPayload.overtimeLimit)) == nil)
 
@@ -1091,9 +1091,11 @@ struct sharedTimerTests {
             SequencePhase(label: "Rest", duration: 30, alarmEnabled: false, vibrationEnabled: false),
             SequencePhase(label: "Loud", duration: 30)
         ], loopCount: 1)
-        let upcoming = LiveActivityController.upcomingQuietPhases(of: payload) ?? []
+        let upcoming = LiveActivityController.upcomingQuietPhases(of: payload, ringingHaveAlarmKitCard: true) ?? []
         // Stops at the first phase AlarmKit owns.
         #expect(upcoming.map(\.label) == ["Rest"])
+        // AlarmKit denied (or Messages): the card is the only one, so it carries on (F7).
+        #expect(LiveActivityController.upcomingQuietPhases(of: payload, ringingHaveAlarmKitCard: false)?.map(\.label) == ["Rest", "Loud"])
         let state = TimerActivityAttributes.ContentState(endDate: payload.endDate, pausedRemaining: nil,
                                                          label: "Work", kind: .timer, upcoming: upcoming)
         #expect(state.current(at: now).label == "Work")

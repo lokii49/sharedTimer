@@ -8,6 +8,66 @@
 import XCTest
 
 final class sharedTimerUITests: XCTestCase {
+
+    /// A tab: iPhone's system tab bar by its label (iOS drops the items' identifiers on
+    /// some launches), iPad's sidebar row by identifier.
+    @MainActor
+    func tab(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        guard UIDevice.current.userInterfaceIdiom == .phone else {
+            return app.descendants(matching: .any).matching(identifier: "tab-\(id)").firstMatch
+        }
+        let label = ["mine": "Mine", "shared": "Shared", "history": "History"][id] ?? id
+        return app.tabBars.buttons[label]
+    }
+
+    /// "+": the system bar's detached circle on iPhone ("New", or "Close" while the panel
+    /// is open), the sidebar's + on iPad.
+    @MainActor
+    func plusButton(_ app: XCUIApplication) -> XCUIElement {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return app.buttons["newButton"].firstMatch }
+        return app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", ["New", "Close"])).firstMatch
+    }
+
+    /// History: a tab on iPhone (Glass Room), a toolbar button on iPad.
+    @MainActor
+    func openHistory(_ app: XCUIApplication) -> Bool {
+        revealSidebarIfNeeded(app)
+        let tab = tab(app, "history")
+        guard tab.waitForExistence(timeout: 10) else { return false }
+        tab.tap()
+        return true
+    }
+
+    /// People is a real List: rows below the sheet's edge aren't built until scrolled
+    /// to. Drags the list up until `element` is on screen.
+    @MainActor @discardableResult
+    func scrollPeople(_ app: XCUIApplication, to element: XCUIElement, attempts: Int = 8) -> Bool {
+        let list = app.collectionViews["peopleList"]
+        for _ in 0..<attempts {
+            if element.exists && element.isHittable { return true }
+            // Drag inside the part of the list that's on screen: on iPad the half-height
+            // sheet runs past the bottom edge, and a drag starting there scrolls nothing.
+            let visible = list.frame.intersection(app.windows.firstMatch.frame)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let from = origin.withOffset(CGVector(dx: visible.midX, dy: visible.minY + visible.height * 0.75))
+            from.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: visible.midX, dy: visible.minY + visible.height * 0.4)))
+        }
+        return element.exists && element.isHittable
+    }
+
+    /// iPad in portrait folds the sidebar (tabs, +, Settings) away behind Show Sidebar.
+    @MainActor
+    func revealSidebarIfNeeded(_ app: XCUIApplication) {
+        let show = app.buttons["Show Sidebar"]
+        if !tab(app, "mine").waitForExistence(timeout: 3), show.exists { show.tap() }
+    }
+
+    /// Back to the list: the Mine tab (iPhone tab bar, iPad sidebar).
+    @MainActor
+    func closeHistory(_ app: XCUIApplication) {
+        revealSidebarIfNeeded(app)
+        tab(app, "mine").tap()
+    }
     private var widgetTestURL: URL?
 
 
@@ -16,6 +76,9 @@ final class sharedTimerUITests: XCTestCase {
 
         // In UI tests it is usually best to stop immediately when a failure occurs.
         continueAfterFailure = false
+        // A test that turned the device and then failed hard (no `defer` runs) must not
+        // leave the next one in landscape.
+        XCUIDevice.shared.orientation = .portrait
 
         // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
     }
@@ -73,14 +136,14 @@ final class sharedTimerUITests: XCTestCase {
         // First share asks for a display name unless one is already stored.
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
-        // Not shared yet: People, with a copy one tap further.
-        let sendCopy = app.buttons["SendCopy"]
-        XCTAssertTrue(sendCopy.waitForExistence(timeout: 10))
-        sendCopy.tap()
-        let shareLink = app.buttons["Send a Copy"]
-        XCTAssertTrue(shareLink.waitForExistence(timeout: 5))
+        // Not shared yet: People, with Copy in its Copy / QR / Screen row (G9).
+        let shareLink = app.buttons["SendCopy"]
+        XCTAssertTrue(shareLink.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["QRCodeButton"].exists)
+        XCTAssertTrue(app.buttons["ShowOnScreen"].exists)
         shareLink.tap()
-        let copy = app.staticTexts["Copy"]
+        // The system sheet's Copy action, not our own row's "Copy" label.
+        let copy = app.collectionViews.staticTexts["Copy"].firstMatch
         // Apple's share sheet can take a while to fill in; 10s failed now and then.
         XCTAssertTrue(copy.waitForExistence(timeout: 30))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -208,16 +271,758 @@ final class sharedTimerUITests: XCTestCase {
         // Don't leave the fixture in the device's real History. (iPad: the list stays
         // beside the detail, so there's no back step.)
         if UIDevice.current.userInterfaceIdiom != .pad { app.navigationBars.buttons.element(boundBy: 0).tap() }
-        let history = app.buttons["historyButton"]
-        guard history.waitForExistence(timeout: 10) else { return }
-        history.tap()
+        guard openHistory(app) else { return }
         let row = app.staticTexts[label].firstMatch
         if row.waitForExistence(timeout: 5) {
             row.swipeLeft()
             let forget = app.buttons["Forget"].firstMatch
             if forget.waitForExistence(timeout: 3) { forget.tap() }
         }
+        closeHistory(app)
+    }
+
+    /// Glass Room stage 2: the Shared tab, from what's stored on the phone only (seeded:
+    /// the simulator has no iCloud account). A timer this person shares, with People's
+    /// summary and someone asking; one shared with them, with its owner and the last
+    /// change someone else made. Back from a timer opened here returns to Shared.
+    @MainActor
+    func testSharedTabShowsWhoIsOnEachTimer() throws {
+        #if targetEnvironment(simulator)
+        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad has no tabs yet") }
+        let app = XCUIApplication()
+        let tag = UUID().uuidString.prefix(4)
+        let ownID = UUID().uuidString, joinedID = UUID().uuidString
+        let ownLabel = "Shared Own \(tag)", joinedLabel = "Shared With \(tag)"
+        let stamp = String(Int(Date().timeIntervalSince1970) - 120)
+        func link(_ id: String, _ label: String, upd: String?) throws -> URL {
+            var share = URLComponents(string: "https://mirrornotes.org/timer")!
+            share.queryItems = [
+                URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+                URLQueryItem(name: "end", value: String(Date().addingTimeInterval(3600).timeIntervalSince1970)),
+                URLQueryItem(name: "dur", value: "3600"), URLQueryItem(name: "kind", value: "timer"),
+                URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+            ] + (upd.map { [URLQueryItem(name: "upd", value: $0)] } ?? [])
+            return try XCTUnwrap(share.url)
+        }
+        // Clean up both even when an assertion fails, from their own screens. The screen's
+        // own button is labelled "Delete for Everyone" too: confirm with the dialog's.
+        addTeardownBlock { @MainActor in
+            for (id, label) in [(joinedID, joinedLabel), (ownID, ownLabel)] {
+                app.open(URL(string: "sharedtimer://timer/" + id)!)
+                let delete = app.buttons["Delete"]
+                guard delete.waitForExistence(timeout: 8) else { continue }
+                delete.tap()
+                let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Delete for Everyone", "Delete")).firstMatch
+                if confirm.waitForExistence(timeout: 2) { confirm.tap() }
+                let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+                _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: card)], timeout: 20)
+            }
+        }
+        app.launch()
+        for (id, label, upd) in [(ownID, ownLabel, nil), (joinedID, joinedLabel, stamp)] {
+            app.open(try link(id, label, upd: upd))
+            let addButton = app.buttons["Add to My Timers"]
+            XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+            addButton.tap()
+            if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        }
+        // G4, while nothing is shared: How invites work, then Share a Timer → pick → People.
+        let emptyShared = tab(app, "shared")
+        XCTAssertTrue(emptyShared.waitForExistence(timeout: 10))
+        emptyShared.tap()
+        let shareATimer = app.buttons["shareATimer"]
+        // Only on an empty Shared tab: shared timers another test left behind (finished
+        // ones stay a day) fill it, and those aren't this test's to delete.
+        if shareATimer.waitForExistence(timeout: 5) {
+        app.buttons["How invites work"].tap()
+        XCTAssertTrue(app.navigationBars["How invites work"].waitForExistence(timeout: 5))
+        app.navigationBars["How invites work"].buttons["Done"].tap()
+        XCTAssertTrue(shareATimer.waitForExistence(timeout: 5))
+        shareATimer.tap()
+        let pick = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        pick.tap()
+        // A fresh install asks for a name at the first share.
+        if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+        // People for that timer (the simulator has no iCloud, so it offers a copy). Its
+        // rows are built as they scroll in.
+        XCTAssertTrue(app.collectionViews["peopleList"].waitForExistence(timeout: 15))
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["SendCopy"]))
         app.buttons["Done"].firstMatch.tap()
+        } else {
+            XCTContext.runActivity(named: "Shared tab not empty: Share a Timer flow not checked") { _ in }
+        }
+        app.terminate()
+        app.launchArguments = ["-SeedPeople", ownID, "people", "-SeedJoined", joinedID,
+                               "-SeedLastChange", joinedID, stamp, "Maya", "extended"]
+        app.launch()
+        let sharedTab = tab(app, "shared")
+        XCTAssertTrue(sharedTab.waitForExistence(timeout: 10))
+        sharedTab.tap()
+        func text(_ format: String, _ value: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: format, value)).firstMatch
+        }
+        XCTAssertTrue(text("label ==[c] %@", "You share").waitForExistence(timeout: 10))
+        XCTAssertTrue(text("label ==[c] %@", "Shared with you").exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch.exists)
+        XCTAssertTrue(text("label == %@", "2 joined · 2 invites not opened").exists)
+        XCTAssertTrue(text("label == %@", "Rita asks to join").exists)
+        XCTAssertTrue(text("label BEGINSWITH %@", "From Sam · Maya extended · ").exists)
+        // The card speaks as one element; its rights badge is in the value.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Can change", "Can change")).firstMatch.exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Shared tab"; shot.lifetime = .keepAlways; add(shot)
+
+        // Review opens People for that timer.
+        app.buttons["reviewRequest-" + ownID].tap()
+        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+
+        // A timer opened here: no tab bar on its screen, Back returns to Shared.
+        let joinedCard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", joinedLabel)).firstMatch
+        XCTAssertTrue(joinedCard.waitForExistence(timeout: 5))
+        joinedCard.tap()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(sharedTab.exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(text("label ==[c] %@", "Shared with you").waitForExistence(timeout: 5))
+        XCTAssertTrue(sharedTab.isSelected)
+        #endif
+    }
+
+    /// iPad's + menu: From Calendar opens New Countdown straight into Import from
+    /// Calendar, in both layouts (list + detail in portrait, three columns in
+    /// landscape). The flag used to reach the sheet stale there, and the import never
+    /// opened.
+    @MainActor
+    func testIPadFromCalendarOpensTheImport() throws {
+        #if targetEnvironment(simulator)
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPhone: testPlusMenuOffersEveryNewThing") }
+        let app = XCUIApplication()
+        app.launch()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            let new = app.buttons["New"]
+            XCTAssertTrue(new.waitForExistence(timeout: 10))
+            new.tap()
+            let item = app.buttons["From Calendar"]
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            // A tap while the menu is still opening is lost (seen in a full iPad run).
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: item)], timeout: 3)
+            item.tap()
+            if item.waitForExistence(timeout: 1.5), item.isHittable { item.tap() }
+            // The import asks for Calendar access on its first opening: either way it opened.
+            let importBar = app.navigationBars["Import from Calendar"]
+            let prompt = system.buttons["Allow Full Access"].firstMatch
+            let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in importBar.exists || prompt.exists }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 10), .completed, "\(orientation.rawValue)")
+            if prompt.exists { prompt.tap() }
+            XCTAssertTrue(importBar.waitForExistence(timeout: 10))
+            importBar.buttons["Cancel"].tap()
+            let cancel = app.buttons["Cancel"].firstMatch
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            cancel.tap()
+            XCTAssertTrue(new.waitForExistence(timeout: 5))
+        }
+        #endif
+    }
+
+    /// iPhone uses the system tab bar (owner, 2026-12-18): hold a tab and slide to
+    /// another, as in Apple's apps; "+" sits in the detached circle and never becomes
+    /// the selected tab.
+    @MainActor
+    func testSystemTabBarSlidesBetweenTabsAndPlusKeepsTheTab() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone's tab bar") }
+        let app = XCUIApplication()
+        app.launch()
+        let mine = tab(app, "mine"), history = tab(app, "history"), plus = plusButton(app)
+        XCTAssertTrue(mine.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.firstMatch.exists, "the system bar is showing")
+        mine.press(forDuration: 0.4, thenDragTo: history)
+        XCTAssertTrue(history.waitForSelected(timeout: 3), "sliding to History selects it")
+        plus.tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForExistence(timeout: 3))
+        XCTAssertTrue(history.isSelected, "+ left the selected tab alone")
+        XCTAssertTrue(plus.isHittable, "× stays in reach above the dim")
+        plus.tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForNonExistence(timeout: 3))
+        history.press(forDuration: 0.4, thenDragTo: mine)
+        XCTAssertTrue(mine.waitForSelected(timeout: 3), "sliding back to Mine selects it")
+    }
+
+    /// The system tab bar comes back after a detail screen closes, however it closes
+    /// (owner, 2026-12-18: on the 14 Pro the bar was gone "after a while").
+    @MainActor
+    func testTabBarComesBackAfterADetailCloses() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone's tab bar") }
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        let label = "Bar back \(id.prefix(4))"
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(900).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "900"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+        ]
+        widgetTestURL = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        XCTAssertTrue(addButton.waitForNonExistence(timeout: 5))
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        let mine = tab(app, "mine")
+        func open() {
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            card.tap()
+            XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5), "the detail opened")
+            XCTAssertTrue(tab(app, "history").waitForNonExistence(timeout: 3), "no tab bar on a detail (G7)")
+            sleep(1)
+        }
+        func barIsBack(_ how: String) {
+            XCTAssertTrue(mine.waitForExistence(timeout: 5) && mine.isHittable, "the tab bar came back after \(how)")
+            let a = XCTAttachment(screenshot: app.screenshot()); a.name = "After \(how)"; a.lifetime = .keepAlways; add(a)
+        }
+        open()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        barIsBack("Back")
+        open()
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        barIsBack("a swipe down")
+        open()
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        barIsBack("an edge swipe")
+        // A while later, with the list ticking.
+        sleep(5)
+        barIsBack("waiting")
+        // A widget or Live Activity link while History is in front, then Back.
+        let link = try XCTUnwrap(widgetTestURL)
+        XCTAssertTrue(openHistory(app))
+        XCUIDevice.shared.system.open(link)
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        sleep(1)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        barIsBack("a link from History")
+        // A link replacing an open detail screen, then a swipe down.
+        open()
+        XCUIDevice.shared.system.open(link)
+        sleep(2)
+        top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        barIsBack("a link over the detail, then a swipe down")
+        // Into the app from the background.
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        barIsBack("coming back from the Home Screen")
+    }
+
+    /// The owner's path: a timer made from "+", opened, paused, left by slow and
+    /// cancelled swipes, deleting from its screen, and the stopwatch.
+    @MainActor
+    func testTabBarComesBackOnTheNewTimerPath() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone's tab bar") }
+        let app = XCUIApplication()
+        app.launch()
+        let mine = tab(app, "mine")
+        XCTAssertTrue(mine.waitForExistence(timeout: 10))
+        func barIsBack(_ how: String) {
+            let ok = mine.waitForExistence(timeout: 5) && mine.isHittable
+            let a = XCTAttachment(screenshot: app.screenshot()); a.name = "After \(how)"; a.lifetime = .keepAlways; add(a)
+            XCTAssertTrue(ok, "the tab bar came back after \(how)")
+        }
+        // Made from "+" → New Timer, with a unique name.
+        let label = "Owner path \(UUID().uuidString.prefix(4))"
+        plusButton(app).tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForExistence(timeout: 3))
+        app.buttons["New Timer"].tap()
+        let name = app.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap(); name.typeText(label)
+        app.buttons["Start"].tap()
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        if app.buttons["Delete"].waitForExistence(timeout: 2) {
+            app.navigationBars.buttons.element(boundBy: 0).tap()  // if Start opened it
+        }
+        barIsBack("starting from +")
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.tap()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        if app.buttons["Pause"].waitForExistence(timeout: 2) { app.buttons["Pause"].tap() }
+        sleep(1)
+        // A slow edge swipe let go halfway: cancelled, the detail stays.
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        edge.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
+        if app.buttons["Delete"].exists {
+            // A slow swipe down, all the way.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)),
+                       withVelocity: .slow, thenHoldForDuration: 0)
+        }
+        sleep(1)
+        if app.buttons["Delete"].exists { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        barIsBack("a cancelled then slow swipe")
+        sleep(5)
+        barIsBack("waiting with a paused timer")
+        // Delete it from its screen: the list comes back with the bar.
+        card.tap()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        app.buttons["Delete"].tap()
+        if app.alerts.buttons["Delete"].waitForExistence(timeout: 2) { app.alerts.buttons["Delete"].tap() }
+        barIsBack("deleting from the timer's screen")
+        // Days Since and Stopwatch screens.
+        plusButton(app).tap()
+        XCTAssertTrue(app.buttons["Stopwatch"].waitForExistence(timeout: 3))
+        app.buttons["Stopwatch"].tap()
+        sleep(2)
+        let done = app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "Close"])).firstMatch
+        if done.waitForExistence(timeout: 3) { done.tap() }
+        barIsBack("the stopwatch")
+    }
+
+    /// Settings in English, Arabic and at the largest text size (screenshots, top and
+    /// bottom of each).
+    @MainActor
+    func testSettingsLooks() throws {
+        for (name, args) in [("default", [String]()),
+                             ("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]),
+                             ("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])] {
+            let app = XCUIApplication()
+            app.launchArguments = args
+            app.launch()
+            let settings = app.buttons["settingsButton"]
+            XCTAssertTrue(settings.waitForExistence(timeout: 10), name)
+            settings.tap()
+            XCTAssertTrue(app.textFields["nameRow"].waitForExistence(timeout: 5), name)
+            sleep(1)
+            let top = XCTAttachment(screenshot: app.screenshot()); top.name = "Settings \(name)"; top.lifetime = .keepAlways; add(top)
+            for _ in 0..<6 { app.swipeUp() }
+            let bottom = XCTAttachment(screenshot: app.screenshot()); bottom.name = "Settings \(name), bottom"; bottom.lifetime = .keepAlways; add(bottom)
+            app.terminate()
+        }
+    }
+
+    /// G13 on iPad, landscape: the system sidebar and its + menu (screenshots).
+    @MainActor
+    func testIPadSidebarLooks() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launch()
+        let mine = tab(app, "mine")
+        XCTAssertTrue(mine.waitForExistence(timeout: 10))
+        sleep(1)
+        func shot(_ name: String) {
+            // app.screenshot() captures landscape wrongly on iOS 27.2 (see Show on Screen).
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+        }
+        shot("iPad sidebar")
+        XCTAssertTrue(app.buttons["settingsButton"].exists)
+        plusButton(app).tap()
+        XCTAssertTrue(app.buttons["New Celebration"].waitForExistence(timeout: 3))
+        for item in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar"] {
+            XCTAssertTrue(app.buttons[item].exists, item)
+        }
+        shot("iPad + menu")
+        app.buttons["New Celebration"].tap()
+        sleep(2)
+        shot("iPad New Celebration")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["New Celebration"].waitForNonExistence(timeout: 3), "the sheet closed")
+        sleep(1)
+        tab(app, "history").tap()
+        XCTAssertTrue(tab(app, "history").waitForSelected(timeout: 3), "the sidebar selects History")
+        sleep(1)
+        shot("iPad History")
+        tab(app, "shared").tap()
+        XCTAssertTrue(tab(app, "shared").waitForSelected(timeout: 3), "the sidebar selects Shared")
+        shot("iPad Shared")
+    }
+
+    /// The New panel above the system tab bar at the largest text size and in landscape:
+    /// every choice reachable, × still tappable (screenshots).
+    @MainActor
+    func testNewPanelClearsTheTabBar() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone's tab bar") }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        // The backdrop is the tab's own screen blurred edge to edge, under the bar too:
+        // seen over a seeded History.
+        do {
+            let app = XCUIApplication()
+            app.launchArguments = ["-SeedHistory"]
+            app.launch()
+            XCTAssertTrue(openHistory(app))
+            sleep(1)
+            plusButton(app).tap()
+            XCTAssertTrue(app.buttons["New Timer"].waitForExistence(timeout: 3))
+            sleep(1)
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "New panel over History"; a.lifetime = .keepAlways; add(a)
+            // A tap on the backdrop beside the bar's capsules closes the panel.
+            let f = app.frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.width * 0.5, dy: f.height * 0.2)).tap()
+            XCTAssertTrue(app.buttons["New Timer"].waitForNonExistence(timeout: 3), "a tap outside closes it")
+            app.terminate()
+        }
+        for (name, args, landscape) in [("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], false),
+                                        ("landscape", [String](), true)] {
+            XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+            let app = XCUIApplication()
+            app.launchArguments = args
+            app.launch()
+            let plus = plusButton(app)
+            XCTAssertTrue(plus.waitForExistence(timeout: 10), name)
+            plus.tap()
+            XCTAssertTrue(app.buttons["New Timer"].waitForExistence(timeout: 3), name)
+            sleep(1)
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "New panel, \(name)"; a.lifetime = .keepAlways; add(a)
+            XCTAssertTrue(plusButton(app).isHittable, "× reachable, \(name)")
+            // Every choice can be reached, the first ones at once and the rest by
+            // scrolling the panel, and none sits under the tab bar. (XCUI frames aren't in
+            // the turned screen's coordinates in landscape, so there only hittability.)
+            let barTop = landscape ? .greatestFiniteMagnitude : app.tabBars.firstMatch.frame.minY
+            XCTAssertTrue(app.buttons["New Timer"].isHittable, "Timer shows first, \(name)")
+            // Hittability is unreliable in landscape too (XCUI's coordinates); there the
+            // screenshots before and after scrolling are the check.
+            for item in landscape ? [] : ["New Timer", "New Countdown", "New Sequence", "New Celebration", "Days Since…", "Stopwatch", "From Calendar"] {
+                let e = app.buttons[item]
+                var tries = 0
+                while !(e.isHittable && e.frame.maxY <= barTop + 1) && tries < 4 {
+                    app.scrollViews["newPanelScroll"].swipeUp(velocity: .slow)
+                    tries += 1
+                }
+                XCTAssertTrue(e.isHittable && e.frame.maxY <= barTop + 1, "\(item) reachable above the bar, \(name)")
+            }
+            if landscape {
+                for _ in 0..<2 { app.scrollViews["newPanelScroll"].swipeUp(velocity: .slow) }
+                for item in ["Days Since…", "Stopwatch", "From Calendar"] { XCTAssertTrue(app.buttons[item].exists, item) }
+            }
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "New panel scrolled, \(name)"; shot.lifetime = .keepAlways; add(shot)
+            plusButton(app).tap()
+            XCTAssertTrue(app.buttons["New Timer"].waitForNonExistence(timeout: 3), name)
+            app.terminate()
+        }
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// The native pass (owner, 2026-12-18): screenshots of Settings' form, the + panel,
+    /// History's segmented switch and a celebration effect playing in New Celebration
+    /// when it's picked.
+    @MainActor
+    func testNativeScreensAndEffectPreview() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone screens") }
+        let app = XCUIApplication()
+        app.launch()
+        func shot(_ name: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+        let plus = plusButton(app)
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        shot("Mine")
+
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["nameRow"].waitForExistence(timeout: 5))
+        shot("Settings")
+        app.swipeUp()
+        shot("Settings, scrolled")
+        app.buttons["Done"].firstMatch.tap()
+
+        XCTAssertTrue(openHistory(app))
+        // The switch shows once there's history to switch between.
+        _ = app.segmentedControls.buttons["Stats"].waitForExistence(timeout: 3)
+        shot("History")
+        closeHistory(app)
+
+        plus.tap()
+        XCTAssertTrue(app.buttons["New Celebration"].waitForExistence(timeout: 3))
+        shot("New panel")
+        app.buttons["New Celebration"].tap()
+        let fireworks = app.buttons["effect-fireworks"]
+        var scrolls = 0
+        while !fireworks.isHittable && scrolls < 5 { app.swipeUp(); scrolls += 1 }
+        XCTAssertTrue(fireworks.isHittable)
+        fireworks.tap()
+        usleep(900_000)
+        shot("Effect preview: fireworks")
+        app.buttons["effect-confetti"].tap()
+        usleep(1_200_000)
+        shot("Effect preview: confetti")
+        // The preview lets touches through: a tap reaches the chip under it.
+        app.buttons["effect-fireworks"].tap()
+        XCTAssertTrue(app.buttons["effect-fireworks"].waitForSelected(timeout: 2), "the preview takes no touches")
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+
+    /// Glass Room G2: "+" opens the glass New panel and turns into ×; a tap outside or ×
+    /// closes it; From Calendar opens New Countdown straight into Import from Calendar.
+    @MainActor
+    func testPlusMenuOffersEveryNewThing() throws {
+        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad keeps its toolbar menu until stage 7") }
+        let app = XCUIApplication()
+        app.launch()
+        let plus = plusButton(app)
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        plus.tap()
+        for id in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar", "New Celebration"] {
+            XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 3), id)
+        }
+        XCTAssertEqual(plus.label, "Close")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Plus menu"; shot.lifetime = .keepAlways; add(shot)
+        plus.tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(plus.label, "New")
+
+        // A tap outside the panel closes it too.
+        plus.tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForExistence(timeout: 3))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForNonExistence(timeout: 3))
+
+        // The big choices open their sheets.
+        plus.tap()
+        app.buttons["New Timer"].tap()
+        XCTAssertTrue(app.navigationBars["New Timer"].waitForExistence(timeout: 5))
+        app.navigationBars["New Timer"].buttons["Cancel"].tap()
+        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+
+        plus.tap()
+        app.buttons["From Calendar"].tap()
+        XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 8))
+        app.terminate()
+    }
+
+    /// Christmas and Holidays sit among the presets and fill in their own values; the six
+    /// chips wrap at the largest text and in Arabic (screenshots).
+    @MainActor
+    func testCelebrationPresetsIncludeChristmasAndHolidays() throws {
+        #if targetEnvironment(simulator)
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone layout") }
+        for (look, args) in [("default", [String]()),
+                             ("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]),
+                             ("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])] {
+            let app = XCUIApplication()
+            app.launchArguments = args
+            app.launch()
+            // The tab bar's "+" is labelled in the app's language ("جديد" in Arabic).
+            let plus = app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", ["New", "جديد"])).firstMatch
+            XCTAssertTrue(plus.waitForExistence(timeout: 10), "+ (\(look))")
+            plus.tap()
+            let item = app.buttons["New Celebration"].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5))
+            item.tap()
+            let christmas = app.buttons["preset-christmas"]
+            XCTAssertTrue(christmas.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["preset-holidays"].exists)
+            christmas.tap()
+            if look == "default" {
+                XCTAssertEqual(app.textFields["celebrationMessage"].value as? String, "Merry Christmas!")
+                XCTAssertEqual(app.textFields["celebrationName"].value as? String, "Christmas")
+            }
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Christmas preset, \(look)"; shot.lifetime = .keepAlways; add(shot)
+            app.buttons["preset-holidays"].tap()
+            if look == "default" {
+                XCTAssertEqual(app.textFields["celebrationMessage"].value as? String, "Happy holidays!")
+            }
+            app.terminate()
+        }
+        #else
+        throw XCTSkip("Simulator-only")
+        #endif
+    }
+
+    /// Glass Room stage 9 (G10 and the moment): New Celebration from "+", presets fill
+    /// the words; a seeded celebration reaching zero covers the app with its moment
+    /// (Play again, Done), and Done leaves it finished, not shown again.
+    @MainActor
+    func testCelebrationComposeAndMoment() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        app.launchArguments += ["-SeedCelebration", "25"]
+        app.launch()
+        let plus = plusButton(app)
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            if !plus.isHittable { revealSidebarIfNeeded(app) }
+            plusButton(app).tap()
+        } else {
+            plus.tap()
+        }
+        XCTAssertTrue(app.buttons["New Celebration"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["New Celebration"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["New Celebration"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["celebrationMessage"].value as? String, "Happy New Year \(Calendar.current.component(.year, from: Date()) + 1)!")
+        let compose = XCTAttachment(screenshot: app.screenshot()); compose.name = "G10 New Celebration"; compose.lifetime = .keepAlways; add(compose)
+        app.buttons["preset-birthday"].tap()
+        XCTAssertEqual(app.textFields["celebrationMessage"].value as? String, "Happy birthday!")
+        XCTAssertTrue(app.staticTexts["Every year"].exists)
+        app.navigationBars["New Celebration"].buttons["Cancel"].tap()
+
+        XCTAssertTrue(app.staticTexts["Happy New Year 2027!"].waitForExistence(timeout: 40))
+        sleep(1)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Celebration moment"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertTrue(app.buttons["celebrationDone"].exists)
+        XCTAssertTrue(app.buttons["celebrationNextYear"].exists)
+        app.buttons["celebrationPlayAgain"].tap()
+        app.buttons["celebrationDone"].tap()
+        XCTAssertTrue(app.buttons["celebrationDone"].waitForNonExistence(timeout: 5))
+
+        // Finished, it stays seen: reopening doesn't cover the app again.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(plusButton(app).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["celebrationDone"].waitForExistence(timeout: 3))
+
+        // Remove the seeded timer.
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'New Year'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        let finish = XCTAttachment(screenshot: app.screenshot()); finish.name = "Celebration finished detail"; finish.lifetime = .keepAlways; add(finish)
+        delete.tap()
+        if app.buttons["Delete"].waitForExistence(timeout: 2), app.alerts.count + app.sheets.count > 0 { app.buttons["Delete"].firstMatch.tap() }
+        app.terminate()
+        #else
+        throw XCTSkip("Seeds are simulator-only")
+        #endif
+    }
+
+    /// Glass Room stage 1: the 1 s tick lives above the tabs, so a timer that ends while
+    /// History is in front still rings in-app (AlarmKit is off on the simulator) and its
+    /// banner's Stop shows there, over the tab bar.
+    @MainActor
+    func testATimerEndingWhileHistoryShowsStillRings() throws {
+        #if targetEnvironment(simulator)
+        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad has no tabs yet") }
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        let label = "Tab tick \(id.prefix(4))"
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(40).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "45"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "vib", value: "0")
+        ]
+        widgetTestURL = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        // The Add sheet's Not Now sits at the tab bar's height: a History tap made while
+        // the sheet slides away landed on it, and the timer was never stored.
+        XCTAssertTrue(addButton.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(openHistory(app))
+        let stop = app.buttons["Stop"]
+        // Still running when it reached History, so the ring below comes from a tick there.
+        XCTAssertFalse(stop.exists)
+        XCTAssertTrue(stop.waitForExistence(timeout: 50), "the banner's Stop shows on History")
+        XCTAssertTrue(tab(app, "history").isSelected)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Time's up over History"; shot.lifetime = .keepAlways; add(shot)
+        stop.tap()
+        // Don't leave the fixture in History: Stats' top names fill up with test runs.
+        let row = app.staticTexts[label].firstMatch
+        if row.waitForExistence(timeout: 5) {
+            row.swipeLeft()
+            let forget = app.buttons["Forget"].firstMatch
+            if forget.waitForExistence(timeout: 3) { forget.tap() }
+        }
+        closeHistory(app)
+        #endif
+    }
+
+    /// Removing a timer shared with you leaves its share once Undo is over, so the toast
+    /// says getting it back later goes through the owner (owner's pick A, 2026-12-17).
+    /// Undo is tapped, so nothing is left; a timer of your own keeps the one-line toast.
+    @MainActor
+    func testRemovingASharedTimerSaysTheOwnerLetsYouBack() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        let label = "Leave UI \(id.prefix(4))"
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(3600).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "3600"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+        ]
+        app.launch()
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        app.terminate()
+        app.launchArguments = ["-SeedJoined", id]
+        app.launch()
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.swipeLeft()
+        let remove = app.buttons["Remove from My Timers"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        XCTAssertTrue(app.staticTexts["To get it back later, ask the owner."].waitForExistence(timeout: 3))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Leave toast"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        // Clean up as a timer of your own: one-line toast.
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        let mine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 10))
+        mine.swipeLeft()
+        // The seeded participant link is still there; drop it by removing once more.
+        let again = app.buttons["Remove from My Timers"].firstMatch.exists ? app.buttons["Remove from My Timers"].firstMatch : app.buttons["Delete"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        again.tap()
+        #endif
+    }
+
+    /// F11 (owner's call 2026-12-17): Undo of leaving a shared timer the owner deleted
+    /// meanwhile says so and brings nothing back.
+    @MainActor
+    func testUndoAfterTheOwnerDeletedItSaysSo() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        let label = "Gone UI \(id.prefix(4))"
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(3600).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "3600"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+        ]
+        app.launch()
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        app.terminate()
+        app.launchArguments = ["-SeedJoined", id, "-OwnerDeletesDuringUndo"]
+        app.launch()
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.swipeLeft()
+        let remove = app.buttons["Remove from My Timers"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        undo.tap()
+        XCTAssertTrue(app.staticTexts["“\(label)” was deleted by the owner."].waitForExistence(timeout: 3))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Owner deleted toast"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertFalse(card.waitForExistence(timeout: 2), "Undo brought back a copy of a timer its owner deleted")
+        #endif
     }
 
     @MainActor
@@ -226,10 +1031,12 @@ final class sharedTimerUITests: XCTestCase {
         let id = UUID().uuidString
         let label = "History UI \(id.prefix(4))"
         var share = URLComponents(string: "https://lokii49.github.io/sharedTimer/t.html")!
+        // A week long, so it leads Stats' "By name" (top names only), whatever runs
+        // other tests left in this week's History.
         share.queryItems = [
             URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
             URLQueryItem(name: "end", value: String(Date().addingTimeInterval(-30).timeIntervalSince1970)),
-            URLQueryItem(name: "dur", value: "120"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "dur", value: "604800"), URLQueryItem(name: "kind", value: "timer"),
             URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
         ]
         widgetTestURL = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
@@ -238,9 +1045,7 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(addButton.waitForExistence(timeout: 10))
         addButton.tap()
         if app.alerts.buttons["Not Now"].exists { app.alerts.buttons["Not Now"].tap() }
-        let history = app.buttons["historyButton"]
-        XCTAssertTrue(history.waitForExistence(timeout: 10))
-        history.tap()
+        XCTAssertTrue(openHistory(app))
         XCTAssertTrue(app.staticTexts[label].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Run again"].firstMatch.exists)
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -248,7 +1053,7 @@ final class sharedTimerUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         // N4: Stats opens from History, shows the run's name and offers Export.
-        let stats = app.buttons["statsButton"]
+        let stats = app.segmentedControls.buttons["Stats"]
         XCTAssertTrue(stats.waitForExistence(timeout: 5))
         stats.tap()
         // Section titles are drawn upper-case (skyLabel).
@@ -259,7 +1064,7 @@ final class sharedTimerUITests: XCTestCase {
         statsShot.name = "Stats"
         statsShot.lifetime = .keepAlways
         add(statsShot)
-        app.navigationBars.buttons.element(boundBy: 0).tap()   // back to History
+        app.segmentedControls.buttons["List"].tap()   // back to the list (G5's List / Stats switch)
         XCTAssertTrue(app.staticTexts[label].waitForExistence(timeout: 5))
         // Don't leave the fixture in the device's real History.
         app.staticTexts[label].firstMatch.swipeLeft()
@@ -267,36 +1072,66 @@ final class sharedTimerUITests: XCTestCase {
         let forget = app.buttons["Forget"].firstMatch
         XCTAssertTrue(forget.waitForExistence(timeout: 3))
         forget.tap()
-        app.buttons["Done"].tap()
+        closeHistory(app)
     }
 
     @MainActor
     func testSettingsPicksAToneAndShowsAbout() throws {
         let app = XCUIApplication()
         app.launch()
-        let settings = app.buttons["Settings"]
+        let settings = app.buttons["settingsButton"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
-        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        let nameField = app.textFields["nameRow"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "Settings (Sky Stack)"
+        screenshot.name = "Settings"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        // The tone chips are a lazy grid since there are eight: on a short sheet (iPad)
-        // they aren't created until scrolled to.
-        var scrolls = 0
-        while !app.buttons["Classic"].exists && scrolls < 6 { app.swipeUp(); scrolls += 1 }
+
+        // The name is edited in place and kept on Done (the phone's own name is put back).
+        let originalName = (nameField.value as? String).flatMap { $0 == nameField.placeholderValue ? nil : $0 } ?? ""
+        func setName(_ text: String) {
+            nameField.tap()
+            let current = (nameField.value as? String).flatMap { $0 == nameField.placeholderValue ? nil : $0 } ?? ""
+            nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+        }
+        setName("Robin")
+        app.navigationBars.buttons["Done"].firstMatch.tap()  // not the keyboard's done
+        settings.tap()
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        XCTAssertEqual(nameField.value as? String, "Robin", "the typed name was kept")
+        setName(originalName)
+
+        // Alarm Sound is its own screen, like Clock's.
+        let soundRow = app.buttons["alarmSoundRow"]
+        XCTAssertTrue(soundRow.waitForExistence(timeout: 5))
+        soundRow.tap()
+        XCTAssertTrue(app.navigationBars["Alarm Sound"].waitForExistence(timeout: 5))
+        let tones = ["Classic", "Glass", "Ember", "Dawn", "Chime", "Rise", "Bloom", "Marimba"]
         // Put back whichever tone the phone had (Settings re-arms every alarm with it).
-        let original = ["Classic", "Glass", "Ember", "Dawn", "Chime", "Rise", "Bloom", "Marimba"].first { app.buttons[$0].exists && app.buttons[$0].isSelected } ?? "Classic"
+        let original = tones.first { app.buttons[$0].exists && app.buttons[$0].isSelected } ?? "Classic"
         let other = original == "Glass" ? "Ember" : "Glass"
         let pick = app.buttons[other]
         XCTAssertTrue(pick.exists)
         pick.tap()
         XCTAssertTrue(pick.isSelected)
+        let soundShot = XCTAttachment(screenshot: app.screenshot()); soundShot.name = "Alarm Sound"; soundShot.lifetime = .keepAlways; add(soundShot)
+        app.navigationBars["Alarm Sound"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(soundRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(soundRow.label.contains(other), "the row shows the new sound")
+        soundRow.tap()
+        XCTAssertTrue(app.buttons[original].waitForExistence(timeout: 5))
         app.buttons[original].tap()
         XCTAssertTrue(app.buttons[original].isSelected)
-        XCTAssertTrue(app.staticTexts["Privacy Policy"].exists)
-        app.buttons["Done"].tap()
+        app.navigationBars["Alarm Sound"].buttons.element(boundBy: 0).tap()
+
+        // About, on the same screen (on iPad's sheet, swipe the Form itself).
+        let form = app.collectionViews.element(boundBy: 0)
+        var scrolls = 0
+        while !app.buttons["Privacy Policy"].exists && !app.staticTexts["Privacy Policy"].exists && scrolls < 6 { form.swipeUp(); scrolls += 1 }
+        XCTAssertTrue(app.buttons["Privacy Policy"].exists || app.staticTexts["Privacy Policy"].exists)
+        app.navigationBars.buttons["Done"].firstMatch.tap()  // not the keyboard's done
     }
 
     @MainActor
@@ -382,7 +1217,9 @@ final class sharedTimerUITests: XCTestCase {
                 guide.tap()
                 XCTAssertTrue(app.otherElements["BigScreenGuide"].waitForExistence(timeout: 5) || app.navigationBars["Which Screen?"].waitForExistence(timeout: 2))
                 shot("Show on Screen · which screen guide")
-                app.navigationBars.buttons.element(boundBy: 0).tap()
+                // The guide's Back, not the first bar button (iPad's Show Sidebar).
+                let back = app.buttons["BackButton"].firstMatch
+                if back.exists { back.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
                 if !start.waitForExistence(timeout: 3) || !start.isHittable { app.swipeDown() }
                 sheetShot = true
             }
@@ -438,13 +1275,18 @@ final class sharedTimerUITests: XCTestCase {
         for id in [countdown, short, paused, over] {
             app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
             let delete = app.buttons["Delete"]
-            if delete.waitForExistence(timeout: 5) {
+            // Cleanup only: under load the confirmation's button was found, then gone
+            // before the tap (failed the whole test once, 2026-12-15). Tap only what's
+            // still there and hittable.
+            if delete.waitForExistence(timeout: 5), delete.isHittable {
                 delete.tap()
-                if app.buttons["Delete"].waitForExistence(timeout: 2) { app.buttons["Delete"].firstMatch.tap() }
+                let confirm = app.buttons["Delete"].firstMatch
+                if confirm.waitForExistence(timeout: 2), confirm.isHittable { confirm.tap() }
             }
         }
     }
 
+    @MainActor
     func testShareSheetPeopleAndFallbacks() throws {
         #if targetEnvironment(simulator)
         let app = XCUIApplication()
@@ -466,9 +1308,9 @@ final class sharedTimerUITests: XCTestCase {
         addButton.tap()
         if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
 
-        func openShareSheet(seed: String, _ mode: String) {
+        func openShareSheet(seed: String, _ mode: String, extra: [String] = []) {
             app.terminate()
-            app.launchArguments = [seed, id, mode]
+            app.launchArguments = [seed, id, mode] + extra
             app.launch()
             app.open(link)
             let shareButton = app.buttons["Share"]
@@ -501,15 +1343,36 @@ final class sharedTimerUITests: XCTestCase {
         // People: each person with their own rights.
         openShareSheet(seed: "-SeedPeople", "people")
         XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["For Grandma"].exists)
-        XCTAssertTrue(app.staticTexts["Removed it"].exists)
-        XCTAssertTrue(app.staticTexts["Let in · not joined yet"].exists)
-        XCTAssertTrue(app.buttons["Let Them View"].exists)
-        XCTAssertTrue(app.buttons["Invite Again"].exists)
         shot("People")
-        app.swipeUp()
-        XCTAssertTrue(app.buttons["Stop Sharing"].waitForExistence(timeout: 3))
+        // In list order: rows below the sheet's edge are built as they scroll in.
+        XCTAssertTrue(scrollPeople(app, to: app.staticTexts["For Grandma"]))
+        XCTAssertTrue(scrollPeople(app, to: app.staticTexts["Let in · not joined yet"]))
+        XCTAssertTrue(scrollPeople(app, to: app.staticTexts["Removed it"]))
+        XCTAssertTrue(app.buttons["Invite Again"].exists)
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["Let Them View"]))
+        XCTAssertTrue(app.buttons["Let Them Change"].exists)
+        XCTAssertTrue(app.buttons["Don't Allow"].exists)
+        shot("People, requests")
+        // In a List, a row whose buttons have no style of their own fires them all on a
+        // tap anywhere in the row. Tap the parts of rows that aren't buttons: nothing
+        // may happen (no answer sent, no alert, no sheet).
+        for text in ["Rita asks to join", "Jo", "Lee", "Removed it", "For Grandma", "Sam"] {
+            let element = app.staticTexts[text].firstMatch
+            guard scrollPeople(app, to: element) else { XCTFail("\(text) not reachable"); continue }
+            element.tap()
+            XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1.5), "a tap on \(text) raised an alert")
+            XCTAssertFalse(app.navigationBars["Invite Someone"].exists, "a tap on \(text) opened Invite")
+            // A rights or "…" menu opened by the row tap.
+            XCTAssertFalse(app.buttons["Cancel Invite"].exists, "a tap on \(text) opened its … menu")
+            // The pills speak as "What they can do": "Can change" is a button only in the open menu.
+            XCTAssertFalse(app.buttons["Can change"].exists, "a tap on \(text) opened a rights menu")
+            XCTAssertTrue(app.staticTexts["Rita asks to join"].exists, "a tap on \(text) answered Rita's request")
+        }
+        // A fired answer fails here (no iCloud) and says so within its 8 s timeout.
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 9), "a row tap sent an answer")
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["Stop Sharing"]))
         shot("People, bottom")
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["InviteSomeone"]))
         app.buttons["InviteSomeone"].tap()
         XCTAssertTrue(app.textFields["InviteName"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["SendInvite"].exists)
@@ -517,12 +1380,37 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Cancel"].tap()
         app.buttons["Done"].tap()
 
+        // A refusal no retry can fix says why, with no Try Again (owner's pick, 2026-12-17).
+        // The refusal is forced by a DEBUG-simulator switch: reaching it for real needs a race.
+        openShareSheet(seed: "-SeedPeople", "people", extra: ["-ForceInviteOutcome", "notOwner"])
+        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(scrollPeople(app, to: app.buttons["InviteSomeone"]))
+        app.buttons["InviteSomeone"].tap()
+        XCTAssertTrue(app.buttons["SendInvite"].waitForExistence(timeout: 5))
+        app.buttons["SendInvite"].tap()
+        let refusal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Only the timer")).firstMatch
+        XCTAssertTrue(refusal.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["SendInvite"].exists)
+        shot("Invite refused: not the owner")
+        app.buttons["Cancel"].tap()
+        app.buttons["Done"].tap()
+
         // A share from before invites, and its switch.
-        openShareSheet(seed: "-SeedPeople", "everyone")
+        openShareSheet(seed: "-SeedPeople", "everyone", extra: ["-ForceInviteOutcome", "off"])
         XCTAssertTrue(app.staticTexts["Everyone on this link"].waitForExistence(timeout: 10))
         let switchButton = app.buttons["Give People Different Rights…"]
         XCTAssertTrue(switchButton.exists)
         shot("Everyone on this link")
+        // Cut off at the sheet's bottom edge since Show on Screen joined it (1.0.13): the
+        // tap went to its centre, off screen, and nothing opened. isHittable says true for
+        // a half-visible button, so scroll until all of it is on screen.
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<4 where switchButton.frame.maxY > screen.maxY - 40 {
+            // A slow drag from the card up: swipeUp() never moved this sheet.
+            let card = app.staticTexts["Everyone on this link"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            card.press(forDuration: 0.1, thenDragTo: card.withOffset(CGVector(dx: 0, dy: -300)))
+        }
+        XCTAssertLessThan(switchButton.frame.maxY, screen.maxY - 40)
         switchButton.tap()
         XCTAssertTrue(app.alerts["Switch to invites?"].waitForExistence(timeout: 5))
         shot("Switch to invites?")
@@ -645,9 +1533,65 @@ final class sharedTimerUITests: XCTestCase {
         if app.alerts.buttons["Not Now"].exists { app.alerts.buttons["Not Now"].tap() }
         app.open(link)
         XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 10))  // the detail screen is up
-        app.open(try shareURL(UUID().uuidString, "Second Link Test"))
+        // Opened by the system into the running app: XCUITest's `app.open` relaunches it,
+        // so the detail screen was gone and this only ever tested a cold launch.
+        var second = URLComponents(url: try shareURL(UUID().uuidString, "Second Link Test"), resolvingAgainstBaseURL: false)!
+        second.scheme = "sharedtimer"; second.host = "share"; second.path = ""
+        XCUIDevice.shared.system.open(try XCTUnwrap(second.url))
         XCTAssertTrue(app.buttons["Add to My Timers"].waitForExistence(timeout: 10), "the offer must appear over the detail screen")
+        XCTAssertTrue(app.buttons["Share"].exists, "the detail screen was closed for the offer")
         app.buttons["Not Now"].firstMatch.tap()
+    }
+
+    /// A widget tap for another timer while a detail screen is open must show that timer
+    /// (owner, 2026-12-18): the path went [A] → [B], but iPhone's destination kept the
+    /// same view, and TimerDetailView's own @State copy of A stayed on screen.
+    @MainActor
+    func testWidgetLinkReplacesAnOpenDetailScreen() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone's pushed detail") }
+        let app = XCUIApplication()
+        func shareURL(_ id: String, _ label: String, seconds: TimeInterval) throws -> URL {
+            var share = URLComponents(string: "https://mirrornotes.org/timer")!
+            share.queryItems = [
+                URLQueryItem(name: "id", value: id),
+                URLQueryItem(name: "label", value: label),
+                URLQueryItem(name: "end", value: String(Date().addingTimeInterval(seconds).timeIntervalSince1970)),
+                URLQueryItem(name: "dur", value: String(Int(seconds))),
+                URLQueryItem(name: "kind", value: "timer"),
+                URLQueryItem(name: "alarm", value: "0"),
+                URLQueryItem(name: "vib", value: "0")
+            ]
+            return try XCTUnwrap(share.url)
+        }
+        func add(_ url: URL) {
+            app.open(url)
+            let addButton = app.buttons["Add to My Timers"]
+            XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+            addButton.tap()
+            if app.alerts.buttons["Not Now"].waitForExistence(timeout: 1) { app.alerts.buttons["Not Now"].tap() }
+        }
+        let suffix = UUID().uuidString.prefix(4)
+        let finishedID = UUID().uuidString, liveID = UUID().uuidString
+        let finishedLabel = "Swap Done \(suffix)", liveLabel = "Swap Live \(suffix)"
+        let finishedLink = try XCTUnwrap(URL(string: "sharedtimer://timer/" + finishedID))
+        let liveLink = try XCTUnwrap(URL(string: "sharedtimer://timer/" + liveID))
+        widgetTestURL = liveLink
+        add(try shareURL(liveID, liveLabel, seconds: 600))
+        add(try shareURL(finishedID, finishedLabel, seconds: 4))
+        sleep(5)  // the second one has finished
+
+        app.open(finishedLink)
+        XCTAssertTrue(app.staticTexts[finishedLabel].waitForExistence(timeout: 10), "the finished timer's screen is up")
+        // Opened by the system into the running app, as a widget tap is.
+        XCUIDevice.shared.system.open(liveLink)
+        XCTAssertTrue(app.staticTexts[liveLabel].waitForExistence(timeout: 10), "the widget's timer is shown")
+        XCTAssertFalse(app.staticTexts[finishedLabel].exists, "the finished timer's screen stayed")
+        XCTAssertTrue(app.buttons["Pause"].exists, "the live timer's controls are shown")
+
+        // Remove the finished one here; tearDown removes the live one.
+        app.open(finishedLink)
+        let delete = app.buttons["Delete"]
+        if delete.waitForExistence(timeout: 5) { delete.tap() }
     }
 
     /// iPad: the detail column sits beside the list and keeps its own copy. A Pause from
@@ -804,6 +1748,11 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start Now"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Pause"].exists)
         XCTAssertTrue(app.buttons["Share"].exists)
+        // 1.0.14 D4 B: the plan strip and when the run ends; quiet phases, so no
+        // "alarms are set" line.
+        XCTAssertTrue(app.otherElements["Each loop"].exists || app.staticTexts["Each loop"].exists || app.images["Each loop"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Ends '")).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Its alarms are set'")).firstMatch.exists)
         app.buttons["Start Now"].tap()
         XCTAssertTrue(app.staticTexts["Phase 1 of 2 · Loop 1 of 2"].waitForExistence(timeout: 5))
         app.buttons["Pause"].tap()
@@ -818,6 +1767,60 @@ final class sharedTimerUITests: XCTestCase {
         add(attachment)
         app.buttons["Delete"].tap()
         widgetTestURL = nil
+    }
+
+    /// 1.0.14 D4 B: a scheduled sequence's detail screen (plan strip, end time) at the
+    /// default size, the largest text size and over a photo; Delete stays reachable.
+    @MainActor
+    func testScheduledSequenceLook() throws {
+        let id = UUID().uuidString
+        let phases: [[String: Any]] = [
+            ["label": "Warm-up", "kind": "timer", "duration": 600, "alarmEnabled": false, "vibrationEnabled": false],
+            ["label": "Run", "kind": "timer", "duration": 1200, "alarmEnabled": false, "vibrationEnabled": false],
+            ["label": "Walk", "kind": "timer", "duration": 300, "alarmEnabled": false, "vibrationEnabled": false]
+        ]
+        let envelope: [String: Any] = ["version": 1, "sequence": ["phases": phases, "loopCount": 2, "phaseIndex": 0, "loopIndex": 0]]
+        let json = try JSONSerialization.data(withJSONObject: envelope)
+        let start = Date().addingTimeInterval(2 * 86400).timeIntervalSince1970
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: "Warm-up"),
+            URLQueryItem(name: "end", value: String(start + 600)), URLQueryItem(name: "dur", value: "600"),
+            URLQueryItem(name: "kind", value: "timer"), URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0"),
+            URLQueryItem(name: "seq", value: String(data: json, encoding: .utf8)), URLQueryItem(name: "start", value: String(start))
+        ]
+        let detail = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        widgetTestURL = detail
+        for (name, arguments) in [("default", [String]()),
+                                  ("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]),
+                                  ("photo", ["-SeedPhoto", id])] {
+            let app = XCUIApplication()
+            app.launchArguments += arguments
+            app.launch()
+            if name == "default" {
+                app.open(try XCTUnwrap(share.url))
+                let addButton = app.buttons["Add to My Timers"]
+                XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+                addButton.tap()
+                if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+            }
+            app.open(detail)
+            XCTAssertTrue(app.buttons["Start Now"].waitForExistence(timeout: 10), name)
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Ends '")).firstMatch.exists, name)
+            // A fresh simulator asks for notifications over the screen being shot.
+            let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+            if allow.waitForExistence(timeout: 2) { allow.tap() }
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Scheduled sequence · \(name)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            if name == "largest text" {
+                let delete = app.buttons["Delete"]
+                for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
+                XCTAssertTrue(delete.isHittable)
+            }
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -899,8 +1902,11 @@ final class sharedTimerUITests: XCTestCase {
 
         // The list, filtered by the tag: A shows, B is counted under "other tags".
         // iPhone: back to the list. iPad: the list is already beside the detail.
-        let chip = app.scrollViews["tagFilterBar"].buttons[tagName]
-        if !chip.waitForExistence(timeout: 2) { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        // iPad (G13): the tags are in the sidebar.
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad { revealSidebarIfNeeded(app) }
+        let chip = isPad ? app.descendants(matching: .any).matching(identifier: "sidebarTag-" + tagName).firstMatch : app.scrollViews["tagFilterBar"].buttons[tagName]
+        if !isPad, !chip.waitForExistence(timeout: 2) { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.tap()
         let otherRow = app.buttons["otherTagsRow"]
@@ -912,7 +1918,8 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Tag test B'")).firstMatch.waitForExistence(timeout: 5))
 
         // Clean up: the tag, then the second timer.
-        app.scrollViews["tagFilterBar"].buttons[tagName].press(forDuration: 1.0)
+        if isPad { revealSidebarIfNeeded(app) }
+        chip.press(forDuration: 1.0)
         app.buttons["Delete Tag"].firstMatch.tap()
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete Tag'")).firstMatch
         if confirm.waitForExistence(timeout: 3) { confirm.tap() }
@@ -924,6 +1931,62 @@ final class sharedTimerUITests: XCTestCase {
     /// N6 / N7: make a days-since count (shows "Today", Start Over, delete) and run the
     /// stopwatch (start, lap, pause, reset). Screenshots for review; cleans up after.
     @MainActor
+    /// B5 (owner, 2026-12-17): a link opened while a sheet is up (New Timer, then
+    /// Settings, attached to another view) waits for it to close, then is offered; what
+    /// was typed in New Timer stays. Without the wait, Settings was closed for the offer.
+    /// Opened by the system with the app's scheme: XCUITest's `app.open` closes the open
+    /// sheet itself before the app sees the link.
+    func testLinkArrivingUnderAnOpenSheetIsOffered() throws {
+        let app = XCUIApplication()
+        app.launch()
+        func shot(_ name: String) { let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+        func link(_ id: String) throws -> URL {
+            var share = URLComponents(string: "sharedtimer://share")!
+            share.queryItems = [
+                URLQueryItem(name: "id", value: id),
+                URLQueryItem(name: "label", value: "Under A Sheet"),
+                URLQueryItem(name: "end", value: String(Date().addingTimeInterval(300).timeIntervalSince1970)),
+                URLQueryItem(name: "dur", value: "300"),
+                URLQueryItem(name: "kind", value: "timer"),
+                URLQueryItem(name: "alarm", value: "0"),
+                URLQueryItem(name: "vib", value: "0")
+            ]
+            return try XCTUnwrap(share.url)
+        }
+        let id = "b5-\(UUID().uuidString)"
+        let addButton = app.buttons["Add to My Timers"]
+        let plus = app.buttons["New"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        plus.tap()
+        if !app.buttons["New Timer"].waitForExistence(timeout: 3) { plus.tap() }
+        app.buttons["New Timer"].tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        let field = app.textFields["Label"].firstMatch
+        if field.waitForExistence(timeout: 3) { field.tap(); field.typeText("Typed") }
+        XCUIDevice.shared.system.open(try link(id))
+        XCTAssertFalse(addButton.waitForExistence(timeout: 3), "the link closed New Timer")
+        XCTAssertTrue(cancel.exists, "New Timer was closed")
+        if field.exists { XCTAssertEqual(field.value as? String, "Typed") }
+        shot("Link waits under New Timer")
+        cancel.tap()
+        XCTAssertTrue(addButton.waitForExistence(timeout: 6), "the link was dropped")
+        shot("Link offered after New Timer closed")
+        app.buttons["Not Now"].firstMatch.tap()
+        sleep(1)
+
+        app.buttons["settingsButton"].tap()
+        sleep(1)
+        XCUIDevice.shared.system.open(try link(id + "-2"))
+        XCTAssertFalse(addButton.waitForExistence(timeout: 3), "the link closed Settings")
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.exists)
+        done.tap()
+        XCTAssertTrue(addButton.waitForExistence(timeout: 6), "a link under Settings was dropped")
+        shot("Link offered after Settings closed")
+        app.buttons["Not Now"].firstMatch.tap()
+    }
+
     func testDaysSinceAndStopwatch() throws {
         let app = XCUIApplication()
         app.launch()
@@ -1020,16 +2083,14 @@ final class sharedTimerUITests: XCTestCase {
             attachment.lifetime = .keepAlways
             add(attachment)
         }
-        let history = app.buttons["historyButton"]
-        XCTAssertTrue(history.waitForExistence(timeout: 10))
-        history.tap()
+        XCTAssertTrue(openHistory(app))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Pomodoro'")).firstMatch.waitForExistence(timeout: 5))
         shot("History")
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Pomodoro'")).firstMatch.tap()
         sleep(1)
         shot("History group")
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.buttons["statsButton"].tap()
+        app.segmentedControls.buttons["Stats"].tap()
         XCTAssertTrue(app.buttons["exportButton"].waitForExistence(timeout: 5))
         shot("Stats week")
         // By position, so the test runs in any language.
@@ -1043,27 +2104,28 @@ final class sharedTimerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShowWhatsNew"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Show on Screen"].waitForExistence(timeout: 10))
-        // The label is drawn in capitals; match it case-insensitively.
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current) · 1 of 2")).firstMatch.exists)
-        sleep(5)  // the phone rises and "scans" the TV's code
-        let page = XCTAttachment(screenshot: app.screenshot())
-        page.name = "What's New page 1"
-        page.lifetime = .keepAlways
-        add(page)
-        app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["TV with AirPlay"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "New in \(WhatsNewVersion.current) · 2 of 2")).firstMatch.exists)
-        XCTAssertFalse(app.buttons["Continue"].exists)
-        sleep(7)  // the scene loops on the clock, so this may catch the count or "Time's up"
-        let second = XCTAttachment(screenshot: app.screenshot())
-        second.name = "What's New page 2"
-        second.lifetime = .keepAlways
-        add(second)
+        let titles = ["Count down to New Year together", "Christmas, your way", "Every holiday, birthday and launch",
+                      "A new look", "See who's on each timer"]
+        for (index, title) in titles.enumerated() {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: index == 0 ? 10 : 5), title)
+            // The label is drawn in capitals; match it case-insensitively.
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@",
+                "New in \(WhatsNewVersion.current) · \(index + 1) of \(titles.count)")).firstMatch.exists, title)
+            // Celebration pages count down 3 s and then burst; the room pages come in within 4 s.
+            sleep(4)
+            let page = XCTAttachment(screenshot: app.screenshot())
+            page.name = "What's New page \(index + 1)"
+            page.lifetime = .keepAlways
+            add(page)
+            if index < titles.count - 1 {
+                app.buttons["Continue"].tap()
+            } else {
+                XCTAssertFalse(app.buttons["Continue"].exists)
+            }
+        }
         app.buttons["Start"].tap()
-        XCTAssertTrue(app.navigationBars["Timers"].waitForExistence(timeout: 5) || app.buttons["New"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Show on Screen"].exists)
-        XCTAssertFalse(app.staticTexts["TV with AirPlay"].exists)
+        XCTAssertTrue(app.buttons["New"].waitForExistence(timeout: 5) || app.navigationBars["Mine"].waitForExistence(timeout: 5))
+        for title in titles { XCTAssertFalse(app.staticTexts[title].exists, title) }
     }
 
     @MainActor
@@ -1097,8 +2159,13 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertFalse(save.isEnabled)
         let field = app.textFields["Label"]
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        // Typing before the keyboard is up was sometimes lost (Save stayed disabled).
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + "Edited UI")
-        XCTAssertTrue(save.isEnabled)
+        // Save enables a moment after the last keystroke lands (seen in a recording:
+        // read at once, it was still disabled under a full suite's load).
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
         save.tap()
 
         XCTAssertTrue(app.staticTexts["Edited UI"].firstMatch.waitForExistence(timeout: 5))
@@ -1172,7 +2239,9 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Add to My Timers"].tap()
         if app.alerts.buttons["Not Now"].exists { app.alerts.buttons["Not Now"].tap() }
         app.open(detail)
-        XCTAssertTrue(app.staticTexts["Repeats yearly · GMT"].waitForExistence(timeout: 10))
+        // The zone in words, as the app shows it (UI audit B21), not its id.
+        let zoneName = TimeZone(identifier: "GMT")!.localizedName(for: .generic, locale: .current) ?? "GMT"
+        XCTAssertTrue(app.staticTexts["Repeats yearly · \(zoneName)"].waitForExistence(timeout: 10))
         app.buttons["Next Year"].tap()
         let formatter = DateFormatter(); formatter.calendar = calendar; formatter.dateFormat = "yyyy-MM-dd"
         let next = try XCTUnwrap(calendar.date(byAdding: .year, value: 1, to: target))
@@ -1194,7 +2263,9 @@ final class sharedTimerUITests: XCTestCase {
     func testNewCountdownOffersCalendarImportAndYearlyRepeat() throws {
         let app = XCUIApplication()
         app.launch()
+        // The menu sometimes misses the first tap right after launch.
         app.buttons["New"].tap()
+        if !app.buttons["New Countdown"].waitForExistence(timeout: 3) { app.buttons["New"].tap() }
         app.buttons["New Countdown"].tap()
         // D8 · A: a Repeat menu (Never / Daily / Weekly / Monthly / Yearly).
         let repeatMenu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Repeat")).firstMatch
@@ -1230,6 +2301,12 @@ final class sharedTimerUITests: XCTestCase {
         }
         defer { removeUIInterruptionMonitor(monitor) }
         let app = XCUIApplication()
+        // Start from "not asked" so every run answers the real prompt. A denial
+        // left by an earlier run used to send the test into Settings, looking for
+        // the "Calendars" row: on the iOS 27.2 simulator "Open Settings" lands on
+        // Settings' root page, not Timer's, so the row (Apps › Timer › Calendars,
+        // still there) wasn't on screen (1.0.14 C1, probed 2026-12-15).
+        app.resetAuthorizationStatus(for: .calendar)
         app.launch()
         app.buttons["New"].tap()
         app.buttons["New Countdown"].tap()
@@ -1240,33 +2317,17 @@ final class sharedTimerUITests: XCTestCase {
         // firstMatch: the permission alert sometimes exposes the button twice
         // ("Multiple matching elements"), which failed this test intermittently.
         let allow = system.buttons["Allow Full Access"].firstMatch
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(allow.waitForExistence(timeout: 10), "the reset permission should prompt")
+        allow.tap()
+        // On the iPad simulator the alert sometimes ignores the first tap (seen
+        // 2026-12-18: the alert stayed up over the import sheet): tap its centre again.
+        if !allow.waitForNonExistence(timeout: 3) {
+            allow.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
         XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 10))
         let loading = app.staticTexts["Loading events…"]
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: loading)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 15), .completed)
-        if app.staticTexts["Allow Calendar access in Settings to choose an event. You can also enter a date yourself."].exists {
-            app.buttons["Open Settings"].tap()
-            let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-            let permission = settings.cells.containing(.staticText, identifier: "Calendars").firstMatch
-            XCTAssertTrue(permission.waitForExistence(timeout: 10))
-            permission.tap()
-            let full = settings.staticTexts["Full Access"]
-            XCTAssertTrue(full.waitForExistence(timeout: 5))
-            full.tap()
-            let confirmation = system.alerts.firstMatch
-            if confirmation.waitForExistence(timeout: 3) {
-                let grant = confirmation.buttons.allElementsBoundByIndex.first {
-                    $0.label.localizedCaseInsensitiveContains("allow") && !$0.label.localizedCaseInsensitiveContains("don't")
-                }
-                try XCTUnwrap(grant).tap()
-            }
-            app.activate()
-            let retry = app.buttons["Try Again"]
-            if retry.exists { retry.tap() }
-            let retryLoaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: loading)
-            XCTAssertEqual(XCTWaiter.wait(for: [retryLoaded], timeout: 15), .completed)
-        }
         XCTAssertFalse(app.staticTexts["Allow Calendar access in Settings to choose an event. You can also enter a date yourself."].exists)
         XCTAssertFalse(app.staticTexts["Calendar events couldn’t be loaded. Try again or enter a date yourself."].exists)
         XCTAssertTrue(app.staticTexts["Choose an event in the next year. Its title and start time become your countdown; Calendar stays unchanged."].exists)
@@ -1295,5 +2356,13 @@ private extension XCUIElement {
 
 /// The tour's version, kept beside the UI test so a new tour updates both.
 enum WhatsNewVersion {
-    static let current = "1.0.13"
+    static let current = "1.0.15"
+}
+
+extension XCUIElement {
+    /// Waits for the selected trait (a tab bar button after a tap or a slide).
+    func waitForSelected(timeout: TimeInterval) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: self)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
+    }
 }

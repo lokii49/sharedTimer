@@ -32,6 +32,9 @@ class MessagesViewController: MSMessagesAppViewController {
     /// like the app). The timer is already gone from this phone; for a share, the
     /// participant `pushDelete` waits until the window ends (`finishPendingRemoval`).
     private var pendingRemoval: RemovalSnapshot?
+    /// The copy the app's AlarmKit alarm was armed for, kept when a change here moved
+    /// its finish (and Messages took the alert over), for a revert that puts it back.
+    private var alarmKitArmedFor: [String: TimerPayload] = [:]
     private var removalWork: DispatchWorkItem?
     /// The compose form's identity. Changed after a share is staged, so the next
     /// compose screen starts empty and reloads its lists — it used to keep the sent
@@ -52,11 +55,19 @@ class MessagesViewController: MSMessagesAppViewController {
         // CloudKit refused a change made here (the share became view only) and put the
         // server's copy back in the store: move this extension's alert and Live
         // Activity to it too, as `persist` would.
-        revertObserver = NotificationCenter.default.addObserver(forName: CloudSyncController.revertedToServer, object: nil, queue: .main) { note in
+        revertObserver = NotificationCenter.default.addObserver(forName: CloudSyncController.revertedToServer, object: nil, queue: .main) { [weak self] note in
             guard let payload = note.object as? TimerPayload else { return }
             // Reminders were re-planned for the refused change.
             TimerReminders.sync(payload)
             NotificationScheduler.cancel(id: payload.id)
+            // Back to the copy the app's alarm still rings for: it covers it again, and
+            // a notification (and card) from here would ring beside it.
+            if !TimerStore.isAlarmKitArmed(id: payload.id),
+               TimerStore.revertRestoresAlarmKitArmed(armedFor: self?.alarmKitArmedFor[payload.id], reverted: payload) {
+                TimerStore.setAlarmKitArmed(id: payload.id, true)
+                LiveActivityController.end(id: payload.id)
+            }
+            self?.alarmKitArmedFor[payload.id] = nil
             guard !TimerStore.isAlarmKitArmed(id: payload.id) else { return }
             if payload.isPaused || payload.isExpired {
                 LiveActivityController.update(for: payload)
@@ -126,6 +137,14 @@ class MessagesViewController: MSMessagesAppViewController {
         #if DEBUG
         Self.debugLog("didSelect message=\(TimerPayload.from(url: message.url)?.id.prefix(8) ?? "nil") conversationSelected=\(conversation.selectedMessage.flatMap { TimerPayload.from(url: $0.url)?.id.prefix(8) } ?? "nil")")
         #endif
+        // Another bubble of the timer just removed, inside its Undo window: that's Undo
+        // (the removed copy, with its link, tags and alarms), not the bubble's older
+        // snapshot (owner's call, #10).
+        // Then the bubble is opened as any other: a newer plain link than the restored
+        // copy is adopted by presentView's usual rule (a linked timer stays with sync).
+        if let id = TimerPayload.from(url: message.url)?.id, pendingRemoval?.payload.id == id {
+            undoRemoval(presenting: false)
+        }
         finishPendingRemoval()
         leftMessageURL = nil
         if let id = TimerPayload.from(url: message.url)?.id {
@@ -136,6 +155,8 @@ class MessagesViewController: MSMessagesAppViewController {
     }
 
     private func presentView(for conversation: MSConversation) {
+        // Known only for the bubble whose peek read it (#9); this one's peek sets it again.
+        CloudSyncController.ownerSharingChecked = false
         if let url = conversation.selectedMessage?.url, url == leftMessageURL {
             return presentComposeView()
         }
@@ -155,6 +176,13 @@ class MessagesViewController: MSMessagesAppViewController {
             let adoptLink = existing.map { CloudLinkStore.get(timerID: payload.id) == nil && $0.shouldAdopt(payload) } ?? false
             let stored = (adoptLink ? payload : (existing ?? payload)).advancedSequence()
             TimerStore.save(stored)
+            // An adopted link that moves the finish: the app's AlarmKit alarm no longer
+            // covers it and the reminders were planned for the old one (persist's rule,
+            // 1.0.14 C5 #4).
+            if adoptLink, TimerStore.finishMoved(from: existing?.advancedSequence(), to: stored) {
+                TimerStore.setAlarmKitArmed(id: stored.id, false)
+                TimerReminders.sync(stored)
+            }
             // Opening the bubble only (re-)arms when the main app isn't already
             // handling this id through AlarmKit — otherwise this would stack a
             // notification + custom Live Activity on top of AlarmKit's own alert and
@@ -182,15 +210,27 @@ class MessagesViewController: MSMessagesAppViewController {
                 // (tokens, link drops) — the main app's own pull has to see them too, or a
                 // deletion/pause here left its alarm ringing (or paused on the Lock Screen)
                 // forever.
-                CloudSyncController.pullChanges(peek: true) { updated, deletedIDs in
-                    for payload in updated {
+                // Only copies that changed (projected, like the pulled ones), and a card is
+                // requested only for a timer new to this phone or whose finish moved: a peek
+                // returns every record
+                // changed since the app's last pull, so acting on all of them brought back
+                // cards people had swiped away (1.0.14 C5 #1).
+                let prior = Dictionary(TimerStore.loadAll().map { ($0.id, $0.advancedSequence()) }, uniquingKeysWith: { first, _ in first })
+                CloudSyncController.pullChanges(peek: true, forMessages: true) { updated, deletedIDs in
+                    let changes = CloudSyncController.pulledChanges(updated, prior: prior)
+                    for change in changes {
+                        let payload = change.payload
+                        // A paused or stopped timer's reminders must not fire (as in the
+                        // notification service).
+                        if payload.isPaused || payload.isExpired { NotificationScheduler.cancelReminders(id: payload.id) }
                         TimerStore.save(payload)
                         if !TimerStore.isAlarmKitArmed(id: payload.id) {
                             NotificationScheduler.scheduleAlert(for: payload)
-                            if payload.isPaused { LiveActivityController.update(for: payload) }
+                            if payload.isPaused || !change.requestsCard { LiveActivityController.update(for: payload) }
                             else { LiveActivityController.start(for: payload) }
                         }
                     }
+                    guard !changes.isEmpty || !deletedIDs.isEmpty else { return }
                     for id in deletedIDs {
                         TimerStore.delete(id: id)
                         NotificationScheduler.cancel(id: id)
@@ -223,6 +263,7 @@ class MessagesViewController: MSMessagesAppViewController {
 
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, true)
+        let acceptStarted = Date()
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { [weak self] request in
             DispatchQueue.main.async { self?.offerAccessRequest(request, timerID: localPayloadID, removeCopy: wasNew) }
         }) { [weak self] authoritative in
@@ -243,13 +284,21 @@ class MessagesViewController: MSMessagesAppViewController {
                 // the removal couldn't leave the share): leave it now instead of
                 // bringing the timer back.
                 if self?.deletedHere.contains(authoritative.id) == true {
-                    CloudSyncController.pushDelete(id: authoritative.id)
+                    // Inside its Undo window: the removal is final now (Undo would bring
+                    // back an unlinked copy), so the toast goes too (owner's call, #5).
+                    if self?.pendingRemoval?.payload.id == authoritative.id {
+                        self?.finishPendingRemoval(refreshingCompose: true)
+                    } else {
+                        CloudSyncController.pushDelete(id: authoritative.id)
+                    }
                     return
                 }
                 // A pause/extend made while the accept was in flight couldn't push (no
                 // CloudLink yet) and is newer than the record — keep it and push it now.
+                // A change from before the accept (a private copy) loses to the shared
+                // timer (owner's call, #2).
                 if let local = TimerStore.loadAll().first(where: { $0.id == authoritative.id }),
-                   local.hasChange(newerThan: authoritative) {
+                   local.keepsChangeMadeDuringAccept(over: authoritative, acceptStarted: acceptStarted, wasOnShare: false) {
                     CloudSyncController.pushUp(local, action: "updated")
                     return
                 }
@@ -267,9 +316,14 @@ class MessagesViewController: MSMessagesAppViewController {
         }
     }
 
+    /// Set while presenting the compose view after an Undo found the timer deleted by its
+    /// owner (F11); the view shows the note for a few seconds.
+    private var ownerDeletedLabel: String?
+
     private func presentComposeView() {
         showingCompose = true
-        let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, onUndo: { [weak self] in
+        let root = AnyView(TimerComposeView(removed: pendingRemoval?.payload, removedLeavesShare: pendingRemoval?.leavesShare ?? false,
+                                            ownerDeletedLabel: ownerDeletedLabel, onUndo: { [weak self] in
             self?.undoRemoval()
         }, otherPeople: max(1, activeConversation?.remoteParticipantIdentifiers.count ?? 1)) { [weak self] payload, mode, isExisting, access in
             self?.send(payload: payload, mode: mode, isExisting: isExisting, access: access)
@@ -285,7 +339,8 @@ class MessagesViewController: MSMessagesAppViewController {
         let snapshot = RemovalSnapshot(payload: TimerStore.loadAll().first { $0.id == deleted.id } ?? deleted,
                                        readOnly: TimerStore.isReadOnly(id: deleted.id),
                                        alarmKitArmed: TimerStore.isAlarmKitArmed(id: deleted.id),
-                                       reminders: TimerReminders.get(deleted.id))
+                                       reminders: TimerReminders.get(deleted.id),
+                                       finishAcknowledged: TimerStore.isFinishAcknowledged(id: deleted.id))
         deletedHere.insert(deleted.id)
         leftMessageURL = activeConversation?.selectedMessage?.url
         TimerStore.delete(id: deleted.id)
@@ -295,6 +350,8 @@ class MessagesViewController: MSMessagesAppViewController {
         if let link, link.isOwner, link.isShared {
             CloudSyncController.pushDelete(id: deleted.id)
         } else {
+            var snapshot = snapshot
+            snapshot.leavesShare = link.map { !$0.isOwner } ?? false
             // A share stays joined while Undo is offered, marked left so a pull in the
             // meantime doesn't bring it back (as in the app).
             if link != nil {
@@ -304,7 +361,8 @@ class MessagesViewController: MSMessagesAppViewController {
             pendingRemoval = snapshot
             let work = DispatchWorkItem { [weak self] in self?.finishPendingRemoval() }
             removalWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
+            UndoWindow.announce(String(localized: "Removed “\(deleted.label)”"))
+            DispatchQueue.main.asyncAfter(deadline: .now() + UndoWindow.seconds, execute: work)
         }
         presentComposeView()
     }
@@ -312,25 +370,42 @@ class MessagesViewController: MSMessagesAppViewController {
     /// The Undo window ended (or something else needs a settled state): a participant
     /// leaves the share for good (`pushDelete` drops the link, never the record); a
     /// local timer has nothing left to do.
-    private func finishPendingRemoval() {
+    /// `refreshingCompose`: the compose screen is redrawn without its Undo toast, for a
+    /// removal made final early while the toast still shows (#5).
+    private func finishPendingRemoval(refreshingCompose: Bool = false) {
         removalWork?.cancel()
         removalWork = nil
         guard let removed = pendingRemoval else { return }
         pendingRemoval = nil
         CloudLinkStore.setUndoPending(timerID: removed.payload.id, false)
         CloudSyncController.pushDelete(id: removed.payload.id)
+        if refreshingCompose && showingCompose { presentComposeView() }
     }
 
-    private func undoRemoval() {
+    /// `presenting: false`: a bubble tap presents the bubble itself afterwards (#10).
+    private func undoRemoval(presenting: Bool = true) {
         removalWork?.cancel()
         removalWork = nil
         guard let removed = pendingRemoval else { return }
         pendingRemoval = nil
         // The app's next pull reports any change skipped meanwhile (tokens held).
         CloudLinkStore.setUndoPending(timerID: removed.payload.id, false)
+        // Deleted by its owner during the Undo window (F11): say so, restore nothing.
+        if CloudLinkStore.undoFindsShareGone(leftShare: removed.leavesShare, linkNow: CloudLinkStore.get(timerID: removed.payload.id)) {
+            // A bubble tap (`presenting: false`) opens that bubble next, as for any
+            // timer no longer here.
+            if presenting {
+                ownerDeletedLabel = removed.payload.label
+                presentComposeView()
+                ownerDeletedLabel = nil
+            }
+            return
+        }
         let restored = removed.payload.advancedSequence()
         CloudLinkStore.clearLeft(timerID: restored.id)
-        TimerStore.save(restored)
+        // A Stop belongs to one finish: not to a later one the advance moved to.
+        TimerStore.restore(restored, finishAcknowledged: removed.finishAcknowledged
+                           && !TimerStore.finishMoved(from: removed.payload, to: restored))
         // `TimerStore.delete` cleared both flags: a view-only share must stay view only,
         // and a timer the app arms through AlarmKit (an alarm Messages never cancelled)
         // must not get a second alert from here.
@@ -353,7 +428,7 @@ class MessagesViewController: MSMessagesAppViewController {
                 DispatchQueue.main.async { NotificationCenter.default.post(name: TimerRunningView.storeChange, object: nil) }
             }
         }
-        presentRunningView(payload: restored)
+        if presenting { presentRunningView(payload: restored) }
     }
 
     private func presentRunningView(payload: TimerPayload) {
@@ -410,6 +485,7 @@ class MessagesViewController: MSMessagesAppViewController {
         // covers this one — Messages' own notification and in-view alarm must.
         if action != "sequenceAdvanced", TimerStore.isAlarmKitArmed(id: payload.id), TimerStore.finishMoved(from: prior, to: payload) {
             TimerStore.setAlarmKitArmed(id: payload.id, false)
+            if let prior { alarmKitArmedFor[payload.id] = prior }
         }
         // Reminders were planned for the old finish: re-plan them for the new one (none
         // while paused). The app re-plans them too when it next arms this timer.
@@ -483,8 +559,16 @@ class MessagesViewController: MSMessagesAppViewController {
                       access: CloudSyncController.ShareAccess? = nil) {
         // A second tap while the share is being prepared (up to ~4s) created a second
         // timer, share and bubble.
-        guard let conversation = activeConversation, !isSending else { return }
-        finishPendingRemoval()
+        guard let conversation = activeConversation, !isSending else {
+            // The compose view set this new timer's reminder choices before the tap was
+            // refused: drop them, the timer is never made (holes L4).
+            if !isExisting, !TimerStore.loadAll().contains(where: { $0.id == picked.id }) {
+                TimerReminders.set([], for: picked.id)
+            }
+            return
+        }
+        // A removal still offering Undo is final now: its toast goes too (#5).
+        finishPendingRemoval(refreshingCompose: true)
         isSending = true
 
         let payload: TimerPayload
@@ -514,11 +598,15 @@ class MessagesViewController: MSMessagesAppViewController {
                 self?.sendInvite(payload: payload, mode: mode, access: access, conversation: conversation)
                 return
             }
+            // A shared timer whose link iCloud didn't give goes as a copy; say so once it's
+            // sent (holes L4; owner, 2026-12-17). A timer never shared is a copy anyway.
+            let wasShared = CloudLinkStore.get(timerID: payload.id)?.isShared == true
             CloudSyncController.createShare(for: payload) { [weak self] shareURL in
                 DispatchQueue.main.async {
                     // `isSending` stays set until the staging finishes (`deliver`): a tap
                     // while the message was being inserted started a second timer.
-                    self?.deliver(payload: payload, mode: mode, shareURL: shareURL, conversation: conversation)
+                    self?.deliver(payload: payload, mode: mode, shareURL: shareURL, conversation: conversation,
+                                  saysSentAsCopy: wasShared && shareURL == nil)
                 }
             }
         }
@@ -566,6 +654,30 @@ class MessagesViewController: MSMessagesAppViewController {
                 })
                 self.present(alert, animated: true)
                 return
+            case .notOwner:
+                // Someone else's timer (it changed hands meanwhile): its own link, as for
+                // any timer this person doesn't own; never a copy offered as a fix (L2).
+                guard let self else { return }
+                guard self.presentedViewController == nil, self.view.window != nil else { return self.endSendWithoutSending() }
+                let alert = UIAlertController(
+                    title: String(localized: "Couldn't make the invite"),
+                    message: String(localized: "Only the timer's owner can invite people. People who get its link ask the owner to join."),
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: String(localized: "Send Its Link"), style: .default) { [weak self] _ in
+                    guard let newest = self?.newestForRetry(payload) else { return }
+                    CloudSyncController.createShare(for: newest) { [weak self] shareURL in
+                        DispatchQueue.main.async {
+                            self?.deliver(payload: newest, mode: mode, shareURL: shareURL, conversation: conversation,
+                                          saysSentAsCopy: shareURL == nil)
+                        }
+                    }
+                })
+                alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
+                    self?.endSendWithoutSending()
+                })
+                self.present(alert, animated: true)
+                return
             default: break
             }
             guard let self else { return }
@@ -581,17 +693,38 @@ class MessagesViewController: MSMessagesAppViewController {
                 message: String(localized: "iCloud didn't answer. Without it, Timer can only send a copy, and whoever gets a copy can change their own version."),
                 preferredStyle: .alert
             )
+            // Both send the timer as it is now, not as it was at Send (owner's call, #7).
             alert.addAction(UIAlertAction(title: String(localized: "Try Again"), style: .default) { [weak self] _ in
-                self?.sendInvite(payload: payload, mode: mode, access: access, conversation: conversation, pending: stillPending)
+                guard let newest = self?.newestForRetry(payload) else { return }
+                self?.sendInvite(payload: newest, mode: mode, access: access, conversation: conversation, pending: stillPending)
             })
             alert.addAction(UIAlertAction(title: String(localized: "Send a Copy Anyway"), style: .default) { [weak self] _ in
-                self?.deliver(payload: payload, mode: mode, shareURL: nil, conversation: conversation)
+                guard let newest = self?.newestForRetry(payload) else { return }
+                self?.deliver(payload: newest, mode: mode, shareURL: nil, conversation: conversation)
             })
             alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
                 self?.endSendWithoutSending()
             })
             self.present(alert, animated: true)
         }
+    }
+
+    /// The stored timer as it is now, for a retry after a failed invite: paused, edited
+    /// or extended meanwhile, that's what goes. Deleted meanwhile: nothing is sent, and
+    /// the person is told why.
+    private func newestForRetry(_ payload: TimerPayload) -> TimerPayload? {
+        if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }) {
+            return stored.advancedSequence()
+        }
+        endSendWithoutSending()
+        if presentedViewController == nil, view.window != nil {
+            let alert = UIAlertController(title: String(localized: "Not sent"),
+                                          message: String(localized: "This timer was deleted while it was being shared."),
+                                          preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))
+            present(alert, animated: true)
+        }
+        return nil
     }
 
     /// A share from before invites: its own link, with the share's own rights.
@@ -683,7 +816,8 @@ class MessagesViewController: MSMessagesAppViewController {
         present(alert, animated: true)
     }
 
-    private func deliver(payload: TimerPayload, mode: TimerShareMode, shareURL: URL?, conversation: MSConversation) {
+    private func deliver(payload: TimerPayload, mode: TimerShareMode, shareURL: URL?, conversation: MSConversation,
+                         saysSentAsCopy: Bool = false) {
         let link = payload.url(liveShare: shareURL)
         // A share sent: the person is done with the compose form, so a later tap on the
         // bubble they left shows its timer again.
@@ -708,6 +842,13 @@ class MessagesViewController: MSMessagesAppViewController {
                 self.isSending = false
                 self.composeGeneration = UUID()
                 if self.showingCompose { self.presentComposeView() }
+                if saysSentAsCopy, self.presentedViewController == nil, self.view.window != nil {
+                    let alert = UIAlertController(title: String(localized: "Sent as a copy (iCloud didn't answer)."),
+                                                  message: nil, preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel) { [weak self] _ in self?.dismiss() })
+                    self.present(alert, animated: true)
+                    return
+                }
                 self.dismiss()
             }
         }
@@ -768,4 +909,7 @@ private struct RemovalSnapshot {
     let readOnly: Bool
     let alarmKitArmed: Bool
     let reminders: Set<TimerReminder>
+    let finishAcknowledged: Bool
+    /// A timer shared with this person: the removal leaves the share once Undo is over.
+    var leavesShare = false
 }

@@ -268,6 +268,7 @@ struct DisplayFrame: View {
 }
 
 struct DisplayModeView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var payload: TimerPayload
     @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
     @Environment(\.dismiss) private var dismiss
@@ -340,7 +341,7 @@ struct DisplayModeView: View {
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26))
         .padding(.horizontal, 16)
         .padding(.top, 12)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
     }
 
     /// The finish loop (no AlarmKit) sounds from the list behind this screen, whose
@@ -380,7 +381,8 @@ struct DisplayModeView: View {
     /// for VoiceOver, which has to reach Done.
     private func scheduleHide() {
         hideTask?.cancel()
-        guard !UIAccessibility.isVoiceOverRunning else { return }
+        // Switch Control too: scanning to Done takes longer than the fade (UI audit B20).
+        guard !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return }
         #if DEBUG
         // UI tests hide them with a tap instead, so a fade can't race a tap.
         if ProcessInfo.processInfo.arguments.contains("-DisplayControlsStay") { return }

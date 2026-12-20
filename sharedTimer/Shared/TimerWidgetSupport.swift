@@ -71,6 +71,18 @@ struct TimerWidgetSnapshot {
         return running.first ?? paused.first
     }
 
+    /// The All Timers order (ext F1): unfinished timers projected to `date`; running and
+    /// scheduled ones first, soonest end first; then paused ones, least time left first.
+    /// A paused timer's stored end is where it was when paused, long past, so sorting
+    /// everything by end listed it above one about to ring.
+    static func listOrder(_ payloads: [TimerPayload], at date: Date) -> [TimerPayload] {
+        let active = payloads.map { $0.advancedSequence(at: date) }
+            .filter { TimerWidgetSnapshot(payload: $0, at: date).status != .finished }
+        let moving = active.filter { !$0.isPaused }.sorted { $0.endDate < $1.endDate }
+        let paused = active.filter(\.isPaused).sorted { ($0.pausedRemaining ?? 0) < ($1.pausedRemaining ?? 0) }
+        return moving + paused
+    }
+
     /// Supply explicit future entries for scheduled starts, phase changes and finish,
     /// rather than hoping WidgetKit requests a new timeline exactly at each boundary.
     static func timeline(payload: TimerPayload?, at date: Date, limit: Int = 8) -> [TimerWidgetSnapshot] {
@@ -182,7 +194,10 @@ struct TimerWidgetSnapshot {
         // Every entry counts, not just the first: a later sequence phase of a day or
         // more otherwise showed a frozen "2d 0h" from its start until the app saved.
         // A change already redrawn by the next entry needs no reload.
-        for (index, snapshot) in snapshots.enumerated() where snapshot.status == .running || snapshot.status == .scheduled {
+        // Running ones only: a scheduled sequence shows its start time, whose day word
+        // changes at midnight (entries, see `timeline`); its hourly "3d 4h" reloads
+        // were ~25 a day for nothing (ext F2).
+        for (index, snapshot) in snapshots.enumerated() where snapshot.status == .running {
             var change: Date?
             if snapshot.remaining > TimeFormat.calendarThreshold {
                 change = snapshot.date.addingTimeInterval(min(snapshot.remaining - TimeFormat.calendarThreshold, 21600))
@@ -196,5 +211,32 @@ struct TimerWidgetSnapshot {
             if let change, change < nextEntry { refresh = min(refresh, change) }
         }
         return refresh
+    }
+}
+
+/// The All Timers widget's sizes and how many rows each tries first (1.0.14 D2 B:
+/// iOS 27's extra-large portrait size, a full iPhone Home Screen page, as a tall list).
+enum TimerListWidgetLayout {
+    /// Medium and large as before; extra large (iPad) keeps its grid; extra-large
+    /// portrait where the SDK and OS have it (same gate as the narrow island).
+    static var families: [WidgetFamily] {
+        var families: [WidgetFamily] = [.systemMedium, .systemLarge, .systemExtraLarge]
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) { families.append(.systemExtraLargePortrait) }
+        #endif
+        return families
+    }
+
+    static func isExtraLargePortrait(_ family: WidgetFamily) -> Bool {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) { return family == .systemExtraLargePortrait }
+        #endif
+        return false
+    }
+
+    /// Rows tried first; the view drops rows until they and the "N more…" line fit.
+    static func maxRows(for family: WidgetFamily) -> Int {
+        if isExtraLargePortrait(family) { return 10 }
+        return family == .systemLarge ? 5 : 2
     }
 }

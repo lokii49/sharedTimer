@@ -29,9 +29,13 @@ struct NewTimerSheet: View {
     @State private var recents: [RecentTimer] = RecentTimersStore.all()
 
     let onCreate: (TimerPayload) -> Void
+    /// The + menu's "From Calendar" (G2): open Import from Calendar over the sheet at once.
+    private let startsWithCalendarImport: Bool
 
-    init(initialKind: TimerKind = .timer, initialTagID: String? = nil, onCreate: @escaping (TimerPayload) -> Void) {
+    init(initialKind: TimerKind = .timer, initialTagID: String? = nil, startsWithCalendarImport: Bool = false,
+         onCreate: @escaping (TimerPayload) -> Void) {
         self._kind = State(initialValue: initialKind)
+        self.startsWithCalendarImport = startsWithCalendarImport
         self._tagIDs = State(initialValue: initialTagID.map { [$0] } ?? [])
         self.onCreate = onCreate
     }
@@ -140,7 +144,7 @@ struct NewTimerSheet: View {
                     kindLocked: true, yearlyCountdown: repeatFrequency != nil && kind == .countdown,
                     repeatFrequency: kind == .countdown ? repeatFrequency : nil,
                     fullScreenAlarmsOff: AlarmController.fullScreenAlarmsDenied,
-                    whenItEndsExtra: AnyView(ReminderChips(kind: kind, span: kind == .timer ? minutes * 60 : max(0, targetDate.timeIntervalSinceNow), repeating: repeatFrequency, selection: $reminders))
+                    whenItEndsExtra: AnyView(ReminderChips(kind: kind, span: kind == .timer ? minutes * 60 : max(0, targetDate.timeIntervalSinceNow), repeating: repeatFrequency, end: kind == .countdown ? targetDate : nil, selection: $reminders))
                 )
                 .environment(\.timeZone, countdownTimeZone)
 
@@ -160,6 +164,12 @@ struct NewTimerSheet: View {
                                        },
                                        onRemove: { photoData = nil; photoPreview = nil })
                 }
+            }
+            .task {
+                // After the sheet has settled: one presented mid-transition is dropped.
+                guard startsWithCalendarImport else { return }
+                try? await Task.sleep(for: .milliseconds(450))
+                showingCalendarImport = true
             }
             .sheet(isPresented: $showingCalendarImport) {
                 CalendarImportSheet { choice in

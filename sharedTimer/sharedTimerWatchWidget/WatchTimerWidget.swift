@@ -69,10 +69,11 @@ struct WatchTimerProvider: AppIntentTimelineProvider {
             // A slow safety net, as on iOS (`TimerWidgetSnapshot.idleReloadInterval`).
             return Timeline(entries: entries, policy: .after(now.addingTimeInterval(6 * 3600)))
         }
-        let left = timer.endDate.timeIntervalSince(now)
-        let nextReload = left < 86400
-            ? entries.last!.date.addingTimeInterval(60)
-            : now.addingTimeInterval(max(60, left.truncatingRemainder(dividingBy: 3600) + 1))
+        // Over a day: the hourly changes are entries (`hourlyRollovers`); reload after
+        // the last of them, not every hour.
+        let rollovers = WatchTimerSnapshot.hourlyRollovers(until: timer.endDate, from: now)
+        let nextReload = rollovers.last.map { $0.addingTimeInterval(1) }
+            ?? entries.last!.date.addingTimeInterval(60)
         return Timeline(entries: entries, policy: .after(nextReload))
     }
 }
