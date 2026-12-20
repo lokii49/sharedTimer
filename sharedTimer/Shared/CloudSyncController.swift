@@ -605,11 +605,10 @@ enum CloudSyncController {
             acceptOp.acceptSharesResultBlock = { result in
                 switch result {
                 case .success:
-                    // Only a join this accept made; a re-tapped link of a share already
-                    // joined clears an older mark, so Not Now can't leave it later.
-                    freshJoins.withLock { joins in
-                        if wasOnShare { joins.remove(payload.id) } else { joins.insert(payload.id) }
-                    }
+                    // Only a join this accept made. Never cleared here: a second tap of the
+                    // link racing the first read "already on it" and wiped the first's
+                    // mark. Each new offer clears it instead (ContentView.handleIncoming).
+                    if !wasOnShare { _ = freshJoins.withLock { $0.insert(payload.id) } }
                     // Opening the link again is an explicit re-join.
                     CloudLinkStore.clearLeft(timerID: payload.id)
                     // The accepted record is the copy every caller stores (or, for a change

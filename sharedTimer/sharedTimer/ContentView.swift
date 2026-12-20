@@ -82,6 +82,10 @@ struct ContentView: View {
     /// Offers the person answered with the Not Now button (not a swipe, not a second
     /// link replacing the sheet): owner's pick 1A.
     @State private var notNowTapped: Set<String> = []
+    /// Offers whose live link is being accepted right now (this process): the sheet
+    /// can't be swiped away meanwhile, or a swipe left the person joined and hidden
+    /// once the accept landed (pick C).
+    @State private var acceptingOffers: Set<String> = []
     @State private var lastOfferedShareID: String?
     /// The offered timer the person tapped Add for — anything else offered was declined,
     /// even when a pull already stored it while the sheet was up.
@@ -793,14 +797,19 @@ struct ContentView: View {
                     onDismiss: { incomingPayload = nil },
                     onNotNow: {
                         notNowTapped.insert(payload.id)
+                        // Declined at once: an accept landing before the sheet's dismissal
+                        // finishes otherwise read it as "added, then removed" and left the
+                        // share even when this Apple ID was already on it.
+                        declinedShareIDs.insert(payload.id)
                         incomingPayload = nil
                     }
                 )
                 // Owner's pick C (2026-12-20): once this link joined the share, the offer
                 // closes only by Add or Not Now. A swipe only hid it, leaving the person
                 // on the share (People said joined, change alerts kept coming).
-                .interactiveDismissDisabled(Self.offerNeedsAnswer(link: CloudLinkStore.get(timerID: payload.id),
-                                                                  joinedByThisOffer: CloudSyncController.joinedByThisAccept(payload.id)))
+                .interactiveDismissDisabled(acceptingOffers.contains(payload.id)
+                    || Self.offerNeedsAnswer(link: CloudLinkStore.get(timerID: payload.id),
+                                             joinedByThisOffer: CloudSyncController.joinedByThisAccept(payload.id)))
                 .inAppAlarmStop()
             }
             .sheet(item: $accessRequest, onDismiss: { refreshWaitingRequests() }) { ask in
@@ -2676,6 +2685,10 @@ struct ContentView: View {
             if let shown = incomingPayload, shown.id != parsed.id { declinedShareIDs.insert(shown.id) }
             incomingPayload = parsed
             lastOfferedShareID = parsed.id
+            // A new offer starts clean: an earlier offer's join mark (an Add before its
+            // accept landed, a retry that joined without a sheet) and its join problem.
+            CloudSyncController.forgetFreshJoin(parsed.id)
+            joinProblems[parsed.id] = nil
             if CloudLinkStore.get(timerID: parsed.id) == nil, !TimerStore.loadAll().contains(where: { $0.id == parsed.id }) {
                 freshOfferIDs.insert(parsed.id)
             }
@@ -2692,6 +2705,7 @@ struct ContentView: View {
             && !timers.contains(where: { $0.id == parsed.id })
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: parsed.id, true)
+        acceptingOffers.insert(parsed.id)
         let acceptStarted = Date()
         let wasOnShare = CloudLinkStore.get(timerID: parsed.id)?.isShared == true
         let askedToJoin = OnceBox()
@@ -2704,6 +2718,13 @@ struct ContentView: View {
         }, failed: { retryable in mayRetry.withLock { $0 = retryable } },
            followedElsewhere: { followed.set() }, shareGone: { gone.set() }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
+            // The sheet reads the new link and join mark on this re-render (the accepted
+            // copy alone may equal the one shown, and SwiftUI then skips the update).
+            DispatchQueue.main.async {
+                acceptingOffers.remove(parsed.id)
+                if authoritative != nil { joinProblems[parsed.id] = nil }
+                sharedReloads += 1
+            }
             if authoritative != nil { DispatchQueue.main.async { setAcceptRetry(parsed.id, link: nil) } }
             guard let authoritative else {
                 DispatchQueue.main.async {
