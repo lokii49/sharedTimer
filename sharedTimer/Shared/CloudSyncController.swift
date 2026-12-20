@@ -130,6 +130,24 @@ enum CloudSyncController {
     /// Kept, it registered no subscription in the new account (no change alerts) and
     /// pointed pushes at the old account's zones, which failed silently. Timers stay on
     /// this phone as local ones. Main app: at launch and on `CKAccountChanged`.
+    /// Runs `go` once this process's first account check answered, or after 10 s,
+    /// whichever comes first. Only an account actually read counts as checked; a caller
+    /// that went ahead without it waits again next time. Signed out or offline, what
+    /// follows fails anyway. At once in the test host, which skips the check.
+    static func whenAccountChecked(_ go: @escaping () -> Void) {
+        if accountChecked.withLock({ $0 }) || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            return go()
+        }
+        let once = OSAllocatedUnfairLock(initialState: false)
+        let run = { (read: Bool) in
+            guard once.withLock({ ran in defer { ran = true }; return !ran }) else { return }
+            if read { accountChecked.withLock { $0 = true } }
+            go()
+        }
+        checkAccount(reporting: run)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 10) { run(false) }
+    }
+
     static func checkAccount(completion: @escaping () -> Void = {}) {
         checkAccount(reporting: { _ in completion() })
     }
@@ -521,10 +539,18 @@ enum CloudSyncController {
     /// `joinedFresh`: called before `completion` when this accept joined a share the
     /// account wasn't on. `checkedMembership`: whether the account was already on the
     /// share, as iCloud said before the accept runs (off the main queue).
+    /// - `stillWanted`: asked (on any thread) just before an accept would join a share the
+    ///   account isn't on. False stops it there: `withheld`, then `completion(nil)`. An
+    ///   accept still in flight when the person declines (Not Now, a second link) must
+    ///   not join: it joined, and the decline then left the share (audit 2026-12-20 #1,
+    ///   found by reading). Never asked for a share the account is already on: that
+    ///   accept joins nothing.
     static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
                             failed: ((_ retryable: Bool) -> Void)? = nil,
                             joinedFresh: (() -> Void)? = nil,
                             checkedMembership: ((_ wasMember: Bool) -> Void)? = nil,
+                            stillWanted: (() -> Bool)? = nil,
+                            withheld: (() -> Void)? = nil,
                             followedElsewhere: (() -> Void)? = nil,
                             shareGone: (() -> Void)? = nil,
                             completion: @escaping (TimerPayload?) -> Void) {
@@ -610,11 +636,20 @@ enum CloudSyncController {
                 .flatMap { $0.isEmpty ? nil : $0 }
 
             let wasOnShare = metadata.participantStatus == .accepted
+            OfferTrace.note(payload.id, "metadata wasOnShare=\(wasOnShare) status=\(metadata.participantStatus.rawValue)")
             checkedMembership?(wasOnShare)
+            if !wasOnShare, let stillWanted, !stillWanted() {
+                OfferTrace.note(payload.id, "withheld")
+                log("acceptShare(\(payload.id)): declined before it joined; not joining")
+                withheld?()
+                completion(nil)
+                return
+            }
             let acceptOp = CKAcceptSharesOperation(shareMetadatas: [metadata])
             acceptOp.acceptSharesResultBlock = { result in
                 switch result {
                 case .success:
+                    OfferTrace.note(payload.id, "accepted joinedNow=\(!wasOnShare)")
                     // Only a join this accept made. Never cleared here: a second tap of the
                     // link racing the first read "already on it" and wiped the first's
                     // mark. Each new offer clears it instead (ContentView.handleIncoming).
@@ -640,6 +675,7 @@ enum CloudSyncController {
                     completion(payload)
                 case .failure(let error):
                     log("acceptShare(\(payload.id)) CKAcceptSharesOperation failed: \(error)")
+                    OfferTrace.note(payload.id, "acceptFailed \((error as? CKError)?.code.rawValue ?? -1)")
                     if acceptFailureShareGone(error) { shareGone?() }
                     failed?(acceptFailureRetryable(error))
                     completion(nil)
@@ -661,6 +697,37 @@ enum CloudSyncController {
             }
         }
         container.add(metadataOp)
+    }
+
+    /// Whether this account is on a share, read from its link without accepting it.
+    enum ShareMembership: Equatable { case member, notMember, gone, unknown }
+
+    /// Reads the share's metadata only: never joins (an offer declined offline is settled
+    /// by this, audit 2026-12-20 #1). The person's own share reads as not a member:
+    /// there's nothing to leave.
+    static func shareMembership(from url: URL, completion: @escaping (ShareMembership) -> Void) {
+        let op = CKFetchShareMetadataOperation(shareURLs: [url])
+        op.shouldFetchRootRecord = false
+        let lock = NSLock()
+        var answered = false
+        let answer = { (membership: ShareMembership) in
+            lock.lock(); let first = !answered; answered = true; lock.unlock()
+            if first { completion(membership) }
+        }
+        op.perShareMetadataResultBlock = { _, result in
+            switch result {
+            case .success(let metadata):
+                answer(metadata.participantRole != .owner && metadata.participantStatus == .accepted ? .member : .notMember)
+            case .failure(let error):
+                log("shareMembership failed: \(error)")
+                answer(acceptFailureShareGone(error) ? .gone : .unknown)
+            }
+        }
+        op.fetchShareMetadataResultBlock = { result in
+            if case .failure(let error) = result { answer(acceptFailureShareGone(error) ? .gone : .unknown) }
+            else { answer(.unknown) }
+        }
+        container.add(op)
     }
 
     /// Whether a failed accept says the share itself is gone (stopped, deleted for
@@ -2385,17 +2452,9 @@ enum CloudSyncController {
         // which skips the account check on purpose.
         if !gateDone, !peek || forMessages, !accountChecked.withLock({ $0 }),
            ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
-            // Once: the account answer or 10 s, whichever comes first. Only an account
-            // actually read counts as checked; a pull that went ahead without it waits
-            // again next time. Signed out or offline, the pull itself fails anyway.
-            let once = OSAllocatedUnfairLock(initialState: false)
-            let go = { (read: Bool) in
-                guard once.withLock({ ran in defer { ran = true }; return !ran }) else { return }
-                if read { accountChecked.withLock { $0 = true } }
+            whenAccountChecked {
                 pullChanges(peek: peek, forMessages: forMessages, linksOwnRecords: linksOwnRecords, gateDone: true, completion: completion)
             }
-            checkAccount(reporting: go)
-            DispatchQueue.global().asyncAfter(deadline: .now() + 10) { go(false) }
             return
         }
         // The app's own pulls (foreground, push handler, pullRequested) run one at a
@@ -3261,6 +3320,8 @@ enum CloudSyncController {
             } else {
                 CloudLinkStore.remove(timerID: timerID)
                 CloudLinkStore.markLeft(timerID: timerID)
+                // Remove Me answers an unanswered offer of it (audit 2026-12-20 #6).
+                UnansweredOffers.remove(timerID)
             }
         }
         DispatchQueue.main.async { NotificationCenter.default.post(name: sharingChanged, object: timerID) }

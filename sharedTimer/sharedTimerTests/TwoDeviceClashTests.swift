@@ -111,6 +111,7 @@ struct TwoDeviceClashTests {
         case "refetch-gone": try await refetchGone()
         case "layer-leave": await layerLeave()
         case "link-of": await linkOf()
+        case "metadata-only": await metadataOnly()
         case "owed-retry": try await owedRetry()
         case "actor-id": try await actorID()
         case "pull-gate": try await pullGate()
@@ -1154,6 +1155,19 @@ struct TwoDeviceClashTests {
 
     /// Read-only: for CLASH_IDS (comma-separated), the link, the stored copy and whether
     /// the record exists on the server (looked up by the timer id in the private zone too).
+    /// Reads an invite's share metadata only (no accept, no UI): does that alone claim a
+    /// one-time slot? Compare the owner's `invite-status` before and after.
+    /// `CLASH_SHARE_URL` is the iCloud share URL (the `ckshare` value).
+    private func metadataOnly() async {
+        guard let text = env["CLASH_SHARE_URL"], let url = URL(string: text) else {
+            return print("CLASH_META no CLASH_SHARE_URL")
+        }
+        let membership = await withCheckedContinuation { done in
+            CloudSyncController.shareMembership(from: url) { done.resume(returning: $0) }
+        }
+        print("CLASH_META membership=\(membership)")
+    }
+
     private func linkOf() async {
         for id in (env["CLASH_IDS"] ?? "").split(separator: ",").map(String.init) {
             let link = CloudLinkStore.get(timerID: id)
@@ -1164,7 +1178,8 @@ struct TwoDeviceClashTests {
                 let record = try await database.record(for: CKRecord.ID(recordName: link?.recordName ?? id, zoneID: zone))
                 onServer = "yes share=\(record.share != nil)"
             } catch { onServer = "no \((error as? CKError)?.code.rawValue ?? -1)" }
-            print("CLASH_LINK_OF \(id.prefix(8)) link=\(link.map { "owner=\($0.isOwner) zoneOwner=\($0.zoneOwnerName) share=\($0.shareRecordName != nil)" } ?? "none") stored=\(TimerStore.loadAll().contains { $0.id == id }) left=\(CloudLinkStore.hasLeft(timerID: id)) server=\(onServer)")
+            print("CLASH_LINK_OF \(id.prefix(8)) link=\(link.map { "owner=\($0.isOwner) zoneOwner=\($0.zoneOwnerName) share=\($0.shareRecordName != nil)" } ?? "none") stored=\(TimerStore.loadAll().contains { $0.id == id }) left=\(CloudLinkStore.hasLeft(timerID: id)) offer=\(UnansweredOffers.get(id).map { "joined=\($0.joined),wasMember=\($0.wasMember.map(String.init) ?? "nil"),declined=\($0.declined),hidden=\($0.hidden)" } ?? "none") retry=\(CloudLinkStore.acceptRetries()[id] != nil) server=\(onServer)")
+            for line in OfferTrace.lines(for: id) { print("CLASH_TRACE \(line)") }
         }
     }
 

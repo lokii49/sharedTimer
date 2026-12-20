@@ -212,6 +212,7 @@ enum CloudLinkStore {
     }
 
     static func addPendingLeave(_ link: CloudLink) {
+        OfferTrace.note(link.timerID, "pendingLeave")
         lock.withLock {
             var links = pendingLeaves().filter { $0.timerID != link.timerID }
             links.append(link)
@@ -242,6 +243,7 @@ enum CloudLinkStore {
     private static let marksLock = AppGroupLock("CloudLinkMarks")
 
     static func markLeft(timerID: String) {
+        OfferTrace.note(timerID, "markLeft")
         marksLock.lock(); defer { marksLock.unlock() }
         var ids = Set(defaults?.stringArray(forKey: leftKey) ?? [])
         guard ids.insert(timerID).inserted else { return }
@@ -692,5 +694,28 @@ final class PersistedIDSet {
         all = all.filter { $0.key != id && !$0.key.hasPrefix(id + "\n") }
         guard all.count != before else { return }
         save(all)
+    }
+}
+
+
+/// DEBUG only: what happened to an offered share on a test phone, read back by the
+/// two-phone tests' `link-of` role (a device's system log can't be read from the Mac
+/// here). Each note carries its callers. Nothing in release builds.
+enum OfferTrace {
+    static let key = "debugOfferTrace.v1"
+    static func note(_ timerID: String, _ event: String) {
+        #if DEBUG
+        let callers = Thread.callStackSymbols.dropFirst(2).prefix(3)
+            .map { $0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).first.map(String.init) ?? "?" }
+            .joined(separator: "<")
+        let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+        var lines = defaults?.stringArray(forKey: key) ?? []
+        lines.append("\(timerID.prefix(8)) \(Date().timeIntervalSince1970) \(event) [\(callers)]")
+        defaults?.set(Array(lines.suffix(80)), forKey: key)
+        #endif
+    }
+    static func lines(for timerID: String) -> [String] {
+        (UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.stringArray(forKey: key) ?? [])
+            .filter { $0.hasPrefix(String(timerID.prefix(8))) }
     }
 }

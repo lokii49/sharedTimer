@@ -6,6 +6,8 @@
 //
 
 import XCTest
+import Network
+import os
 
 final class sharedTimerUITests: XCTestCase {
 
@@ -868,6 +870,26 @@ final class sharedTimerUITests: XCTestCase {
 
     /// Turns Airplane Mode on or off from Control Center (device only). Returns the state
     /// read back, nil when the switch wasn't found (its labels are printed).
+    /// Whether this phone has a usable network path right now (the test runner's view,
+    /// which is the phone's).
+    /// The cable to the Mac is itself a network interface (Xcode's device tunnel), so
+    /// only Wi-Fi and cellular count.
+    nonisolated static func networkReachable(timeout: TimeInterval = 3) -> Bool {
+        let monitor = NWPathMonitor(prohibitedInterfaceTypes: [.wiredEthernet, .other, .loopback])
+        let done = DispatchSemaphore(value: 0)
+        let result = OSAllocatedUnfairLock(initialState: false)
+        monitor.pathUpdateHandler = { path in
+            let kinds = path.availableInterfaces.map { "\($0.name):\($0.type)" }
+            print("NN path status=\(path.status) wifi=\(path.usesInterfaceType(.wifi)) cell=\(path.usesInterfaceType(.cellular)) interfaces=\(kinds)")
+            result.withLock { $0 = path.status == .satisfied }
+            done.signal()
+        }
+        monitor.start(queue: DispatchQueue(label: "nn.path"))
+        _ = done.wait(timeout: .now() + timeout)
+        monitor.cancel()
+        return result.withLock { $0 }
+    }
+
     @MainActor
     @discardableResult
     func setAirplaneMode(_ on: Bool) -> Bool? {
@@ -887,6 +909,19 @@ final class sharedTimerUITests: XCTestCase {
         if isOn() != on { toggle.tap(); sleep(2) }
         let state = isOn()
         print("NN airplane wanted=\(on) now=\(state) value=\(String(describing: toggle.value))")
+        // iOS can keep Wi-Fi on in Airplane Mode: offline means Wi-Fi off too, and back
+        // online means it's on again.
+        // The tile is the element "wifi-button" (type other, value On/Off); an image with id "wifi"
+        // (the status bar icon) also matches a looser query and does nothing on a tap.
+        let wifi = springboard.descendants(matching: .any)["wifi-button"]
+        if wifi.waitForExistence(timeout: 3) {
+            func wifiOn() -> Bool { (wifi.value as? String) == "On" || (wifi.value as? String) == "1" }
+            if wifiOn() == on { wifi.tap(); sleep(on ? 3 : 12) }
+            print("NN wifi wanted=\(!on) now=\(wifiOn()) value=\(String(describing: wifi.value))")
+        } else {
+            print("NN wifi tile not found")
+        }
+        print("NN network online=\(Self.networkReachable())")
         // Close Control Center.
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
             .press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
@@ -909,8 +944,13 @@ final class sharedTimerUITests: XCTestCase {
         addTeardownBlock { @MainActor in
             for _ in 0..<2 where self.setAirplaneMode(false) != false { sleep(2) }
         }
+        if mode == "state" {
+            print("NN state online=\(Self.networkReachable())")
+            return
+        }
         if mode == "probe" {
             XCTAssertEqual(setAirplaneMode(true), true)
+            XCTAssertFalse(Self.networkReachable(), "still online with Airplane Mode on")
             sleep(3)
             XCTAssertEqual(setAirplaneMode(false), false)
             return
@@ -939,6 +979,7 @@ final class sharedTimerUITests: XCTestCase {
             app.launch()
             XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
             XCTAssertEqual(setAirplaneMode(true), true, "Airplane Mode on")
+            XCTAssertFalse(Self.networkReachable(), "still online with Airplane Mode on")
             app.activate()
             XCUIDevice.shared.system.open(link)
             XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet offline")
@@ -963,6 +1004,7 @@ final class sharedTimerUITests: XCTestCase {
             XCTAssertTrue(headline.waitForExistence(timeout: 30), "joined online")
             app.terminate()
             XCTAssertEqual(setAirplaneMode(true), true, "Airplane Mode on")
+            XCTAssertFalse(Self.networkReachable(), "still online with Airplane Mode on")
             app.launch()
             let offered = addButton.waitForExistence(timeout: 25)
             print("NN offline rejoin reoffered=\(offered)")
@@ -987,6 +1029,7 @@ final class sharedTimerUITests: XCTestCase {
             app.launch()
             XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
             XCTAssertEqual(setAirplaneMode(true), true, "Airplane Mode on")
+            XCTAssertFalse(Self.networkReachable(), "still online with Airplane Mode on")
             app.activate()
             XCUIDevice.shared.system.open(link)
             XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet offline")
