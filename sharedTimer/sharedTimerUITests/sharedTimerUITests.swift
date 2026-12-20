@@ -776,6 +776,40 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(addButton.exists, "a swipe closed a joined offer")
         print("NN swipe kept sheet=\(addButton.exists)")
         }
+        if env["NN_ANSWER"] == "remove" {
+            // Never answered, then removed outside the sheet (audit 2026-12-20: it came
+            // back at the next foreground). The tour holds the re-offer off at launch;
+            // the owner's change (run beside this) has the pull store the timer.
+            app.terminate()
+            app.launchArguments = ["-ShowWhatsNew"]
+            app.launch()
+            let next = app.buttons["whatsNewNext"]
+            XCTAssertTrue(next.waitForExistence(timeout: 15), "the tour")
+            while next.exists { next.tap(); sleep(1) }
+            app.launchArguments = []
+            XCTAssertFalse(addButton.waitForExistence(timeout: 4), "offered over the tour's close")
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            if !row.waitForExistence(timeout: 20) { tab(app, "shared").tap() }
+            XCTAssertTrue(row.waitForExistence(timeout: 20), "the pull stored the timer")
+            guard row.exists else { return }
+            row.press(forDuration: 1.5)
+            let remove = app.buttons["Remove from My Timers"]
+            XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove from My Timers")
+            remove.tap()
+            sleep(8)  // past the Undo window
+            XCUIDevice.shared.press(.home)
+            sleep(3)
+            app.activate()
+            let offered = addButton.waitForExistence(timeout: 10)
+            print("NN remove reoffered after foreground=\(offered)")
+            XCTAssertFalse(offered, "a removed timer was offered again")
+            app.terminate()
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            XCTAssertFalse(addButton.waitForExistence(timeout: 8), "a removed timer was offered at launch")
+            print("NN remove stays answered=\(!addButton.exists)")
+            return
+        }
         if env["NN_ANSWER"] == "kill" {
             // Never answered: the app goes away with the offer up, then opens again.
             app.terminate()
