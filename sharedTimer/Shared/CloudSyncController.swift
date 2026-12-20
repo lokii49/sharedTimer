@@ -638,6 +638,15 @@ enum CloudSyncController {
             let wasOnShare = metadata.participantStatus == .accepted
             OfferTrace.note(payload.id, "metadata wasOnShare=\(wasOnShare) status=\(metadata.participantStatus.rawValue)")
             checkedMembership?(wasOnShare)
+            #if DEBUG
+            // `-DebugAcceptDelay <s>`: hold the accept here, so a device test can answer
+            // the offer while its accept is in flight (it otherwise lands in 2-4 s).
+            let hold = UserDefaults.standard.double(forKey: "DebugAcceptDelay")
+            if hold > 0, !wasOnShare {
+                OfferTrace.note(payload.id, "debugHold \(hold)")
+                Thread.sleep(forTimeInterval: min(hold, 30))
+            }
+            #endif
             if !wasOnShare, let stillWanted, !stillWanted() {
                 OfferTrace.note(payload.id, "withheld")
                 log("acceptShare(\(payload.id)): declined before it joined; not joining")

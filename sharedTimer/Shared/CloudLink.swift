@@ -703,8 +703,9 @@ final class PersistedIDSet {
 /// here). Each note carries its callers. Nothing in release builds.
 enum OfferTrace {
     static let key = "debugOfferTrace.v1"
-    static func note(_ timerID: String, _ event: String) {
+    static func note(_ timerID: @autoclosure () -> String, _ event: @autoclosure () -> String) {
         #if DEBUG
+        let timerID = timerID(), event = event()
         let callers = Thread.callStackSymbols.dropFirst(2).prefix(3)
             .map { $0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).first.map(String.init) ?? "?" }
             .joined(separator: "<")

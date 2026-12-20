@@ -929,6 +929,66 @@ final class sharedTimerUITests: XCTestCase {
         return state
     }
 
+    /// An invite answered while its accept is still in flight (device only; NN_URL from
+    /// the `nn-invite` role; the app holds the accept with `-DebugAcceptDelay`). NN_SLOW:
+    /// - `notnow`: Not Now during the hold: the accept stops, nothing joins.
+    /// - `add`: Add during the hold: Shared shows it joining, then it joins.
+    /// - `kill`: Not Now, then Timer killed during the hold and opened again: the
+    ///   declined offer is settled by a metadata read (not on the share: forgotten).
+    @MainActor
+    func testDeviceSlowAccept() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let mode = env["NN_SLOW"] else { throw XCTSkip("NN_SLOW not set") }
+        guard let raw = env["NN_URL"], let parsed = URLComponents(string: raw) else { throw XCTSkip("NN_URL not set") }
+        var own = URLComponents(string: "sharedtimer://share")!
+        own.queryItems = parsed.queryItems
+        let link = try XCTUnwrap(own.url)
+        let label = parsed.queryItems?.first(where: { $0.name == "label" })?.value ?? "Not Now test"
+        let app = XCUIApplication()
+        app.launchArguments = ["-DebugAcceptDelay", "12"]
+        app.launch()
+        XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+        XCUIDevice.shared.system.open(link)
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet")
+        sleep(3)  // past the metadata read, inside the hold
+        switch mode {
+        case "add":
+            addButton.tap()
+            if !tab(app, "shared").waitForExistence(timeout: 5) { XCTFail("no Shared tab"); return }
+            tab(app, "shared").tap()
+            let joining = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'joining-'")).firstMatch
+            let shown = joining.waitForExistence(timeout: 6)
+            print("NN slow add joiningRow=\(shown)")
+            XCTAssertTrue(shown, "no Joining row while the accept is in flight")
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            let joined = row.waitForExistence(timeout: 40)
+            print("NN slow add joined=\(joined)")
+            XCTAssertTrue(joined, "it never joined")
+        case "kill":
+            app.buttons["Not Now"].tap()
+            sleep(1)
+            app.terminate()
+            sleep(15)  // the hold would have ended; the process is gone
+            app.launchArguments = []
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            let offered = addButton.waitForExistence(timeout: 15)
+            print("NN slow kill reoffered=\(offered)")
+            XCTAssertFalse(offered, "a declined offer was shown again")
+            sleep(10)  // the membership check
+        default:
+            app.buttons["Not Now"].tap()
+            sleep(2)
+            XCTAssertFalse(addButton.exists, "Not Now didn't close the sheet")
+            sleep(20)  // the hold ends; the accept must stop there
+            let any = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            print("NN slow notnow shown=\(any.exists)")
+            XCTAssertFalse(any.exists, "the declined timer showed up")
+        }
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = "Slow accept \(mode)"; a.lifetime = .keepAlways; add(a)
+    }
+
     /// An invite answered with no connection (device only; NN_URL from the `nn-invite`
     /// role on the other phone). NN_OFFLINE:
     /// - `probe`: Airplane Mode on and off, nothing else.
@@ -2003,7 +2063,10 @@ final class sharedTimerUITests: XCTestCase {
         // The detail button carries the same label: tap the dialog's (the last match).
         let confirms = app.buttons.matching(NSPredicate(format: "label == %@", "Delete for Everyone"))
         if confirms.element(boundBy: 1).waitForExistence(timeout: 3) { confirms.element(boundBy: confirms.count - 1).tap() }
-        XCTAssertFalse(app.buttons["Share"].waitForExistence(timeout: 3))
+        // Gone, not "absent at one instant": waitForExistence returns at once while the
+        // detail is still closing (failed once in a full run, 2026-12-20).
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Share"])
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 8), .completed, "the deleted timer's detail stayed")
         app.terminate()
         #endif
     }
