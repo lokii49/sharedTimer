@@ -12,7 +12,7 @@ import SwiftUI
 enum WhatsNew {
     /// The version whose features the pages below describe. Bump it (and the pages)
     /// when a later release gets its own tour; a release without one shows nothing.
-    static let contentVersion = "1.0.15"
+    static let contentVersion = "1.0.16"
     static let seenVersionKey = "whatsNewSeenVersion"
     /// UI tests and screenshots: present regardless of the stored version.
     static let forceShowArgument = "-ShowWhatsNew"
@@ -64,13 +64,13 @@ enum WhatsNew {
     /// What each page draws. One case per page, so a new page can't fall through to
     /// another page's picture (UI audit B20 crashed on a per-page array).
     enum Art {
-        case newYear, christmas, holidays, newLook, sharedTab
+        case invites, whoIsOn
 
-        /// The celebration pages sit on the moment's own sky; the rest on the room.
+        /// A celebration page would sit on the moment's own sky (1.0.15's did); these
+        /// sit on the room.
         var isCelebration: Bool {
             switch self {
-            case .newYear, .christmas, .holidays: true
-            case .newLook, .sharedTab: false
+            case .invites, .whoIsOn: false
             }
         }
     }
@@ -82,27 +82,17 @@ enum WhatsNew {
         let art: Art
     }
 
-    /// 1.0.15: a page per occasion (owner's pick B, 2026-12-18, canvas
-    /// https://claude.ai/artifact/4FYzDifvBtn2YMEQ9bBefe): New Year, Christmas and
-    /// Holidays (their own presets since 2026-12-18; the scenes read them), every other occasion, then the Glass
-    /// Room's tabs and Shared. Write the 1.0.15 release notes to match these pages.
-    /// 1.0.14's scheduled-sequence and tall-widget scenes are in git history.
+    /// 1.0.16: sharing made easier, two pages (owner's pick B, 2026-12-20, canvas
+    /// https://claude.ai/artifact/BgijkLwtw18moBqCX23hmf): joining, then who's on a timer.
+    /// Write the 1.0.16 release notes to match. 1.0.15's celebration, new-look and Shared
+    /// tab scenes are in git history.
     static let features: [Feature] = [
-        Feature(id: 0, title: String(localized: "Count down to New Year together"),
-                body: String(localized: "A celebration ends in fireworks, your message and emoji, for everyone you share it with, at each person's own midnight."),
-                art: .newYear),
-        Feature(id: 1, title: String(localized: "Christmas, your way"),
-                body: String(localized: "Make a celebration with your own message and emoji. It rains 🎄🎁⭐ when the moment comes."),
-                art: .christmas),
-        Feature(id: 2, title: String(localized: "Every holiday, birthday and launch"),
-                body: String(localized: "Pick confetti, fireworks, emoji rain or a calm glow. Birthdays come back every year."),
-                art: .holidays),
-        Feature(id: 3, title: String(localized: "A new look"),
-                body: String(localized: "Mine, Shared and History each have a tab. Tap + for a timer, countdown, sequence or celebration."),
-                art: .newLook),
-        Feature(id: 4, title: String(localized: "See who's on each timer"),
-                body: String(localized: "The Shared tab shows who you share with, who changed what, and who asks to join."),
-                art: .sharedTab)
+        Feature(id: 0, title: String(localized: "Invites say who and what"),
+                body: String(localized: "See who invited you and whether you can change the timer. Not Now leaves it, so its changes stop coming."),
+                art: .invites),
+        Feature(id: 1, title: String(localized: "Tap to see who's on it"),
+                body: String(localized: "On a shared timer, tap the line under the time: who joined, who asks to join, and what each person can do."),
+                art: .whoIsOn)
     ]
 }
 
@@ -243,27 +233,12 @@ private struct WhatsNewIllustration: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !isActive)) { context in
             let seconds = max(0, context.date.timeIntervalSince(anchor))
             let t = reduceMotion ? restingT : (seconds.truncatingRemainder(dividingBy: period)) / period
-            // The effect plays from zero of this loop. Floored to the period so it's the
-            // same date on every frame of a loop (the effect restarts when it changes).
-            let burst = anchor.addingTimeInterval((seconds / period).rounded(.down) * period + 3)
             Group {
                 switch art {
-                case .newYear:
-                    let values = NewCelebrationSheet.values(for: .newYear)
-                    CelebrationScene(t: t, period: period, name: values.name, message: values.message,
-                                     emoji: values.emoji, effect: values.effect, burst: burst, playing: isActive)
-                case .christmas:
-                    let values = NewCelebrationSheet.values(for: .christmas)
-                    CelebrationScene(t: t, period: period, name: values.name, message: values.message,
-                                     emoji: values.emoji, effect: values.effect, burst: burst, playing: isActive)
-                case .holidays:
-                    let values = NewCelebrationSheet.values(for: .holidays)
-                    CelebrationScene(t: t, period: period, name: values.name, message: values.message,
-                                     emoji: values.emoji, effect: values.effect, burst: burst, playing: isActive)
-                case .newLook:
-                    NewLookScene(t: t)
-                case .sharedTab:
-                    SharedTabScene(t: t)
+                case .invites:
+                    InvitesScene(t: t)
+                case .whoIsOn:
+                    WhoIsOnScene(t: t)
                 }
             }
             .frame(width: 260, height: 210)
@@ -296,145 +271,132 @@ private func ramp(_ t: Double, _ start: Double, _ end: Double) -> Double {
     min(1, max(0, (t - start) / (end - start)))
 }
 
-/// A celebration's card counting down its last three seconds with the people on it,
-/// then the moment: the app's own effect (behind the glass, so it never covers the
-/// words), the emoji and the message.
-private struct CelebrationScene: View {
-    let t: Double
-    let period: Double
-    let name: String
-    let message: String
-    let emoji: String
-    let effect: Celebration.Effect
-    let burst: Date
-    /// Off the page, the effect isn't mounted (it runs its own timeline).
-    let playing: Bool
-
-    var body: some View {
-        let seconds = t * period
-        let reached = seconds >= 3
-        ZStack {
-            if reached && playing {
-                CelebrationEffect(effect: effect, emoji: Celebration.emoji(from: emoji), start: burst)
-                    .frame(width: 300, height: 260)
-                    // Fireworks burst in the frame's upper half, where the card sits: lift
-                    // them above it. Rain and confetti fall past the card as they are.
-                    .offset(y: effect == .fireworks ? -70 : 0)
-            }
-            VStack(spacing: 7) {
-                Text(name).skyLabel(9).opacity(0.8).lineLimit(1)
-                if reached {
-                    Text(verbatim: emoji).font(.system(size: 28))
-                    Text(message)
-                        .font(.system(size: 19, weight: .bold))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.6)
-                } else {
-                    Text(verbatim: String(format: "0:%02d", max(1, 3 - Int(seconds))))
-                        .skyDigits(40, weight: .light)
-                        .monospacedDigit()
-                    GlassAvatars(initials: ["Y", "M", "S"], size: 20)
-                }
-            }
-            .padding(.horizontal, 14)
-            .frame(width: 212, height: 132)
-            .glassPane(radius: 24, light: true)
-            // A small bump at zero, drawn from `t` (an implicit animation cross-faded the
-            // digits into the message, both half-visible at once).
-            .scaleEffect(1 + 0.05 * sin(.pi * ramp(seconds, 3, 3.5)))
-        }
-        .frame(width: 260, height: 210)
-    }
-}
-
-/// Mine in the new look: three timer cards with their rings draining, and the tab bar
-/// underneath with "+" in its own circle.
-private struct NewLookScene: View {
+/// An invite: who sent it, the rights, Add or Not Now; then a timer still joining,
+/// waiting in Shared for iCloud.
+private struct InvitesScene: View {
     let t: Double
 
     var body: some View {
-        let rows: [(name: String, time: String, color: Color, symbol: String, fraction: Double)] = [
-            (String(localized: "Pasta"), String(format: "%d:%02d", (492 - Int(t * 8)) / 60, (492 - Int(t * 8)) % 60), GlassRoom.ember, "timer", 0.62 - 0.08 * t),
-            (String(localized: "Focus"), "21:40", GlassRoom.dusk, "arrow.triangle.2.circlepath", 0.85),
-            (NewCelebrationSheet.values(for: .newYear).name, String(localized: "\(13)d \(4)h"), GlassRoom.night, "sparkles", 0.22)
-        ]
-        VStack(spacing: 7) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                let shown = ramp(t, 0.02 + Double(index) * 0.06, 0.1 + Double(index) * 0.06)
-                HStack(spacing: 9) {
-                    GlassRing(color: row.color, fraction: row.fraction, symbol: row.symbol, size: 28)
-                    Text(row.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(verbatim: row.time).font(.system(size: 17, weight: .light)).monospacedDigit()
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 42)
-                .glassPane(radius: 16)
-                .opacity(shown)
-                .offset(y: 6 * (1 - shown))
-            }
-            HStack(spacing: 8) {
-                HStack(spacing: 0) {
-                    ForEach(Array(["Mine", "Shared", "History"].enumerated()), id: \.offset) { index, title in
-                        Text(LocalizedStringKey(title))
-                            .font(.system(size: 9, weight: .semibold))
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity).frame(height: 26)
-                            .background(Capsule().fill(.white.opacity(index == 0 ? 0.18 : 0)))
+        let card = ramp(t, 0.02, 0.12)
+        let joining = ramp(t, 0.4, 0.5)
+        let mom = String(localized: "Mom")
+        VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    GlassAvatars(initials: SharedRoom.initials([mom]), size: 26)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(String(localized: "\(mom) invited you"))
+                            .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(String(localized: "Pasta")).font(.system(size: 10)).foregroundStyle(GlassRoom.sub).lineLimit(1)
                     }
+                    Spacer(minLength: 4)
+                    Text("View only")
+                        .font(.system(size: 9, weight: .semibold)).lineLimit(1)
+                        .padding(.horizontal, 8).frame(height: 20)
+                        .background(Capsule().fill(.white.opacity(0.16)))
                 }
-                .padding(3)
-                .glassPane(radius: 16, light: true)
-                Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 32, height: 32)
-                    .glassPane(radius: 16, light: true)
+                HStack(spacing: 6) {
+                    Text("Add to My Timers")
+                        .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        .foregroundStyle(GlassRoom.ink)
+                        .frame(maxWidth: .infinity).frame(height: 28)
+                        .background(Capsule().fill(.white))
+                    Text("Not Now")
+                        .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: 72, height: 28)
+                        .background(Capsule().fill(.white.opacity(0.14)))
+                }
             }
-            .padding(.top, 3)
-            .opacity(ramp(t, 0.2, 0.3))
+            .padding(11)
+            .glassPane(radius: 18)
+            .opacity(card)
+            .offset(y: 6 * (1 - card))
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.triangle.2.circlepath.icloud")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(GlassRoom.peach)
+                Text(String(localized: "Joining “\(String(localized: "Focus"))”…"))
+                    .font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+                Text("Shared").font(.system(size: 9, weight: .semibold)).foregroundStyle(GlassRoom.peach)
+            }
+            .padding(.horizontal, 11).frame(height: 40)
+            .glassPane(radius: 16)
+            .opacity(joining)
+            .offset(y: 6 * (1 - joining))
         }
         .frame(width: 236)
         .frame(width: 260, height: 210)
     }
 }
 
-/// The Shared tab: a New Year countdown you share, who's on it and who last changed it,
-/// then someone asking to join.
-private struct SharedTabScene: View {
+/// A shared timer's screen: the people line under the time is tapped, and People opens
+/// with who's on it and someone asking to join.
+private struct WhoIsOnScene: View {
     let t: Double
 
     var body: some View {
-        let request = ramp(t, 0.35, 0.45)
-        VStack(alignment: .leading, spacing: 7) {
-            Text("You share")
-                .font(.system(size: 9, weight: .semibold)).tracking(1.2).textCase(.uppercase)
-                .foregroundStyle(GlassRoom.sectionInk)
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(NewCelebrationSheet.values(for: .newYear).name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(String(localized: "\(13)d \(4)h")).font(.system(size: 15, weight: .light)).monospacedDigit()
-                }
+        let tap = ramp(t, 0.28, 0.34) * (1 - ramp(t, 0.36, 0.42))
+        let people = ramp(t, 0.36, 0.48)
+        let mom = String(localized: "Mom"), grandpa = String(localized: "Grandpa")
+        let left = 462 - Int(t * 8)
+        VStack(spacing: 7) {
+            VStack(spacing: 4) {
+                Text(String(localized: "Pasta")).skyLabel(8).opacity(0.85).lineLimit(1)
+                Text(verbatim: String(format: "%02d:%02d", left / 60, left % 60))
+                    .font(.system(size: 30, weight: .light)).monospacedDigit()
                 HStack(spacing: 6) {
-                    GlassAvatars(initials: ["Y", "M", "S"], size: 18)
-                    Text(String(localized: "\(String(localized: "Mom")) extended"))
-                        .font(.system(size: 10)).foregroundStyle(GlassRoom.sub).lineLimit(1)
-                        .opacity(ramp(t, 0.15, 0.25))
+                    GlassAvatars(initials: SharedRoom.initials([String(localized: "You"), mom]), size: 18)
+                    // Built as the detail screen builds it (SharedRoom.detailLine).
+                    Text([String(localized: "\(grandpa) asks to join"),
+                          [String(localized: "You"), mom].formatted(.list(type: .and, width: .narrow))].joined(separator: " · "))
+                        .font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).opacity(0.75)
                 }
+                .padding(.leading, 4).padding(.trailing, 10).frame(height: 28)
+                .glassPane(radius: 14, light: true)
+                .scaleEffect(1 - 0.05 * tap)
             }
-            .padding(11)
-            .glassPane(radius: 16)
-            HStack {
-                Text(String(localized: "\(String(localized: "Grandpa")) asks to join"))
-                    .font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 4)
-                Text("Review").font(.system(size: 11, weight: .semibold)).foregroundStyle(GlassRoom.peach)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.14, green: 0.19, blue: 0.37), Color(red: 0.35, green: 0.15, blue: 0.28)],
+                                     startPoint: .top, endPoint: .bottom)))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(String(localized: "People · \(String(localized: "Pasta"))"))
+                    .font(.system(size: 9, weight: .semibold)).frame(maxWidth: .infinity)
+                let rows: [(String, String?, String?)] = [(String(localized: "You"), String(localized: "Owner"), nil),
+                                                          (mom, nil, String(localized: "Can change"))]
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 7) {
+                        GlassAvatars(initials: SharedRoom.initials([row.0]), size: 18)
+                        Text(row.0).font(.system(size: 10, weight: .semibold)).lineLimit(1)
+                        if let role = row.1 { Text(role).font(.system(size: 9)).foregroundStyle(GlassRoom.sub).lineLimit(1) }
+                        Spacer(minLength: 4)
+                        if let rights = row.2 {
+                            Text(rights).font(.system(size: 8, weight: .semibold)).lineLimit(1)
+                                .padding(.horizontal, 6).frame(height: 16)
+                                .background(Capsule().fill(.white.opacity(0.16)))
+                        }
+                    }
+                }
+                HStack {
+                    Text(String(localized: "\(grandpa) asks to join"))
+                        .font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 4)
+                    Text("Let Them View").font(.system(size: 8, weight: .semibold)).lineLimit(1)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7).frame(height: 18)
+                        .background(Capsule().fill(Color(red: 0.23, green: 0.11, blue: 0.06)))
+                }
+                .foregroundStyle(Color(red: 0.23, green: 0.11, blue: 0.06))
+                .padding(.horizontal, 8).frame(height: 26)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(red: 0.99, green: 0.89, blue: 0.81)))
             }
-            .padding(11)
+            .padding(9)
             .glassPane(radius: 16)
-            .opacity(request)
-            .offset(y: 6 * (1 - request))
+            .opacity(people)
+            .offset(y: 10 * (1 - people))
         }
         .frame(width: 236)
         .frame(width: 260, height: 210)

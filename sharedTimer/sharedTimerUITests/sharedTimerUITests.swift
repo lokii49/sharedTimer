@@ -413,8 +413,9 @@ final class sharedTimerUITests: XCTestCase {
         // Your own: the line leads with who's asking, and opens People.
         let ownCard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch
         ownCard.tap()
-        XCTAssertTrue(pill.waitForExistence(timeout: 5))
-        XCTAssertTrue(pill.label.hasPrefix("Rita asks to join"), pill.label)
+        // On iPad the detail column swaps in place: wait for this timer's line, not any.
+        let ownPill = app.buttons.matching(NSPredicate(format: "identifier == 'peoplePill' AND label BEGINSWITH 'Rita asks to join'")).firstMatch
+        XCTAssertTrue(ownPill.waitForExistence(timeout: 5), pill.label)
         let line = XCTAttachment(screenshot: app.screenshot()); line.name = "People line"; line.lifetime = .keepAlways; add(line)
         pill.tap()
         XCTAssertTrue(app.collectionViews["peopleList"].waitForExistence(timeout: 15))
@@ -2452,14 +2453,13 @@ final class sharedTimerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShowWhatsNew"]
         app.launch()
-        let titles = ["Count down to New Year together", "Christmas, your way", "Every holiday, birthday and launch",
-                      "A new look", "See who's on each timer"]
+        let titles = ["Invites say who and what", "Tap to see who's on it"]
         for (index, title) in titles.enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: index == 0 ? 10 : 5), title)
             // The label is drawn in capitals; match it case-insensitively.
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@",
                 "New in \(WhatsNewVersion.current) · \(index + 1) of \(titles.count)")).firstMatch.exists, title)
-            // Celebration pages count down 3 s and then burst; the room pages come in within 4 s.
+            // The room pages come in within 4 s.
             sleep(4)
             let page = XCTAttachment(screenshot: app.screenshot())
             page.name = "What's New page \(index + 1)"
@@ -2474,6 +2474,24 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Start"].tap()
         XCTAssertTrue(app.buttons["New"].waitForExistence(timeout: 5) || app.navigationBars["Mine"].waitForExistence(timeout: 5))
         for title in titles { XCTAssertFalse(app.staticTexts[title].exists, title) }
+        // The same pages at the largest text size and in Arabic (screenshots only).
+        var looks = [("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])]
+        if UIDevice.current.userInterfaceIdiom == .phone { looks.append(("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])) }
+        for (name, args) in looks {
+            app.terminate()
+            app.launchArguments = ["-ShowWhatsNew"] + args
+            app.launch()
+            for index in titles.indices {
+                XCTAssertTrue(app.buttons["whatsNewNext"].waitForExistence(timeout: 10), name)
+                sleep(4)
+                let page = XCTAttachment(screenshot: app.screenshot())
+                page.name = "What's New page \(index + 1), \(name)"
+                page.lifetime = .keepAlways
+                add(page)
+                app.buttons["whatsNewNext"].tap()
+            }
+            XCTAssertFalse(app.buttons["whatsNewNext"].waitForExistence(timeout: 2), name)
+        }
     }
 
     @MainActor
@@ -2713,7 +2731,7 @@ private extension XCUIElement {
 
 /// The tour's version, kept beside the UI test so a new tour updates both.
 enum WhatsNewVersion {
-    static let current = "1.0.15"
+    static let current = "1.0.16"
 }
 
 extension XCUIElement {
