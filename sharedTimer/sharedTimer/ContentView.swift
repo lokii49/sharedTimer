@@ -2477,22 +2477,22 @@ struct ContentView: View {
             // As every accept: no invite or private upload of this id meanwhile (H3).
             CloudLinkStore.setAcceptInFlight(timerID: id, true)
             let acceptStarted = Date()
-            let gone = OSAllocatedUnfairLock(initialState: false)
+            let gone = OnceBox()
             let followed = OnceBox()
-            CloudSyncController.acceptShare(from: entry.shareURL, failed: { retryable in
-                if !retryable { gone.withLock { $0 = true } }
-            }, followedElsewhere: { followed.set() }) { payload in
+            CloudSyncController.acceptShare(from: entry.shareURL, followedElsewhere: { followed.set() },
+                                            shareGone: { gone.set() }) { payload in
                 CloudLinkStore.setAcceptInFlight(timerID: id, false)
                 DispatchQueue.main.async {
                     ShareInvites.PendingRequests.endRetry(timerID: id)
                     // The share is gone, or this phone follows another record with this
                     // id: no answer will ever let them in, and "Waiting for Sam" sat for
-                    // two weeks (deeper audit P2, P4). Say so and stop waiting.
-                    if payload == nil, gone.withLock({ $0 }) {
+                    // two weeks (deeper audit P2, P4). Say so and stop waiting. Any other
+                    // refusal keeps waiting: only those two are known to be final.
+                    if payload == nil, gone.isSet || followed.isSet {
                         ShareInvites.PendingRequests.set(nil, timerID: id)
                         refreshWaitingRequests()
                         showSharingNote(followed.isSet
-                            ? String(localized: "You already have this timer as your own copy. To join, delete your copy, then open the link again.")
+                            ? String(localized: "This timer is already on this phone, so this link can't join it.")
                             : String(localized: "“\(entry.label)” is no longer shared with you."))
                         return
                     }
@@ -2519,6 +2519,12 @@ struct ContentView: View {
     /// participant link). Any link wasn't enough: with Sync with iCloud on, a copy added
     /// before iCloud answered could be uploaded as this person's own timer, and its owner
     /// link dropped the request.
+    /// Why a live link that can't be retried didn't join: told apart so each says what
+    /// happened (deeper audit P2, P6). Pure.
+    static func joinProblem(followedElsewhere: Bool, shareGone: Bool) -> AddSharedTimerSheet.JoinProblem {
+        followedElsewhere ? .alreadyYours : shareGone ? .gone : .couldNotJoin
+    }
+
     static func accessRequestSettled(link: CloudLink?, stored: Bool) -> Bool {
         link?.isOwner == false && stored
     }
@@ -2570,7 +2576,10 @@ struct ContentView: View {
         guard let parsed = TimerPayload.from(url: url) else {
             // Said, as the Clip says it: the app did nothing at all for a link it
             // couldn't read, which looked like it hadn't opened (deeper audit P12).
-            if url != nil { showSharingNote(String(localized: "This link can't be opened.")) }
+            // Only a link that carries timer data (a bare /timer link opens the app).
+            if let url, URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.isEmpty == false {
+                showSharingNote(String(localized: "This link can't be opened."))
+            }
             return
         }
         // The store, not the list in memory: on a warm resume the link can come before the
@@ -2578,7 +2587,11 @@ struct ContentView: View {
         // Now removed it (deeper audit P13).
         let known = TimerStore.loadAll()
         if known.contains(where: { $0.id == parsed.id }), !timers.contains(where: { $0.id == parsed.id }) {
+            // Armed as the store-change reload arms a timer new to the list (it won't,
+            // once the list holds it).
+            let added = known.filter { stored in !timers.contains(where: { $0.id == stored.id }) }
             timers = known
+            for payload in added where !payload.isExpired { armAlerts(for: payload) }
         }
         // Before anything else (no accept, no declined-list change): the offer would close
         // an open sheet. A stored timer's link presents nothing and runs now.
@@ -2621,12 +2634,13 @@ struct ContentView: View {
         let wasOnShare = CloudLinkStore.get(timerID: parsed.id)?.isShared == true
         let askedToJoin = OnceBox()
         let followed = OnceBox()
+        let gone = OnceBox()
         let mayRetry = OSAllocatedUnfairLock(initialState: false)
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { request in
             askedToJoin.set()
             DispatchQueue.main.async { offerAccessRequest(request, preview: parsed, addedThisOpen: newThisOpen) }
         }, failed: { retryable in mayRetry.withLock { $0 = retryable } },
-           followedElsewhere: { followed.set() }) { authoritative in
+           followedElsewhere: { followed.set() }, shareGone: { gone.set() }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
             if authoritative != nil { DispatchQueue.main.async { CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) } }
             guard let authoritative else {
@@ -2639,14 +2653,16 @@ struct ContentView: View {
                     // join just stopped waiting (deeper audit P2, P6).
                     guard mayRetry.withLock({ $0 }) else {
                         CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil)
-                        let problem: AddSharedTimerSheet.JoinProblem = followed.isSet ? .alreadyYours : .gone
+                        let problem = Self.joinProblem(followedElsewhere: followed.isSet, shareGone: gone.isSet)
                         if incomingPayload?.id == parsed.id {
                             joinProblems[parsed.id] = problem
-                        } else if problem == .gone, TimerStore.loadAll().contains(where: { $0.id == parsed.id }),
-                                  CloudLinkStore.get(timerID: parsed.id) == nil {
-                            showSharingNote(String(localized: "“\(parsed.label)” is no longer shared with you."))
                         } else if problem == .alreadyYours {
-                            showSharingNote(String(localized: "You already have this timer as your own copy. To join, delete your copy, then open the link again."))
+                            showSharingNote(String(localized: "This timer is already on this phone, so this link can't join it."))
+                        } else if TimerStore.loadAll().contains(where: { $0.id == parsed.id }),
+                                  CloudLinkStore.get(timerID: parsed.id) == nil {
+                            showSharingNote(problem == .gone
+                                ? String(localized: "“\(parsed.label)” is no longer shared with you.")
+                                : String(localized: "“\(parsed.label)” couldn't join the shared timer. It stays your own copy."))
                         }
                         return
                     }

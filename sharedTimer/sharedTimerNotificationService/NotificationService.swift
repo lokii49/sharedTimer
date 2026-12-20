@@ -105,7 +105,8 @@ final class NotificationService: UNNotificationServiceExtension {
         guard let payload = list.first else { return quiet() }
         CloudSyncController.fetchLastChange(for: payload) { [weak self] attribution, byThisAccount in
             guard let self else { return }
-            if byThisAccount { return self.describe(Array(list.dropFirst()), more: more) }
+            // One fewer "more": this account's own change isn't news here.
+            if byThisAccount { return self.describe(Array(list.dropFirst()), more: max(0, more - 1)) }
             self.lock.withLock {
                 guard let content = self.content else { return }
                 content.title = payload.label

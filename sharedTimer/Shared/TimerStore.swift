@@ -380,9 +380,7 @@ enum TimerStore {
         guard let moment = payload.recentCelebrationMoment(at: date, timeZone: timeZone, runEnd: celebrationRunEnd(id: payload.id)),
               !isCelebrationSeen(id: moment.id, end: moment.endDate,
                                  after: moment.recurrence == nil ? 0 : TimerPayload.overtimeLimit) else { return nil }
-        // A Stop isn't "seen": AlarmKit's Stop on a closed app silenced the alarm, and the
-        // moment nobody saw never came on open (deeper audit R5). A stop made on another
-        // phone is marked seen as it's stored (`noteStoppedEarly`).
+        if moment.recurrence == nil, isFinishAcknowledged(id: moment.id) { return nil }
         return moment
     }
 
@@ -463,7 +461,9 @@ enum TimerStore {
         updateIDSet(acknowledgedFinishKey, id: payload.id, member: true)
         if payload.celebration != nil {
             var seen = (defaults?.stringArray(forKey: seenMomentsKey) ?? []).filter { !$0.hasPrefix(payload.id + "|") }
-            seen.append("\(payload.id)|\(Int(payload.endDate.timeIntervalSince1970.rounded()))")
+            // As readers compute the moment: a floating one's end in this zone.
+            let end = payload.projectedCelebration().endDate
+            seen.append("\(payload.id)|\(Int(end.timeIntervalSince1970.rounded()))")
             defaults?.set(Array(seen.suffix(200)), forKey: seenMomentsKey)
         }
     }

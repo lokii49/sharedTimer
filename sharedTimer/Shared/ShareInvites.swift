@@ -1241,6 +1241,12 @@ enum ShareInvites {
             }
         }
 
+        /// Whether Stop Waiting was tapped for this timer within the request lifetime (two
+        /// weeks): an older mark no longer says anything about a join (deeper audit P3).
+        static func stoppedWaitingRecently(timerID: String, now: Date = Date()) -> Bool {
+            stoppedWaiting(timerID: timerID, since: now.addingTimeInterval(-lifetime))
+        }
+
         /// Whether Stop Waiting was tapped for this timer at or after `date`.
         static func stoppedWaiting(timerID: String, since date: Date) -> Bool {
             lock.withLock {

@@ -334,11 +334,13 @@ class MessagesViewController: MSMessagesAppViewController {
         let askedToJoin = OSAllocatedUnfairLock(initialState: false)
         let mayRetry = OSAllocatedUnfairLock(initialState: false)
         let followed = OSAllocatedUnfairLock(initialState: false)
+        let gone = OSAllocatedUnfairLock(initialState: false)
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { [weak self] request in
             askedToJoin.withLock { $0 = true }
             DispatchQueue.main.async { self?.offerAccessRequest(request, timerID: localPayloadID, removeCopy: wasNew) }
         }, failed: { retryable in mayRetry.withLock { $0 = retryable } },
-           followedElsewhere: { followed.withLock { $0 = true } }) { [weak self] authoritative in
+           followedElsewhere: { followed.withLock { $0 = true } },
+           shareGone: { gone.withLock { $0 = true } }) { [weak self] authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, false)
             guard let authoritative else {
                 // Couldn't join (offline), as in the app: the link is kept and the app
@@ -361,8 +363,10 @@ class MessagesViewController: MSMessagesAppViewController {
                     }
                     if !retry {
                         note(followed.withLock { $0 }
-                            ? String(localized: "You already have this timer as your own copy. To join, delete your copy, then open the link again.")
-                            : String(localized: "This timer is no longer shared. This is your own copy."))
+                            ? String(localized: "This timer is already on this phone, so this link can't join it.")
+                            : gone.withLock { $0 }
+                            ? String(localized: "This timer is no longer shared. This is your own copy.")
+                            : String(localized: "This shared timer couldn't be joined. This is your own copy."))
                         return
                     }
                     Task { @MainActor in

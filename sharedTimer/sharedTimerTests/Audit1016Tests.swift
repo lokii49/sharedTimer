@@ -837,10 +837,12 @@ import UserNotifications
         TimerStore.save(sequence)
         #expect(!TimerStore.acknowledgeFinishIfStillFinished(id: id, at: now))
         #expect(!TimerStore.isFinishAcknowledged(id: id))
-        sequence = TimerPayload(id: id, label: "Pasta", endDate: now.addingTimeInterval(-1), duration: 60, kind: .timer)
-        TimerStore.save(sequence)
-        #expect(TimerStore.acknowledgeFinishIfStillFinished(id: id, at: now))
-        #expect(TimerStore.isFinishAcknowledged(id: id))
+        let plainID = "r2p-\(UUID().uuidString)"
+        defer { TimerStore.delete(id: plainID) }
+        TimerStore.save(TimerPayload(id: plainID, label: "Pasta", endDate: now.addingTimeInterval(-1), duration: 60, kind: .timer))
+        #expect(!TimerStore.isFinishAcknowledged(id: plainID))
+        #expect(TimerStore.acknowledgeFinishIfStillFinished(id: plainID, at: now))
+        #expect(TimerStore.isFinishAcknowledged(id: plainID))
     }
 
     /// R6: a pause made elsewhere is a moved run; an echo with a new stamp or label, or
@@ -862,19 +864,45 @@ import UserNotifications
         #expect(!TimerStore.runMovedElsewhere(shown: sequence, stored: sequence.advancedSequence(at: now), at: now))
     }
 
-    /// R5: a Stop (AlarmKit's, on a closed app) doesn't make a one-off moment seen; a
-    /// stop made on another phone does, through the store.
-    @Test func aStoppedOneOffMomentStillShowsUntilSeen() {
-        let id = "r5-\(UUID().uuidString)"
+    /// R1, a celebration: a stop made on another phone is stored as seen, so the moment
+    /// never shows on open here. The seen entry is read back as readers compute it.
+    @Test func aCelebrationStoppedElsewhereIsSeenHere() {
+        let id = "r1c-\(UUID().uuidString)"
         defer { TimerStore.delete(id: id) }
-        var party = TimerPayload.composeCelebration(label: "P", target: Date().addingTimeInterval(600), message: "", emoji: [], effect: .confetti,
-                                                    floating: false, yearly: false, alarmEnabled: true, from: nil)
-        party = TimerPayload(id: id, label: party.label, endDate: Date().addingTimeInterval(-30), duration: 600, kind: .countdown)
-            .withCelebration(party.celebration)
-        TimerStore.save(party)
-        TimerStore.acknowledgeFinish(id: id)
-        #expect(TimerStore.unseenCelebrationMoment(party) != nil)
-        TimerStore.markCelebrationSeen(id: id, end: party.endDate)
-        #expect(TimerStore.unseenCelebrationMoment(party) == nil)
+        let made = TimerPayload.composeCelebration(label: "P", target: Date().addingTimeInterval(600), message: "", emoji: [], effect: .confetti,
+                                                   floating: false, yearly: false, alarmEnabled: true, from: nil)
+        let running = TimerPayload(id: id, label: "P", endDate: Date().addingTimeInterval(600), duration: 900, kind: .countdown)
+            .withCelebration(made.celebration)
+        TimerStore.save(running)
+        var stopped = running
+        stopped.endDate = Date().addingTimeInterval(-0.5)
+        TimerStore.save(stopped)
+        #expect(TimerStore.isCelebrationSeen(id: id, end: stopped.endDate))
+        let moment = stopped.recentCelebrationMoment(at: Date(), timeZone: .current, runEnd: nil)
+        #expect(moment.map { TimerStore.isCelebrationSeen(id: id, end: $0.endDate) } ?? true)
+        #expect(TimerStore.unseenCelebrationMoment(stopped) == nil)
+    }
+
+    /// P3: Stop Waiting counts for two weeks, as the request itself.
+    @Test func stopWaitingIsBoundedByTheRequestLifetime() {
+        let id = "p3-\(UUID().uuidString)"
+        let then = Date().addingTimeInterval(-20 * 86400)
+        ShareInvites.PendingRequests.stopWaiting(timerID: id, now: then)
+        #expect(!ShareInvites.PendingRequests.stoppedWaitingRecently(timerID: id))
+        ShareInvites.PendingRequests.stopWaiting(timerID: id)
+        #expect(ShareInvites.PendingRequests.stoppedWaitingRecently(timerID: id))
+    }
+
+    /// P4/P6 review: only the errors that say so read as "no longer shared".
+    @Test func onlyAGoneShareReadsAsGone() {
+        #expect(CloudSyncController.acceptFailureShareGone(CKError(.unknownItem)))
+        #expect(CloudSyncController.acceptFailureShareGone(CKError(.zoneNotFound)))
+        #expect(CloudSyncController.acceptFailureShareGone(CKError(.userDeletedZone)))
+        #expect(!CloudSyncController.acceptFailureShareGone(CKError(.serverRejectedRequest)))
+        #expect(!CloudSyncController.acceptFailureShareGone(CKError(.networkFailure)))
+        #expect(!CloudSyncController.acceptFailureShareGone(CKError(.permissionFailure)))
+        #expect(ContentView.joinProblem(followedElsewhere: true, shareGone: true) == .alreadyYours)
+        #expect(ContentView.joinProblem(followedElsewhere: false, shareGone: true) == .gone)
+        #expect(ContentView.joinProblem(followedElsewhere: false, shareGone: false) == .couldNotJoin)
     }
 }

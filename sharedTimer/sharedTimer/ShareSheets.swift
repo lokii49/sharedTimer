@@ -381,7 +381,8 @@ struct AddSharedTimerSheet: View {
         case .waiting: "Couldn't reach iCloud. Add keeps a copy for now; it joins the shared timer when iCloud answers."
         case .signedOut: "Sign in to iCloud to join this shared timer. Add keeps a copy for now; it joins once you're signed in."
         case .gone: "This timer is no longer shared. Add keeps your own copy."
-        case .alreadyYours: "You already have this timer as your own copy. To join, delete your copy, then open the link again."
+        case .alreadyYours: "This timer is already on this phone, so this link can't join it."
+        case .couldNotJoin: "This shared timer couldn't be joined. Add keeps your own copy."
         }
     }
 
@@ -401,8 +402,11 @@ struct AddSharedTimerSheet: View {
         case signedOut
         /// The share was stopped or deleted: Add keeps a copy, nothing more.
         case gone
-        /// This phone already follows another record with this id (its own synced copy).
+        /// This phone already follows another record with this id (its own timer, or
+        /// one it joined another way).
         case alreadyYours
+        /// Refused for another reason: Add keeps a copy, nothing more.
+        case couldNotJoin
     }
 
     let payload: TimerPayload

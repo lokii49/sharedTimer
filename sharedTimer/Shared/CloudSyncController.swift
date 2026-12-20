@@ -502,6 +502,7 @@ enum CloudSyncController {
     static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
                             failed: ((_ retryable: Bool) -> Void)? = nil,
                             followedElsewhere: (() -> Void)? = nil,
+                            shareGone: (() -> Void)? = nil,
                             completion: @escaping (TimerPayload?) -> Void) {
         let metadataOp = CKFetchShareMetadataOperation(shareURLs: [url])
         metadataOp.shouldFetchRootRecord = true
@@ -515,6 +516,7 @@ enum CloudSyncController {
             guard case .success(let metadata) = result else {
                 if case .failure(let error) = result {
                     log("acceptShare fetchMetadata failed: \(error)")
+                    if acceptFailureShareGone(error) { shareGone?() }
                     failed?(acceptFailureRetryable(error))
                 } else {
                     failed?(false)
@@ -600,11 +602,12 @@ enum CloudSyncController {
                         SyncBase.store(rootRecord, timerID: payload.id)
                     }
                     CloudLinkStore.set(link)
-                        TimerStore.setReadOnly(id: payload.id, readOnly)
+                    TimerStore.setReadOnly(id: payload.id, readOnly)
                     rememberOwnerName(ownerName, timerID: payload.id)
                     completion(payload)
                 case .failure(let error):
                     log("acceptShare(\(payload.id)) CKAcceptSharesOperation failed: \(error)")
+                    if acceptFailureShareGone(error) { shareGone?() }
                     failed?(acceptFailureRetryable(error))
                     completion(nil)
                 }
@@ -617,11 +620,25 @@ enum CloudSyncController {
             }
             lock.lock(); let handled = gotShareResult; lock.unlock()
             if !handled {
-                if case .failure(let error) = result { failed?(acceptFailureRetryable(error)) } else { failed?(false) }
+                if case .failure(let error) = result {
+                    if acceptFailureShareGone(error) { shareGone?() }
+                    failed?(acceptFailureRetryable(error))
+                } else { failed?(false) }
                 completion(nil)
             }
         }
         container.add(metadataOp)
+    }
+
+    /// Whether a failed accept says the share itself is gone (stopped, deleted for
+    /// everyone): only the errors that say so. Any other refusal isn't told as "no longer
+    /// shared" (deeper audit, review of P4/P6). Pure.
+    static func acceptFailureShareGone(_ error: Error) -> Bool {
+        guard let ck = error as? CKError else { return false }
+        if ck.code == .partialFailure, let inner = ck.partialErrorsByItemID?.values, !inner.isEmpty {
+            return inner.allSatisfy { acceptFailureShareGone($0) }
+        }
+        return [.unknownItem, .zoneNotFound, .userDeletedZone].contains(ck.code)
     }
 
     /// Whether a failed accept may work later. The share being gone (`.unknownItem`, a
@@ -1793,8 +1810,10 @@ enum CloudSyncController {
 
     /// Whether this person stopped waiting to be let into this timer's share (the app
     /// installs `ShareInvites.PendingRequests`). A pull that finds them let in afterwards
-    /// leaves instead of adding it: Stop Waiting didn't stop the timer arriving (deeper
-    /// audit P3). Nil elsewhere (Messages and the service leave this to the app's pull).
+    /// hides it on this phone instead of adding it: Stop Waiting didn't stop the timer
+    /// arriving (deeper audit P3). Hidden, never left: the account may have joined on
+    /// purpose on another device. Nil elsewhere (Messages and the service leave this to
+    /// the app's pull).
     nonisolated(unsafe) static var declinesJoin: ((String) -> Bool)?
 
     // MARK: People asking to join (per-person shares)
@@ -2852,8 +2871,8 @@ enum CloudSyncController {
                         CloudLinkStore.set(participantLink(timerID: payload.id, recordID: recordID,
                                                            shareRecordName: record.share?.recordID.recordName))
                         if declinesJoin?(payload.id) == true {
-                            log("fetchZoneChanges: \(payload.id) let in after Stop Waiting; leaving")
-                            pushDelete(id: payload.id)
+                            log("fetchZoneChanges: \(payload.id) let in after Stop Waiting; hidden here")
+                            pushDelete(id: payload.id, leavingShare: false)
                             return
                         }
                         refreshPermissions(for: [payload.id])
