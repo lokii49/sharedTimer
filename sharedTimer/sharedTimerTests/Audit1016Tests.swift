@@ -1012,4 +1012,41 @@ import UserNotifications
         #expect(!ContentView.notNowLeavesShare(tappedNotNow: true, joinedByThisOffer: false))
         #expect(!CloudSyncController.joinedByThisAccept("never-\(UUID().uuidString)"))
     }
+
+    /// Owner's pick 5: the owner's avatars count everyone who joined, named or not.
+    @Test func ownerAvatarsCountEveryoneWhoJoined() {
+        #expect(SharedRoom.ownerAvatars(nil).isEmpty)
+        #expect(SharedRoom.ownerAvatars(PeopleSummary(joinedNames: [], joined: 0)).isEmpty)
+        #expect(SharedRoom.ownerAvatars(PeopleSummary(joinedNames: [], joined: 2)) == ["+2"])
+        #expect(SharedRoom.ownerAvatars(PeopleSummary(joinedNames: ["maya"], joined: 3)) == ["M", "+2"])
+        #expect(SharedRoom.ownerAvatars(PeopleSummary(joinedNames: ["A", "B", "C", "D", "E"], joined: 5)) == ["A", "B", "C", "+2"])
+        #expect(SharedRoom.ownerAvatars(PeopleSummary(joinedNames: ["A", "B"], joined: 2)) == ["A", "B"])
+    }
+
+    /// Owner's pick 5: a stored copy waiting on an accept retry, with no link yet, is
+    /// "Joining"; one already linked, or not stored, isn't.
+    @Test func joiningIsAStoredCopyWithARetryAndNoLink() {
+        let link = CloudLink(timerID: "b", recordName: "b", zoneName: "z", zoneOwnerName: "o", isOwner: false, shareRecordName: "s")
+        #expect(SharedRoom.joining(retries: ["a", "b", "c"], links: ["b": link], stored: ["a", "b"]) == ["a"])
+    }
+
+    /// Owner's pick 5: the Add sheet says it's an invite only for a participant link.
+    @Test func addSheetSaysInviteOnlyForAJoinedShare() {
+        let participant = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: false, shareRecordName: "s")
+        let owner = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: true, shareRecordName: "s")
+        #expect(AddSharedTimerSheet.invite(link: nil, ownerName: "Sam", readOnly: true) == nil)
+        #expect(AddSharedTimerSheet.invite(link: owner, ownerName: "Sam", readOnly: true) == nil)
+        let invite = AddSharedTimerSheet.invite(link: participant, ownerName: "", readOnly: false)
+        #expect(invite == AddSharedTimerSheet.Invite(ownerName: nil, readOnly: false))
+        #expect(AddSharedTimerSheet.inviteHeadline(AddSharedTimerSheet.Invite(ownerName: "Sam", readOnly: true)).contains("Sam"))
+    }
+
+    /// Owner's pick 5: every refused invite offers a copy, except a timer that's gone.
+    @Test func refusedInviteOffersACopyUnlessTheTimerIsGone() {
+        #expect(InviteSheet.offersCopyInstead(after: .failed))
+        #expect(InviteSheet.offersCopyInstead(after: .notOwner))
+        #expect(InviteSheet.offersCopyInstead(after: .everyoneShare))
+        #expect(InviteSheet.offersCopyInstead(after: .timedOut(participantID: "p")))
+        #expect(!InviteSheet.offersCopyInstead(after: .timerUnavailable))
+    }
 }

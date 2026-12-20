@@ -409,8 +409,26 @@ struct AddSharedTimerSheet: View {
         case couldNotJoin
     }
 
+    /// A live share this phone joined from the link: who invited and with what rights
+    /// (owner's pick 5, 2026-12-20: the sheet says it's an invite).
+    struct Invite: Equatable {
+        var ownerName: String?
+        var readOnly: Bool
+    }
+
+    /// The invite this offer is, read from what the accept stored: a participant link.
+    static func invite(link: CloudLink?, ownerName: String?, readOnly: Bool) -> Invite? {
+        guard let link, !link.isOwner else { return nil }
+        return Invite(ownerName: ownerName.flatMap { $0.isEmpty ? nil : $0 }, readOnly: readOnly)
+    }
+
+    static func inviteHeadline(_ invite: Invite) -> String {
+        invite.ownerName.map { String(localized: "\($0) invited you") } ?? String(localized: "You're invited to a shared timer")
+    }
+
     let payload: TimerPayload
     var joinProblem: JoinProblem?
+    var invite: Invite? = nil
     let onAdd: (TimerPayload) -> Void
     let onDismiss: () -> Void
     /// The Not Now button itself (a swipe down calls neither): it may leave a share
@@ -427,9 +445,23 @@ struct AddSharedTimerSheet: View {
                         .padding(.horizontal, 20)
 
                     VStack(spacing: 6) {
-                        Text(payload.recurrence != nil ? "Shared yearly countdown from a link" : payload.sequence == nil ? "Shared timer from a link" : "Shared sequence from a link")
-                            .font(.subheadline)
-                            .foregroundStyle(Sky.roomInk)
+                        if let invite {
+                            Text(Self.inviteHeadline(invite))
+                                .font(.headline)
+                                .foregroundStyle(Sky.roomInk)
+                            Label(invite.readOnly ? "View only" : "Can make changes",
+                                  systemImage: invite.readOnly ? "eye" : "hand.tap")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Sky.roomInk)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .glassEffect(.regular, in: Capsule())
+                                .accessibilityIdentifier("inviteRights")
+                        } else {
+                            Text(payload.recurrence != nil ? "Shared yearly countdown from a link" : payload.sequence == nil ? "Shared timer from a link" : "Shared sequence from a link")
+                                .font(.subheadline)
+                                .foregroundStyle(Sky.roomInk)
+                        }
                         if let sequence = payload.sequence {
                             Text("Phases: \(sequence.phases.count) · Loops: \(sequence.loopCount)")
                                 .font(.footnote).foregroundStyle(Sky.roomInk)

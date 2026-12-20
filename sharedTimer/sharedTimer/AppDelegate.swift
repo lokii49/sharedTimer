@@ -66,6 +66,18 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                 ShareInvites.PendingRequests.set(nil, timerID: id)
             }
         }
+        // Pick 5 UI test: `-SeedJoining <label>` stores a copy whose live link waits for
+        // iCloud (an accept retry, no link). Without the flag a seed left behind is removed.
+        for payload in TimerStore.loadAll() where payload.id.hasPrefix("joining-seed") {
+            TimerStore.delete(id: payload.id)
+            CloudLinkStore.setAcceptRetry(timerID: payload.id, link: nil)
+        }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedJoining"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            let payload = TimerPayload(id: "joining-seed-" + UUID().uuidString, label: ProcessInfo.processInfo.arguments[i + 1],
+                                       endDate: Date().addingTimeInterval(1800), duration: 1800, kind: .timer)
+            TimerStore.save(payload)
+            CloudLinkStore.setAcceptRetry(timerID: payload.id, link: URL(string: payload.url().absoluteString + "&ckshare=seeded"))
+        }
         // E4 UI test: `-SeedGoneShare <label>` as if a pull had just removed a timer
         // shared with this person.
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedGoneShare"), i + 1 < ProcessInfo.processInfo.arguments.count {

@@ -52,6 +52,10 @@ struct GlassAvatars: View {
                 ForEach(Array(initials.enumerated()), id: \.offset) { index, letter in
                     Text(letter)
                         .font(.system(size: size * 12 / 26, weight: .bold))
+                        // "+12" (the people beyond the initials) fits the circle.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 2)
                         .foregroundStyle(GlassRoom.ink)
                         .frame(width: size, height: size)
                         .background(Circle().fill(GlassRoom.avatarColors[index % GlassRoom.avatarColors.count]))

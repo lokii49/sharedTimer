@@ -691,6 +691,57 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertFalse(row.waitForExistence(timeout: 3))
     }
 
+    /// Owner's pick 5 (2026-12-20): a copy whose live link waits for iCloud shows in
+    /// Shared as "Joining…", and Share Another Timer sits under the list. Default,
+    /// largest text and Arabic.
+    @MainActor
+    func testJoiningRowAndShareAnother() throws {
+        let looks: [(String, [String])] = [
+            ("default", []),
+            ("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]),
+            ("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])
+        ]
+        for (name, extra) in looks {
+            let app = XCUIApplication()
+            // An instance left running (an earlier run's last launch) was sometimes the
+            // one driven, without the seed (seen in the app's log: no arguments).
+            app.terminate()
+            app.launchArguments = ["-SeedJoining", "Joining Pasta"] + extra
+            app.launch()
+            revealSidebarIfNeeded(app)
+            // The tab bar finds items by their (translated) label on iPhone.
+            let shared = name == "Arabic" && UIDevice.current.userInterfaceIdiom == .phone
+                ? app.tabBars.buttons["المشتركة"] : tab(app, "shared")
+            XCTAssertTrue(shared.waitForExistence(timeout: 10), "\(name): Shared tab")
+            shared.tap()
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "joining-joining-seed")).firstMatch
+            if !row.waitForExistence(timeout: 10), app.descendants(matching: .any).matching(identifier: "shareATimer").firstMatch.exists {
+                // Every other run on an existing install, the process driven had been
+                // started without any arguments (its own log said so), so nothing was
+                // seeded and Shared showed its empty screen. Launch once more.
+                app.terminate()
+                app.launch()
+                revealSidebarIfNeeded(app)
+                XCTAssertTrue(shared.waitForExistence(timeout: 10))
+                shared.tap()
+            }
+            if !row.waitForExistence(timeout: 10) { print("JOINDUMP\n" + app.debugDescription) }
+            XCTAssertTrue(row.exists, "\(name): Joining row")
+            let another = app.descendants(matching: .any).matching(identifier: "shareAnother").firstMatch
+            for _ in 0..<4 where !another.isHittable { app.swipeUp() }
+            XCTAssertTrue(another.exists, "\(name): Share Another Timer")
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "Shared, joining (\(name))"; a.lifetime = .keepAlways; add(a)
+            if name == "default" {
+                another.tap()
+                XCTAssertTrue(app.navigationBars["Share a Timer"].waitForExistence(timeout: 5), "Share Another opens the picker")
+                let b = XCTAttachment(screenshot: app.screenshot()); b.name = "Share another: picker"; b.lifetime = .keepAlways; add(b)
+            }
+            app.terminate()
+        }
+        // No plain relaunch here: the next run's first launch then came up without its
+        // arguments (alternate runs failed). Any later launch removes the seed.
+    }
+
     /// E4 (owner's pick B): a timer shared with this person that a pull removed is told
     /// once, at the next open.
     @MainActor
@@ -1532,6 +1583,8 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(scrollPeople(app, to: app.buttons["InviteSomeone"]))
         app.buttons["InviteSomeone"].tap()
         XCTAssertTrue(app.textFields["InviteName"].waitForExistence(timeout: 5))
+        // Owner's pick 5: the name is a label for the owner only.
+        XCTAssertEqual(app.textFields["InviteName"].placeholderValue, "Name (only you see it)")
         XCTAssertTrue(app.buttons["SendInvite"].exists)
         shot("Invite Someone")
         app.buttons["Cancel"].tap()
@@ -1548,6 +1601,8 @@ final class sharedTimerUITests: XCTestCase {
         let refusal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Only the timer")).firstMatch
         XCTAssertTrue(refusal.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["SendInvite"].exists)
+        // Owner's pick 5: the refusal offers a copy right there.
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "sendCopyInstead").firstMatch.exists)
         shot("Invite refused: not the owner")
         app.buttons["Cancel"].tap()
         app.buttons["Done"].tap()

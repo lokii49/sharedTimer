@@ -768,7 +768,7 @@ struct InviteSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $label)
+                    TextField("Name (only you see it)", text: $label)
                         .textContentType(.name)
                         .accessibilityIdentifier("InviteName")
                 } header: {
@@ -803,6 +803,17 @@ struct InviteSheet: View {
                               systemImage: failure == .notOwner || failure == .everyoneShare ? "person.crop.circle.badge.exclamationmark" : "icloud.slash")
                             .font(.footnote)
                             .foregroundStyle(.orange)
+                        // Owner's pick 5 (2026-12-20): a way out right on the error, the
+                        // copy People's Copy sends (the snapshot link), when one fits.
+                        if Self.offersCopyInstead(after: failure), current().linkCarriesWholeSequence {
+                            let copy = current()
+                            ShareLink(item: copy.url(), subject: Text(copy.label), message: Text(copy.shareMessage)) {
+                                Label("Send a Copy Instead", systemImage: "doc.on.doc")
+                            }
+                            .disabled(sending)
+                            .accessibilityHint("They get their own copy. Changes you make later don't reach it.")
+                            .accessibilityIdentifier("sendCopyInstead")
+                        }
                     }
                     // A refusal no retry can fix says only why (owner's pick, 2026-12-17).
                     if !failed || Self.offersRetry(after: failure) {
@@ -900,6 +911,15 @@ struct InviteSheet: View {
     static func offersRetry(after outcome: ShareInvites.InviteOutcome?) -> Bool {
         switch outcome {
         case .notOwner, .everyoneShare, .timerUnavailable: false
+        default: true
+        }
+    }
+
+    /// Whether the error offers Send a Copy Instead: every refusal but a timer that's
+    /// gone or being joined (no copy of it to send). Pure.
+    static func offersCopyInstead(after outcome: ShareInvites.InviteOutcome?) -> Bool {
+        switch outcome {
+        case .timerUnavailable: false
         default: true
         }
     }

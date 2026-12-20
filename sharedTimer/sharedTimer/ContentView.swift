@@ -783,6 +783,9 @@ struct ContentView: View {
                 AddSharedTimerSheet(
                     payload: payload,
                     joinProblem: joinProblems[payload.id],
+                    invite: AddSharedTimerSheet.invite(link: CloudLinkStore.get(timerID: payload.id),
+                                                       ownerName: ShareInviteMemoryStore.get(payload.id).ownerName,
+                                                       readOnly: TimerStore.isReadOnly(id: payload.id)),
                     onAdd: { accepted in
                         addOffered(accepted)
                         incomingPayload = nil
@@ -1273,8 +1276,12 @@ struct ContentView: View {
     /// (handleIncoming on a stored timer shows nothing and upgrades it once joined).
     private func retryFailedAccepts() {
         for (id, url) in CloudLinkStore.acceptRetries() {
+            #if DEBUG
+            // A UI test's seeded Joining copy has no real share to try.
+            if id.hasPrefix("joining-seed") { continue }
+            #endif
             guard CloudLinkStore.get(timerID: id) == nil, timers.contains(where: { $0.id == id }) else {
-                CloudLinkStore.setAcceptRetry(timerID: id, link: nil)
+                setAcceptRetry(id, link: nil)
                 continue
             }
             guard !CloudLinkStore.isAcceptInFlight(timerID: id) else { continue }
@@ -2340,6 +2347,13 @@ struct ContentView: View {
     /// still missing from the store was declined: leave its share the same way
     /// "Remove from My Timers" does (`pushDelete` on a participant link only marks it
     /// left and drops the CloudLink — it never touches the shared record).
+    /// Every accept-retry change goes through here: the Shared tab's Joining rows come
+    /// from these marks, and a change to them alone reloads nothing else.
+    private func setAcceptRetry(_ id: String, link: URL?) {
+        CloudLinkStore.setAcceptRetry(timerID: id, link: link)
+        DispatchQueue.main.async { sharedReloads += 1 }
+    }
+
     static func notNowLeavesShare(tappedNotNow: Bool, joinedByThisOffer: Bool) -> Bool {
         tappedNotNow && joinedByThisOffer
     }
@@ -2577,6 +2591,8 @@ struct ContentView: View {
     private func addOffered(_ accepted: TimerPayload, acceptStarted: Date? = nil) {
         selectedTab = .mine
         addedOfferID = accepted.id
+        // Added: a later offer of this id must not read this join as one Not Now undoes.
+        CloudSyncController.forgetFreshJoin(accepted.id)
         guard CloudLinkStore.get(timerID: accepted.id) != nil else {
             apply(accepted.advancedSequence())
             return
@@ -2635,6 +2651,7 @@ struct ContentView: View {
         }
         // Opening the link again is a fresh offer, even after an earlier Not Now.
         declinedShareIDs.remove(parsed.id)
+        notNowTapped.remove(parsed.id)
         if let stored = timers.first(where: { $0.id == parsed.id }) {
             // A re-shared plain link carrying newer state (the sender extended/paused
             // and sent it again) updates the copy we have. CloudKit-linked timers are
@@ -2676,17 +2693,17 @@ struct ContentView: View {
         }, failed: { retryable in mayRetry.withLock { $0 = retryable } },
            followedElsewhere: { followed.set() }, shareGone: { gone.set() }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
-            if authoritative != nil { DispatchQueue.main.async { CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) } }
+            if authoritative != nil { DispatchQueue.main.async { setAcceptRetry(parsed.id, link: nil) } }
             guard let authoritative else {
                 DispatchQueue.main.async {
                     // Not let in: asking to join is offered, nothing to retry.
-                    if askedToJoin.isSet { return CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) }
+                    if askedToJoin.isSet { return setAcceptRetry(parsed.id, link: nil) }
                     // A share that's gone (stopped, deleted for everyone) never joins: the
                     // copy stays a copy, free to share and sync (cross-check of M6). Said
                     // so: the sheet offered it as if live, and an added copy waiting to
                     // join just stopped waiting (deeper audit P2, P6).
                     guard mayRetry.withLock({ $0 }) else {
-                        CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil)
+                        setAcceptRetry(parsed.id, link: nil)
                         let problem = Self.joinProblem(followedElsewhere: followed.isSet, shareGone: gone.isSet)
                         if incomingPayload?.id == parsed.id {
                             joinProblems[parsed.id] = problem
@@ -2705,7 +2722,7 @@ struct ContentView: View {
                     // foreground, and don't upload a copy as this person's own timer
                     // meanwhile (it then could never join).
                     if CloudLinkStore.get(timerID: parsed.id) == nil {
-                        CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: url)
+                        setAcceptRetry(parsed.id, link: url)
                         if incomingPayload?.id == parsed.id {
                             joinProblems[parsed.id] = .waiting
                             // Signed out says so (it isn't a connection problem; P7).

@@ -9,16 +9,16 @@
     },
     "“%@” couldn't join the shared timer. It stays your own copy." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”无法加入共享计时器，它仍是你自己的副本。"
+            "value" : "تعذّر على “%@” الانضمام إلى المؤقت المشترك. يبقى نسختك الخاصة."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” साझा टाइमर से नहीं जुड़ सका। यह आपकी अपनी कॉपी ही रहेगा।"
+            "value" : "“%@” শেয়ার করা টাইমারে যোগ দিতে পারেনি। এটি আপনার নিজের কপিই থাকবে।"
           }
         },
         "es" : {
@@ -27,22 +27,22 @@
             "value" : "“%@” no pudo unirse al temporizador compartido. Sigue siendo tu propia copia."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر على “%@” الانضمام إلى المؤقت المشترك. يبقى نسختك الخاصة."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "« %@ » n’a pas pu rejoindre le minuteur partagé. Il reste votre propre copie."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” শেয়ার করা টাইমারে যোগ দিতে পারেনি। এটি আপনার নিজের কপিই থাকবে।"
+            "value" : "“%@” साझा टाइमर से नहीं जुड़ सका। यह आपकी अपनी कॉपी ही रहेगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” tidak dapat bergabung dengan timer bersama. Tetap menjadi salinan Anda sendiri."
           }
         },
         "pt-BR" : {
@@ -57,10 +57,10 @@
             "value" : "«%@» не удалось присоединить к общему таймеру. Он остаётся вашей собственной копией."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@” tidak dapat bergabung dengan timer bersama. Tetap menjadi salinan Anda sendiri."
+            "value" : "“%@”无法加入共享计时器，它仍是你自己的副本。"
           }
         }
       }
@@ -1440,6 +1440,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@已结束。"
+          }
+        }
+      }
+    },
+    "%@ invited you" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 邀请了你"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ने आपको आमंत्रित किया"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ te invitó"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دعاك %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vous a invité"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ আপনাকে আমন্ত্রণ জানিয়েছে"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ convidou você"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ приглашает вас"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mengundang Anda"
           }
         }
       }
@@ -18730,6 +18788,64 @@
         }
       }
     },
+    "It joins once this phone is online and signed in to iCloud. Until then it's your own copy, in Mine." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台手机联网并登录 iCloud 后就会加入。在此之前，它是你自己的副本，在“我的”中。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह फ़ोन ऑनलाइन होने और iCloud में साइन इन होने पर यह जुड़ जाएगा। तब तक यह आपकी अपनी कॉपी है, “मेरे” में।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se une cuando este teléfono tenga conexión y una sesión en iCloud. Hasta entonces es tu propia copia, en Míos."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينضم عندما يتصل هذا الهاتف بالإنترنت ويُسجَّل الدخول إلى iCloud. حتى ذلك الحين هو نسختك الخاصة، في «لي»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il rejoint le partage dès que ce téléphone est en ligne et connecté à iCloud. D’ici là, c’est votre propre copie, dans Les miens."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই ফোন অনলাইনে এসে iCloud-এ সাইন ইন করলে এটি যোগ দেবে। ততক্ষণ এটি আপনার নিজের কপি, “আমার”-এ।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ele entra quando este iPhone estiver online e com sessão no iCloud. Até lá, é a sua própria cópia, em Meus."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Он присоединится, когда телефон будет в сети и войдёт в iCloud. До тех пор это ваша собственная копия, в разделе «Мои»."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akan bergabung setelah ponsel ini online dan masuk ke iCloud. Sampai saat itu, ini salinan Anda sendiri, di Milik Saya."
+          }
+        }
+      }
+    },
     "It stops for everyone you shared it with." : {
       "localizations" : {
         "ar" : {
@@ -18900,6 +19016,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它的闹钟已设好，即使不再打开 Timer 也会响。"
+          }
+        }
+      }
+    },
+    "Joining" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加入"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जुड़ रहे हैं"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniéndote"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الانضمام"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion en cours"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "যোগ দেওয়া হচ্ছে"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrando"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Присоединение"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bergabung"
+          }
+        }
+      }
+    },
+    "Joining “%@”…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加入“%@”…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” से जुड़ रहे हैं…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniéndote a “%@”…"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الانضمام إلى “%@”…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion à « %@ »…"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”-এ যোগ দেওয়া হচ্ছে…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrando em “%@”…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Присоединение к «%@»…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bergabung ke “%@”…"
           }
         }
       }
@@ -21342,6 +21574,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名称"
+          }
+        }
+      }
+    },
+    "Name (only you see it)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名字（仅你可见）"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नाम (सिर्फ़ आपको दिखेगा)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre (solo lo ves tú)"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاسم (تراه أنت فقط)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom (vous seul le voyez)"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "নাম (শুধু আপনি দেখবেন)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome (só você vê)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя (видите только вы)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nama (hanya Anda yang melihat)"
           }
         }
       }
@@ -31700,6 +31990,64 @@
         }
       }
     },
+    "Send a Copy Instead" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改为发送副本"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसके बजाय कॉपी भेजें"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar una copia en su lugar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إرسال نسخة بدلًا من ذلك"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer une copie à la place"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এর বদলে একটি কপি পাঠান"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar uma cópia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправить копию"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirim Salinan Saja"
+          }
+        }
+      }
+    },
     "Send a copy, show a QR code, or put it on a big screen." : {
       "localizations" : {
         "ar" : {
@@ -32624,6 +32972,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "实时共享计时器，所有人看到相同的时间。你可以选择谁只能查看，谁可以暂停或增加时间。"
+          }
+        }
+      }
+    },
+    "Share Another Timer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享另一个计时器"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दूसरा टाइमर साझा करें"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir otro temporizador"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مشاركة مؤقت آخر"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager un autre minuteur"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আরেকটি টাইমার শেয়ার করুন"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar outro timer"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поделиться другим таймером"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bagikan Timer Lain"
           }
         }
       }
@@ -38318,6 +38724,64 @@
         }
       }
     },
+    "They get their own copy. Changes you make later don't reach it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对方会得到自己的副本。你之后的更改不会同步过去。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "उन्हें अपनी कॉपी मिलेगी। आपके बाद के बदलाव उस तक नहीं पहुँचेंगे।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reciben su propia copia. Los cambios que hagas después no le llegan."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحصلون على نسختهم الخاصة. لا تصل إليها التغييرات التي تجريها لاحقًا."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ils reçoivent leur propre copie. Vos changements ultérieurs ne l’atteignent pas."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তারা নিজের একটি কপি পাবেন। পরে আপনার করা পরিবর্তন সেখানে পৌঁছাবে না।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pessoa recebe a própria cópia. Mudanças que você fizer depois não chegam a ela."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Они получат собственную копию. Ваши последующие изменения до неё не дойдут."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mereka mendapat salinan sendiri. Perubahan yang Anda buat nanti tidak sampai ke sana."
+          }
+        }
+      }
+    },
     "They lose the timer, and their link stops working." : {
       "localizations" : {
         "ar" : {
@@ -38610,16 +39074,16 @@
     },
     "This shared timer couldn't be joined. Add keeps your own copy." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法加入此共享计时器。“添加”会保留你自己的副本。"
+            "value" : "تعذّر الانضمام إلى هذا المؤقت المشترك. تحتفظ «إضافة» بنسختك الخاصة."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इस साझा टाइमर से जुड़ा नहीं जा सका। जोड़ें आपकी अपनी कॉपी रखता है।"
+            "value" : "এই শেয়ার করা টাইমারে যোগ দেওয়া যায়নি। যোগ করুন আপনার নিজের কপি রাখে।"
           }
         },
         "es" : {
@@ -38628,22 +39092,22 @@
             "value" : "No se pudo unir a este temporizador compartido. Añadir guarda tu propia copia."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعذّر الانضمام إلى هذا المؤقت المشترك. تحتفظ «إضافة» بنسختك الخاصة."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de rejoindre ce minuteur partagé. Ajouter garde votre propre copie."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এই শেয়ার করা টাইমারে যোগ দেওয়া যায়নি। যোগ করুন আপনার নিজের কপি রাখে।"
+            "value" : "इस साझा टाइमर से जुड़ा नहीं जा सका। जोड़ें आपकी अपनी कॉपी रखता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat bergabung dengan timer bersama ini. Tambah menyimpan salinan Anda sendiri."
           }
         },
         "pt-BR" : {
@@ -38658,10 +39122,10 @@
             "value" : "Не удалось присоединиться к этому общему таймеру. «Добавить» сохранит вашу собственную копию."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidak dapat bergabung dengan timer bersama ini. Tambah menyimpan salinan Anda sendiri."
+            "value" : "无法加入此共享计时器。“添加”会保留你自己的副本。"
           }
         }
       }
@@ -38726,16 +39190,16 @@
     },
     "This timer is already on this phone, so this link can't join it." : {
       "localizations" : {
-        "zh-Hans" : {
+        "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此计时器已在这部手机上，因此无法通过此链接加入。"
+            "value" : "هذا المؤقت موجود بالفعل على هذا الهاتف، لذا لا يمكن لهذا الرابط الانضمام إليه."
           }
         },
-        "hi" : {
+        "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "यह टाइमर इस फ़ोन पर पहले से है, इसलिए यह लिंक इससे नहीं जुड़ सकता।"
+            "value" : "এই টাইমারটি ইতিমধ্যে এই ফোনে আছে, তাই এই লিংক দিয়ে যোগ দেওয়া যাবে না।"
           }
         },
         "es" : {
@@ -38744,22 +39208,22 @@
             "value" : "Este temporizador ya está en este teléfono, así que este enlace no puede unirse a él."
           }
         },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "هذا المؤقت موجود بالفعل على هذا الهاتف، لذا لا يمكن لهذا الرابط الانضمام إليه."
-          }
-        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce minuteur est déjà sur ce téléphone, ce lien ne peut donc pas le rejoindre."
           }
         },
-        "bn" : {
+        "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এই টাইমারটি ইতিমধ্যে এই ফোনে আছে, তাই এই লিংক দিয়ে যোগ দেওয়া যাবে না।"
+            "value" : "यह टाइमर इस फ़ोन पर पहले से है, इसलिए यह लिंक इससे नहीं जुड़ सकता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer ini sudah ada di ponsel ini, jadi tautan ini tidak dapat bergabung dengannya."
           }
         },
         "pt-BR" : {
@@ -38774,10 +39238,10 @@
             "value" : "Этот таймер уже есть на этом телефоне, поэтому по этой ссылке к нему не присоединиться."
           }
         },
-        "id" : {
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timer ini sudah ada di ponsel ini, jadi tautan ini tidak dapat bergabung dengannya."
+            "value" : "此计时器已在这部手机上，因此无法通过此链接加入。"
           }
         }
       }
@@ -43366,6 +43830,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你已加入：“%1$@”。%2$@ 让你加入了。"
+          }
+        }
+      }
+    },
+    "You're invited to a shared timer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你受邀加入一个共享计时器"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपको एक साझा टाइमर में आमंत्रित किया गया है"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te invitaron a un temporizador compartido"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت مدعو إلى مؤقت مشترك"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous êtes invité à un minuteur partagé"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনাকে একটি শেয়ার করা টাইমারে আমন্ত্রণ জানানো হয়েছে"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você foi convidado para um timer compartilhado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вас пригласили в общий таймер"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda diundang ke timer bersama"
           }
         }
       }
