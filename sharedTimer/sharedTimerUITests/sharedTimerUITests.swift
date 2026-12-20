@@ -407,9 +407,13 @@ final class sharedTimerUITests: XCTestCase {
         pill.tap()
         XCTAssertTrue(app.alerts["Couldn't reach iCloud"].waitForExistence(timeout: 20))
         app.alerts.buttons["OK"].tap()
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // iPad shows the list beside the detail; its first bar button there is Show
+        // Sidebar, whose overlay then took the next tap.
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(text("label ==[c] %@", "Shared with you").waitForExistence(timeout: 5))
-        XCTAssertTrue(sharedTab.isSelected)
+        // iPad's sidebar is closed after a pick (testIPadOpenKeepsHistorySelected checks its tab).
+        if phone { XCTAssertTrue(sharedTab.isSelected) }
         // Your own: the line leads with who's asking, and opens People.
         let ownCard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch
         ownCard.tap()
@@ -420,7 +424,7 @@ final class sharedTimerUITests: XCTestCase {
         pill.tap()
         XCTAssertTrue(app.collectionViews["peopleList"].waitForExistence(timeout: 15))
         app.buttons["Done"].firstMatch.tap()
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
         #endif
     }
 
