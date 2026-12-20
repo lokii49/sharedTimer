@@ -1309,12 +1309,6 @@ struct ContentView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: action)
     }
 
-    /// Owner's pick 1 (2026-12-20): an invite whose Add sheet Timer went away from
-    /// unanswered is offered again, one at a time, at launch and on each return to the
-    /// foreground. Never over something on screen, the tour, or a link that just came:
-    /// it waits for the next chance. Stored isn't answered (a pull may have stored the
-    /// joined timer behind the sheet); only Add, Not Now, Ask to Join or a gone share
-    /// settle it.
     /// An Apple ID switched while Timer was closed: the old account's links and offers go
     /// at the first account check, so an offer isn't shown (or accepted) before it
     /// (audit 2026-12-20 #8). Bounded like pulls: at most 10 s.
@@ -1322,6 +1316,12 @@ struct ContentView: View {
         CloudSyncController.whenAccountChecked { DispatchQueue.main.async { reofferUnansweredJoin() } }
     }
 
+    /// Owner's pick 1 (2026-12-20): an invite whose Add sheet Timer went away from
+    /// unanswered is offered again, one at a time, at launch and on each return to the
+    /// foreground. Never over something on screen, the tour, or a link that just came:
+    /// it waits for the next chance. Stored isn't answered (a pull may have stored the
+    /// joined timer behind the sheet); Add, Not Now, Ask to Join, a gone share, or an
+    /// explicit open elsewhere (a Messages bubble, the link again) settle it.
     private func reofferUnansweredJoin() {
         #if DEBUG
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
@@ -2498,11 +2498,18 @@ struct ContentView: View {
                 // Answered meanwhile (the link opened again, Add, a removal): that answer stands.
                 guard incomingPayload?.id != id, let entry = UnansweredOffers.get(id), entry.declined else { return }
                 OfferTrace.note(id, "afterCheck \(membership)")
+                let link = CloudLinkStore.get(timerID: id)
                 switch UnansweredOffers.afterCheck(entry, membership: membership) {
                 case .wait: return
-                case .drop: UnansweredOffers.remove(id)
+                case .drop:
+                    UnansweredOffers.remove(id)
+                    let queued = CloudLinkStore.pendingLeaves().contains { $0.timerID == id }
+                    if UnansweredOffers.dropClearsLeft(hasLink: link != nil, leaveQueued: queued) {
+                        CloudLinkStore.clearLeft(timerID: id)
+                    }
                 case .hide:
                     UnansweredOffers.remove(id)
+                    guard UnansweredOffers.mayLeaveOrRemove(link: link) else { return }
                     if let copy = TimerStore.loadAll().first(where: { $0.id == id }) { removeLocally(copy) }
                     if CloudLinkStore.get(timerID: id) != nil {
                         CloudSyncController.pushDelete(id: id, leavingShare: false)
@@ -2520,6 +2527,9 @@ struct ContentView: View {
     /// Leaves a share this account is on and this offer joined. Its accept only finds the
     /// link (already a member, so it joins nothing), then the usual leave.
     private func leaveJoinedShare(_ id: String, shareURL: URL) {
+        guard UnansweredOffers.mayLeaveOrRemove(link: CloudLinkStore.get(timerID: id)) else {
+            return UnansweredOffers.remove(id)
+        }
         guard CloudLinkStore.get(timerID: id) == nil else {
             if let copy = TimerStore.loadAll().first(where: { $0.id == id }) { removeLocally(copy) }
             CloudSyncController.pushDelete(id: id, leavingShare: true)
@@ -2922,6 +2932,7 @@ struct ContentView: View {
         // marks it joined or drops it (`UnansweredOffers.outcome`). An offer already
         // remembered (a re-tap, a re-offer) keeps its date and mark.
         var createdHere = false
+        let offerShown = incomingPayload?.id == parsed.id
         if incomingPayload?.id == parsed.id, !wasOnShare {
             createdHere = UnansweredOffers.add(parsed.id, url: url)
         }
@@ -2955,6 +2966,9 @@ struct ContentView: View {
                 case .markJoined: UnansweredOffers.markJoined(parsed.id)
                 case .remove: UnansweredOffers.remove(parsed.id)
                 case .keep: break
+                }
+                if UnansweredOffers.acceptAnswersOffer(accepted: authoritative != nil, offerShown: offerShown) {
+                    UnansweredOffers.remove(parsed.id)
                 }
                 // Not Now (or a swipe) while this accept couldn't reach iCloud: settled
                 // now, since no link will come to settle it by (audit 2026-12-20).

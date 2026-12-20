@@ -125,11 +125,6 @@ enum CloudSyncController {
     /// ShareInvites, not compiled into the notification service). Installed by AppDelegate.
     nonisolated(unsafe) static var accountChanged: (() -> Void)?
 
-    /// Signed in to a different Apple ID: everything this device kept for iCloud —
-    /// subscriptions flag, change tokens, links, sync bases — belongs to the old account.
-    /// Kept, it registered no subscription in the new account (no change alerts) and
-    /// pointed pushes at the old account's zones, which failed silently. Timers stay on
-    /// this phone as local ones. Main app: at launch and on `CKAccountChanged`.
     /// Runs `go` once this process's first account check answered, or after 10 s,
     /// whichever comes first. Only an account actually read counts as checked; a caller
     /// that went ahead without it waits again next time. Signed out or offline, what
@@ -148,6 +143,11 @@ enum CloudSyncController {
         DispatchQueue.global().asyncAfter(deadline: .now() + 10) { run(false) }
     }
 
+    /// Signed in to a different Apple ID: everything this device kept for iCloud —
+    /// subscriptions flag, change tokens, links, sync bases — belongs to the old account.
+    /// Kept, it registered no subscription in the new account (no change alerts) and
+    /// pointed pushes at the old account's zones, which failed silently. Timers stay on
+    /// this phone as local ones. Main app: at launch and on `CKAccountChanged`.
     static func checkAccount(completion: @escaping () -> Void = {}) {
         checkAccount(reporting: { _ in completion() })
     }

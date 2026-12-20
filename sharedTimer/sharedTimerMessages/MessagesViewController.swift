@@ -334,6 +334,10 @@ class MessagesViewController: MSMessagesAppViewController {
               let shareString = components.queryItems?.first(where: { $0.name == "ckshare" })?.value,
               let shareURL = URL(string: shareString) else { return }
 
+        // Opening the bubble is an explicit open: it answers the app's remembered offer of
+        // this timer, which (declined there earlier) otherwise later left the share and
+        // removed the copy kept here (fresh audit 2026-12-20, #1).
+        UnansweredOffers.remove(localPayloadID)
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, true)
         let acceptStarted = Date()

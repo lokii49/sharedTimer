@@ -7,8 +7,9 @@
 //  Owner's pick 1 (2026-12-20): the sheet is shown again at the next open, so the person
 //  still chooses Add or Not Now — before, they stayed on the share with no timer, the
 //  owner's People said they'd joined, and the owner's next change brought it into Mine
-//  unasked. Only the app's Add sheet writes it; Messages clears it when it joins or
-//  removes the timer, and every process on an iCloud account change.
+//  unasked. Only the app's Add sheet writes it. Messages clears it when a bubble of the
+//  timer opens (an explicit open) and when it removes the timer; the app's pull clears
+//  it for a gone share; every process clears it on an iCloud account change.
 //
 
 import Foundation
@@ -29,7 +30,7 @@ enum UnansweredOffers {
         /// joined on another device, which Not Now must never leave (audit 2026-12-20).
         var wasMember: Bool?
         /// Not Now was tapped before the offer was linked (offline): iCloud is asked once
-        /// it answers whether the account is on the share (`afterCheck`), never shown again.
+        /// it answers whether the account is on the share (`afterCheck`); not shown again unless the link is opened again (`add` clears it).
         var declined: Bool = false
         /// An offer that may have joined, closed by a swipe or a second link: hidden (left
         /// mark set) but still owed an answer at the next open.
@@ -198,6 +199,28 @@ enum UnansweredOffers {
         /// On the share, not known to be this offer's join (it may have been made on
         /// another device): hidden on this phone only (owner's pick 2026-12-20).
         case hide
+    }
+
+    /// Pure: an accept that ran with no offer on screen (a stored copy: the link tapped
+    /// again, or the retry of a copy Messages stored from a bubble) was an explicit open,
+    /// so it answers the remembered offer. Kept, a declined entry later left the share
+    /// and removed the timer the person had just opened (fresh audit 2026-12-20, #1).
+    static func acceptAnswersOffer(accepted: Bool, offerShown: Bool) -> Bool {
+        accepted && !offerShown
+    }
+
+    /// Pure: a declined offer found off the share takes back the left mark it may have
+    /// set (a swipe or a second link hides with one), unless a leave is still queued or
+    /// a link exists. Kept, a later join on another device was dropped by this phone's
+    /// pulls (fresh audit 2026-12-20, #2).
+    static func dropClearsLeft(hasLink: Bool, leaveQueued: Bool) -> Bool {
+        !hasLink && !leaveQueued
+    }
+
+    /// Pure: settling an offer never removes or leaves this account's own record (an
+    /// owner link: `pushDelete` would delete it for everyone).
+    static func mayLeaveOrRemove(link: CloudLink?) -> Bool {
+        link?.isOwner != true
     }
 
     static func afterCheck(_ entry: Entry, membership: CloudSyncController.ShareMembership) -> AfterCheck {

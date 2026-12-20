@@ -1129,6 +1129,28 @@ import UserNotifications
         }
     }
 
+    /// Fresh audit (2026-12-20, re-check of the offer fixes):
+    /// - An accept that ran with no offer on screen (a stored copy: a re-tap, or the
+    ///   retry of a copy Messages stored from a bubble) was an explicit open: it answers
+    ///   the remembered offer, which otherwise later left the share and removed the timer.
+    /// - A declined offer found off the share takes back a left mark it set itself (a
+    ///   swipe or a second link), unless a leave is still queued; a later join on another
+    ///   device was otherwise dropped by this phone's pulls.
+    /// - Never a removal or leave for this account's own record.
+    @Test func freshAuditOfferRules() {
+        #expect(UnansweredOffers.acceptAnswersOffer(accepted: true, offerShown: false))
+        #expect(!UnansweredOffers.acceptAnswersOffer(accepted: true, offerShown: true))
+        #expect(!UnansweredOffers.acceptAnswersOffer(accepted: false, offerShown: false))
+        #expect(UnansweredOffers.dropClearsLeft(hasLink: false, leaveQueued: false))
+        #expect(!UnansweredOffers.dropClearsLeft(hasLink: false, leaveQueued: true))
+        #expect(!UnansweredOffers.dropClearsLeft(hasLink: true, leaveQueued: false))
+        let owner = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: CKCurrentUserDefaultName, isOwner: true, shareRecordName: nil)
+        let joined = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "_sam", isOwner: false, shareRecordName: nil)
+        #expect(!UnansweredOffers.mayLeaveOrRemove(link: owner))
+        #expect(UnansweredOffers.mayLeaveOrRemove(link: joined))
+        #expect(UnansweredOffers.mayLeaveOrRemove(link: nil))
+    }
+
     /// An accept's result can make an offer "joined", never take it back; only an offer
     /// whose first accept found the account off the share is "joined"; an accept that may
     /// have landed keeps the offer (audit #3); a withheld one (declined before it joined)
