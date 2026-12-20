@@ -1288,6 +1288,20 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// Probe (prints only): which change tokens the app on this phone keeps as files and
+    /// which still sit in defaults (sync #7), after the app's own pull ran. The test host
+    /// never pulls, so files here were written by the launched app.
+    @Test func changeTokenFilesProbe() {
+        let keys = CloudSyncController.storedTokenKeys().sorted()
+        let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+        for key in keys {
+            let inDefaults = defaults?.data(forKey: key) != nil
+            let bytes = CloudSyncController.storedTokenData(key: key)?.count ?? 0
+            print("TOKENPROBE \(key.hasPrefix("db") ? "db" : "zone") bytes=\(bytes) legacyDefaults=\(inDefaults)")
+        }
+        print("TOKENPROBE count=\(keys.count)")
+    }
+
     /// Probe (prints only): the state AlarmKit reports a few hundredths after the end,
     /// the moment the zero-crossing guard (alarms audit #4) is for.
     @Test func zeroCrossingStateProbe() async {
