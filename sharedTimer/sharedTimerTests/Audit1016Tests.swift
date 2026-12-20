@@ -1060,4 +1060,39 @@ import UserNotifications
         #expect(!ContentView.offerNeedsAnswer(link: owner, joinedByThisOffer: true))
         #expect(!ContentView.offerNeedsAnswer(link: nil, joinedByThisOffer: true))
     }
+
+    /// Owner's pick 1 (2026-12-20): an unanswered joined offer is shown again only while
+    /// this phone is on the share and doesn't list the timer, for two weeks.
+    @Test func anUnansweredJoinIsOfferedAgainOnlyWhileItStillApplies() {
+        let participant = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: false, shareRecordName: "s")
+        let owner = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: true, shareRecordName: "s")
+        let now = Date()
+        let entry = UnansweredOffers.Entry(url: "sharedtimer://share?id=t", at: now.addingTimeInterval(-60))
+        #expect(UnansweredOffers.reoffers(entry, link: participant, stored: false, now: now))
+        #expect(!UnansweredOffers.reoffers(entry, link: participant, stored: true, now: now))
+        #expect(!UnansweredOffers.reoffers(entry, link: nil, stored: false, now: now))
+        #expect(!UnansweredOffers.reoffers(entry, link: owner, stored: false, now: now))
+        let stale = UnansweredOffers.Entry(url: entry.url, at: now.addingTimeInterval(-UnansweredOffers.lifetime - 1))
+        #expect(!UnansweredOffers.reoffers(stale, link: participant, stored: false, now: now))
+    }
+
+    /// The store round-trips, removes, and an unreadable entry drops only itself.
+    @Test func unansweredOffersStoreRoundTrips() throws {
+        let suite = "unanswered-\(UUID().uuidString)"
+        let saved = UnansweredOffers.defaults
+        UnansweredOffers.defaults = UserDefaults(suiteName: suite)
+        defer { UserDefaults().removePersistentDomain(forName: suite); UnansweredOffers.defaults = saved }
+        let url = try #require(URL(string: "sharedtimer://share?id=a&ckshare=x"))
+        UnansweredOffers.set("a", url: url)
+        UnansweredOffers.set("b", url: url)
+        #expect(UnansweredOffers.all()["a"]?.url == url.absoluteString)
+        UnansweredOffers.remove("a")
+        #expect(UnansweredOffers.all().keys.sorted() == ["b"])
+        // A newer build's entry this build can't read.
+        let stored = try #require(UnansweredOffers.defaults?.data(forKey: UnansweredOffers.key))
+        var raw = try #require(try JSONSerialization.jsonObject(with: stored) as? [String: Any])
+        raw["c"] = ["url": 5]
+        UnansweredOffers.defaults?.set(try JSONSerialization.data(withJSONObject: raw), forKey: UnansweredOffers.key)
+        #expect(UnansweredOffers.all().keys.sorted() == ["b"])
+    }
 }

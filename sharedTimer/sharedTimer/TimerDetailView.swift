@@ -43,6 +43,7 @@ struct TimerDetailView: View {
     @State private var isShared = false
     @State private var cloudShare: CloudShareItem?
     @State private var loadingShare = false
+    @State private var sharingUnreachable = false
     @State private var showingSaveTemplate = false
     @State private var templateName = ""
     /// Flipped on save so the bookmark redraws as filled.
@@ -448,6 +449,11 @@ struct TimerDetailView: View {
                 }
             }
         }
+        .alert("Couldn't reach iCloud", isPresented: $sharingUnreachable) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check your connection, then try again.")
+        }
         .alert("Save as Template", isPresented: $showingSaveTemplate) {
             TextField("Name", text: $templateName)
             Button("Save") {
@@ -624,7 +630,13 @@ struct TimerDetailView: View {
         loadingShare = true
         CloudSyncController.fetchShare(for: payload) { result in
             loadingShare = false
-            if let (share, container) = result { cloudShare = CloudShareItem(share: share, container: container) }
+            if let (share, container) = result {
+                cloudShare = CloudShareItem(share: share, container: container)
+            } else {
+                // Said, not silent: the people line is a button now (offline, or iCloud
+                // didn't answer).
+                sharingUnreachable = true
+            }
         }
     }
 
@@ -674,21 +686,44 @@ struct TimerDetailView: View {
         let line = SharedRoom.detailLine(isOwner: !isParticipant, summary: peopleSummary, ownerName: ownerName, change: change)
         let initials = SharedRoom.initials(isParticipant ? [ownerName].compactMap { $0 } : [myName ?? String(localized: "You")] + joinedNames)
         if !line.isEmpty {
-            HStack(spacing: 8) {
-                if !isParticipant, !initials.isEmpty { GlassAvatars(initials: initials, size: 26).accessibilityHidden(true) }
-                Text(line)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+            // A button since 2026-12-20 (owner's pick A): the owner gets People, someone
+            // it was shared with Apple's sharing screen, as the toolbar's person icon. A
+            // plain Button: this is built inside the 1 s tick, where a Menu lost taps.
+            Button {
+                isParticipant ? manageSharing() : onShare(payload)
+            } label: {
+                HStack(spacing: 8) {
+                    if !initials.isEmpty { GlassAvatars(initials: initials, size: 26).accessibilityHidden(true) }
+                    Text(line)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Group {
+                        if loadingShare {
+                            ProgressView().controlSize(.mini).tint(.white)
+                        } else {
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.white.opacity(0.75))
+                        }
+                    }
+                    .accessibilityHidden(true)
+                }
+                .padding(.leading, initials.isEmpty ? 14 : 6)
+                .padding(.trailing, 12)
+                .padding(.vertical, 6)
+                .frame(minHeight: 44)
+                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
-            .padding(.leading, isParticipant ? 14 : 6)
-            .padding(.trailing, 14)
-            .padding(.vertical, 6)
-            // Real glass, like the note and tag pills beside it.
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .buttonStyle(.plain)
+            .disabled(loadingShare)
+            // Real glass, like the note and tag pills beside it; it answers a touch.
+            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .padding(.horizontal, 24)
-            .accessibilityElement(children: .combine)
+            .accessibilityLabel(line)
+            .accessibilityHint(Text("Shows who's on this timer."))
+            .accessibilityIdentifier("peoplePill")
         }
     }
 

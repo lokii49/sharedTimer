@@ -513,6 +513,9 @@ enum CloudSyncController {
     private static let freshJoins = OSAllocatedUnfairLock(initialState: Set<String>())
     static func joinedByThisAccept(_ timerID: String) -> Bool { freshJoins.withLock { $0.contains(timerID) } }
     static func forgetFreshJoin(_ timerID: String) { _ = freshJoins.withLock { $0.remove(timerID) } }
+    /// An offer shown again after Timer went away unanswered (UnansweredOffers): its
+    /// join was this offer's, though this accept found the account already on it.
+    static func markFreshJoin(_ timerID: String) { _ = freshJoins.withLock { $0.insert(timerID) } }
 
     static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
                             failed: ((_ retryable: Bool) -> Void)? = nil,

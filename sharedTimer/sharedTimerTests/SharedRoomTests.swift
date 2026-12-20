@@ -93,6 +93,12 @@ struct SharedRoomTests {
         #expect(waiting.hasPrefix(String(localized: "You")))
         // G8, shared with you: "Shared by Sam · Sam extended".
         #expect(SharedRoom.detailLine(isOwner: false, summary: nil, ownerName: "Sam", change: "Sam extended") == "Shared by Sam · Sam extended")
+        // Someone asking leads the owner's line; never shown to someone it was shared with.
+        let asking = PeopleSummary(joinedNames: ["Maya"], joined: 1, askingNames: ["Sam"], asking: 1)
+        #expect(SharedRoom.detailLine(isOwner: true, summary: asking, ownerName: nil, change: nil).hasPrefix(String(localized: "Sam asks to join")))
+        let two = PeopleSummary(joinedNames: [], joined: 0, askingNames: ["Sam", "Ana"], asking: 2)
+        #expect(SharedRoom.detailLine(isOwner: true, summary: two, ownerName: nil, change: nil).hasPrefix(String(localized: "2 people ask to join")))
+        #expect(!SharedRoom.detailLine(isOwner: false, summary: asking, ownerName: "Sam", change: nil).contains(String(localized: "Sam asks to join")))
         #expect(SharedRoom.detailLine(isOwner: false, summary: nil, ownerName: nil, change: nil) == "")
     }
 

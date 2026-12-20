@@ -38,6 +38,9 @@
 //    layer-remove  CLASH_TIMER_ID CLASH_PERSON
 //    layer-decide  CLASH_TIMER_ID CLASH_DECIDE=approve-ro|deny (the first person asking)
 //    purge on the owner afterwards removes the record.
+//    nn-invite     (owner) a view-only invite "Pro" on a new timer, or on CLASH_TIMER_ID
+//                  (Invite Again); prints the link the person taps. The 14 Pro's UI test
+//                  testDeviceNotNowOnAJoinedInvite then answers the Add sheet (picks 1A, C).
 //
 //  Each round: the owner resets the record to "running, 30 min left"; both read it;
 //  at T the owner pauses and, 0.3 s later, the participant adds 5 min — each pushing from
@@ -118,6 +121,8 @@ struct TwoDeviceClashTests {
         case "actor-read": try await actorRead()
         case "m1-invite": try await m1Invite()
         case "h3-race": try await h3Race()
+        case "nn-invite": await nnInvite()
+        case "peer-list": try await peerList()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -621,6 +626,35 @@ struct TwoDeviceClashTests {
         case .timerUnavailable: "timerUnavailable"
         case .timedOut(let id): "timedOut pid=\(id.prefix(6))"
         }
+    }
+
+    /// peer-list (participant): what this phone reads of the share's people, the
+    /// question behind "Apple's screen or ours" (2026-12-20). Counts and states only,
+    /// never names.
+    private func peerList() async throws {
+        let link = try #require(CloudLinkStore.get(timerID: env["CLASH_TIMER_ID"] ?? ""))
+        let zone = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
+        let shareID = try #require(link.shareRecordName.map { CKRecord.ID(recordName: $0, zoneID: zone) })
+        let share = try #require(try await Self.container.sharedCloudDatabase.record(for: shareID) as? CKShare)
+        print("CLASH_PEERS isOwner=\(link.isOwner) count=\(share.participants.count) me=\(share.currentUserParticipant.map { "\($0.role.rawValue)/\($0.acceptanceStatus.rawValue)" } ?? "nil")")
+        for p in share.participants {
+            print("CLASH_PEERS role=\(p.role.rawValue) status=\(p.acceptanceStatus.rawValue) perm=\(p.permission.rawValue) named=\(p.userIdentity.nameComponents != nil) me=\(p == share.currentUserParticipant)")
+        }
+    }
+
+    private func nnInvite() async {
+        await diagnose()
+        let payload: TimerPayload
+        if let id = env["CLASH_TIMER_ID"], let stored = TimerStore.loadAll().first(where: { $0.id == id }) {
+            payload = stored
+        } else {
+            payload = TimerPayload(label: "Not Now test", duration: 3600, alarmEnabled: false, vibrationEnabled: false)
+            TimerStore.save(payload)
+        }
+        let result = await ShareInvites.createInvite(for: payload, access: .viewOnly, label: "Pro", timeout: 30)
+        print("CLASH_NN id=\(payload.id) \(outcome(result))")
+        if case .link(let url, _) = result { print("CLASH_NN_URL=\(payload.url(liveShare: url).absoluteString)") }
+        await layerLoad(payload.id)
     }
 
     private func layerLoad(_ id: String) async {

@@ -88,6 +88,17 @@ enum SharedRoom {
     /// looked like the share hadn't worked (deeper audit B2).
     static func detailLine(isOwner: Bool, summary: PeopleSummary?, ownerName: String?, change: String?) -> String {
         var parts: [String] = []
+        // Someone waiting on the owner leads (owner's pick, 2026-12-20): the line is a
+        // button to People, where the request is answered.
+        if isOwner, let summary, summary.asking > 0 {
+            if summary.asking == 1, let name = summary.askingNames.first, !name.isEmpty {
+                parts.append(String(localized: "\(name) asks to join"))
+            } else if summary.asking == 1 {
+                parts.append(String(localized: "Someone asks to join"))
+            } else {
+                parts.append(String(localized: "\(summary.asking) people ask to join"))
+            }
+        }
         if isOwner {
             let named = summary?.joinedNames ?? []
             parts.append(([String(localized: "You")] + named).formatted(.list(type: .and, width: .narrow)))

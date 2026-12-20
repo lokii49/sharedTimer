@@ -86,6 +86,9 @@ struct ContentView: View {
     /// can't be swiped away meanwhile, or a swipe left the person joined and hidden
     /// once the accept landed (pick C).
     @State private var acceptingOffers: Set<String> = []
+    /// Offers shown again at launch because Timer went away with them unanswered
+    /// (UnansweredOffers): their accept finds the account on the share already.
+    @State private var reofferedIDs: Set<String> = []
     @State private var lastOfferedShareID: String?
     /// The offered timer the person tapped Add for — anything else offered was declined,
     /// even when a pull already stored it while the sheet was up.
@@ -1125,6 +1128,7 @@ struct ContentView: View {
             RecentTimersSync.refresh()
             pullCloudChanges()
             retryFailedAccepts()
+            reofferUnansweredJoin()
             if SceneDelegate.pendingSpotlightIdentifier != nil || SceneDelegate.pendingShortcutType != nil {
                 deepLinkArrived = true
             }
@@ -1286,6 +1290,28 @@ struct ContentView: View {
 
     /// Cold launch only (onAppear). Waits a beat so a link delivered right after
     /// launch can claim the screen first; the version is marked seen either way.
+    /// Owner's pick 1 (2026-12-20): an invite that joined while its Add sheet was up and
+    /// was never answered (Timer went away) is offered again, one per launch. Anything no
+    /// longer true (left, added, stale) is forgotten instead.
+    private func reofferUnansweredJoin() {
+        #if DEBUG
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        #endif
+        let stored = Set(TimerStore.loadAll().map(\.id)).union(timers.map(\.id))
+        for (id, entry) in UnansweredOffers.all().sorted(by: { $0.value.at > $1.value.at }) {
+            guard UnansweredOffers.reoffers(entry, link: CloudLinkStore.get(timerID: id), stored: stored.contains(id)),
+                  let url = URL(string: entry.url), TimerPayload.from(url: url)?.id == id else {
+                UnansweredOffers.remove(id)
+                continue
+            }
+            guard incomingPayload == nil else { return }
+            reofferedIDs.insert(id)
+            // As a link would: the tour, if it's about to show, yields to it.
+            afterWhatsNewYields { handleIncoming(url: url) }
+            return
+        }
+    }
+
     /// Live links that couldn't join (offline) for a timer added as a copy: try them again
     /// (handleIncoming on a stored timer shows nothing and upgrades it once joined).
     private func retryFailedAccepts() {
@@ -2389,6 +2415,7 @@ struct ContentView: View {
         }
         let stored = TimerStore.loadAll()
         for id in declinedShareIDs where id != incomingPayload?.id {
+            UnansweredOffers.remove(id)
             // No link yet: the accept is still in flight and calls back in here when it
             // lands.
             guard let link = CloudLinkStore.get(timerID: id) else { continue }
@@ -2433,6 +2460,7 @@ struct ContentView: View {
     /// follows the owner's timer.
     private func offerAccessRequest(_ request: CloudSyncController.AccessRequestNeeded, preview: TimerPayload, addedThisOpen: Bool) {
         let request = request.withTimerID(fallback: preview.id)
+        UnansweredOffers.remove(preview.id)
         // Not Now was already tapped on this offer: don't bring it back as Ask to Join.
         if incomingPayload?.id != preview.id, declinedShareIDs.contains(preview.id) { return }
         // Add was tapped before iCloud answered. Removed here, in the turn before the
@@ -2611,6 +2639,7 @@ struct ContentView: View {
     private func addOffered(_ accepted: TimerPayload, acceptStarted: Date? = nil) {
         selectedTab = .mine
         addedOfferID = accepted.id
+        UnansweredOffers.remove(accepted.id)
         // Added: a later offer of this id must not read this join as one Not Now undoes.
         CloudSyncController.forgetFreshJoin(accepted.id)
         guard CloudLinkStore.get(timerID: accepted.id) != nil else {
@@ -2708,6 +2737,12 @@ struct ContentView: View {
         acceptingOffers.insert(parsed.id)
         let acceptStarted = Date()
         let wasOnShare = CloudLinkStore.get(timerID: parsed.id)?.isShared == true
+        // Owner's pick 1 (2026-12-20): remembered from the moment the offer shows, so a
+        // Timer that goes away mid-accept still asks again; settled by the answer, or
+        // dropped below when this accept doesn't join.
+        if incomingPayload?.id == parsed.id, !wasOnShare || reofferedIDs.contains(parsed.id) {
+            UnansweredOffers.set(parsed.id, url: url)
+        }
         let askedToJoin = OnceBox()
         let followed = OnceBox()
         let gone = OnceBox()
@@ -2723,6 +2758,14 @@ struct ContentView: View {
             DispatchQueue.main.async {
                 acceptingOffers.remove(parsed.id)
                 if authoritative != nil { joinProblems[parsed.id] = nil }
+                // A re-offered join is this offer's own (Not Now leaves it, no swipe).
+                if reofferedIDs.remove(parsed.id) != nil, authoritative != nil {
+                    CloudSyncController.markFreshJoin(parsed.id)
+                }
+                // Only a join this offer made waits for an answer across launches.
+                if authoritative == nil || !CloudSyncController.joinedByThisAccept(parsed.id) {
+                    UnansweredOffers.remove(parsed.id)
+                }
                 sharedReloads += 1
             }
             if authoritative != nil { DispatchQueue.main.async { setAcceptRetry(parsed.id, link: nil) } }
@@ -3133,3 +3176,4 @@ final class OnceBox: @unchecked Sendable {
     func set() { lock.lock(); value = true; lock.unlock() }
     var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
 }
+
