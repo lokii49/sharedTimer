@@ -103,7 +103,8 @@ struct TimerClipView: View {
                         Button("Stop") {
                             alarm.stop()
                             vibration.stop()
-                            TimerStore.acknowledgeFinish(id: payload.id)
+                            // Never a next phase already running (deeper audit R2).
+                            TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
                         }
                         .buttonStyle(.glassPill)
                         .padding(.top, 10)
@@ -112,7 +113,7 @@ struct TimerClipView: View {
                         // pick A, 2026-11-28; the Clip has no Repeat to sit beside).
                         Button("Done") {
                             acknowledgedEnd = payload.endDate
-                            TimerStore.acknowledgeFinish(id: payload.id)
+                            TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
                         }
                         .buttonStyle(.glassPill)
                         .padding(.top, 10)

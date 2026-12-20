@@ -266,6 +266,33 @@ enum TimerStore {
         withWriteLock { updateIDSet(acknowledgedFinishKey, id: id, member: true) }
     }
 
+    /// A Stop in Messages or the Clip: marks the finish stopped only while the stored
+    /// copy, as of now, is still finished. A sequence phase or repeating countdown that
+    /// just rang is already advanced, and the mark then silenced the *next* phase's
+    /// in-app alert (deeper audit R2; the app's `InAppRinging.stopAcknowledges`).
+    @discardableResult
+    static func acknowledgeFinishIfStillFinished(id: String, at date: Date = Date()) -> Bool {
+        var marked = false
+        withWriteLock {
+            guard let stored = loadAll().first(where: { $0.id == id })?.advancedSequence(at: date),
+                  !stored.isPaused, stored.endDate <= date else { return }
+            updateIDSet(acknowledgedFinishKey, id: id, member: true)
+            marked = true
+        }
+        return marked
+    }
+
+    /// Whether the stored copy's run differs from the shown one as of `date` (end,
+    /// pause, phase): a change made elsewhere the shown copy lags. Never the stamp or the
+    /// label, so an echo of the same run still rings. Another process advancing the
+    /// same phase reads the same. Pure (deeper audit R6).
+    static func runMovedElsewhere(shown: TimerPayload, stored: TimerPayload, at date: Date = Date()) -> Bool {
+        let a = stored.advancedSequence(at: date), b = shown.advancedSequence(at: date)
+        return abs(a.endDate.timeIntervalSince(b.endDate)) >= 1 || a.isPaused != b.isPaused
+            || abs((a.pausedRemaining ?? 0) - (b.pausedRemaining ?? 0)) >= 1
+            || a.sequence?.phaseIndex != b.sequence?.phaseIndex || a.sequence?.loopIndex != b.sequence?.loopIndex
+    }
+
     static func isFinishAcknowledged(id: String) -> Bool {
         (defaults?.stringArray(forKey: acknowledgedFinishKey) ?? []).contains(id)
     }
@@ -353,7 +380,9 @@ enum TimerStore {
         guard let moment = payload.recentCelebrationMoment(at: date, timeZone: timeZone, runEnd: celebrationRunEnd(id: payload.id)),
               !isCelebrationSeen(id: moment.id, end: moment.endDate,
                                  after: moment.recurrence == nil ? 0 : TimerPayload.overtimeLimit) else { return nil }
-        if moment.recurrence == nil, isFinishAcknowledged(id: moment.id) { return nil }
+        // A Stop isn't "seen": AlarmKit's Stop on a closed app silenced the alarm, and the
+        // moment nobody saw never came on open (deeper audit R5). A stop made on another
+        // phone is marked seen as it's stored (`noteStoppedEarly`).
         return moment
     }
 

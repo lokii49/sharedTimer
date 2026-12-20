@@ -265,7 +265,8 @@ struct TimerDetailView: View {
                                 Button("Stop") {
                                     // Same acknowledgment the notification's own "Stop"
                                     // action writes — keeps the two Stop paths consistent.
-                                    TimerStore.acknowledgeFinish(id: payload.id)
+                                    // Never a next phase already running (R2).
+                                    TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
                                     ringing.release(payload.id)
                                 }
                                 .buttonStyle(.glassPill)
@@ -350,6 +351,15 @@ struct TimerDetailView: View {
             // .onChange has to live in here to see the flip.
             .onChange(of: done) { _, isExpired in
                 guard isExpired, !hasBuzzedFinish else { return }
+                // A newer stored copy (a pause made elsewhere this screen hasn't
+                // reloaded) is shown: never rung at the old end nor saved over (deeper
+                // audit R6).
+                if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }),
+                   TimerStore.runMovedElsewhere(shown: payload, stored: stored) {
+                    payload = stored.advancedSequence()
+                    hasBuzzedFinish = payload.isExpired
+                    return
+                }
                 hasBuzzedFinish = true
                 // ContentView's own root-level check also catches this zero-crossing
                 // while this screen is pushed, but AlarmPlayer/VibrationPlayer.start()
@@ -744,7 +754,7 @@ struct TimerDetailView: View {
         }
         if ringing.isRinging(payload.id) {
             Button {
-                TimerStore.acknowledgeFinish(id: payload.id)
+                TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
                 ringing.release(payload.id)
             } label: {
                 Text("Stop").foregroundStyle(GlassRoom.ink)

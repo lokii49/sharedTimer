@@ -454,7 +454,8 @@ class MessagesViewController: MSMessagesAppViewController {
                                        readOnly: TimerStore.isReadOnly(id: deleted.id),
                                        alarmKitArmed: TimerStore.isAlarmKitArmed(id: deleted.id),
                                        reminders: TimerReminders.get(deleted.id),
-                                       finishAcknowledged: TimerStore.isFinishAcknowledged(id: deleted.id))
+                                       finishAcknowledged: TimerStore.isFinishAcknowledged(id: deleted.id),
+                                       seenEnd: TimerStore.celebrationSeenEnd(id: deleted.id))
         deletedHere.insert(deleted.id, bubble: activeConversation?.selectedMessage?.url)
         leftMessageURL = activeConversation?.selectedMessage?.url
         // Marked before the delete is seen elsewhere: the app in front (iPad Split View)
@@ -530,6 +531,7 @@ class MessagesViewController: MSMessagesAppViewController {
         // A Stop belongs to one finish: not to a later one the advance moved to.
         TimerStore.restore(restored, finishAcknowledged: removed.finishAcknowledged
                            && !TimerStore.finishMoved(from: removed.payload, to: restored))
+        if let seen = removed.seenEnd { TimerStore.markCelebrationSeen(id: restored.id, end: seen) }
         CloudSyncController.postStoreChangedAcrossProcesses()
         // `TimerStore.delete` cleared both flags: a view-only share must stay view only,
         // and a timer the app arms through AlarmKit (an alarm Messages never cancelled)
@@ -1079,6 +1081,9 @@ private struct RemovalSnapshot {
     let alarmKitArmed: Bool
     let reminders: Set<TimerReminder>
     let finishAcknowledged: Bool
+    /// The celebration moment already seen: `TimerStore.delete` forgets it, and Undo
+    /// showed the moment again (deeper audit R4; the app keeps it the same way).
+    var seenEnd: Date? = nil
     /// A timer shared with this person: the removal leaves the share once Undo is over.
     var leavesShare = false
     /// In iCloud when removed: gone from there by Undo means deleted elsewhere (as in

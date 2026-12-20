@@ -154,8 +154,9 @@ struct TimerRunningView: View {
                             alarm.stop()
                             vibration.stop()
                             // The same acknowledgment as the app's Stop, so neither keeps
-                            // counting overtime or alerting for this finish.
-                            TimerStore.acknowledgeFinish(id: payload.id)
+                            // counting overtime or alerting for this finish — never for
+                            // a next phase that's already running (R2).
+                            TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
                         }
                         .buttonStyle(.glassPill)
                     }
@@ -325,8 +326,8 @@ struct TimerRunningView: View {
                 try? await Task.sleep(for: .milliseconds(450))
                 // Only if still due: a sheet left open past the hour showed it late, and
                 // a deleted timer's moment came back (audit, celebrations #4).
-                guard TimerStore.celebrationMomentStillDue(moment),
-                      moment.recurrence != nil || !TimerStore.isFinishAcknowledged(id: moment.id) else { return }
+                // Seen, not Stopped, decides (deeper audit R5, as in the app).
+                guard TimerStore.celebrationMomentStillDue(moment) else { return }
                 celebrating = moment
             }
         }
@@ -505,7 +506,7 @@ struct TimerRunningView: View {
     /// the finished card goes instead of counting for its last minutes.
     private func finishOvertime() {
         acknowledgedEnd = payload.endDate
-        TimerStore.acknowledgeFinish(id: payload.id)
+        TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
         LiveActivityController.end(id: payload.id)
     }
 

@@ -1451,7 +1451,10 @@ struct ContentView: View {
             // hour, and not if seen meanwhile (audit, celebrations #4).
             guard !Task.isCancelled, celebrating == nil,
                   TimerStore.loadAll().contains(where: { $0.id == moment.id }),
-                  !TimerStore.isFinishAcknowledged(id: moment.id),
+                  // Not "unless Stopped": AlarmKit's Stop on the alert, tapped while a
+                  // sheet held the moment back, silenced the alarm and lost the moment
+                  // nobody saw (deeper audit R5). Seen is what counts; a Stop made on
+                  // another phone is marked seen when it's stored (R1).
                   Self.momentStillDue(moment, at: Date()) else {
                 presentMissedCelebration()
                 return
@@ -1607,7 +1610,23 @@ struct ContentView: View {
         // from its panel — must not re-bang on app open (shouldSoundInAppAlarm/
         // shouldVibrateInApp key on auth state, not alarm-dismissed state, for exactly
         // this reason).
-        let finished = timers.filter { justFinished.contains($0.id) }
+        // The list's copy can lag the store (a pause from the Lock Screen, Messages or a
+        // pull not reloaded yet): it rang at the old end, and the advance below saved
+        // the old run back over the newer change (deeper audit R6; Messages checks the
+        // same). A newer stored copy is shown instead; a deleted one is left alone.
+        let store = TimerStore.loadAll()
+        var finished: [TimerPayload] = []
+        for payload in timers where justFinished.contains(payload.id) {
+            guard let stored = store.first(where: { $0.id == payload.id }) else { continue }
+            if TimerStore.runMovedElsewhere(shown: payload, stored: stored, at: date) {
+                let current = stored.advancedSequence(at: date)
+                if let index = timers.firstIndex(where: { $0.id == payload.id }) { timers[index] = current }
+                if !current.isExpired { armedIDs.insert(current.id) }
+                continue
+            }
+            finished.append(payload)
+        }
+        guard !finished.isEmpty else { return }
         // A celebration's moment: before anything advances a yearly one to next year.
         // Within the hour only: after the app was suspended, the first tick saw a run
         // that ended hours ago as just finished (deeper audit R3; the owner's K3 hour).

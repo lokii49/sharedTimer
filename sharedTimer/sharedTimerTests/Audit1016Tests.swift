@@ -824,4 +824,57 @@ import UserNotifications
         TimerStore.save(stopped.repeated(at: Date()))
         #expect(!TimerStore.isFinishAcknowledged(id: id))
     }
+
+    /// R2: Stop in Messages or the Clip after the stored sequence moved on to its next
+    /// phase marks nothing; a plain finished timer is marked.
+    @Test func stopAfterTheNextPhaseStartedMarksNothing() {
+        let id = "r2-\(UUID().uuidString)"
+        defer { TimerStore.delete(id: id) }
+        let now = Date()
+        let phases = [SequencePhase(label: "Work", kind: .timer, duration: 60), SequencePhase(label: "Rest", kind: .timer, duration: 600)]
+        var sequence = TimerPayload(id: id, label: "Work", endDate: now.addingTimeInterval(-1), duration: 60, kind: .timer,
+                                    sequence: SequenceInfo(phases: phases, loopCount: 1, phaseIndex: 0, loopIndex: 0))
+        TimerStore.save(sequence)
+        #expect(!TimerStore.acknowledgeFinishIfStillFinished(id: id, at: now))
+        #expect(!TimerStore.isFinishAcknowledged(id: id))
+        sequence = TimerPayload(id: id, label: "Pasta", endDate: now.addingTimeInterval(-1), duration: 60, kind: .timer)
+        TimerStore.save(sequence)
+        #expect(TimerStore.acknowledgeFinishIfStillFinished(id: id, at: now))
+        #expect(TimerStore.isFinishAcknowledged(id: id))
+    }
+
+    /// R6: a pause made elsewhere is a moved run; an echo with a new stamp or label, or
+    /// another process advancing the same sequence, isn't.
+    @Test func aRunMovedElsewhereIsToldFromAnEcho() {
+        let now = Date()
+        let shown = TimerPayload(id: "r6", label: "Pasta", endDate: now.addingTimeInterval(-0.5), duration: 600, kind: .timer)
+        #expect(TimerStore.runMovedElsewhere(shown: shown, stored: shown.paused(at: now.addingTimeInterval(-60)), at: now))
+        var echo = shown
+        echo.label = "Pasta!"
+        echo.updatedAt = now
+        #expect(!TimerStore.runMovedElsewhere(shown: shown, stored: echo, at: now))
+        var extended = shown
+        extended.endDate = now.addingTimeInterval(60)
+        #expect(TimerStore.runMovedElsewhere(shown: shown, stored: extended, at: now))
+        let phases = [SequencePhase(label: "Work", kind: .timer, duration: 60), SequencePhase(label: "Rest", kind: .timer, duration: 600)]
+        let sequence = TimerPayload(id: "r6s", label: "Work", endDate: now.addingTimeInterval(-0.5), duration: 60, kind: .timer,
+                                    sequence: SequenceInfo(phases: phases, loopCount: 1, phaseIndex: 0, loopIndex: 0))
+        #expect(!TimerStore.runMovedElsewhere(shown: sequence, stored: sequence.advancedSequence(at: now), at: now))
+    }
+
+    /// R5: a Stop (AlarmKit's, on a closed app) doesn't make a one-off moment seen; a
+    /// stop made on another phone does, through the store.
+    @Test func aStoppedOneOffMomentStillShowsUntilSeen() {
+        let id = "r5-\(UUID().uuidString)"
+        defer { TimerStore.delete(id: id) }
+        var party = TimerPayload.composeCelebration(label: "P", target: Date().addingTimeInterval(600), message: "", emoji: [], effect: .confetti,
+                                                    floating: false, yearly: false, alarmEnabled: true, from: nil)
+        party = TimerPayload(id: id, label: party.label, endDate: Date().addingTimeInterval(-30), duration: 600, kind: .countdown)
+            .withCelebration(party.celebration)
+        TimerStore.save(party)
+        TimerStore.acknowledgeFinish(id: id)
+        #expect(TimerStore.unseenCelebrationMoment(party) != nil)
+        TimerStore.markCelebrationSeen(id: id, end: party.endDate)
+        #expect(TimerStore.unseenCelebrationMoment(party) == nil)
+    }
 }
