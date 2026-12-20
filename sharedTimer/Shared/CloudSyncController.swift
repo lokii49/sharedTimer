@@ -118,6 +118,8 @@ enum CloudSyncController {
     }
 
     private static let accountUserKey = "cloudAccountUserRecordName"
+    /// This process has run `checkAccount` once (`pullChanges` waits for it).
+    private static let accountChecked = OSAllocatedUnfairLock(initialState: false)
 
     /// The app's extra account-change cleanup (Ask to Join requests, which live in
     /// ShareInvites, not compiled into the notification service). Installed by AppDelegate.
@@ -2344,6 +2346,20 @@ enum CloudSyncController {
     /// app's pull finds the link already there. It still never saves a token or drops a
     /// link.
     static func pullChanges(peek: Bool = false, forMessages: Bool = false, linksOwnRecords: Bool = false, completion: @escaping (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void) {
+        // A pull that can delete (the app's, Messages' peek) waits for this process's
+        // first account check: started beside it, a pull right after a switch of Apple
+        // ID ran on the old account's links and tokens, found its records missing in
+        // the new account, and deleted the old account's timers from the phone, where
+        // they should stay as local ones (deeper audit G4). Never in the test host,
+        // which skips the account check on purpose.
+        if !peek || forMessages, !accountChecked.withLock({ $0 }),
+           ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            checkAccount {
+                accountChecked.withLock { $0 = true }
+                pullChanges(peek: peek, forMessages: forMessages, linksOwnRecords: linksOwnRecords, completion: completion)
+            }
+            return
+        }
         // The app's own pulls (foreground, push handler, pullRequested) run one at a
         // time: two at once could store the older pull's copies last. A request made
         // while one runs waits for it and gets one follow-up pull, shared by everyone

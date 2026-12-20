@@ -696,6 +696,8 @@ struct ContentView: View {
                 }
                 if !rederived.moved.isEmpty { WatchSyncController.pushCurrentState() }
                 NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+                // Search results carry end times written in the old zone (S6).
+                TimerSpotlightIndex.shared.requestRefresh()
             }
             .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in
                 // Watch-relayed mutation or CloudKit silent push landed while this view
