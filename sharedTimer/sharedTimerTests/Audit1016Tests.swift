@@ -953,4 +953,30 @@ import UserNotifications
         #expect(left["b"]?.sound == false && left["b"]?.vibrate == true)
         #expect(!InAppRinging.wants(Array(left.values)).sound)
     }
+
+    /// A repeating moment found at its rule's time and seen at its real, later end (it
+    /// was extended) is not still due when a sheet closes: the same window as on open.
+    @Test func aWaitingRepeatMomentSeenAtItsRealEndIsNotDueAgain() {
+        let id = "msd-\(UUID().uuidString)"
+        defer { TimerStore.delete(id: id) }
+        let ruleEnd = Date().addingTimeInterval(-900)
+        var moment = TimerPayload(id: id, label: "Y", endDate: ruleEnd, duration: 3600, kind: .countdown)
+        moment.recurrence = AnnualRecurrence(date: ruleEnd, frequency: .yearly)
+        TimerStore.save(moment)
+        TimerStore.markCelebrationSeen(id: id, end: ruleEnd.addingTimeInterval(600))
+        #expect(!TimerStore.celebrationMomentStillDue(moment))
+        // A one-off keeps the narrow match: a different run is a different moment.
+        moment.recurrence = nil
+        #expect(TimerStore.celebrationMomentStillDue(moment))
+    }
+
+    /// Sync #7: change tokens live in App Group files; one an older build kept in
+    /// defaults is still listed, so an account change or refetch clears it.
+    @Test func legacyTokenKeysAreStillListed() {
+        let key = "zoneChangeToken.test-\(UUID().uuidString).zone"
+        let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+        defaults?.set(Data([1, 2, 3]), forKey: key)
+        defer { defaults?.removeObject(forKey: key) }
+        #expect(CloudSyncController.storedTokenKeys().contains(key))
+    }
 }

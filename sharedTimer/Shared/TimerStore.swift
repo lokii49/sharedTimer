@@ -340,7 +340,10 @@ enum TimerStore {
     /// the app and Messages).
     static func celebrationMomentStillDue(_ moment: TimerPayload, at date: Date = Date()) -> Bool {
         date.timeIntervalSince(moment.endDate) < TimerPayload.overtimeLimit
-            && !isCelebrationSeen(id: moment.id, end: moment.endDate)
+            // The window `unseenCelebrationMoment` uses: a repeating moment found at its
+            // rule's time was seen at its real, later end (deeper audit).
+            && !isCelebrationSeen(id: moment.id, end: moment.endDate,
+                                  after: moment.recurrence == nil ? 0 : TimerPayload.overtimeLimit)
             && loadAll().contains(where: { $0.id == moment.id })
     }
 

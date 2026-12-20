@@ -148,8 +148,7 @@ enum CloudSyncController {
                 log("iCloud account changed — resetting links, tokens and subscriptions")
                 groupDefaults?.removeObject(forKey: subscriptionsRegisteredKey)
                 clearingTokensFromOutside {
-                    for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys
-                    where key.hasPrefix("zoneChangeToken.") || key.hasPrefix("dbChangeToken.") {
+                    for key in storedTokenKeys() where key.hasPrefix("zoneChangeToken.") || key.hasPrefix("dbChangeToken.") {
                         clearToken(key: key)
                     }
                 }
@@ -1320,7 +1319,7 @@ enum CloudSyncController {
             // Every zone token, not only the private zone's: its key embeds the owner name
             // CloudKit reports, which hasn't been read back on a device. Shared zones are
             // simply refetched too (one larger pull; nothing is skipped).
-            for key in groupDefaults?.dictionaryRepresentation().keys ?? [:].keys where key.hasPrefix("zoneChangeToken.") {
+            for key in storedTokenKeys() where key.hasPrefix("zoneChangeToken.") {
                 clearToken(key: key)
             }
         }
@@ -3260,19 +3259,55 @@ enum CloudSyncController {
         "zoneChangeToken.\(zoneID.ownerName).\(zoneID.zoneName)"
     }
 
+    /// One file per token in the App Group (deeper audit, sync #7): another process's
+    /// defaults can be read from a cache a moment old, so a pull there read back a token
+    /// just cleared here (account change, Sync with iCloud on, a refused write) and saved
+    /// it again at its commit, and nothing was refetched. A file read is always the
+    /// latest write. Tokens an older build kept in defaults are read once, then moved.
+    private static let tokenDirectory: URL? = FileManager.default
+        .containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer")?
+        .appendingPathComponent("ChangeTokens", isDirectory: true)
+
+    private static func tokenFile(_ key: String) -> URL? {
+        // Zone names and owner names are CloudKit identifiers; keep the file name safe.
+        let safe = key.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "._-"))) ?? key
+        return tokenDirectory?.appendingPathComponent(safe)
+    }
+
+    static func storedTokenKeys() -> [String] {
+        let files = (tokenDirectory.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? [])
+            .compactMap { $0.removingPercentEncoding }
+        let legacy = (groupDefaults?.dictionaryRepresentation().keys).map(Array.init) ?? []
+        return Array(Set(files + legacy.filter { $0.hasPrefix("zoneChangeToken.") || $0.hasPrefix("dbChangeToken.") }))
+    }
+
     private static func loadToken(key: String) -> CKServerChangeToken? {
-        guard let data = groupDefaults?.data(forKey: key) else { return nil }
+        let data: Data
+        if let file = tokenFile(key), let stored = try? Data(contentsOf: file) {
+            data = stored
+        } else if let legacy = groupDefaults?.data(forKey: key) {
+            data = legacy
+        } else {
+            return nil
+        }
         return try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: data)
     }
 
     private static func saveToken(_ token: CKServerChangeToken, key: String) {
-        guard let data = try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true) else { return }
-        groupDefaults?.set(data, forKey: key)
+        guard let data = try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: true),
+              let dir = tokenDirectory, let file = tokenFile(key) else { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        guard (try? data.write(to: file, options: .atomic)) != nil else { return }
+        groupDefaults?.removeObject(forKey: key)
     }
 
     private static func clearToken(key: String) {
+        if let file = tokenFile(key) { try? FileManager.default.removeItem(at: file) }
         groupDefaults?.removeObject(forKey: key)
     }
+
+    /// Tests: the token stored for `key`, if any.
+    static func hasStoredToken(key: String) -> Bool { loadToken(key: key) != nil }
 
     /// Bumped when tokens are cleared outside a pull (account change, turning sync on, a
     /// refused write): a pull already running saved its tokens back over the cleared
