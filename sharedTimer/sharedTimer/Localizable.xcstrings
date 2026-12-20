@@ -123,6 +123,64 @@
         }
       }
     },
+    "“%@” was deleted on another device." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم حذف “%@” على جهاز آخر."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” অন্য ডিভাইসে মুছে ফেলা হয়েছে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” se eliminó en otro dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » a été supprimé sur un autre appareil."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” को दूसरे डिवाइस पर हटा दिया गया।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” dihapus di perangkat lain."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” foi apagado em outro dispositivo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» удалён на другом устройстве."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”已在另一台设备上删除。"
+          }
+        }
+      }
+    },
     "**When it ends, the TV sounds the alarm.** This phone rings instead if the TV isn't showing it then, or if nobody stops it within a minute." : {
       "localizations" : {
         "ar" : {
@@ -17798,6 +17856,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 没有响应。请稍后重试。"
+          }
+        }
+      }
+    },
+    "iCloud is slow. The change may still go through." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 响应较慢。更改可能仍会生效。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud धीमा है। बदलाव अभी भी लागू हो सकता है।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud va lento. Puede que el cambio se aplique igualmente."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud بطيء. قد يتم التغيير رغم ذلك."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud est lent. La modification peut quand même aboutir."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud ধীর। পরিবর্তনটি তবুও হয়ে যেতে পারে।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O iCloud está lento. A alteração ainda pode ser aplicada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud отвечает медленно. Изменение всё ещё может примениться."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud lambat. Perubahan mungkin tetap diterapkan."
           }
         }
       }
@@ -42610,64 +42726,6 @@
         }
       }
     },
-    "You're joining this timer. Once you're in, only its owner can invite people." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你正在加入这个计时器。加入后，只有它的所有者可以邀请他人。"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आप इस टाइमर में शामिल हो रहे हैं। शामिल होने के बाद, केवल इसका मालिक लोगों को आमंत्रित कर सकता है।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Te estás uniendo a este temporizador. Cuando estés dentro, solo su propietario puede invitar a otras personas."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أنت تنضم إلى هذا المؤقت. بعد انضمامك، يمكن لمالكه فقط دعوة الآخرين."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous rejoignez ce minuteur. Une fois dedans, seul son propriétaire peut inviter d’autres personnes."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "আপনি এই টাইমারে যোগ দিচ্ছেন। যোগ দেওয়ার পর, শুধু এর মালিক অন্যদের আমন্ত্রণ জানাতে পারেন।"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Você está entrando neste timer. Depois que entrar, só o dono pode convidar outras pessoas."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вы присоединяетесь к этому таймеру. После этого приглашать людей сможет только его владелец."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kamu sedang bergabung ke timer ini. Setelah bergabung, hanya pemiliknya yang bisa mengundang orang lain."
-          }
-        }
-      }
-    },
     "You can change this later from People." : {
       "localizations" : {
         "ar" : {
@@ -42906,6 +42964,64 @@
         }
       }
     },
+    "You're joining this timer. Once you're in, only its owner can invite people." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت تنضم إلى هذا المؤقت. بعد انضمامك، يمكن لمالكه فقط دعوة الآخرين."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনি এই টাইমারে যোগ দিচ্ছেন। যোগ দেওয়ার পর, শুধু এর মালিক অন্যদের আমন্ত্রণ জানাতে পারেন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te estás uniendo a este temporizador. Cuando estés dentro, solo su propietario puede invitar a otras personas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous rejoignez ce minuteur. Une fois dedans, seul son propriétaire peut inviter d’autres personnes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप इस टाइमर में शामिल हो रहे हैं। शामिल होने के बाद, केवल इसका मालिक लोगों को आमंत्रित कर सकता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamu sedang bergabung ke timer ini. Setelah bergabung, hanya pemiliknya yang bisa mengundang orang lain."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você está entrando neste timer. Depois que entrar, só o dono pode convidar outras pessoas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы присоединяетесь к этому таймеру. После этого приглашать людей сможет только его владелец."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你正在加入这个计时器。加入后，只有它的所有者可以邀请他人。"
+          }
+        }
+      }
+    },
     "Your alarms ring. You're set." : {
       "localizations" : {
         "ar" : {
@@ -43076,64 +43192,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的计时器会同步到登录同一 iCloud 账户的其他设备。每台设备都会响铃。"
-          }
-        }
-      }
-    },
-    "“%@” was deleted on another device." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@”已在另一台设备上删除。"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” को दूसरे डिवाइस पर हटा दिया गया।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” se eliminó en otro dispositivo."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تم حذف “%@” على جهاز آخر."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« %@ » a été supprimé sur un autre appareil."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” অন্য ডিভাইসে মুছে ফেলা হয়েছে।"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” foi apagado em outro dispositivo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«%@» удалён на другом устройстве."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” dihapus di perangkat lain."
           }
         }
       }

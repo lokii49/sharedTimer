@@ -119,7 +119,7 @@ struct PeopleShareSection: View {
         .alert(removing.map { removeTitle($0) } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                presenting: removing) { person in
             Button(person.status == .notOpened ? "Cancel Invite" : "Remove", role: .destructive) {
-                Task { await run(person.id) { await ShareInvites.remove(person.id, from: current()) } }
+                Task { await run(person.id) { await ShareInvites.remove(person.id, from: current()) != .failed } }
             }
             Button("Keep", role: .cancel) {}
         } message: { person in
@@ -171,9 +171,11 @@ struct PeopleShareSection: View {
     /// Runs a change for one row; on failure says so (the list re-reads either way).
     private func run(_ id: String, _ change: @escaping () async -> Bool) async {
         busy.insert(id)
-        let ok = await ShareInvites.withTimeout(8) { await change() } ?? false
+        let ok = await ShareInvites.withTimeout(8) { await change() }
         busy.remove(id)
-        if !ok { problem = ShareInvites.failureText(for: await ShareInvites.iCloudProblem()) }
+        // Timed out: it may still land, so not "couldn't reach" (O3).
+        if ok == nil { problem = String(localized: "iCloud is slow. The change may still go through.") }
+        else if ok == false { problem = ShareInvites.failureText(for: await ShareInvites.iCloudProblem()) }
         await reload(quietly: true)
     }
 
@@ -299,9 +301,9 @@ struct PeopleShareSection: View {
                         .disabled(busy.contains(person.id))
                     Menu {
                         if person.access == .canChange {
-                            Button("Make View Only", systemImage: "eye") { Task { await run(person.id) { await ShareInvites.setAccess(.viewOnly, for: person.id, in: current()) } } }
+                            Button("Make View Only", systemImage: "eye") { Task { await run(person.id) { await ShareInvites.changeAccess(.viewOnly, for: person.id, in: current()) != .failed } } }
                         } else {
-                            Button("Allow Changes", systemImage: "pencil") { Task { await run(person.id) { await ShareInvites.setAccess(.canChange, for: person.id, in: current()) } } }
+                            Button("Allow Changes", systemImage: "pencil") { Task { await run(person.id) { await ShareInvites.changeAccess(.canChange, for: person.id, in: current()) != .failed } } }
                         }
                         Button("Cancel Invite…", systemImage: "xmark", role: .destructive) { removing = person }
                     } label: {
@@ -384,7 +386,7 @@ struct PeopleShareSection: View {
             get: { person.access ?? .viewOnly },
             set: { (wanted: CloudSyncController.ShareAccess) in
                 guard wanted != person.access else { return }
-                Task { await run(person.id) { await ShareInvites.setAccess(wanted, for: person.id, in: current()) } }
+                Task { await run(person.id) { await ShareInvites.changeAccess(wanted, for: person.id, in: current()) != .failed } }
             })
         // G9: a pill naming what they can do; the menu switches it.
         return Menu {
@@ -839,6 +841,11 @@ struct InviteSheet: View {
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled(sending)
+        // Closed (Cancel, swipe, Other Ways to Share) with an invite still on its way
+        // after a timeout or failure: it would land later with a working link nobody
+        // has, and the timer read as shared (deeper audit B1). A delivered invite has no
+        // `pending`; its share sheet decides.
+        .onDisappear { ShareInvites.abandon(pending, of: current()) }
         .sheet(item: $activity, onDismiss: {
             // Nothing is decided here: closing can come before or after iOS reports what
             // happened, and a sent invite cancelled by a wrong guess is a dead link nobody
@@ -862,6 +869,9 @@ struct InviteSheet: View {
                 // alone forgot the "Removed it" row only on a cancel (sharing #5).
                 if chosen || completed { picked = true; onSent(true) }
                 guard !picked, Self.cancelsInvite(activityChosen: chosen, completed: completed), let participantID else { return }
+                // Noted first: if the withdraw fails (offline), `reconcile` cancels it
+                // later instead of leaving the link working for good (B1).
+                ShareInvites.abandonInvite(participantID, of: copy)
                 Task { _ = await ShareInvites.withTimeout(8) { await ShareInvites.withdraw(participantID, from: copy) } }
             }
             .ignoresSafeArea()

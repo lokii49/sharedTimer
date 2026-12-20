@@ -549,6 +549,12 @@ import UserNotifications
         var removed = ShareInviteMemory()
         removed.removed["p3"] = "Grandma"
         #expect(!ShareInvites.leftEmpty(share, memory: removed))
+        // B4: the withdrawn invite's own pending entry (People hadn't reconciled yet)
+        // doesn't keep the empty share.
+        var waiting = ShareInviteMemory()
+        waiting.pendingInvites["p1"] = Date().timeIntervalSince1970
+        waiting.labels["p1"] = "Grandma"
+        #expect(ShareInvites.leftEmpty(share, memory: ShareInvites.withdrawn("p1", from: waiting)))
     }
 
     /// Re-audit sync #3: asking again clears an earlier Stop Waiting.

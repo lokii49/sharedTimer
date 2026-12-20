@@ -83,10 +83,18 @@ enum SharedRoom {
 
     /// G7 / G8: who's on it, then who changed it last. The owner reads "You, Maya ·
     /// Maya paused 2 min ago"; someone it was shared with "Shared by Sam · Sam added".
-    static func detailLine(isOwner: Bool, joinedNames: [String], ownerName: String?, change: String?) -> String {
+    /// The owner's part counts like the Shared tab's caption: a joined person with no
+    /// name, and invites not opened yet, read as "You" alone after sharing, which
+    /// looked like the share hadn't worked (deeper audit B2).
+    static func detailLine(isOwner: Bool, summary: PeopleSummary?, ownerName: String?, change: String?) -> String {
         var parts: [String] = []
         if isOwner {
-            parts.append(([String(localized: "You")] + joinedNames).formatted(.list(type: .and, width: .narrow)))
+            let named = summary?.joinedNames ?? []
+            parts.append(([String(localized: "You")] + named).formatted(.list(type: .and, width: .narrow)))
+            if let summary {
+                if summary.joined > named.count { parts.append(String(localized: "\(summary.joined) joined")) }
+                if summary.notOpened > 0 { parts.append(String(localized: "\(summary.notOpened) invites not opened")) }
+            }
         } else if let ownerName {
             parts.append(String(localized: "Shared by \(ownerName)"))
         }

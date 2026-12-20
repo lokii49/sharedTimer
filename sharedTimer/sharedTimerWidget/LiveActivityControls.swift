@@ -47,8 +47,10 @@ struct LiveActivityControls: View {
     var size: CGFloat = 44
 
     var body: some View {
-        // A view-only share can't be changed from here (the intents refuse it too).
-        if TimerStore.isReadOnly(id: timerID) {
+        // A view-only share can't be changed from here (the intents refuse it too), nor
+        // can a sequence that hasn't started: Pause and ✕ are refused for it, so a card
+        // drawn before its start showed buttons that did nothing (re-audit).
+        if TimerStore.isReadOnly(id: timerID) || TimerStore.loadAll().first(where: { $0.id == timerID })?.isPending() == true {
             EmptyView()
         } else {
             buttons

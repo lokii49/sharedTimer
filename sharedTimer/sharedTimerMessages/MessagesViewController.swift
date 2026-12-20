@@ -813,7 +813,7 @@ class MessagesViewController: MSMessagesAppViewController {
                 return
             }
             guard self.presentedViewController == nil, self.view.window != nil else {
-                Self.abandon(stillPending, of: payload)
+                ShareInvites.abandon(stillPending, of: payload)
                 return self.endSendWithoutSending()
             }
             // A timeout is not a failure: the invite may still land (audit M3). A failure
@@ -834,33 +834,15 @@ class MessagesViewController: MSMessagesAppViewController {
             alert.addAction(UIAlertAction(title: String(localized: "Send a Copy Anyway"), style: .default) { [weak self] _ in
                 // An invite still on its way, or one whose save landed though it reported
                 // a failure, would sit with a link nobody has: cancel it (sharing #7).
-                Self.abandon(stillPending, of: payload)
+                ShareInvites.abandon(stillPending, of: payload)
                 guard let newest = self?.newestForRetry(payload) else { return }
                 self?.deliver(payload: newest, mode: mode, shareURL: nil, conversation: conversation)
             })
             alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
-                Self.abandon(stillPending, of: payload)
+                ShareInvites.abandon(stillPending, of: payload)
                 self?.endSendWithoutSending()
             })
             self.present(alert, animated: true)
-        }
-    }
-
-    /// An invite this send gave up on: cancelled once it lands (within a minute), or at
-    /// once if a "failed" save landed after all. Left, it sat in People as "not opened
-    /// yet" with a working link nobody has (sharing audit #7).
-    private static func abandon(_ attempt: ShareInvites.InviteAttempt?, of payload: TimerPayload) {
-        guard let attempt else { return }
-        ShareInvites.abandonInvite(attempt.participantID, of: payload)
-        Task {
-            if case .link(_, let participantID) = await attempt.outcome(timeout: 60) {
-                _ = await ShareInvites.withdraw(participantID, from: payload)
-                return
-            }
-            let found = await ShareInvites.withTimeout(10) { await ShareInvites.inviteLink(for: payload, participantID: attempt.participantID) }
-            if case .link? = found {
-                _ = await ShareInvites.withdraw(attempt.participantID, from: payload)
-            }
         }
     }
 

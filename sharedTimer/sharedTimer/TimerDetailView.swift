@@ -53,6 +53,7 @@ struct TimerDetailView: View {
     @State private var replayingCelebration = false
     /// G7/G8, from what's stored on this phone: who's on it and who changed it last.
     @State private var joinedNames: [String] = []
+    @State private var peopleSummary: PeopleSummary?
     @State private var ownerName: String?
     @State private var lastFacts: SharedRoom.BaseFacts?
     @ObservedObject private var alarm = AlarmPlayer.shared
@@ -604,6 +605,7 @@ struct TimerDetailView: View {
         myName = DisplayNameStore.name
         let memory = ShareInviteMemoryStore.get(payload.id)
         joinedNames = memory.summary?.joinedNames ?? []
+        peopleSummary = memory.summary
         ownerName = memory.ownerName
         lastFacts = isShared ? SharedRoom.storedFacts(timerID: payload.id) : nil
     }
@@ -659,7 +661,7 @@ struct TimerDetailView: View {
     @ViewBuilder private func peoplePill(at date: Date) -> some View {
         let change = SharedRoom.lastChange(lastFacts, stored: payload).map { "\($0.phrase) \(SharedRoom.relative($0.at, now: date))" }
             ?? attribution.flatMap { $0.name == myName ? nil : CloudSyncController.attributionPhrase(name: $0.name, action: $0.action) }
-        let line = SharedRoom.detailLine(isOwner: !isParticipant, joinedNames: joinedNames, ownerName: ownerName, change: change)
+        let line = SharedRoom.detailLine(isOwner: !isParticipant, summary: peopleSummary, ownerName: ownerName, change: change)
         let initials = SharedRoom.initials(isParticipant ? [ownerName].compactMap { $0 } : [myName ?? String(localized: "You")] + joinedNames)
         if !line.isEmpty {
             HStack(spacing: 8) {

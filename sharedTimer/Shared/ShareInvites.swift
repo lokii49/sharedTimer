@@ -432,10 +432,12 @@ enum ShareInvites {
         var result = PeopleSummary()
         for person in people {
             switch person.status {
-            case .opened:
+            // Someone the owner let in is in, not an invite waiting to be opened: the
+            // caption said "1 invite not opened" for them (deeper audit O7).
+            case .opened, .letIn:
                 result.joined += 1
                 if let name = person.displayName { result.joinedNames.append(name) }
-            case .notOpened, .letIn: result.notOpened += 1
+            case .notOpened: result.notOpened += 1
             case .asked:
                 result.asking += 1
                 if let name = person.name { result.askingNames.append(name) }
@@ -744,6 +746,11 @@ enum ShareInvites {
                                      isOwner: true, shareRecordName: saved.recordID.recordName))
         CloudLinkStore.setShareURL(nil, timerID: payload.id)
         CloudLinkStore.setShareViewOnly(false, timerID: payload.id)
+        // The Shared tab's caption and the detail pill, as adding to a share already
+        // does: a first invite sent from Messages showed nothing there until the
+        // owner's next pull (deeper audit O5).
+        rememberSummary(of: saved, timerID: payload.id)
+        notifyChanged(payload.id)
         // A change made here while the save was on its way couldn't push (no link yet):
         // push it now, or the next pull put the uploaded copy back over it (M1).
         if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }),
@@ -875,16 +882,46 @@ enum ShareInvites {
 
     /// Switches what one person can do. They see it at once.
     static func setAccess(_ access: CloudSyncController.ShareAccess, for participantID: String, in payload: TimerPayload) async -> Bool {
-        let saved = await modifyShare(payload) { share in
+        await changeAccess(access, for: participantID, in: payload) == .done
+    }
+
+    /// `setAccess`, telling "they're gone already" (`.gone`, no error to show) from a
+    /// failure: People showed "Couldn't reach iCloud" for a person who had just left
+    /// (deeper audit O3).
+    static func changeAccess(_ access: CloudSyncController.ShareAccess, for participantID: String, in payload: TimerPayload) async -> Answer {
+        let change = await modifyShare(payload) { share in
             guard let participant = share.participants.first(where: { $0.participantID == participantID }) else { return false }
             participant.permission = access.permission
             return true
-        }.share
-        if saved != nil { MemoryStore.update(payload.id) { $0.lastAccess[participantID] = access == .viewOnly ? "view" : "change" } }
-        return saved != nil
+        }
+        switch change {
+        case .saved:
+            MemoryStore.update(payload.id) { $0.lastAccess[participantID] = access == .viewOnly ? "view" : "change" }
+            return .done
+        case .nothing: return .gone
+        case .failed: return .failed
+        }
     }
 
-    /// Removes a person, or cancels an invite nobody used. Their link stops working.
+    /// An invite a send gave up on (Messages, or the app's invite card closed with one
+    /// still on its way): cancelled once it lands (within a minute), or at once if a
+    /// "failed" save landed after all. Left, it sat in People as "not opened yet" with a
+    /// working link nobody has (sharing audit #7; the app's card, deeper audit B1).
+    static func abandon(_ attempt: InviteAttempt?, of payload: TimerPayload) {
+        guard let attempt else { return }
+        abandonInvite(attempt.participantID, of: payload)
+        Task {
+            if case .link(_, let participantID) = await attempt.outcome(timeout: 60) {
+                _ = await withdraw(participantID, from: payload)
+                return
+            }
+            let found = await withTimeout(10) { await inviteLink(for: payload, participantID: attempt.participantID) }
+            if case .link? = found {
+                _ = await withdraw(attempt.participantID, from: payload)
+            }
+        }
+    }
+
     /// A send gave up on this invite: noted at once (the extension may end before it
     /// lands), then cancelled once it's in the share (`reconcile` also cancels it).
     static func abandonInvite(_ participantID: String, of payload: TimerPayload, now: Date = Date()) {
@@ -894,20 +931,25 @@ enum ShareInvites {
         }
     }
 
-    static func remove(_ participantID: String, from payload: TimerPayload) async -> Bool {
-        let saved = await modifyShare(payload) { share in
+    /// Removes a person, or cancels an invite nobody used. Their link stops working.
+    /// `.gone`: already off the share (left, cancelled elsewhere): nothing to show (O3).
+    static func remove(_ participantID: String, from payload: TimerPayload) async -> Answer {
+        let change = await modifyShare(payload) { share in
             guard let participant = share.participants.first(where: { $0.participantID == participantID }) else { return false }
             share.removeParticipant(participant)
             return true
-        }.share
-        if saved != nil {
+        }
+        switch change {
+        case .saved:
             MemoryStore.update(payload.id) { memory in
                 memory.labels[participantID] = nil
                 memory.joined[participantID] = nil
                 memory.lastAccess[participantID] = nil
             }
+            return .done
+        case .nothing: return .gone
+        case .failed: return .failed
         }
-        return saved != nil
     }
 
     /// An invite never sent (a deleted bubble, Cancel, nothing picked in the share
@@ -921,15 +963,23 @@ enum ShareInvites {
             return true
         }.share
         guard let saved else { return false }
-        MemoryStore.update(payload.id) { memory in
-            memory.labels[participantID] = nil
-            memory.joined[participantID] = nil
-            memory.lastAccess[participantID] = nil
-        }
+        MemoryStore.update(payload.id) { memory in memory = withdrawn(participantID, from: memory) }
         if Self.leftEmpty(saved, memory: ShareInviteMemoryStore.get(payload.id)) {
             _ = await stopSharing(payload)
         }
         return true
+    }
+
+    /// Pure: what this phone remembers once `participantID` is off the share. Its pending
+    /// entry too: left, it kept `leftEmpty` false and an owner-only share stayed (B4).
+    static func withdrawn(_ participantID: String, from memory: ShareInviteMemory) -> ShareInviteMemory {
+        var memory = memory
+        memory.labels[participantID] = nil
+        memory.joined[participantID] = nil
+        memory.lastAccess[participantID] = nil
+        memory.pendingInvites[participantID] = nil
+        memory.abandoned[participantID] = nil
+        return memory
     }
 
     /// Pure: nobody on the share but its owner, nobody asking, and nothing this phone
@@ -1053,8 +1103,17 @@ enum ShareInvites {
             link.shareRecordName.map { CKRecord.ID(recordName: $0, zoneID: CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)) }
         }
         guard let results = try? await database.records(for: ids) else { return }
+        let timerFor = Dictionary(links.compactMap { link in link.shareRecordName.map { ($0, link.timerID) } }, uniquingKeysWith: { a, _ in a })
         for case .success(let record) in results.values {
-            if let share = record as? CKShare { CloudSyncController.collectAccessRequests(share) }
+            guard let share = record as? CKShare else { continue }
+            CloudSyncController.collectAccessRequests(share)
+            // The Shared tab's "asks to join · Review" row too: when this read is the only
+            // one that saw a request (iCloud's push didn't come), the row never showed
+            // and a dismissed alert left only People to find it (deeper audit O6).
+            if share.publicPermission == .none, let timerID = timerFor[share.recordID.recordName] {
+                rememberSummary(of: share, timerID: timerID)
+                notifyChanged(timerID)
+            }
         }
         announceAccessRequests()
     }
@@ -1101,8 +1160,17 @@ enum ShareInvites {
     /// Stops sharing: deletes the share (the record stays, synced only), so everyone on
     /// it loses the timer and every link stops working.
     static func stopSharing(_ payload: TimerPayload) async -> Bool {
-        guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner,
-              let (_, found) = try? await ownerRecordAndShare(link) else { return false }
+        guard let link = CloudLinkStore.get(timerID: payload.id), link.isOwner else { return false }
+        let found: CKShare?
+        do {
+            found = try await ownerRecordAndShare(link).1
+        } catch let error as CKError where error.code == .unknownItem {
+            // The record is gone (deleted on another device): nothing is shared any
+            // more. "Nothing changed" was wrong and left the sheet stuck (O3).
+            found = nil
+        } catch {
+            return false
+        }
         if let share = found {
             do {
                 _ = try await database.modifyRecords(saving: [], deleting: [share.recordID])
