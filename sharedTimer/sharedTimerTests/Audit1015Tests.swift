@@ -426,7 +426,12 @@ struct Audit1015Tests {
         let queue = CloudSyncController.PushQueue(refreshEvery: 0.05) { _, busy in marks.withLock { $0.append(busy) } }
         let release = Locked<(() -> Void)?>(nil)
         queue.run("t") { done in release.withLock { $0 = done } }
-        try await Task.sleep(for: .milliseconds(300))
+        // Polled, not a fixed wait: a slow CI runner gave fewer than three refreshes
+        // in 300 ms.
+        let deadline = Date().addingTimeInterval(5)
+        while marks.withLock({ $0.count }) < 3 && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
         let whileBusy = marks.withLock { $0 }
         #expect(whileBusy.count >= 3 && whileBusy.allSatisfy { $0 }, "marks while busy: \(whileBusy)")
         release.withLock { $0 }?()
