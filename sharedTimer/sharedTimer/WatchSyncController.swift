@@ -50,9 +50,12 @@ enum WatchSyncController {
     static func pushCurrentState() {
         guard WCSession.isSupported(), session.activationState == .activated,
               session.isPaired, session.isWatchAppInstalled else { return }
-        guard let data = fittedContext(watchSnapshot(TimerStore.loadAll())) else { return }
+        let snapshot = watchSnapshot(TimerStore.loadAll())
+        guard let data = fittedContext(snapshot) else { return }
         do {
-            try session.updateApplicationContext(["timers": data])
+            // Left out only for size: the watch keeps its copy instead of saying
+            // "Removed on iPhone" (deeper audit, accepted-risk round).
+            try session.updateApplicationContext(["timers": data, "omitted": omittedIDs(snapshot, fitted: data)])
         } catch {
             log("pushCurrentState failed: \(error)")
         }
@@ -104,6 +107,13 @@ enum WatchSyncController {
         return try? encoder.encode(trimmed.filter { keptIDs.contains($0.id) })
     }
 
+    /// The snapshot's timers the fitted context left out. Pure.
+    static func omittedIDs(_ timers: [WatchTimer], fitted data: Data) -> [String] {
+        struct ID: Decodable { let id: String }
+        let kept = Set(((try? JSONDecoder().decode([ID].self, from: data)) ?? []).map(\.id))
+        return timers.map(\.id).filter { !kept.contains($0) }
+    }
+
     /// The watch's `TimerPayload` coding keys, nothing else (WatchShared/TimerModel.swift).
     struct WatchTimer: Encodable {
         let id: String
@@ -128,8 +138,10 @@ enum WatchSyncController {
             let kind: TimerKind
         }
 
-        /// How many are sent: a phase or occurrence ahead is ~120 bytes.
-        static let nextLimit = 4
+        /// How many are sent: a phase or occurrence ahead is ~120 bytes. As many as the
+        /// phone arms ahead (`AlarmController.sequenceWindow`): with 4, a watch left
+        /// alone showed a sequence finished while its phases still rang.
+        static let nextLimit = 8
 
         func trimmedLabel(_ limit: Int) -> WatchTimer {
             var copy = self

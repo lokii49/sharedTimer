@@ -103,7 +103,8 @@ private struct TimerDetailView: View {
         sync.timers.first(where: { $0.id == payloadID }) ?? lastKnown
     }
 
-    private var gone: Bool { !sync.timers.contains { $0.id == payloadID } }
+    /// Not in the phone's last context, and not left out of it for its size only.
+    private var gone: Bool { !sync.timers.contains { $0.id == payloadID } && !sync.omittedIDs.contains(payloadID) }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in

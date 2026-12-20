@@ -918,4 +918,49 @@ import UserNotifications
         finished.endDate = now.addingTimeInterval(-1)
         #expect(!ContentView.rearmsOnOutsideChange(old: running, new: finished, at: now))
     }
+
+    /// Watch: a timer left out of the context for its size is named as omitted, so the
+    /// watch never says "Removed on iPhone" for it.
+    @Test func watchContextNamesWhatItLeftOut() {
+        let now = Date()
+        let timers = (0..<3).map { i in
+            WatchSyncController.WatchTimer(TimerPayload(id: "w\(i)", label: String(repeating: "x", count: 150), endDate: now.addingTimeInterval(Double(60 * (i + 1))), duration: 600))
+        }
+        let all = WatchSyncController.fittedContext(timers, at: now)!
+        #expect(WatchSyncController.omittedIDs(timers, fitted: all).isEmpty)
+        let small = WatchSyncController.fittedContext(timers, at: now, budget: 600)!
+        let left = WatchSyncController.omittedIDs(timers, fitted: small)
+        #expect(!left.isEmpty)
+        #expect(left.allSatisfy { id in timers.contains { $0.id == id } })
+    }
+
+    /// A repeating countdown rolled over late still drains over the gap between its
+    /// occurrences (as on the Watch), not from full at whatever moment it rolled.
+    @Test func aRolledOverCountdownSpansTheGapBetweenOccurrences() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let daily = TimerPayload.composeAnnual(label: "Pills", targetDate: start.addingTimeInterval(3600), timeZone: TimeZone(identifier: "UTC")!,
+                                               frequency: .daily, alarmEnabled: true, vibrationEnabled: false, at: start)
+        // Opened 3 hours after the first occurrence: the next is ~21 h away, its span a day.
+        let later = daily.endDate.addingTimeInterval(3 * 3600)
+        let rolled = daily.advancedRecurrence(at: later)
+        #expect(abs(rolled.endDate.timeIntervalSince(daily.endDate) - 86400) < 1)
+        #expect(abs(rolled.duration - 86400) < 1)
+        // Several missed: still one day.
+        let muchLater = daily.endDate.addingTimeInterval(5 * 86400 + 60)
+        #expect(abs(daily.advancedRecurrence(at: muchLater).duration - 86400) < 1)
+        let watch = WatchSyncController.WatchTimer.upcoming(after: rolled)
+        #expect(abs((watch.first?.duration ?? 0) - rolled.duration) < 1)
+    }
+
+    /// A loop that couldn't start leaves only the vibration of each ring.
+    @Test func aFailedLoopLeavesOnlyVibration() {
+        let p = TimerPayload(id: "f", label: "F", endDate: Date(), duration: 60)
+        let rings: [String: InAppRinging.Ring] = [
+            "a": .init(copy: p, ended: p, sound: true, vibrate: false, startedAt: Date()),
+            "b": .init(copy: p, ended: p, sound: true, vibrate: true, startedAt: Date())
+        ]
+        let left = InAppRinging.withoutSound(rings)
+        #expect(left["a"] == nil)
+        #expect(left["b"]?.sound == false && left["b"]?.vibrate == true)
+    }
 }

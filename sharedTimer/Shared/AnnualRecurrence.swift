@@ -245,7 +245,19 @@ extension TimerPayload {
               let next = recurrence.nextDate(after: date) else { return self }
         var copy = self
         copy.endDate = next
-        copy.duration = max(1, next.timeIntervalSince(date))
+        // The span of this occurrence: from the one before it, not from whenever this
+        // device happened to roll over. "Next minus now" drained the ring from full at
+        // each open, and differed between phone, Watch (the gap) and other devices
+        // (deeper audit, accepted-risk round). Walked from the stored end, bounded; the
+        // old span when the walk runs out.
+        var previous = endDate
+        var steps = 0
+        while steps < 4_000, let following = recurrence.nextDate(after: previous), following < next {
+            previous = following
+            steps += 1
+        }
+        let gap = next.timeIntervalSince(previous)
+        copy.duration = max(1, steps < 4_000 && gap > 0 ? gap : next.timeIntervalSince(date))
         return copy
     }
 

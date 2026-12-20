@@ -20,6 +20,8 @@ final class WatchSyncController: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = WatchSyncController()
 
     @Published private(set) var timers: [TimerPayload]
+    /// On the phone but left out of the last context for its size: not removed.
+    @Published private(set) var omittedIDs: Set<String> = []
     private let cacheDefaults: UserDefaults?
 
     override convenience init() {
@@ -168,6 +170,7 @@ final class WatchSyncController: NSObject, ObservableObject, WCSessionDelegate {
               let decoded = try? JSONDecoder().decode([TimerPayload].self, from: data) else { return }
         contextGeneration += 1
         timers = decoded
+        omittedIDs = Set(context["omitted"] as? [String] ?? [])
         // The phone's state is now known: a later failed tap falls back to it, not to
         // a state from before a tap this context already reflects.
         for id in inFlight.keys {

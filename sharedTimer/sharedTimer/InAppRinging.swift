@@ -38,6 +38,26 @@ final class InAppRinging: ObservableObject {
 
     func isRinging(_ id: String) -> Bool { rings[id] != nil }
 
+    private init() {
+        AlarmPlayer.shared.onStartFailed = {
+            MainActor.assumeIsolated { InAppRinging.shared.soundFailed() }
+        }
+    }
+
+    /// The alarm loop couldn't start: rings keep only their vibration, and a ring with
+    /// nothing left goes.
+    private func soundFailed() {
+        rings = Self.withoutSound(rings)
+        settle()
+    }
+
+    /// Pure: every ring without its sound, and the rings left with nothing dropped.
+    nonisolated static func withoutSound(_ rings: [String: Ring]) -> [String: Ring] {
+        rings.compactMapValues { ring in
+            ring.vibrate ? Ring(copy: ring.copy, ended: ring.ended, sound: false, vibrate: true, startedAt: ring.startedAt) : nil
+        }
+    }
+
     /// A finish the app itself sounds (AlarmKit isn't handling it).
     func start(_ payload: TimerPayload, at date: Date = Date()) {
         start(payload, sound: AlarmController.shouldSoundInAppAlarm(for: payload),
