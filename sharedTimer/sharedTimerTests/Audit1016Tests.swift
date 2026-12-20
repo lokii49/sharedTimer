@@ -1049,4 +1049,15 @@ import UserNotifications
         #expect(InviteSheet.offersCopyInstead(after: .timedOut(participantID: "p")))
         #expect(!InviteSheet.offersCopyInstead(after: .timerUnavailable))
     }
+
+    /// Owner's pick C: only an offer whose accept joined a share (a participant link)
+    /// refuses a swipe; it closes by Add or Not Now.
+    @Test func anOfferThatJoinedNeedsAnAnswer() {
+        let participant = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: false, shareRecordName: "s")
+        let owner = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: true, shareRecordName: "s")
+        #expect(ContentView.offerNeedsAnswer(link: participant, joinedByThisOffer: true))
+        #expect(!ContentView.offerNeedsAnswer(link: participant, joinedByThisOffer: false))
+        #expect(!ContentView.offerNeedsAnswer(link: owner, joinedByThisOffer: true))
+        #expect(!ContentView.offerNeedsAnswer(link: nil, joinedByThisOffer: true))
+    }
 }

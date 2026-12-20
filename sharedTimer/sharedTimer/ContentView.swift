@@ -796,6 +796,11 @@ struct ContentView: View {
                         incomingPayload = nil
                     }
                 )
+                // Owner's pick C (2026-12-20): once this link joined the share, the offer
+                // closes only by Add or Not Now. A swipe only hid it, leaving the person
+                // on the share (People said joined, change alerts kept coming).
+                .interactiveDismissDisabled(Self.offerNeedsAnswer(link: CloudLinkStore.get(timerID: payload.id),
+                                                                  joinedByThisOffer: CloudSyncController.joinedByThisAccept(payload.id)))
                 .inAppAlarmStop()
             }
             .sheet(item: $accessRequest, onDismiss: { refreshWaitingRequests() }) { ask in
@@ -2352,6 +2357,12 @@ struct ContentView: View {
     private func setAcceptRetry(_ id: String, link: URL?) {
         CloudLinkStore.setAcceptRetry(timerID: id, link: link)
         DispatchQueue.main.async { sharedReloads += 1 }
+    }
+
+    /// The offer can't be swiped away once its accept joined the share (pick C). Pure.
+    static func offerNeedsAnswer(link: CloudLink?, joinedByThisOffer: Bool) -> Bool {
+        guard let link, !link.isOwner else { return false }
+        return joinedByThisOffer
     }
 
     static func notNowLeavesShare(tappedNotNow: Bool, joinedByThisOffer: Bool) -> Bool {
