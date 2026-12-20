@@ -253,15 +253,21 @@ enum TimerHistory {
         remove(ids: [id])
     }
 
+    /// What Clear leaves behind: a mark up to now, and runs logged past now (the clock
+    /// was set back) forgotten one by one, so new runs show. Pure.
+    static func clearMarks(_ entries: [TimerHistoryEntry], now: Date) -> (clearedAt: Date, forgotten: [Forgotten]) {
+        (now, entries.filter { $0.endedAt > now }.map { Forgotten(timerID: $0.timerID, endedAt: $0.endedAt) })
+    }
+
     static func clear(now: Date = Date()) {
         lock.withLock {
             // Up to now: a run logged "in the future" (the clock was set back) pushed the
             // mark ahead and hid every new run until then (re-audit). Such runs are
             // forgotten one by one instead.
-            let ahead = all().filter { $0.endedAt > now }.map { Forgotten(timerID: $0.timerID, endedAt: $0.endedAt) }
+            let marks = clearMarks(all(), now: now)
             save([])
-            defaults?.set(now.timeIntervalSince1970, forKey: clearedAtKey)
-            saveForgotten(ahead)
+            defaults?.set(marks.clearedAt.timeIntervalSince1970, forKey: clearedAtKey)
+            saveForgotten(marks.forgotten)
         }
         NotificationCenter.default.post(name: changed, object: nil)
     }

@@ -276,6 +276,8 @@ struct sharedTimerWatch_Watch_AppTests {
         let longer = tea.extended(by: 60)
         #expect(longer.next.first?.endDate == now.addingTimeInterval(460))
         #expect(longer.current(at: now.addingTimeInterval(130)).label == "tea")
+        // The complication reloads after this run, not after the break the phone sent.
+        #expect(WatchTimerSnapshot.reloadDate(for: tea, from: now) == tea.endDate.addingTimeInterval(60))
         // Paused here, resumed 50 s later: the break moves by the pause.
         let back = tea.paused(at: now).resumed(at: now.addingTimeInterval(50))
         #expect(back.next.first?.endDate == now.addingTimeInterval(450))

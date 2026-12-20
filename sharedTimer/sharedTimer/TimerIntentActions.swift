@@ -99,9 +99,7 @@ enum TimerIntentActions {
         // The newest stored copy, so two changes close together arm the later one.
         // Deleted meanwhile: nothing to arm (re-arming re-created an alarm the delete
         // had just cleared; re-audit, Watch #5).
-        if let newest = TimerStore.loadAll().first(where: { $0.id == updated.id }) {
-            await TimerArming.armAwaiting(newest)
-        }
+        await TimerArming.armIfStillStored(id: updated.id)
         await MainActor.run { TimerShortcuts.updateAppShortcutParameters() }
         // iCloud before Spotlight: the people sharing it matter more than search,
         // and Spotlight's wait can run to its timeout.

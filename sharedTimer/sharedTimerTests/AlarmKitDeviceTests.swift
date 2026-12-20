@@ -1275,6 +1275,19 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// Re-audit, Watch #5: a Watch/Siri/Live Activity change on a timer deleted
+    /// meanwhile arms nothing (it re-created the alarm the delete had just cleared).
+    @Test func armingATimerDeletedMeanwhileLeavesNoAlarm() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "Deleted meanwhile", endDate: Date().addingTimeInterval(600), duration: 600)
+        created.append(payload)
+        TimerStore.save(payload)
+        TimerStore.delete(id: payload.id)
+        let armed = await TimerArming.armIfStillStored(id: payload.id)
+        #expect(!armed)
+        #expect(alarmsByID()[AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!] == nil)
+        await tearDown()
+    }
+
     /// Probe (prints only): the state AlarmKit reports a few hundredths after the end,
     /// the moment the zero-crossing guard (alarms audit #4) is for.
     @Test func zeroCrossingStateProbe() async {

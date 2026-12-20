@@ -71,14 +71,7 @@ struct WatchTimerProvider: AppIntentTimelineProvider {
         }
         // Over a day: the hourly changes are entries (`hourlyRollovers`); reload after
         // the last of them, not every hour.
-        let rollovers = WatchTimerSnapshot.hourlyRollovers(until: timer.endDate, from: now)
-        // Reloaded just after this run's end, not after the last later run the phone
-        // sent: those entries only bridge the gap, and a day-long next run drawn as a
-        // static "1d" stayed frozen for days, an unconfigured face stayed on this timer
-        // when another ended sooner (re-audit, Watch #1).
-        let nextReload = rollovers.last.map { $0.addingTimeInterval(1) }
-            ?? timer.endDate.addingTimeInterval(60)
-        return Timeline(entries: entries, policy: .after(nextReload))
+        return Timeline(entries: entries, policy: .after(WatchTimerSnapshot.reloadDate(for: timer, from: now)))
     }
 }
 

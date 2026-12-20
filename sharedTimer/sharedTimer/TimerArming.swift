@@ -30,6 +30,17 @@ enum TimerArming {
     /// Same as `arm`, but awaits the (re)scheduling — for an intent's `perform()`, which
     /// the system may tear down the instant it returns (see CLAUDE.md,
     /// `rescheduleAwaiting`).
+    /// Arms the newest stored copy, or nothing when the timer was deleted meanwhile:
+    /// arming the copy in hand re-created an alarm the delete had just cleared
+    /// (re-audit, Watch #5). The Watch relay, Siri and Live Activity actions use it.
+    /// Returns whether it armed.
+    @discardableResult
+    static func armIfStillStored(id: String) async -> Bool {
+        guard let newest = TimerStore.loadAll().first(where: { $0.id == id }) else { return false }
+        await armAwaiting(newest)
+        return true
+    }
+
     static func armAwaiting(_ payload: TimerPayload) async {
         await AlarmController.rescheduleAwaiting(for: payload)
         await TimerReminders.syncAwaiting(payload)

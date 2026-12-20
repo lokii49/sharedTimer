@@ -464,6 +464,56 @@ import UserNotifications
         }
     }
 
+    /// Re-audit #5b: Undo of a delete clears the deletion mark, or a later run leaving by
+    /// the 24 h prune read as "deleted before it ended" and History dropped it.
+    @Test func undoClearsTheDeletionMark() {
+        let payload = TimerPayload(id: "undo-mark-\(UUID().uuidString)", label: "Undo mark", endDate: Date().addingTimeInterval(300), duration: 300)
+        TimerStore.save(payload)
+        TimerStore.delete(id: payload.id)
+        #expect(TimerStore.deletionTimes()[payload.id] != nil)
+        TimerStore.restore(payload, finishAcknowledged: false)
+        defer { TimerStore.delete(id: payload.id) }
+        #expect(TimerStore.deletionTimes()[payload.id] == nil)
+    }
+
+    /// Re-audit #5a: Clear marks up to now; a run logged past now (clock set back) is
+    /// forgotten on its own, so runs ending from now on still show.
+    @Test func historyClearMarksUpToNow() {
+        let now = Date()
+        let ahead = TimerHistoryEntry(TimerPayload(id: "ahead", label: "Ahead", endDate: now.addingTimeInterval(3600), duration: 60),
+                                      endedAt: now.addingTimeInterval(3600))
+        let past = TimerHistoryEntry(TimerPayload(id: "past", label: "Past", endDate: now.addingTimeInterval(-60), duration: 60),
+                                     endedAt: now.addingTimeInterval(-60))
+        let marks = TimerHistory.clearMarks([ahead, past], now: now)
+        #expect(marks.clearedAt == now)
+        #expect(TimerHistory.isForgotten(ahead, forgotten: marks.forgotten, clearedAt: marks.clearedAt))
+        #expect(TimerHistory.isForgotten(past, forgotten: marks.forgotten, clearedAt: marks.clearedAt))
+        let later = TimerHistoryEntry(TimerPayload(id: "later", label: "Later", endDate: now.addingTimeInterval(600), duration: 60),
+                                      endedAt: now.addingTimeInterval(600))
+        #expect(!TimerHistory.isForgotten(later, forgotten: marks.forgotten, clearedAt: marks.clearedAt))
+    }
+
+    /// Re-audit #3: a quiet phase ending during a ring takes over the ring's copy, so the
+    /// store moving on to the next phase doesn't read as a moved finish and end it.
+    @MainActor @Test func aQuietPhaseEndingKeepsTheRing() {
+        let t0 = Date()
+        let phases = [SequencePhase(label: "Loud", duration: 10, vibrationEnabled: true),
+                      SequencePhase(label: "Quiet", duration: 5, alarmEnabled: false, vibrationEnabled: false),
+                      SequencePhase(label: "Rest", duration: 300, alarmEnabled: false, vibrationEnabled: false)]
+        var seq = TimerPayload.composeSequence(phases: phases, loopCount: 1)
+        seq.endDate = t0.addingTimeInterval(10)
+        let ringing = InAppRinging.shared
+        defer { ringing.release(seq.id) }
+        ringing.start(seq, sound: false, vibrate: true, at: t0.addingTimeInterval(10.1))
+        let quiet = seq.advancedSequence(at: t0.addingTimeInterval(10.1))
+        #expect(quiet.label == "Quiet")
+        ringing.start(quiet, sound: false, vibrate: false, at: t0.addingTimeInterval(15.1))
+        let stored = seq.advancedSequence(at: t0.addingTimeInterval(15.1))
+        #expect(stored.label == "Rest")
+        #expect(!ringing.check(seq.id, stored: stored), "the ring ended when a quiet phase ended")
+        #expect(ringing.rings[seq.id]?.ended.label == "Loud", "the banner keeps naming the loud phase")
+    }
+
     /// C4, through the intent's own path: Pause on a paused timer changes nothing, so
     /// no undo (which would resume it) is offered; nothing is saved either.
     @Test func siriPauseOnAPausedTimerChangesNothing() async throws {

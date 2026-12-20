@@ -276,9 +276,7 @@ enum WatchSyncController {
                     // one they made, so a Pause landing after a Resume could win.
                     // Deleted meanwhile: nothing to arm (re-arming re-created an alarm the delete
                     // had just cleared; re-audit, Watch #5).
-                    if let newest = TimerStore.loadAll().first(where: { $0.id == updated.id }) {
-                        await TimerArming.armAwaiting(newest)
-                    }
+                    await TimerArming.armIfStillStored(id: updated.id)
                     // Answered only once armed: the pending reply is what keeps a woken
                     // app running until AlarmKit has the change.
                     replyHandler(["ok": true])

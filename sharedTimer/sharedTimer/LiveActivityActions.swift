@@ -269,9 +269,7 @@ enum LiveActivityActions {
         // The newest stored copy: two taps close together each armed the one they made.
         // Deleted meanwhile: nothing to arm (re-arming re-created an alarm the delete
         // had just cleared; re-audit, Watch #5).
-        if let newest = TimerStore.loadAll().first(where: { $0.id == updated.id }) {
-            await TimerArming.armAwaiting(newest)
-        }
+        await TimerArming.armIfStillStored(id: updated.id)
         await push.send()
         WatchSyncController.pushCurrentState()
         await reindex()

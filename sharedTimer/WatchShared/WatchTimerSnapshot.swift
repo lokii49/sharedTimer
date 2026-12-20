@@ -86,6 +86,16 @@ struct WatchTimerSnapshot {
     /// reads live once under a day. Entries cost no reload budget: up to `limit` of
     /// those moments, plus the one-day mark when it falls within them, instead of a
     /// reload every hour (ext F7).
+    /// When a running timer's complication timeline reloads. Pure.
+    /// Just after this run's end, not after the last later run the phone sent: those
+    /// entries only bridge the gap, and a day-long next run drawn as a static "1d"
+    /// stayed frozen for days, an unconfigured face stayed on this timer when another
+    /// ended sooner (re-audit, Watch #1). Over a day: after the last hourly change.
+    static func reloadDate(for timer: TimerPayload, from now: Date) -> Date {
+        hourlyRollovers(until: timer.endDate, from: now).last.map { $0.addingTimeInterval(1) }
+            ?? timer.endDate.addingTimeInterval(60)
+    }
+
     static func hourlyRollovers(until end: Date, from date: Date, limit: Int = 24) -> [Date] {
         let left = end.timeIntervalSince(date)
         guard left >= 86400 else { return [] }
