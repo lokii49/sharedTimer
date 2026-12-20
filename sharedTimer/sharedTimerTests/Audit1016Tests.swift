@@ -978,5 +978,11 @@ import UserNotifications
         defaults?.set(Data([1, 2, 3]), forKey: key)
         defer { defaults?.removeObject(forKey: key) }
         #expect(CloudSyncController.storedTokenKeys().contains(key))
+        #expect(CloudSyncController.storedTokenData(key: key) != nil)
+        // Cleared, then another process's stale defaults cache writes the old value back:
+        // the clear still stands (no fall-back to defaults once a file says "none").
+        CloudSyncController.clearToken(key: key)
+        defaults?.set(Data([1, 2, 3]), forKey: key)
+        #expect(CloudSyncController.storedTokenData(key: key) == nil)
     }
 }

@@ -3282,15 +3282,18 @@ enum CloudSyncController {
     }
 
     private static func loadToken(key: String) -> CKServerChangeToken? {
-        let data: Data
-        if let file = tokenFile(key), let stored = try? Data(contentsOf: file) {
-            data = stored
-        } else if let legacy = groupDefaults?.data(forKey: key) {
-            data = legacy
-        } else {
-            return nil
-        }
+        guard let data = storedTokenData(key: key) else { return nil }
         return try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: data)
+    }
+
+    /// The archived token: its file, else an older build's defaults value. An empty file
+    /// is a clear and stops there: a stale defaults cache in another process could
+    /// otherwise hand the cleared value back.
+    static func storedTokenData(key: String) -> Data? {
+        if let file = tokenFile(key), let stored = try? Data(contentsOf: file) {
+            return stored.isEmpty ? nil : stored
+        }
+        return groupDefaults?.data(forKey: key)
     }
 
     private static func saveToken(_ token: CKServerChangeToken, key: String) {
@@ -3301,8 +3304,11 @@ enum CloudSyncController {
         groupDefaults?.removeObject(forKey: key)
     }
 
-    private static func clearToken(key: String) {
-        if let file = tokenFile(key) { try? FileManager.default.removeItem(at: file) }
+    static func clearToken(key: String) {
+        if let dir = tokenDirectory, let file = tokenFile(key) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? Data().write(to: file, options: .atomic)
+        }
         groupDefaults?.removeObject(forKey: key)
     }
 
