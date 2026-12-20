@@ -23,8 +23,10 @@ struct LiveActivityDeviceTests {
     /// phase took over, comes back for the next quiet phase of the same run (the card
     /// memory kept the whole run as "requested" and refused it). Needs AlarmKit allowed,
     /// so the alarm phase really is AlarmKit's.
-    @Test func aQuietPhaseAfterAnAlarmPhaseGetsItsCardBack() async throws {
-        try #require(AlarmManager.shared.authorizationState == .authorized, "AlarmKit not allowed: the middle phase would keep the card")
+    /// Skipped (not failed) without AlarmKit: CI's simulator has Live Activities but
+    /// no AlarmKit permission, and there the middle phase would keep the card.
+    @Test(.enabled(if: AlarmManager.shared.authorizationState == .authorized))
+    func aQuietPhaseAfterAnAlarmPhaseGetsItsCardBack() async throws {
         // Advanced on the clock, as a real run is: restarting a phase "now" moves the
         // run's end, and the memory never refused it (the first version passed with
         // the fix removed).
