@@ -473,7 +473,11 @@ struct Audit1015Tests {
         try await Task.sleep(for: .milliseconds(200))
         order.withLock { $0.append("first done") }
         first.unlock()
-        try await Task.sleep(for: .milliseconds(200))
+        // Polled: a slow CI runner may take longer than a fixed wait to wake the waiter.
+        let deadline = Date().addingTimeInterval(5)
+        while order.withLock({ $0.count }) < 2 && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         #expect(order.withLock { $0 } == ["first done", "second"])
         if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer") {
             try? FileManager.default.removeItem(at: dir.appendingPathComponent("\(name).lock"))

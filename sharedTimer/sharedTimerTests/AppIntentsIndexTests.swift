@@ -99,7 +99,11 @@ struct AppIntentsIndexTests {
                             isCurrent: { id, stamp in checked = (id, stamp); return false }) { _, _ in performed = true }
         undo.endUndoGrouping()
         undo.undo()
-        try await Task.sleep(for: .milliseconds(200))
+        // Polled: a slow CI runner may take longer than a fixed wait to run the check.
+        let deadline = Date().addingTimeInterval(5)
+        while checked == nil && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         #expect(checked?.0 == "t" && checked?.1 == now)
         #expect(!performed)
     }

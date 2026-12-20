@@ -262,18 +262,21 @@ import UserNotifications
     @Test func aClearFromOutsideWaitsForACommitInProgress() async {
         let batch = CloudSyncController.PullBatch()
         let held = DispatchSemaphore(value: 0)
+        // Ordered, not timed: on a busy CI runner this thread was paused past the
+        // holder's whole 0.3 s between `held.wait()` and starting a clock.
+        let releasedAt = Locked<Date?>(nil)
         DispatchQueue.global().async {
             CloudSyncController.tokenWrites.withLock {
                 held.signal()
                 Thread.sleep(forTimeInterval: 0.3)
+                releasedAt.withLock { $0 = Date() }
             }
         }
         held.wait()
-        let started = Date()
-        var ran = false
-        CloudSyncController.clearingTokensFromOutside { ran = true }
-        #expect(ran)
-        #expect(Date().timeIntervalSince(started) > 0.2)
+        var ranAt: Date?
+        CloudSyncController.clearingTokensFromOutside { ranAt = Date() }
+        let released = releasedAt.withLock { $0 }
+        #expect(ranAt != nil && released != nil && ranAt! >= released!, "the clear ran inside the commit's hold")
         #expect(!batch.mayCommitTokens)
     }
 
