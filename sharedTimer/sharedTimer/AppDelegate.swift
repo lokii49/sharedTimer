@@ -22,6 +22,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Someone joined, left or asked to join one of this person's own shares.
         CloudSyncController.ownerShareChanged = { ShareInvites.ownerShareChanged($0) }
+        CloudSyncController.declinesJoin = { ShareInvites.PendingRequests.stoppedWaiting(timerID: $0, since: .distantPast) }
         CloudSyncController.accountChanged = {
             ShareInvites.PendingRequests.removeAll()
             ShareInvites.OwnICloudName.forget()

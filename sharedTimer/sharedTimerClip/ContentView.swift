@@ -117,6 +117,21 @@ struct ContentView: View {
         }
     }
 
+    /// A live link (an invite, `ckshare`) opened here: kept where the full app retries
+    /// failed joins (`CloudLinkStore.acceptRetries`, same App Group key and format; the
+    /// Clip doesn't compile CloudLink.swift). Installing Timer then joins on its first
+    /// launch. The copy otherwise stayed a copy, the owner saw "not opened yet" forever
+    /// and nothing said why (deeper audit P1). Never replaces an entry already there.
+    static func rememberLiveLink(_ url: URL?, timerID: String, now: Date = Date(),
+                                 defaults: UserDefaults? = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")) {
+        guard let url, URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "ckshare" }) == true
+        else { return }
+        var all = (defaults?.dictionary(forKey: "acceptRetries.v1") as? [String: [String: Any]]) ?? [:]
+        guard all[timerID] == nil else { return }
+        all[timerID] = ["url": url.absoluteString, "at": now.timeIntervalSince1970]
+        defaults?.set(all, forKey: "acceptRetries.v1")
+    }
+
     private func handle(url: URL?) {
         guard let parsed = TimerPayload.from(url: url) else {
             // A bare invocation URL (the App Clip card's, no query) still shows the
@@ -133,6 +148,7 @@ struct ContentView: View {
         let adoptLink = existing?.shouldAdopt(parsed) ?? false
         let stored = (adoptLink ? parsed : (existing ?? parsed)).advancedSequence()
         TimerStore.save(stored)
+        Self.rememberLiveLink(url, timerID: stored.id)
         // The full app may already own this id through AlarmKit (see
         // TimerStore.isAlarmKitArmed) — don't stack a second alert on top, unless the
         // link just changed the timing.

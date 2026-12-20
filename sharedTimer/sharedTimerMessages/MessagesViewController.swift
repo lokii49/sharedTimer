@@ -333,10 +333,12 @@ class MessagesViewController: MSMessagesAppViewController {
         let acceptStarted = Date()
         let askedToJoin = OSAllocatedUnfairLock(initialState: false)
         let mayRetry = OSAllocatedUnfairLock(initialState: false)
+        let followed = OSAllocatedUnfairLock(initialState: false)
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { [weak self] request in
             askedToJoin.withLock { $0 = true }
             DispatchQueue.main.async { self?.offerAccessRequest(request, timerID: localPayloadID, removeCopy: wasNew) }
-        }, failed: { retryable in mayRetry.withLock { $0 = retryable } }) { [weak self] authoritative in
+        }, failed: { retryable in mayRetry.withLock { $0 = retryable } },
+           followedElsewhere: { followed.withLock { $0 = true } }) { [weak self] authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: localPayloadID, false)
             guard let authoritative else {
                 // Couldn't join (offline), as in the app: the link is kept and the app
@@ -348,8 +350,28 @@ class MessagesViewController: MSMessagesAppViewController {
                     guard CloudLinkStore.get(timerID: localPayloadID) == nil,
                           TimerStore.loadAll().contains(where: { $0.id == localPayloadID }) else { return }
                     // Asked to join, or a share that's gone: nothing to retry.
-                    let retry = !askedToJoin.withLock { $0 } && mayRetry.withLock { $0 }
+                    let asked = askedToJoin.withLock { $0 }
+                    let retry = !asked && mayRetry.withLock { $0 }
                     CloudLinkStore.setAcceptRetry(timerID: localPayloadID, link: retry ? url : nil)
+                    guard !asked else { return }
+                    // Said on the timer, not only kept quiet: the copy looked like the
+                    // shared timer (deeper audit P2, P6, P7).
+                    let note: (String) -> Void = { text in
+                        NotificationCenter.default.post(name: TimerRunningView.joinNote, object: localPayloadID, userInfo: ["text": text])
+                    }
+                    if !retry {
+                        note(followed.withLock { $0 }
+                            ? String(localized: "You already have this timer as your own copy. To join, delete your copy, then open the link again.")
+                            : String(localized: "This timer is no longer shared. This is your own copy."))
+                        return
+                    }
+                    Task { @MainActor in
+                        if await ShareInvites.iCloudProblem() == .noAccount {
+                            note(String(localized: "Sign in to iCloud to join this shared timer. Until then, this is your own copy."))
+                        } else {
+                            note(String(localized: "Couldn't reach iCloud. This is your own copy until Timer joins it."))
+                        }
+                    }
                 }
                 return
             }

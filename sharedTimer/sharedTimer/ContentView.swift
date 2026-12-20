@@ -60,7 +60,7 @@ struct ContentView: View {
     @State private var showingWhatsNew = false
     /// Offers whose live link couldn't join yet (offline): the sheet says it adds a copy
     /// that joins later.
-    @State private var joinWaiting: Set<String> = []
+    @State private var joinProblems: [String: AddSharedTimerSheet.JoinProblem] = [:]
     @State private var showingSettings = false
     /// Set by any deep link (URL, Spotlight, Quick Action) this launch: the person came
     /// for something specific, so the What's New tour stays out of the way.
@@ -745,6 +745,10 @@ struct ContentView: View {
                 if let payload = notification.object as? TimerPayload { armAlerts(for: payload) }
                 NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
             }
+            .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.changeRefused)) { notification in
+                guard let payload = notification.object as? TimerPayload else { return }
+                showSharingNote(String(localized: "Only the owner can change “\(payload.label)” now. Your change wasn't saved."))
+            }
             .onReceive(NotificationCenter.default.publisher(for: NotificationScheduler.permissionDeniedNotification)) { _ in
                 showingNotificationPermissionAlert = true
             }
@@ -760,7 +764,7 @@ struct ContentView: View {
             .sheet(item: $incomingPayload, onDismiss: leaveDeclinedShares) { payload in
                 AddSharedTimerSheet(
                     payload: payload,
-                    joinWaiting: joinWaiting.contains(payload.id),
+                    joinProblem: joinProblems[payload.id],
                     onAdd: { accepted in
                         addOffered(accepted)
                         incomingPayload = nil
@@ -1605,8 +1609,11 @@ struct ContentView: View {
         // this reason).
         let finished = timers.filter { justFinished.contains($0.id) }
         // A celebration's moment: before anything advances a yearly one to next year.
+        // Within the hour only: after the app was suspended, the first tick saw a run
+        // that ended hours ago as just finished (deeper audit R3; the owner's K3 hour).
         if let moment = finished.first(where: { $0.celebration != nil && !TimerStore.isFinishAcknowledged(id: $0.id)
-                                                && !TimerStore.isCelebrationSeen(id: $0.id, end: $0.endDate) }) {
+                                                && !TimerStore.isCelebrationSeen(id: $0.id, end: $0.endDate)
+                                                && date.timeIntervalSince($0.endDate) < TimerPayload.overtimeLimit }) {
             showCelebration(moment)
         }
         // Plain timers only: a sequence's custom Live Activity carries on into the next
@@ -2441,6 +2448,9 @@ struct ContentView: View {
         for (id, entry) in ShareInvites.PendingRequests.all() {
             if Self.accessRequestSettled(link: CloudLinkStore.get(timerID: id), stored: TimerStore.loadAll().contains(where: { $0.id == id })) {
                 ShareInvites.PendingRequests.set(nil, timerID: id)
+                // Joined by a pull that ran first (a push in the background): still told,
+                // as the retry below tells it (deeper audit P3).
+                showSharingNote(SharedRoom.joinedNote(label: entry.label, ownerName: entry.ownerName))
                 continue
             }
             // onAppear and the move to the front both run at launch: one accept per request.
@@ -2448,10 +2458,25 @@ struct ContentView: View {
             // As every accept: no invite or private upload of this id meanwhile (H3).
             CloudLinkStore.setAcceptInFlight(timerID: id, true)
             let acceptStarted = Date()
-            CloudSyncController.acceptShare(from: entry.shareURL) { payload in
+            let gone = OSAllocatedUnfairLock(initialState: false)
+            let followed = OnceBox()
+            CloudSyncController.acceptShare(from: entry.shareURL, failed: { retryable in
+                if !retryable { gone.withLock { $0 = true } }
+            }, followedElsewhere: { followed.set() }) { payload in
                 CloudLinkStore.setAcceptInFlight(timerID: id, false)
                 DispatchQueue.main.async {
                     ShareInvites.PendingRequests.endRetry(timerID: id)
+                    // The share is gone, or this phone follows another record with this
+                    // id: no answer will ever let them in, and "Waiting for Sam" sat for
+                    // two weeks (deeper audit P2, P4). Say so and stop waiting.
+                    if payload == nil, gone.withLock({ $0 }) {
+                        ShareInvites.PendingRequests.set(nil, timerID: id)
+                        refreshWaitingRequests()
+                        showSharingNote(followed.isSet
+                            ? String(localized: "You already have this timer as your own copy. To join, delete your copy, then open the link again.")
+                            : String(localized: "“\(entry.label)” is no longer shared with you."))
+                        return
+                    }
                     guard let payload else { return }
                     // Stop Waiting was tapped while this retry ran: the join went through
                     // on iCloud, so it's left again and the copy stays as it was (sharing
@@ -2523,10 +2548,22 @@ struct ContentView: View {
     /// extend on this device silently has nothing to push to. Absence of the param (or a
     /// failed accept) leaves the plain-link snapshot exactly as it was — no regression.
     private func handleIncoming(url: URL?) {
-        guard let parsed = TimerPayload.from(url: url) else { return }
+        guard let parsed = TimerPayload.from(url: url) else {
+            // Said, as the Clip says it: the app did nothing at all for a link it
+            // couldn't read, which looked like it hadn't opened (deeper audit P12).
+            if url != nil { showSharingNote(String(localized: "This link can't be opened.")) }
+            return
+        }
+        // The store, not the list in memory: on a warm resume the link can come before the
+        // list reloads, and a timer just joined in Messages was offered again, where Not
+        // Now removed it (deeper audit P13).
+        let known = TimerStore.loadAll()
+        if known.contains(where: { $0.id == parsed.id }), !timers.contains(where: { $0.id == parsed.id }) {
+            timers = known
+        }
         // Before anything else (no accept, no declined-list change): the offer would close
         // an open sheet. A stored timer's link presents nothing and runs now.
-        if Self.linkMustWait(offersSheet: !timers.contains(where: { $0.id == parsed.id }),
+        if Self.linkMustWait(offersSheet: !known.contains(where: { $0.id == parsed.id }),
                              somethingPresented: presentsSomething(), offerShowing: incomingPayload != nil) {
             return waitForSheets(.link(url))
         }
@@ -2564,11 +2601,13 @@ struct ContentView: View {
         let acceptStarted = Date()
         let wasOnShare = CloudLinkStore.get(timerID: parsed.id)?.isShared == true
         let askedToJoin = OnceBox()
+        let followed = OnceBox()
         let mayRetry = OSAllocatedUnfairLock(initialState: false)
         CloudSyncController.acceptShare(from: shareURL, needsRequest: { request in
             askedToJoin.set()
             DispatchQueue.main.async { offerAccessRequest(request, preview: parsed, addedThisOpen: newThisOpen) }
-        }, failed: { retryable in mayRetry.withLock { $0 = retryable } }) { authoritative in
+        }, failed: { retryable in mayRetry.withLock { $0 = retryable } },
+           followedElsewhere: { followed.set() }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
             if authoritative != nil { DispatchQueue.main.async { CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) } }
             guard let authoritative else {
@@ -2576,15 +2615,37 @@ struct ContentView: View {
                     // Not let in: asking to join is offered, nothing to retry.
                     if askedToJoin.isSet { return CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) }
                     // A share that's gone (stopped, deleted for everyone) never joins: the
-                    // copy stays a copy, free to share and sync (cross-check of M6).
-                    guard mayRetry.withLock({ $0 }) else { return CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil) }
+                    // copy stays a copy, free to share and sync (cross-check of M6). Said
+                    // so: the sheet offered it as if live, and an added copy waiting to
+                    // join just stopped waiting (deeper audit P2, P6).
+                    guard mayRetry.withLock({ $0 }) else {
+                        CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: nil)
+                        let problem: AddSharedTimerSheet.JoinProblem = followed.isSet ? .alreadyYours : .gone
+                        if incomingPayload?.id == parsed.id {
+                            joinProblems[parsed.id] = problem
+                        } else if problem == .gone, TimerStore.loadAll().contains(where: { $0.id == parsed.id }),
+                                  CloudLinkStore.get(timerID: parsed.id) == nil {
+                            showSharingNote(String(localized: "“\(parsed.label)” is no longer shared with you."))
+                        } else if problem == .alreadyYours {
+                            showSharingNote(String(localized: "You already have this timer as your own copy. To join, delete your copy, then open the link again."))
+                        }
+                        return
+                    }
                     // Couldn't reach iCloud (a link already followed elsewhere refuses
                     // with a CloudLink in place, never retried): try again on the next
                     // foreground, and don't upload a copy as this person's own timer
                     // meanwhile (it then could never join).
                     if CloudLinkStore.get(timerID: parsed.id) == nil {
                         CloudLinkStore.setAcceptRetry(timerID: parsed.id, link: url)
-                        if incomingPayload?.id == parsed.id { joinWaiting.insert(parsed.id) }
+                        if incomingPayload?.id == parsed.id {
+                            joinProblems[parsed.id] = .waiting
+                            // Signed out says so (it isn't a connection problem; P7).
+                            Task { @MainActor in
+                                if await ShareInvites.iCloudProblem() == .noAccount, incomingPayload?.id == parsed.id {
+                                    joinProblems[parsed.id] = .signedOut
+                                }
+                            }
+                        }
                         return
                     }
                 }

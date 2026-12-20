@@ -89,7 +89,7 @@ final class NotificationService: UNNotificationServiceExtension {
                 return self.deliver()
             }
             scheduled.notify(queue: .global(qos: .userInitiated)) {
-                self.describe(changed.first, more: changed.count - 1)
+                self.describe(Array(changed.prefix(4)), more: changed.count - 1)
             }
         }
     }
@@ -97,11 +97,15 @@ final class NotificationService: UNNotificationServiceExtension {
     /// "Pasta" / "Sam paused" (+ "and 2 more"), from the record's last actor. Nothing to
     /// describe, or this phone's own change: keep the generic text, and quietly — an
     /// extension can't drop a notification without an Apple-granted entitlement.
-    private func describe(_ payload: TimerPayload?, more: Int) {
-        guard let payload else { return quiet() }
+    /// The first change in `list` someone else made: one of this account's own changes
+    /// (Sync with iCloud on another of the person's devices) coming first made the whole
+    /// alert generic and quiet, and Sam's pause in the same push lost its banner (deeper
+    /// audit P9). At most four are looked up, one at a time.
+    private func describe(_ list: [TimerPayload], more: Int) {
+        guard let payload = list.first else { return quiet() }
         CloudSyncController.fetchLastChange(for: payload) { [weak self] attribution, byThisAccount in
             guard let self else { return }
-            if byThisAccount { return self.quiet() }
+            if byThisAccount { return self.describe(Array(list.dropFirst()), more: more) }
             self.lock.withLock {
                 guard let content = self.content else { return }
                 content.title = payload.label

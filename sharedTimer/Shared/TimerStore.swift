@@ -61,7 +61,9 @@ enum TimerStore {
                 // leaves the finish where it was (a CloudKit echo of this device's own
                 // Stop, a rename) must keep the Stop, or the app re-alerts on next open.
                 // 1s absorbs the CloudKit Date round-trip.
-                if finishMoved(from: prior, to: payload) {
+                if stoppedEarly(from: prior, to: payload) {
+                    noteStoppedEarly(payload)
+                } else if finishMoved(from: prior, to: payload) {
                     clearAcknowledgedFinish(id: payload.id)
                 }
                 noteCelebrationRunEnded(prior: prior, saved: payload)
@@ -84,7 +86,11 @@ enum TimerStore {
             guard Self.unchangedSince(prior, current: current?.advancedSequence()) else { return }
             all.removeAll { $0.id == payload.id }
             all.append(Self.keepingExtraTime(of: current, in: payload))
-            if finishMoved(from: current, to: payload) { clearAcknowledgedFinish(id: payload.id) }
+            if stoppedEarly(from: current, to: payload) {
+                noteStoppedEarly(payload)
+            } else if finishMoved(from: current, to: payload) {
+                clearAcknowledgedFinish(id: payload.id)
+            }
             noteCelebrationRunEnded(prior: current, saved: payload)
             persist(all, storeWasComplete: complete)
             saved = true
@@ -408,6 +414,29 @@ enum TimerStore {
         guard let prior = stored?.projectedCelebration() else { return true }
         let payload = saved.projectedCelebration()
         return abs(prior.endDate.timeIntervalSince(payload.endDate)) >= 1 || prior.isPaused != payload.isPaused
+    }
+
+    /// Whether `saved` ends a run `prior` still had running: a Stop (✕, End Sequence,
+    /// Cancel) here or on another phone, never a finish reached on its own (both copies
+    /// end at the same time then). Pure.
+    static func stoppedEarly(from prior: TimerPayload?, to saved: TimerPayload, at date: Date = Date()) -> Bool {
+        guard let prior else { return false }
+        let before = prior.advancedSequence(at: date), after = saved.advancedSequence(at: date)
+        return !before.isPaused && before.endDate > date.addingTimeInterval(1)
+            && !after.isPaused && after.endDate <= date
+    }
+
+    /// A run stopped early is stopped here too: a ✕ on another phone saved here as a
+    /// finished copy rang the in-app alarm and opened the celebration's moment on every
+    /// other phone, though nobody reached the end (deeper audit R1). Caller holds the
+    /// write lock.
+    private static func noteStoppedEarly(_ payload: TimerPayload) {
+        updateIDSet(acknowledgedFinishKey, id: payload.id, member: true)
+        if payload.celebration != nil {
+            var seen = (defaults?.stringArray(forKey: seenMomentsKey) ?? []).filter { !$0.hasPrefix(payload.id + "|") }
+            seen.append("\(payload.id)|\(Int(payload.endDate.timeIntervalSince1970.rounded()))")
+            defaults?.set(Array(seen.suffix(200)), forKey: seenMomentsKey)
+        }
     }
 
     /// Caller holds the write lock.

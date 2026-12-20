@@ -762,4 +762,66 @@ import UserNotifications
         #expect(!AlarmController.justFired(intendedEnd: now.addingTimeInterval(-11), now: now))
         #expect(!AlarmController.justFired(intendedEnd: nil, now: now))
     }
+
+    // MARK: Deeper audit round 7, joining side
+
+    /// P10: every verb a push carries reads as a phrase, never the bare name.
+    @Test func everyPushedVerbHasWords() {
+        for verb in ["created", "started", "added", "paused", "resumed", "extended", "shortened", "repeated",
+                     "nextYear", "edited", "advanced", "cancelled", "stopped", "startedEarly", "updated", "updatedFromLink"] {
+            #expect(CloudSyncController.attributionPhrase(name: "Sam", action: verb) != "Sam", "\(verb)")
+        }
+    }
+
+    /// P11: an end on another day shows its day.
+    @Test func addSheetEndShowsTheDayWhenNotToday() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let later = now.addingTimeInterval(600)
+        let tomorrow = now.addingTimeInterval(86400)
+        let today = AddSharedTimerSheet.endText(later, now: now, calendar: calendar)
+        let other = AddSharedTimerSheet.endText(tomorrow, now: now, calendar: calendar)
+        #expect(today == later.formatted(date: .omitted, time: .shortened))
+        #expect(other == tomorrow.formatted(date: .abbreviated, time: .shortened))
+    }
+
+    /// R1: a run another phone stopped (✕) arrives as finished; that is a Stop, never a
+    /// finish to ring. A finish reached on its own isn't.
+    @Test func aRunStoppedElsewhereIsNotAFinish() {
+        let now = Date()
+        let running = TimerPayload(id: "r1", label: "Pasta", endDate: now.addingTimeInterval(300), duration: 600, kind: .timer)
+        var stopped = running
+        stopped.endDate = now.addingTimeInterval(-0.5)
+        #expect(TimerStore.stoppedEarly(from: running, to: stopped, at: now))
+        // Ended on its own: both copies end at the same moment.
+        var ended = running
+        ended.endDate = now.addingTimeInterval(-2)
+        #expect(!TimerStore.stoppedEarly(from: ended, to: ended, at: now))
+        // A new timer, a pause, and a run that moves later aren't stops.
+        #expect(!TimerStore.stoppedEarly(from: nil, to: stopped, at: now))
+        #expect(!TimerStore.stoppedEarly(from: running, to: running.paused(at: now), at: now))
+        var extended = running
+        extended.endDate = now.addingTimeInterval(900)
+        #expect(!TimerStore.stoppedEarly(from: running, to: extended, at: now))
+        // A paused timer stopped elsewhere is a stop too, but it never rang: nothing to do.
+        #expect(!TimerStore.stoppedEarly(from: running.paused(at: now), to: stopped, at: now))
+    }
+
+    /// R1, through the store: saving another phone's Stop marks the finish stopped here,
+    /// so nothing rings; a Repeat after it clears that again.
+    @Test func savingAStopFromElsewhereAcknowledgesIt() {
+        let id = "r1-store-\(UUID().uuidString)"
+        defer { TimerStore.delete(id: id) }
+        let now = Date()
+        let running = TimerPayload(id: id, label: "Pasta", endDate: now.addingTimeInterval(300), duration: 600, kind: .timer)
+        TimerStore.save(running)
+        #expect(!TimerStore.isFinishAcknowledged(id: id))
+        var stopped = running
+        stopped.endDate = now.addingTimeInterval(-0.5)
+        TimerStore.save(stopped)
+        #expect(TimerStore.isFinishAcknowledged(id: id))
+        TimerStore.save(stopped.repeated(at: Date()))
+        #expect(!TimerStore.isFinishAcknowledged(id: id))
+    }
 }

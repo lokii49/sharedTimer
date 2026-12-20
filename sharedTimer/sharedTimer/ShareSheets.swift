@@ -374,9 +374,39 @@ struct CloudSharingView: UIViewControllerRepresentable {
 /// Confirmation sheet for a timer arriving via universal link while the full app is
 /// already installed — its sky, then what it is, then the choice.
 struct AddSharedTimerSheet: View {
+    /// The end time, with its day when that isn't today: a timer ending tomorrow read
+    /// as ending at a time later today (deeper audit P11). Pure.
+    static func joinText(_ problem: JoinProblem) -> LocalizedStringKey {
+        switch problem {
+        case .waiting: "Couldn't reach iCloud. Add keeps a copy for now; it joins the shared timer when iCloud answers."
+        case .signedOut: "Sign in to iCloud to join this shared timer. Add keeps a copy for now; it joins once you're signed in."
+        case .gone: "This timer is no longer shared. Add keeps your own copy."
+        case .alreadyYours: "You already have this timer as your own copy. To join, delete your copy, then open the link again."
+        }
+    }
+
+    static func endText(_ end: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        calendar.isDate(end, inSameDayAs: now)
+            ? end.formatted(date: .omitted, time: .shortened)
+            : end.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    /// Why its live link didn't join (yet). Each says so: one "couldn't reach iCloud"
+    /// text was shown for a signed-out phone and for a share that's gone, and a dead
+    /// share was silently offered as if live (deeper audit P6, P7).
+    enum JoinProblem: Equatable {
+        /// Offline or iCloud slow: Add keeps a copy that joins later.
+        case waiting
+        /// No iCloud account: it joins once the person signs in.
+        case signedOut
+        /// The share was stopped or deleted: Add keeps a copy, nothing more.
+        case gone
+        /// This phone already follows another record with this id (its own synced copy).
+        case alreadyYours
+    }
+
     let payload: TimerPayload
-    /// Its live link couldn't join yet (offline): Add keeps a copy that joins later.
-    var joinWaiting = false
+    var joinProblem: JoinProblem?
     let onAdd: (TimerPayload) -> Void
     let onDismiss: () -> Void
 
@@ -396,8 +426,12 @@ struct AddSharedTimerSheet: View {
                         if let sequence = payload.sequence {
                             Text("Phases: \(sequence.phases.count) · Loops: \(sequence.loopCount)")
                                 .font(.footnote).foregroundStyle(Sky.roomInk)
+                        } else if payload.isPaused || payload.isExpired {
+                            // A paused copy's end is stale and a finished one's is past: the
+                            // card above says which (deeper audit P11).
+                            EmptyView()
                         } else if payload.kind == .timer {
-                            Text("Ends at \(payload.endDate.formatted(date: .omitted, time: .shortened))")
+                            Text("Ends at \(Self.endText(payload.endDate))")
                                 .font(.footnote)
                                 .foregroundStyle(Sky.roomInk)
                         } else {
@@ -408,8 +442,8 @@ struct AddSharedTimerSheet: View {
                     }
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 20)
-                    if joinWaiting {
-                        Label("Couldn't reach iCloud. Add keeps a copy for now; it joins the shared timer when iCloud answers.", systemImage: "icloud.slash")
+                    if let joinProblem {
+                        Label(Self.joinText(joinProblem), systemImage: joinProblem == .gone ? "person.crop.circle.badge.xmark" : "icloud.slash")
                             .font(.footnote)
                             .foregroundStyle(.orange)
                             .padding(.horizontal, 20)

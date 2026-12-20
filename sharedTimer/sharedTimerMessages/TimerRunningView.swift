@@ -9,6 +9,9 @@ import UIKit
 
 struct TimerRunningView: View {
     static let storeChange = Notification.Name("SharedTimerMessagesStoreChange")
+    /// Why this timer's live link didn't join, or a change the owner refused: object the
+    /// timer id, userInfo["text"] the words (deeper audit P2, P6, P7, P8).
+    static let joinNote = Notification.Name("SharedTimerMessagesJoinNote")
     /// Whether this timer was in the store when the view appeared — only then does its
     /// disappearance mean "deleted" (a bubble can show a timer that was never stored).
     @State private var wasStored = false
@@ -54,6 +57,7 @@ struct TimerRunningView: View {
     private var anySheetOpen: Bool { showingEdit || showingCustomExtend }
     /// The finish "Done" was tapped for here, so the count and the pill go at once.
     @State private var acknowledgedEnd: Date?
+    @State private var joinNote: String?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -154,6 +158,16 @@ struct TimerRunningView: View {
                             TimerStore.acknowledgeFinish(id: payload.id)
                         }
                         .buttonStyle(.glassPill)
+                    }
+
+                    if let joinNote {
+                        Label(joinNote, systemImage: "icloud.slash")
+                            .font(.footnote)
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 10)
                     }
 
                     if isParticipant {
@@ -357,6 +371,14 @@ struct TimerRunningView: View {
                 guard !Task.isCancelled else { return }
                 CloudSyncController.refreshPermissions(for: [payload.id]) { refreshPermissionState() }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Self.joinNote)) { notification in
+            guard notification.object as? String == payload.id else { return }
+            joinNote = notification.userInfo?["text"] as? String
+        }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.changeRefused)) { notification in
+            guard let refused = notification.object as? TimerPayload, refused.id == payload.id else { return }
+            joinNote = String(localized: "Only the owner can change “\(refused.label)” now. Your change wasn't saved.")
         }
         .onReceive(NotificationCenter.default.publisher(for: Self.storeChange).merge(with: NotificationCenter.default.publisher(for: CloudSyncController.revertedToServer))) { _ in
             reloadFromStore()

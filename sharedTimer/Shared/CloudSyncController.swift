@@ -501,6 +501,7 @@ enum CloudSyncController {
     /// two weeks (cross-check of M6).
     static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
                             failed: ((_ retryable: Bool) -> Void)? = nil,
+                            followedElsewhere: (() -> Void)? = nil,
                             completion: @escaping (TimerPayload?) -> Void) {
         let metadataOp = CKFetchShareMetadataOperation(shareURLs: [url])
         metadataOp.shouldFetchRootRecord = true
@@ -562,6 +563,9 @@ enum CloudSyncController {
             // following it (audit 2026-12-19, sharing H1). The existing link wins.
             if let existing = CloudLinkStore.get(timerID: payload.id), !Self.sameRecord(existing, link) {
                 log("acceptShare(\(payload.id)): already linked to another record; not joining")
+                // Told apart from a share that's gone: the person can do something about
+                // it (deeper audit P2).
+                followedElsewhere?()
                 failed?(false)
                 completion(nil)
                 return
@@ -1706,6 +1710,9 @@ enum CloudSyncController {
     /// by it — a refused write undone, or a push whose change lost to a newer one on the
     /// server (N15). The visible list/detail reload and re-arm from it.
     static let revertedToServer = Notification.Name("SharedTimerRevertedToServer")
+    /// The owner refused this phone's change (it's view only now): the stored copy is the
+    /// owner's again. Object: that copy.
+    static let changeRefused = Notification.Name("SharedTimerChangeRefused")
 
     /// A write refused for permission makes a timer view-only only for someone it was
     /// shared with. The owner can always write their own record, and nothing would ever
@@ -1760,6 +1767,9 @@ enum CloudSyncController {
                 TimerStore.save(payload)
                 NotificationCenter.default.post(name: revertedToServer, object: payload)
                 NotificationCenter.default.post(name: permissionsChanged, object: [link.timerID])
+                // Said, not only snapped back: a pause that silently undid itself looked
+                // like a bug (deeper audit P8).
+                NotificationCenter.default.post(name: changeRefused, object: payload)
                 // After the server copy is stored: an awaiting caller returns with it.
                 completion()
             }
@@ -1780,6 +1790,12 @@ enum CloudSyncController {
     /// shares. The app and Messages install `ShareInvites.ownerShareChanged`; nil in the
     /// notification service, which must not act on a peek.
     nonisolated(unsafe) static var ownerShareChanged: ((CKShare) -> Void)?
+
+    /// Whether this person stopped waiting to be let into this timer's share (the app
+    /// installs `ShareInvites.PendingRequests`). A pull that finds them let in afterwards
+    /// leaves instead of adding it: Stop Waiting didn't stop the timer arriving (deeper
+    /// audit P3). Nil elsewhere (Messages and the service leave this to the app's pull).
+    nonisolated(unsafe) static var declinesJoin: ((String) -> Bool)?
 
     // MARK: People asking to join (per-person shares)
 
@@ -2835,6 +2851,11 @@ enum CloudSyncController {
                         guard !peek, !CloudLinkStore.hasLeft(timerID: payload.id) else { return }
                         CloudLinkStore.set(participantLink(timerID: payload.id, recordID: recordID,
                                                            shareRecordName: record.share?.recordID.recordName))
+                        if declinesJoin?(payload.id) == true {
+                            log("fetchZoneChanges: \(payload.id) let in after Stop Waiting; leaving")
+                            pushDelete(id: payload.id)
+                            return
+                        }
                         refreshPermissions(for: [payload.id])
                     }
                     // A flattened copy of a sequence this phone can't send (its own echo,
@@ -3138,12 +3159,14 @@ enum CloudSyncController {
         // shown in this phone's language (audit sync F12).
         let name = rawName == "Someone" ? String(localized: "Someone") : rawName
         switch action {
-        case "created": return String(localized: "\(name) created")
+        // Every verb a push carries has words: "nextYear" (a celebration's Next year)
+        // and a Siri/Recents "started" read as a bare name (deeper audit P10).
+        case "created", "started", "added": return String(localized: "\(name) created")
         case "paused": return String(localized: "\(name) paused")
         case "resumed": return String(localized: "\(name) resumed")
         case "extended": return String(localized: "\(name) extended")
         case "shortened": return String(localized: "\(name) took time off")
-        case "repeated": return String(localized: "\(name) repeated")
+        case "repeated", "nextYear": return String(localized: "\(name) repeated")
         case "edited": return String(localized: "\(name) edited")
         case "advanced": return String(localized: "\(name) skipped ahead")
         case "cancelled", "stopped": return String(localized: "\(name) stopped")
