@@ -244,6 +244,8 @@ enum LiveActivityActions {
         // Every action here changes the timer, which a view-only share can't — treat it
         // as absent (the buttons are hidden for it anyway; a stale card could still tap).
         guard !TimerStore.isReadOnly(id: timerID) else { return nil }
+        // A Repeat on the alert while Timer was closed: the run it started (G3).
+        AlarmController.foldPanelRepeats(ids: [timerID])
         guard let payload = TimerStore.loadAll().first(where: { $0.id == timerID }) else {
             // A card whose timer is gone (deleted in Messages, say — extensions can't
             // reach AlarmKit): its buttons did nothing and a paused card stayed forever.

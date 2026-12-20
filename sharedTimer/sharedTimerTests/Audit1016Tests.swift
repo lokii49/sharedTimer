@@ -905,4 +905,17 @@ import UserNotifications
         #expect(ContentView.joinProblem(followedElsewhere: false, shareGone: true) == .gone)
         #expect(ContentView.joinProblem(followedElsewhere: false, shareGone: false) == .couldNotJoin)
     }
+
+    /// G1: a known timer paused or extended elsewhere is re-armed when the list reloads;
+    /// an unchanged one, or a finished plain timer (ringing), isn't.
+    @Test func anOutsideChangeToAKnownTimerRearmsIt() {
+        let now = Date()
+        let running = TimerPayload(id: "g1", label: "Pasta", endDate: now.addingTimeInterval(300), duration: 600, kind: .timer)
+        #expect(!ContentView.rearmsOnOutsideChange(old: running, new: running, at: now))
+        #expect(ContentView.rearmsOnOutsideChange(old: running, new: running.paused(at: now), at: now))
+        #expect(ContentView.rearmsOnOutsideChange(old: running, new: running.extended(by: 300), at: now))
+        var finished = running
+        finished.endDate = now.addingTimeInterval(-1)
+        #expect(!ContentView.rearmsOnOutsideChange(old: running, new: finished, at: now))
+    }
 }

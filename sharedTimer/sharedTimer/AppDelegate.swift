@@ -141,7 +141,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in
         // the store — arm to it before that push (and any intent awaiting it) returns.
         CloudSyncController.rearmAdopted = { payload in
-            await TimerArming.armAwaiting(payload)
+            // The stored copy as of now: a change stored while an earlier arm ran wins
+            // (deeper audit G2), and a timer deleted meanwhile arms nothing.
+            await TimerArming.armIfStillStored(id: payload.id)
             await MainActor.run {
                 NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
                 WatchSyncController.pushCurrentState()
@@ -211,6 +213,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // A push that failed (Messages, the Lock Screen, the Watch) waited for the list
         // to open, while every pull skipped that timer for up to a day (sync audit #3).
         CloudSyncController.retryOwedPushes()
+        // A Repeat on an alert while Timer was closed reaches everyone now (G3).
+        AlarmController.foldPanelRepeats()
         CloudSyncController.pullChanges { updated, deletedIDs in
             // Stored in the same main-thread turn the pull wrote the sync bases (a Task
             // hop first left a gap where a tap pushed old values as edits).
@@ -233,7 +237,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                     // either toggle is on (either kind), local notification only when both
                     // are off, and the custom Live Activity only for that both-off case
                     // (AlarmKit runs its own whenever it owns the alert).
-                    await TimerArming.armAwaiting(payload)
+                    // The stored copy as of now, not the pulled one: arming the timers
+                    // before it took seconds, and a Lock Screen pause stored meanwhile
+                    // was re-armed as running (deeper audit G2).
+                    await TimerArming.armIfStillStored(id: payload.id)
                 }
                 if !updated.isEmpty || !deletedIDs.isEmpty {
                     WatchSyncController.pushCurrentState()

@@ -229,8 +229,14 @@ class MessagesViewController: MSMessagesAppViewController {
             // A newer re-shared plain link updates the copy we have (CloudKit-linked
             // timers stay with sync) — same rule as the main app's handleIncoming.
             let adoptLink = existing.map { CloudLinkStore.get(timerID: payload.id) == nil && $0.shouldAdopt(payload) } ?? false
-            let stored = (adoptLink ? payload : (existing ?? payload)).advancedSequence()
-            TimerStore.save(stored)
+            var stored = (adoptLink ? payload : (existing ?? payload)).advancedSequence()
+            // Only over the copy just read: the app (or a pull) may have stored a newer
+            // one in between, which this save put back to the older copy (deeper audit
+            // S2). Then the newer stored copy is the one shown.
+            if !TimerStore.save(stored, ifStillMatching: existing?.advancedSequence()),
+               let newer = TimerStore.loadAll().first(where: { $0.id == payload.id }) {
+                stored = newer.advancedSequence()
+            }
             // Every save and delete here tells the app (Split View, slide-over), or a tap
             // there pushed its old copy back (Y10, cross-check).
             CloudSyncController.postStoreChangedAcrossProcesses()

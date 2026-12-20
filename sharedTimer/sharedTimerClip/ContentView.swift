@@ -146,8 +146,13 @@ struct ContentView: View {
         let existing = TimerStore.loadAll().first { $0.id == parsed.id }
         // A newer re-shared link updates the copy we have (see TimerPayload.shouldAdopt).
         let adoptLink = existing?.shouldAdopt(parsed) ?? false
-        let stored = (adoptLink ? parsed : (existing ?? parsed)).advancedSequence()
-        TimerStore.save(stored)
+        var stored = (adoptLink ? parsed : (existing ?? parsed)).advancedSequence()
+        // Only over the copy just read (deeper audit S2): a newer one stored meanwhile
+        // is shown instead of being put back to the older copy.
+        if !TimerStore.save(stored, ifStillMatching: existing?.advancedSequence()),
+           let newer = TimerStore.loadAll().first(where: { $0.id == parsed.id }) {
+            stored = newer.advancedSequence()
+        }
         Self.rememberLiveLink(url, timerID: stored.id)
         // The full app may already own this id through AlarmKit (see
         // TimerStore.isAlarmKitArmed) — don't stack a second alert on top, unless the

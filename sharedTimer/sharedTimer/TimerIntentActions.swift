@@ -69,7 +69,9 @@ enum TimerIntentActions {
     }
 
     static func read(timerID: String) throws -> Snapshot {
-        try snapshot(TimerStore.loadAll().first { $0.id == timerID })
+        // A Repeat on the alert while Timer was closed: the run it started (G3).
+        AlarmController.foldPanelRepeats(ids: [timerID])
+        return try snapshot(TimerStore.loadAll().first { $0.id == timerID })
     }
 
     static func perform(timerID: String, mutation: Mutation) async throws -> TimerPayload {
@@ -81,6 +83,8 @@ enum TimerIntentActions {
     /// do the opposite (audit 2026-12-19, C4).
     static func performChange(timerID: String, mutation: Mutation) async throws -> (payload: TimerPayload, changed: Bool) {
         // Use the ID only: a saved Shortcut's entity name/state can be days old.
+        // A Repeat on the alert while Timer was closed: the run it started (G3).
+        AlarmController.foldPanelRepeats(ids: [timerID])
         let stored = TimerStore.loadAll().first { $0.id == timerID }
         guard !TimerStore.isReadOnly(id: timerID) else { throw TimerIntentError.timerReadOnly }
         let updated = try updated(stored, mutation: mutation)

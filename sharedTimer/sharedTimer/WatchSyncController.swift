@@ -215,6 +215,8 @@ enum WatchSyncController {
                 guard let id = message["id"] as? String, let op = message["op"] as? String else {
                     reject(); return
                 }
+                // A Repeat on the alert while Timer was closed: the run it started (G3).
+                AlarmController.foldPanelRepeats(ids: [id])
                 let all = TimerStore.loadAll()
                 guard let existing = all.first(where: { $0.id == id })?.advancedSequence() else { reject(); return }
                 // The watch has no pending-state awareness at all (its TimerModel copy

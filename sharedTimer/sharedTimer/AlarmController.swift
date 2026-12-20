@@ -1312,6 +1312,31 @@ enum AlarmController {
         return revivedIDs
     }
 
+    /// Folds a Repeat tapped on AlarmKit's alert into the store, for every path that can
+    /// run with the app closed: the Lock Screen buttons, Siri, the Watch relay, the push
+    /// handler, background refresh. Only the list's foreground did, so until Timer was
+    /// opened the new run read as finished there: Pause on its card did nothing, Siri
+    /// said "finished", the Watch refused, the widget's Repeat started a second run, and
+    /// nobody else saw the Repeat (deeper audit G3). Saves and pushes each revived copy.
+    @discardableResult
+    static func foldPanelRepeats(ids: Set<String>? = nil) -> [TimerPayload] {
+        var all = TimerStore.loadAll().filter { ids?.contains($0.id) ?? true }.map { $0.advancedSequence() }
+        guard all.contains(where: { $0.isFinished }) else { return [] }
+        let revivedIDs = reconcileRepeat(into: &all)
+        let revived = all.filter { revivedIDs.contains($0.id) }
+        for payload in revived {
+            TimerStore.save(payload)
+            CloudSyncController.pushUp(payload, action: "repeated")
+        }
+        if !revived.isEmpty {
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+                WatchSyncController.pushCurrentState()
+            }
+        }
+        return revived
+    }
+
     // MARK: - AlarmKit plumbing
 
     private enum ScheduleResult { case scheduled, limitReached, failed }

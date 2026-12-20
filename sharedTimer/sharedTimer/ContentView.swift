@@ -683,16 +683,19 @@ struct ContentView: View {
                 // Each person's own midnight: a floating celebration moves to the new
                 // clock and its alert with it.
                 NSTimeZone.resetSystemTimeZone()
-                let rederived = Self.rederivedSequences(timers)
-                timers = rederived.timers
+                // From the store, not the list: on a resume this can run before the list
+                // reloads, and the list's older copies were saved over changes another
+                // process made meanwhile (deeper audit G6). The reload that follows
+                // shows them and arms whatever else changed (G1).
+                let stored = TimerStore.loadAll()
+                let rederived = Self.rederivedSequences(stored)
                 for moved in rederived.moved {
-                    TimerStore.save(moved)
+                    let before = stored.first { $0.id == moved.id }?.advancedSequence()
+                    guard TimerStore.save(moved, ifStillMatching: before) else { continue }
                     armAlerts(for: moved)
                 }
-                if !rederived.moved.isEmpty {
-                    WatchSyncController.pushCurrentState()
-                    NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
-                }
+                if !rederived.moved.isEmpty { WatchSyncController.pushCurrentState() }
+                NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
             }
             .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in
                 // Watch-relayed mutation or CloudKit silent push landed while this view
@@ -715,6 +718,16 @@ struct ContentView: View {
                 let knownIDs = Set(timers.map(\.id))
                 for payload in fresh where !knownIDs.contains(payload.id) && !payload.isFinished && !payload.isPending() {
                     armAlerts(for: payload)
+                }
+                // Changed from outside (a pause or extend in Messages beside it on iPad, a
+                // copy the notification service stored): re-armed now, by the foreground's
+                // own rule. Only arming new ids left AlarmKit at the old time, and the
+                // next foreground compared against this reloaded list and saw no change
+                // (deeper audit G1).
+                let known = Dictionary(timers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                for payload in fresh {
+                    guard let old = known[payload.id], Self.rearmsOnOutsideChange(old: old, new: payload) else { continue }
+                    armAlerts(for: payload.advancedSequence())
                 }
                 // A remote Repeat/Extend/Resume/Stop of a timer ringing in-app: the loop
                 // is for a finish that no longer exists. Other timers' rings go on.
@@ -2766,6 +2779,17 @@ struct ContentView: View {
             }
         }
         return (timers, moved)
+    }
+
+    /// A known timer changed from outside needs its alerts re-armed: the foreground's
+    /// rule (an unfinished plain or repeating one whose alert shape moved, or a sequence
+    /// by `sequenceNeedsRearm`), compared at the same projection. Never a finished plain
+    /// timer: re-arming it cancels the alert ringing for it. Pure (deeper audit G1).
+    static func rearmsOnOutsideChange(old: TimerPayload, new: TimerPayload, at date: Date = Date()) -> Bool {
+        let now = new.advancedSequence(at: date)
+        if new.sequence != nil, new.recurrence == nil { return sequenceNeedsRearm(before: old, now: now) }
+        guard !now.isExpired, !now.isPending(at: date) else { return false }
+        return alertShape(old.advancedSequence(at: date)) != alertShape(now)
     }
 
     private static func alertShape(_ payload: TimerPayload) -> String {

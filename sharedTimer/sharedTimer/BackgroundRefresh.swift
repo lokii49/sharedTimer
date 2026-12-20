@@ -79,17 +79,30 @@ enum BackgroundRefresh {
 
     @MainActor
     static func refillWindows() async {
-        for stored in TimerStore.loadAll() where stored.sequence == nil && stored.recurrence == nil && needsCardRefresh(stored) {
+        // A Repeat on an alert while Timer was closed: stored before anything reads it (G3).
+        AlarmController.foldPanelRepeats()
+        // Each timer is read again just before it's handled: every await below can take
+        // seconds (the notification budget turn up to 10), and a pause from the Lock
+        // Screen or a pull stored meanwhile was re-armed as running and saved over
+        // (deeper audit G2/S5). A timer deleted meanwhile is skipped.
+        func latest(_ id: String) -> TimerPayload? { TimerStore.loadAll().first { $0.id == id } }
+        for id in TimerStore.loadAll().map(\.id) {
             guard !Task.isCancelled else { return }
+            guard let stored = latest(id), stored.sequence == nil, stored.recurrence == nil, needsCardRefresh(stored) else { continue }
             await LiveActivityController.updateAwaiting(for: stored)
         }
-        for stored in TimerStore.loadAll() {
+        for id in TimerStore.loadAll().map(\.id) {
             guard !Task.isCancelled else { return }
+            guard let stored = latest(id) else { continue }
             let current = stored.advancedSequence()
             guard needsRefill(current) else { continue }
-            if current.endDate != stored.endDate { TimerStore.save(current) }
+            if current.endDate != stored.endDate, !TimerStore.save(current, ifStillMatching: current) { continue }
             await AlarmController.rescheduleAwaiting(for: current)
             // A repeating countdown's heads-up reminders belong to its new occurrence.
+            guard latest(id).map({ !TimerStore.runMovedElsewhere(shown: current, stored: $0) }) == true else {
+                _ = await TimerArming.armIfStillStored(id: id)
+                continue
+            }
             await TimerReminders.syncAwaiting(current)
             // Updating an existing activity is allowed in the background (starting
             // one isn't): moves a quiet sequence's card to its current phase, so it

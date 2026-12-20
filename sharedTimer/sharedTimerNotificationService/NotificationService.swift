@@ -59,11 +59,19 @@ final class NotificationService: UNNotificationServiceExtension {
             // asynchronously).
             let scheduled = DispatchGroup()
             for payload in changed {
-                // A paused or stopped timer's reminders must not fire. Only then: the
-                // same push wakes the app, which re-plans a moved finish under the same
-                // ids — a late cancel here would wipe those.
+                // A paused or stopped timer's reminders must not fire. A moved finish
+                // (an extend, a resume) re-plans them: with Timer swiped away nothing
+                // else did, and "5 min left" fired at the old time (deeper audit G7).
+                // The app re-plans the same ids the same way, so whichever runs last
+                // leaves the same reminders.
                 if payload.isPaused || payload.isExpired {
                     NotificationScheduler.cancelReminders(id: payload.id)
+                } else {
+                    scheduled.enter()
+                    Task {
+                        await TimerReminders.syncAwaiting(payload)
+                        scheduled.leave()
+                    }
                 }
                 guard !TimerStore.isAlarmKitArmed(id: payload.id) else { continue }
                 NotificationScheduler.cancel(id: payload.id)
