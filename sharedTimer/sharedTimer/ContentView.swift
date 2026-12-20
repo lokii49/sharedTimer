@@ -82,13 +82,16 @@ struct ContentView: View {
     /// Offers the person answered with the Not Now button (not a swipe, not a second
     /// link replacing the sheet): owner's pick 1A.
     @State private var notNowTapped: Set<String> = []
-    /// Offers whose live link is being accepted right now (this process): the sheet
-    /// can't be swiped away meanwhile, or a swipe left the person joined and hidden
-    /// once the accept landed (pick C).
-    @State private var acceptingOffers: Set<String> = []
-    /// Offers shown again at launch because Timer went away with them unanswered
-    /// (UnansweredOffers): their accept finds the account on the share already.
-    @State private var reofferedIDs: Set<String> = []
+    /// Accepts in flight per offered id (this process; a re-tap of the same link runs a
+    /// second): the sheet can't be swiped away meanwhile, or a swipe left the person
+    /// joined and hidden once the accept landed (pick C).
+    @State private var acceptingOffers: [String: Int] = [:]
+    /// Offers settled as hidden only (a swipe, a replaced sheet, a share already joined):
+    /// an accept landing afterwards re-links the share, and must hide it again, never
+    /// leave it (audit 2026-12-20).
+    @State private var hiddenOffers: Set<String> = []
+    /// When a link last arrived: the launch's re-offer gives way to it.
+    @State private var lastLinkAt: Date?
     @State private var lastOfferedShareID: String?
     /// The offered timer the person tapped Add for — anything else offered was declined,
     /// even when a pull already stored it while the sheet was up.
@@ -810,9 +813,9 @@ struct ContentView: View {
                 // Owner's pick C (2026-12-20): once this link joined the share, the offer
                 // closes only by Add or Not Now. A swipe only hid it, leaving the person
                 // on the share (People said joined, change alerts kept coming).
-                .interactiveDismissDisabled(acceptingOffers.contains(payload.id)
+                .interactiveDismissDisabled(acceptingOffers[payload.id, default: 0] > 0
                     || Self.offerNeedsAnswer(link: CloudLinkStore.get(timerID: payload.id),
-                                             joinedByThisOffer: CloudSyncController.joinedByThisAccept(payload.id)))
+                                             joinedByThisOffer: Self.offerJoined(payload.id)))
                 .inAppAlarmStop()
             }
             .sheet(item: $accessRequest, onDismiss: { refreshWaitingRequests() }) { ask in
@@ -1128,7 +1131,8 @@ struct ContentView: View {
             RecentTimersSync.refresh()
             pullCloudChanges()
             retryFailedAccepts()
-            reofferUnansweredJoin()
+            // After the launch's own link (and the tour's 0.6 s beat) had their turn.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { reofferUnansweredJoin() }
             if SceneDelegate.pendingSpotlightIdentifier != nil || SceneDelegate.pendingShortcutType != nil {
                 deepLinkArrived = true
             }
@@ -1175,6 +1179,7 @@ struct ContentView: View {
             checkPendingAccessRequests()
             tellGoneShares()
             retryFailedAccepts()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { reofferUnansweredJoin() }
             // A request alert tapped while another sheet was up (`openPeople`).
             if let id = ShareInvites.openPeopleFor { openPeople(id) }
             // Same sequence re-derivation as onAppear, and for the same reason: must
@@ -1283,31 +1288,49 @@ struct ContentView: View {
     /// down) silently drops the sheet.
     private func afterWhatsNewYields(_ action: @escaping () -> Void) {
         deepLinkArrived = true
+        lastLinkAt = Date()
         guard showingWhatsNew else { return action() }
         showingWhatsNew = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: action)
     }
 
-    /// Cold launch only (onAppear). Waits a beat so a link delivered right after
-    /// launch can claim the screen first; the version is marked seen either way.
-    /// Owner's pick 1 (2026-12-20): an invite that joined while its Add sheet was up and
-    /// was never answered (Timer went away) is offered again, one per launch. Anything no
-    /// longer true (left, added, stale) is forgotten instead.
+    /// Owner's pick 1 (2026-12-20): an invite whose Add sheet Timer went away from
+    /// unanswered is offered again, one at a time, at launch and on each return to the
+    /// foreground. Never over something on screen, the tour, or a link that just came:
+    /// it waits for the next chance. Stored isn't answered (a pull may have stored the
+    /// joined timer behind the sheet); only Add, Not Now, Ask to Join or a gone share
+    /// settle it.
     private func reofferUnansweredJoin() {
         #if DEBUG
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         #endif
-        let stored = Set(TimerStore.loadAll().map(\.id)).union(timers.map(\.id))
+        guard scenePhase == .active, incomingPayload == nil, accessRequest == nil, waitingOpen == nil,
+              !whatsNewWaiting, !showingWhatsNew, !presentsSomething(),
+              lastLinkAt.map({ Date().timeIntervalSince($0) > 3 }) ?? true else { return }
+        let stored = TimerStore.loadAll()
         for (id, entry) in UnansweredOffers.all().sorted(by: { $0.value.at > $1.value.at }) {
-            guard UnansweredOffers.reoffers(entry, link: CloudLinkStore.get(timerID: id), stored: stored.contains(id)),
-                  let url = URL(string: entry.url), TimerPayload.from(url: url)?.id == id else {
+            guard acceptingOffers[id, default: 0] == 0 else { continue }
+            let decision = UnansweredOffers.reoffer(entry, link: CloudLinkStore.get(timerID: id))
+            guard decision != .drop, let url = URL(string: entry.url), let parsed = TimerPayload.from(url: url),
+                  parsed.id == id else {
                 UnansweredOffers.remove(id)
                 continue
             }
-            guard incomingPayload == nil else { return }
-            reofferedIDs.insert(id)
-            // As a link would: the tour, if it's about to show, yields to it.
-            afterWhatsNewYields { handleIncoming(url: url) }
+            guard decision == .offerJoined, let copy = stored.first(where: { $0.id == id }) else {
+                // Not linked, or linked but not here: offered as the link would be; its
+                // accept refreshes the copy and settles the joined mark.
+                handleIncoming(url: url)
+                return
+            }
+            // Linked and stored by a pull meanwhile: shown as it is (no accept to run).
+            // Left by an earlier run unanswered, its link came from that offer's accept.
+            if entry.at < UnansweredOffers.launchedAt { UnansweredOffers.markJoined(id) }
+            declinedShareIDs.remove(id)
+            notNowTapped.remove(id)
+            hiddenOffers.remove(id)
+            joinProblems[id] = nil
+            incomingPayload = copy.advancedSequence()
+            lastOfferedShareID = id
             return
         }
     }
@@ -1329,6 +1352,8 @@ struct ContentView: View {
         }
     }
 
+    /// Cold launch only (onAppear). Waits a beat so a link delivered right after
+    /// launch can claim the screen first; the version is marked seen either way.
     /// True when the tour is about to show.
     @discardableResult
     private func presentWhatsNewIfNeeded() -> Bool {
@@ -1936,9 +1961,14 @@ struct ContentView: View {
     }
 
     private func manageSharing(_ payload: TimerPayload) {
-        CloudSyncController.fetchShare(for: payload) { result in
-            if let (share, container) = result {
+        CloudSyncController.fetchShareResult(for: payload) { result in
+            switch result {
+            case .share(let share, let container):
                 managedShare = (CloudShareItem(share: share, container: container), payload.id)
+            case .gone:
+                showSharingNote(String(localized: "“\(payload.label)” is no longer shared with you."))
+            case .unreachable:
+                Task { @MainActor in showSharingNote(ShareInvites.failureText(for: await ShareInvites.iCloudProblem())) }
             }
         }
     }
@@ -2383,10 +2413,6 @@ struct ContentView: View {
         apply(parsed.advancedSequence(), action: "updatedFromLink")
     }
 
-    /// Runs when the add-confirmation sheet closes (Add, Not Now or a swipe). A timer
-    /// still missing from the store was declined: leave its share the same way
-    /// "Remove from My Timers" does (`pushDelete` on a participant link only marks it
-    /// left and drops the CloudLink — it never touches the shared record).
     /// Every accept-retry change goes through here: the Shared tab's Joining rows come
     /// from these marks, and a change to them alone reloads nothing else.
     private func setAcceptRetry(_ id: String, link: URL?) {
@@ -2404,6 +2430,16 @@ struct ContentView: View {
         tappedNotNow && joinedByThisOffer
     }
 
+    /// This offer's accept joined the share: in this run, or an earlier one that went
+    /// away unanswered (UnansweredOffers).
+    static func offerJoined(_ id: String) -> Bool {
+        CloudSyncController.joinedByThisAccept(id) || UnansweredOffers.joined(id)
+    }
+
+    /// Runs when the add-confirmation sheet closes (Add, Not Now or a swipe), or a
+    /// second link replaced it. A declined timer is hidden (removed from this phone, its
+    /// link dropped and marked left, never touching the shared record); Not Now on a
+    /// share this offer joined also leaves it.
     private func leaveDeclinedShares() {
         // A real dismissal (Add, Not Now, swipe) has already cleared `incomingPayload`.
         // Still set means a second link replaced the sheet, or an accept callback called
@@ -2415,11 +2451,12 @@ struct ContentView: View {
         }
         let stored = TimerStore.loadAll()
         for id in declinedShareIDs where id != incomingPayload?.id {
-            UnansweredOffers.remove(id)
             // No link yet: the accept is still in flight and calls back in here when it
-            // lands.
+            // lands (its result decides whether the offer joined, so the remembered offer
+            // stays until then).
             guard let link = CloudLinkStore.get(timerID: id) else { continue }
             if link.isOwner {
+                UnansweredOffers.remove(id)
                 // This person's own timer, opened on a device that didn't have it. Nothing
                 // to leave — but the link the accept set made later pulls deliver it
                 // anyway. Only a link this offer's accept created (no link and no stored
@@ -2442,9 +2479,14 @@ struct ContentView: View {
             // 2026-12-20): the owner's People then shows "Removed it" and change alerts
             // stop. A swipe, a replaced sheet, or a share this Apple ID was already on
             // only hides it (leaving is account-wide; a used one-time link can't come back).
-            let leaves = Self.notNowLeavesShare(tappedNotNow: notNowTapped.contains(id),
-                                                joinedByThisOffer: CloudSyncController.joinedByThisAccept(id))
+            let tapped = notNowTapped.contains(id)
+            let joined = Self.offerJoined(id)
+            let leaves = Self.notNowLeavesShare(tappedNotNow: tapped, joinedByThisOffer: joined)
             CloudSyncController.pushDelete(id: id, leavingShare: leaves)
+            if leaves { hiddenOffers.remove(id) } else { hiddenOffers.insert(id) }
+            // A joined offer a second link replaced wasn't answered: asked again at the
+            // next open (pick 1). Anything answered, or never joined, is settled.
+            if tapped || !joined { UnansweredOffers.remove(id) }
             CloudSyncController.forgetFreshJoin(id)
             notNowTapped.remove(id)
             declinedShareIDs.remove(id)
@@ -2640,6 +2682,7 @@ struct ContentView: View {
         selectedTab = .mine
         addedOfferID = accepted.id
         UnansweredOffers.remove(accepted.id)
+        hiddenOffers.remove(accepted.id)
         // Added: a later offer of this id must not read this join as one Not Now undoes.
         CloudSyncController.forgetFreshJoin(accepted.id)
         guard CloudLinkStore.get(timerID: accepted.id) != nil else {
@@ -2701,6 +2744,7 @@ struct ContentView: View {
         // Opening the link again is a fresh offer, even after an earlier Not Now.
         declinedShareIDs.remove(parsed.id)
         notNowTapped.remove(parsed.id)
+        hiddenOffers.remove(parsed.id)
         if let stored = timers.first(where: { $0.id == parsed.id }) {
             // A re-shared plain link carrying newer state (the sender extended/paused
             // and sent it again) updates the copy we have. CloudKit-linked timers are
@@ -2712,14 +2756,19 @@ struct ContentView: View {
             // A second link while the sheet still offers the first: the first is declined
             // (its accept may already have joined the share).
             if let shown = incomingPayload, shown.id != parsed.id { declinedShareIDs.insert(shown.id) }
-            incomingPayload = parsed
             lastOfferedShareID = parsed.id
-            // A new offer starts clean: an earlier offer's join mark (an Add before its
-            // accept landed, a retry that joined without a sheet) and its join problem.
-            CloudSyncController.forgetFreshJoin(parsed.id)
-            joinProblems[parsed.id] = nil
-            if CloudLinkStore.get(timerID: parsed.id) == nil, !TimerStore.loadAll().contains(where: { $0.id == parsed.id }) {
-                freshOfferIDs.insert(parsed.id)
+            // The same link tapped again while its offer shows is that offer, not a new
+            // one: its join mark and the copy on screen (maybe already the accepted one)
+            // stay (audit 2026-12-20).
+            if incomingPayload?.id != parsed.id {
+                incomingPayload = parsed
+                // A new offer starts clean: an earlier offer's join mark (an Add before its
+                // accept landed, a retry that joined without a sheet) and its join problem.
+                CloudSyncController.forgetFreshJoin(parsed.id)
+                joinProblems[parsed.id] = nil
+                if CloudLinkStore.get(timerID: parsed.id) == nil, !TimerStore.loadAll().contains(where: { $0.id == parsed.id }) {
+                    freshOfferIDs.insert(parsed.id)
+                }
             }
         }
 
@@ -2734,15 +2783,19 @@ struct ContentView: View {
             && !timers.contains(where: { $0.id == parsed.id })
         // No private-copy upload (Sync with iCloud) while this accept is in flight.
         CloudLinkStore.setAcceptInFlight(timerID: parsed.id, true)
-        acceptingOffers.insert(parsed.id)
+        acceptingOffers[parsed.id, default: 0] += 1
         let acceptStarted = Date()
         let wasOnShare = CloudLinkStore.get(timerID: parsed.id)?.isShared == true
         // Owner's pick 1 (2026-12-20): remembered from the moment the offer shows, so a
-        // Timer that goes away mid-accept still asks again; settled by the answer, or
-        // dropped below when this accept doesn't join.
-        if incomingPayload?.id == parsed.id, !wasOnShare || reofferedIDs.contains(parsed.id) {
-            UnansweredOffers.set(parsed.id, url: url)
+        // Timer that goes away mid-accept still asks again; this accept's result then
+        // marks it joined or drops it (`UnansweredOffers.outcome`). An offer already
+        // remembered (a re-tap, a re-offer) keeps its date and mark.
+        let fromEarlierRun = (UnansweredOffers.get(parsed.id)?.at).map { $0 < UnansweredOffers.launchedAt } ?? false
+        var createdHere = false
+        if incomingPayload?.id == parsed.id, !wasOnShare {
+            createdHere = UnansweredOffers.add(parsed.id, url: url)
         }
+        let joinedFresh = OnceBox()
         let askedToJoin = OnceBox()
         let followed = OnceBox()
         let gone = OnceBox()
@@ -2751,20 +2804,21 @@ struct ContentView: View {
             askedToJoin.set()
             DispatchQueue.main.async { offerAccessRequest(request, preview: parsed, addedThisOpen: newThisOpen) }
         }, failed: { retryable in mayRetry.withLock { $0 = retryable } },
+           joinedFresh: { joinedFresh.set() },
            followedElsewhere: { followed.set() }, shareGone: { gone.set() }) { authoritative in
             CloudLinkStore.setAcceptInFlight(timerID: parsed.id, false)
             // The sheet reads the new link and join mark on this re-render (the accepted
             // copy alone may equal the one shown, and SwiftUI then skips the update).
             DispatchQueue.main.async {
-                acceptingOffers.remove(parsed.id)
+                let left = acceptingOffers[parsed.id, default: 1] - 1
+                acceptingOffers[parsed.id] = left > 0 ? left : nil
                 if authoritative != nil { joinProblems[parsed.id] = nil }
-                // A re-offered join is this offer's own (Not Now leaves it, no swipe).
-                if reofferedIDs.remove(parsed.id) != nil, authoritative != nil {
-                    CloudSyncController.markFreshJoin(parsed.id)
-                }
-                // Only a join this offer made waits for an answer across launches.
-                if authoritative == nil || !CloudSyncController.joinedByThisAccept(parsed.id) {
-                    UnansweredOffers.remove(parsed.id)
+                switch UnansweredOffers.outcome(entry: UnansweredOffers.get(parsed.id), createdHere: createdHere,
+                                                fromEarlierRun: fromEarlierRun, accepted: authoritative != nil,
+                                                joinedNow: joinedFresh.isSet, retryable: mayRetry.withLock { $0 }) {
+                case .markJoined: UnansweredOffers.markJoined(parsed.id)
+                case .remove: UnansweredOffers.remove(parsed.id)
+                case .keep: break
                 }
                 sharedReloads += 1
             }
@@ -2834,6 +2888,11 @@ struct ContentView: View {
                         // (a pending Undo's `pushDelete` would delete it for everyone).
                         CloudLinkStore.remove(timerID: authoritative.id)
                         CloudSyncController.SyncBase.remove(timerID: authoritative.id)
+                    } else if hiddenOffers.remove(authoritative.id) != nil {
+                        // An offer settled as hidden before this accept landed: hidden
+                        // again, never left (audit 2026-12-20; a swipe or a replaced sheet
+                        // left the share).
+                        CloudSyncController.pushDelete(id: authoritative.id, leavingShare: false)
                     } else if undoableDeletion?.id == authoritative.id {
                         CloudLinkStore.markLeft(timerID: authoritative.id)
                         CloudLinkStore.setUndoPending(timerID: authoritative.id, true)

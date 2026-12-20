@@ -502,23 +502,24 @@ enum CloudSyncController {
             && (a.zoneOwnerName == b.zoneOwnerName || (a.isOwner && b.isOwner))
     }
 
+    /// Timers this process's accepts joined (the account wasn't on the share before):
+    /// only such a join may be undone by leaving when the person then says Not Now
+    /// (owner's pick 1A, 2026-12-20). Leaving is account-wide, so a share this Apple ID
+    /// had already joined (on another device, or earlier) is only hidden. The app also
+    /// keeps it across launches (UnansweredOffers.joined).
+    private static let freshJoins = OSAllocatedUnfairLock(initialState: Set<String>())
+    static func joinedByThisAccept(_ timerID: String) -> Bool { freshJoins.withLock { $0.contains(timerID) } }
+    static func forgetFreshJoin(_ timerID: String) { _ = freshJoins.withLock { $0.remove(timerID) } }
+
     /// `failed`: called before `completion(nil)` with whether trying again later can
     /// work (offline, iCloud busy). A share that's gone, or a link this phone can't use,
     /// is not retried: retried, it kept the copy from being invited from or uploaded for
     /// two weeks (cross-check of M6).
-    /// Timers this process's accepts joined (the account wasn't on the share before):
-    /// only such a join may be undone by leaving when the person then says Not Now
-    /// (owner's pick 1A, 2026-12-20). Leaving is account-wide, so a share this Apple ID
-    /// had already joined (on another device, or earlier) is only hidden.
-    private static let freshJoins = OSAllocatedUnfairLock(initialState: Set<String>())
-    static func joinedByThisAccept(_ timerID: String) -> Bool { freshJoins.withLock { $0.contains(timerID) } }
-    static func forgetFreshJoin(_ timerID: String) { _ = freshJoins.withLock { $0.remove(timerID) } }
-    /// An offer shown again after Timer went away unanswered (UnansweredOffers): its
-    /// join was this offer's, though this accept found the account already on it.
-    static func markFreshJoin(_ timerID: String) { _ = freshJoins.withLock { $0.insert(timerID) } }
-
+    /// `joinedFresh`: called before `completion` when this accept joined a share the
+    /// account wasn't on.
     static func acceptShare(from url: URL, needsRequest: ((AccessRequestNeeded) -> Void)? = nil,
                             failed: ((_ retryable: Bool) -> Void)? = nil,
+                            joinedFresh: (() -> Void)? = nil,
                             followedElsewhere: (() -> Void)? = nil,
                             shareGone: (() -> Void)? = nil,
                             completion: @escaping (TimerPayload?) -> Void) {
@@ -611,7 +612,10 @@ enum CloudSyncController {
                     // Only a join this accept made. Never cleared here: a second tap of the
                     // link racing the first read "already on it" and wiped the first's
                     // mark. Each new offer clears it instead (ContentView.handleIncoming).
-                    if !wasOnShare { _ = freshJoins.withLock { $0.insert(payload.id) } }
+                    if !wasOnShare {
+                        _ = freshJoins.withLock { $0.insert(payload.id) }
+                        joinedFresh?()
+                    }
                     // Opening the link again is an explicit re-join.
                     CloudLinkStore.clearLeft(timerID: payload.id)
                     // The accepted record is the copy every caller stores (or, for a change
@@ -3174,13 +3178,51 @@ enum CloudSyncController {
     /// This timer's CKShare plus the container, for `UICloudSharingController` (Manage
     /// Sharing). Nil if the timer isn't shared or the share can't be fetched. Main queue.
     static func fetchShare(for payload: TimerPayload, completion: @escaping ((CKShare, CKContainer)?) -> Void) {
-        fetchRecord(for: payload) { record, database in
-            // Main queue on every path: the record's own failure called back off it, and
-            // the caller's SwiftUI state was written there (audit L3).
-            guard let shareRecordID = record?.share?.recordID else { DispatchQueue.main.async { completion(nil) }; return }
+        fetchShareResult(for: payload) { result in
+            if case .share(let share, let container) = result { completion((share, container)) } else { completion(nil) }
+        }
+    }
+
+    enum ShareFetch {
+        case share(CKShare, CKContainer)
+        /// Not shared any more: no link, the record has no share, or the record, its zone
+        /// or the share is gone.
+        case gone
+        /// iCloud didn't answer (offline, signed out, busy).
+        case unreachable
+    }
+
+    /// An error that says the record, zone or share is gone, not that iCloud couldn't
+    /// be reached. Pure.
+    static func errorMeansGone(_ error: Error?) -> Bool {
+        guard let code = (error as? CKError)?.code else { return false }
+        return [.unknownItem, .zoneNotFound, .userDeletedZone].contains(code)
+    }
+
+    /// As `fetchShare`, telling a share that's gone from iCloud not answering, so the
+    /// screen can say which (audit 2026-12-20). Calls back on main.
+    static func fetchShareResult(for payload: TimerPayload, completion: @escaping (ShareFetch) -> Void) {
+        guard let link = CloudLinkStore.get(timerID: payload.id) else {
+            DispatchQueue.main.async { completion(.gone) }
+            return
+        }
+        let scope: SyncScope = link.isOwner ? .owner : .participant
+        let zoneID = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
+        let database = scope.database
+        database.fetch(withRecordID: CKRecord.ID(recordName: link.recordName, zoneID: zoneID)) { record, error in
+            // Main queue on every path: the caller's SwiftUI state is written there (audit L3).
+            guard let record else {
+                if let error { log("fetchShare(\(payload.id)) record failed: \(error)") }
+                DispatchQueue.main.async { completion(errorMeansGone(error) ? .gone : .unreachable) }
+                return
+            }
+            guard let shareRecordID = record.share?.recordID else { DispatchQueue.main.async { completion(.gone) }; return }
             database.fetch(withRecordID: shareRecordID) { shareRecord, error in
                 if let error { log("fetchShare(\(payload.id)) failed: \(error)") }
-                DispatchQueue.main.async { completion((shareRecord as? CKShare).map { ($0, container) }) }
+                DispatchQueue.main.async {
+                    if let share = shareRecord as? CKShare { completion(.share(share, container)) }
+                    else { completion(errorMeansGone(error) ? .gone : .unreachable) }
+                }
             }
         }
     }

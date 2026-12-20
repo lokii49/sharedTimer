@@ -1061,19 +1061,61 @@ import UserNotifications
         #expect(!ContentView.offerNeedsAnswer(link: nil, joinedByThisOffer: true))
     }
 
-    /// Owner's pick 1 (2026-12-20): an unanswered joined offer is shown again only while
-    /// this phone is on the share and doesn't list the timer, for two weeks.
+    /// Owner's pick 1 (2026-12-20): an unanswered offer is shown again for two weeks,
+    /// unless it's this person's own timer. Stored isn't answered (audit 2026-12-20: a
+    /// pull that stored the joined timer behind the sheet lost the re-offer).
     @Test func anUnansweredJoinIsOfferedAgainOnlyWhileItStillApplies() {
         let participant = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: false, shareRecordName: "s")
         let owner = CloudLink(timerID: "t", recordName: "t", zoneName: "z", zoneOwnerName: "o", isOwner: true, shareRecordName: "s")
         let now = Date()
         let entry = UnansweredOffers.Entry(url: "sharedtimer://share?id=t", at: now.addingTimeInterval(-60))
-        #expect(UnansweredOffers.reoffers(entry, link: participant, stored: false, now: now))
-        #expect(!UnansweredOffers.reoffers(entry, link: participant, stored: true, now: now))
-        #expect(!UnansweredOffers.reoffers(entry, link: nil, stored: false, now: now))
-        #expect(!UnansweredOffers.reoffers(entry, link: owner, stored: false, now: now))
+        #expect(UnansweredOffers.reoffer(entry, link: participant, now: now) == .offerJoined)
+        // Timer went away before the accept landed: offered as the link would be.
+        #expect(UnansweredOffers.reoffer(entry, link: nil, now: now) == .offerLink)
+        #expect(UnansweredOffers.reoffer(entry, link: owner, now: now) == .drop)
         let stale = UnansweredOffers.Entry(url: entry.url, at: now.addingTimeInterval(-UnansweredOffers.lifetime - 1))
-        #expect(!UnansweredOffers.reoffers(stale, link: participant, stored: false, now: now))
+        #expect(UnansweredOffers.reoffer(stale, link: participant, now: now) == .drop)
+    }
+
+    /// An accept's result can make an offer "joined", never take it back (audit
+    /// 2026-12-20, finding 1: a re-tap of the same link found the account on the share
+    /// and dropped the entry, so the sheet could be swiped and Not Now only hid it).
+    @Test func anAcceptNeverTakesBackAJoinedOffer() {
+        let fresh = UnansweredOffers.Entry(url: "u", at: Date())
+        let joined = UnansweredOffers.Entry(url: "u", at: Date(), joined: true)
+        func outcome(_ entry: UnansweredOffers.Entry?, created: Bool = false, earlier: Bool = false,
+                     accepted: Bool = true, now: Bool = false, retryable: Bool = false) -> UnansweredOffers.AcceptOutcome {
+            UnansweredOffers.outcome(entry: entry, createdHere: created, fromEarlierRun: earlier,
+                                     accepted: accepted, joinedNow: now, retryable: retryable)
+        }
+        // First open that joins.
+        #expect(outcome(fresh, created: true, now: true) == .markJoined)
+        // First open, already on the share: only hides, not asked again.
+        #expect(outcome(fresh, created: true) == .remove)
+        // A re-tap after the first joined: kept.
+        #expect(outcome(joined) == .keep)
+        // A re-tap racing the first accept: kept for the first to decide.
+        #expect(outcome(fresh) == .keep)
+        // Re-offered after Timer went away mid-accept: the join was that offer's.
+        #expect(outcome(fresh, earlier: true) == .markJoined)
+        // Offline: a joined offer stays; a fresh one this open made goes.
+        #expect(outcome(joined, accepted: false, retryable: true) == .keep)
+        #expect(outcome(fresh, created: true, accepted: false, retryable: true) == .remove)
+        #expect(outcome(fresh, earlier: true, accepted: false, retryable: true) == .keep)
+        // Gone (or Ask to Join): nothing to answer.
+        #expect(outcome(joined, accepted: false) == .remove)
+        #expect(outcome(nil, created: true, now: true) == .keep)
+    }
+
+    /// The people line says "no longer shared" only for a gone record, zone or share;
+    /// anything else is iCloud not answering (audit 2026-12-20).
+    @Test func onlyGoneErrorsReadAsNoLongerShared() {
+        #expect(CloudSyncController.errorMeansGone(CKError(.unknownItem)))
+        #expect(CloudSyncController.errorMeansGone(CKError(.zoneNotFound)))
+        #expect(CloudSyncController.errorMeansGone(CKError(.userDeletedZone)))
+        #expect(!CloudSyncController.errorMeansGone(CKError(.networkUnavailable)))
+        #expect(!CloudSyncController.errorMeansGone(CKError(.notAuthenticated)))
+        #expect(!CloudSyncController.errorMeansGone(nil))
     }
 
     /// The store round-trips, removes, and an unreadable entry drops only itself.
@@ -1083,9 +1125,20 @@ import UserNotifications
         UnansweredOffers.defaults = UserDefaults(suiteName: suite)
         defer { UserDefaults().removePersistentDomain(forName: suite); UnansweredOffers.defaults = saved }
         let url = try #require(URL(string: "sharedtimer://share?id=a&ckshare=x"))
-        UnansweredOffers.set("a", url: url)
-        UnansweredOffers.set("b", url: url)
+        #expect(UnansweredOffers.add("a", url: url, at: Date(timeIntervalSince1970: 100)))
+        UnansweredOffers.add("b", url: url)
         #expect(UnansweredOffers.all()["a"]?.url == url.absoluteString)
+        // A second add keeps the first date and the joined mark.
+        UnansweredOffers.markJoined("a")
+        #expect(!UnansweredOffers.add("a", url: url))
+        #expect(UnansweredOffers.get("a") == UnansweredOffers.Entry(url: url.absoluteString, at: Date(timeIntervalSince1970: 100), joined: true))
+        #expect(UnansweredOffers.joined("a") && !UnansweredOffers.joined("b"))
+        // Written before `joined` existed.
+        UnansweredOffers.defaults?.set(Data(#"{"d":{"url":"x","at":0}}"#.utf8), forKey: UnansweredOffers.key)
+        #expect(UnansweredOffers.get("d")?.joined == false)
+        UnansweredOffers.remove("d")
+        UnansweredOffers.add("a", url: url)
+        UnansweredOffers.add("b", url: url)
         UnansweredOffers.remove("a")
         #expect(UnansweredOffers.all().keys.sorted() == ["b"])
         // A newer build's entry this build can't read.

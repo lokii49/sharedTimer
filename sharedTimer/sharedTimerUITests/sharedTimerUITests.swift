@@ -745,6 +745,14 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "inviteRights").firstMatch.exists, "the rights pill")
         print("NN rights=\(app.descendants(matching: .any).matching(identifier: "inviteRights").firstMatch.label)")
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = "Invite offer"; a.lifetime = .keepAlways; add(a)
+        // NN_RETAP=1: the same link tapped again while its offer shows (audit 2026-12-20:
+        // that wiped the join mark, so a swipe or Not Now only hid a joined share).
+        if env["NN_RETAP"] == "1" {
+            XCUIDevice.shared.system.open(link)
+            sleep(8)
+            XCTAssertTrue(addButton.exists, "the re-tap closed the offer")
+            print("NN retap kept sheet=\(addButton.exists)")
+        }
         // NN_HOLD seconds with the offer up (pulls, the owner's pushes land meanwhile);
         // NN_HOME=1 sends the app home and back halfway (a foreground pull).
         let hold = Int(env["NN_HOLD"] ?? "0") ?? 0
@@ -778,12 +786,15 @@ final class sharedTimerUITests: XCTestCase {
             let c = XCTAttachment(screenshot: app.screenshot()); c.name = "After relaunch"; c.lifetime = .keepAlways; add(c)
             XCTAssertTrue(offered, "the unanswered offer wasn't shown again")
             guard offered else { return }
-            sleep(4)
-            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
-            top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
-            sleep(2)
-            XCTAssertTrue(addButton.exists, "a swipe closed the re-offered join")
-            print("NN kill swipe kept=\(addButton.exists)")
+            // NN_QUICK=1: Not Now at once, before the re-offer's accept can land.
+            if env["NN_QUICK"] != "1" {
+                sleep(4)
+                let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+                top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+                sleep(2)
+                XCTAssertTrue(addButton.exists, "a swipe closed the re-offered join")
+                print("NN kill swipe kept=\(addButton.exists)")
+            }
             app.buttons["Not Now"].tap()
             XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
             // Answered: not offered at the next launch.

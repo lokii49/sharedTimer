@@ -43,7 +43,9 @@ struct TimerDetailView: View {
     @State private var isShared = false
     @State private var cloudShare: CloudShareItem?
     @State private var loadingShare = false
-    @State private var sharingUnreachable = false
+    /// Why the people line opened nothing: gone, or iCloud's answer (nil: none).
+    @State private var sharingProblem: SharingProblem?
+    enum SharingProblem: Equatable { case gone, unreachable(String) }
     @State private var showingSaveTemplate = false
     @State private var templateName = ""
     /// Flipped on save so the bookmark redraws as filled.
@@ -449,10 +451,12 @@ struct TimerDetailView: View {
                 }
             }
         }
-        .alert("Couldn't reach iCloud", isPresented: $sharingUnreachable) {
+        .alert(sharingProblem == .gone ? String(localized: "“\(payload.label)” is no longer shared with you.")
+                                       : String(localized: "Couldn't reach iCloud"),
+               isPresented: Binding(get: { sharingProblem != nil }, set: { if !$0 { sharingProblem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Check your connection, then try again.")
+            if case .unreachable(let text) = sharingProblem { Text(text) }
         }
         .alert("Save as Template", isPresented: $showingSaveTemplate) {
             TextField("Name", text: $templateName)
@@ -628,14 +632,21 @@ struct TimerDetailView: View {
 
     private func manageSharing() {
         loadingShare = true
-        CloudSyncController.fetchShare(for: payload) { result in
-            loadingShare = false
-            if let (share, container) = result {
+        CloudSyncController.fetchShareResult(for: payload) { result in
+            switch result {
+            case .share(let share, let container):
+                loadingShare = false
                 cloudShare = CloudShareItem(share: share, container: container)
-            } else {
-                // Said, not silent: the people line is a button now (offline, or iCloud
-                // didn't answer).
-                sharingUnreachable = true
+            case .gone:
+                // Said, not silent: the people line is a button now.
+                loadingShare = false
+                sharingProblem = .gone
+            case .unreachable:
+                Task { @MainActor in
+                    let problem = await ShareInvites.iCloudProblem()
+                    loadingShare = false
+                    sharingProblem = .unreachable(ShareInvites.failureText(for: problem))
+                }
             }
         }
     }
