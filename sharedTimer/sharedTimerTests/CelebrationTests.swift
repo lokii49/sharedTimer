@@ -16,7 +16,7 @@ struct CelebrationTests {
     private func newYear(floating: Bool = true, yearly: Bool = false, zone: TimeZone? = nil) -> TimerPayload {
         TimerPayload.composeCelebration(label: "New Year", target: date("2027-01-01T00:00:00Z"), message: "Happy New Year 2027!",
                                         emoji: ["🎆", "🥂", "✨"], effect: .fireworks, floating: floating, yearly: yearly,
-                                        alarmEnabled: false, from: "Lokesh", timeZone: zone ?? london, at: now)
+                                        alarmEnabled: false, from: "Jordan", timeZone: zone ?? london, at: now)
     }
 
     /// Cross-check: a yearly celebration extended by 5 min shows its moment at the real
@@ -164,7 +164,7 @@ struct CelebrationTests {
         #expect(back.celebration?.message == "Happy New Year 2027!")
         #expect(back.celebration?.emoji == ["🎆", "🥂", "✨"])
         #expect(back.celebration?.effect == .fireworks)
-        #expect(back.celebration?.from == "Lokesh")
+        #expect(back.celebration?.from == "Jordan")
         #expect(back.celebration?.floating == true)
     }
 

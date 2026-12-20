@@ -118,7 +118,7 @@ struct SharedRoomTests {
     /// typed name still counts.
     @Test func peopleSummaryCountsEveryRowOfPeople() {
         let people: [ShareInvites.Person] = [
-            .init(id: "own", name: "Lokesh", label: nil, status: .owner, access: nil),
+            .init(id: "own", name: "Jordan", label: nil, status: .owner, access: nil),
             .init(id: "s", name: "Sam", label: nil, status: .opened, access: .viewOnly),
             .init(id: "x", name: nil, label: nil, status: .opened, access: .canChange),
             .init(id: "g", name: nil, label: "Grandma", status: .notOpened, access: .viewOnly),

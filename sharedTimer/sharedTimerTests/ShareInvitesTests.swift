@@ -15,7 +15,7 @@ import Testing
 struct ShareInvitesTests {
     typealias Member = ShareInvites.Member
 
-    private let owner = Member(id: "own", isOwner: true, status: .accepted, access: .canChange, name: "Lokesh")
+    private let owner = Member(id: "own", isOwner: true, status: .accepted, access: .canChange, name: "Jordan")
 
     /// People's owner row: iCloud's name for the owner when the share gives it, else the
     /// one it last gave (iCloud leaves it out at times, and there's no share before the

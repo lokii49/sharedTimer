@@ -136,7 +136,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             ShareInvites.seeded[id] = ProcessInfo.processInfo.arguments[i + 2] == "everyone"
                 ? .everyone(access: .canChange, joined: 3, url: URL(string: "https://www.icloud.com/share/seeded"))
                 : .invites([
-                    .init(id: "own", name: "Lokesh", label: nil, status: .owner, access: nil),
+                    .init(id: "own", name: "Jordan", label: nil, status: .owner, access: nil),
                     .init(id: "s", name: "Sam", label: nil, status: .opened, access: .viewOnly),
                     .init(id: "a", name: "Alex", label: nil, status: .opened, access: .canChange),
                     .init(id: "g", name: nil, label: "Grandma", status: .notOpened, access: .viewOnly),

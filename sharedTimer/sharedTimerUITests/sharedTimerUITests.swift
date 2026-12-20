@@ -390,7 +390,7 @@ final class sharedTimerUITests: XCTestCase {
 
         // Review opens People for that timer.
         app.buttons["reviewRequest-" + ownID].tap()
-        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Jordan (you)"].waitForExistence(timeout: 10))
         app.buttons["Done"].tap()
 
         // A timer opened here: no tab bar on its screen, Back returns to Shared.
@@ -1725,7 +1725,7 @@ final class sharedTimerUITests: XCTestCase {
 
         // People: each person with their own rights.
         openShareSheet(seed: "-SeedPeople", "people")
-        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Jordan (you)"].waitForExistence(timeout: 10))
         shot("People")
         // In list order: rows below the sheet's edge are built as they scroll in.
         XCTAssertTrue(scrollPeople(app, to: app.staticTexts["For Grandma"]))
@@ -1768,7 +1768,7 @@ final class sharedTimerUITests: XCTestCase {
         // A refusal no retry can fix says why, with no Try Again (owner's pick, 2026-12-17).
         // The refusal is forced by a DEBUG-simulator switch: reaching it for real needs a race.
         openShareSheet(seed: "-SeedPeople", "people", extra: ["-ForceInviteOutcome", "notOwner"])
-        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Jordan (you)"].waitForExistence(timeout: 10))
         XCTAssertTrue(scrollPeople(app, to: app.buttons["InviteSomeone"]))
         app.buttons["InviteSomeone"].tap()
         XCTAssertTrue(app.buttons["SendInvite"].waitForExistence(timeout: 5))
