@@ -84,8 +84,17 @@ enum WatchSyncController {
     /// one line).
     static func fittedContext(_ timers: [WatchTimer], at date: Date = Date(), budget: Int = contextBudget) -> Data? {
         let encoder = JSONEncoder()
-        let trimmed = timers.map { $0.trimmedLabel(200) }
+        var trimmed = timers.map { $0.trimmedLabel(200) }
         if let whole = try? encoder.encode(trimmed), whole.count <= budget { return whole }
+        // What comes next goes before any whole timer: first cut to one ahead, then none.
+        for keep in [1, 0] {
+            trimmed = trimmed.map { timer in
+                var timer = timer
+                if let next = timer.next { timer.next = keep == 0 ? nil : Array(next.prefix(keep)) }
+                return timer
+            }
+            if let whole = try? encoder.encode(trimmed), whole.count <= budget { return whole }
+        }
         // Smaller goes first: by how soon it could ring (a paused one at its time left,
         // the earliest it could), finished last (the longest finished last of all).
         func rank(_ t: WatchTimer) -> (Int, TimeInterval) {

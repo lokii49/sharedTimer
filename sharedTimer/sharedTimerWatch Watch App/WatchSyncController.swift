@@ -20,8 +20,6 @@ final class WatchSyncController: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = WatchSyncController()
 
     @Published private(set) var timers: [TimerPayload]
-    /// On the phone but left out of the last context for its size: not removed.
-    @Published private(set) var omittedIDs: Set<String> = []
     private let cacheDefaults: UserDefaults?
 
     override convenience init() {
@@ -169,14 +167,33 @@ final class WatchSyncController: NSObject, ObservableObject, WCSessionDelegate {
         guard let data = context["timers"] as? Data,
               let decoded = try? JSONDecoder().decode([TimerPayload].self, from: data) else { return }
         contextGeneration += 1
-        timers = decoded
-        omittedIDs = Set(context["omitted"] as? [String] ?? [])
+        // On the phone but left out of this context for its size: the last copy stays
+        // (list, complication and taps keep working; the phone acts on its own copy).
+        let omitted = Set(context["omitted"] as? [String] ?? [])
+        let decodedIDs = Set(decoded.map(\.id))
+        let now = Date()
+        let shown = Dictionary(timers.map { ($0.id, $0.current(at: now)) }, uniquingKeysWith: { a, _ in a })
+        timers = decoded.map { Self.keepingRolledSpan($0, shown: shown[$0.id]) }
+            + timers.filter { omitted.contains($0.id) && !decodedIDs.contains($0.id) }
         // The phone's state is now known: a later failed tap falls back to it, not to
         // a state from before a tap this context already reflects.
         for id in inFlight.keys {
             if let fresh = decoded.first(where: { $0.id == id }) { inFlight[id]?.fallback = fresh }
         }
         persistSnapshot()
+    }
+
+    /// A repeating countdown the watch already moved to its next occurrence (spanning
+    /// the gap since the last one) keeps that span when the phone's copy names the same
+    /// occurrence: the phone sizes a run it rolled late from that moment, and the ring
+    /// jumped back to full (deeper audit, accepted-risk round). Pure.
+    nonisolated static func keepingRolledSpan(_ incoming: TimerPayload, shown: TimerPayload?) -> TimerPayload {
+        guard incoming.repeats, incoming.pausedRemaining == nil, let shown, shown.pausedRemaining == nil,
+              abs(shown.endDate.timeIntervalSince(incoming.endDate)) < 1,
+              shown.duration > incoming.duration, incoming.extraTime == 0 else { return incoming }
+        var copy = incoming
+        copy.duration = shown.duration
+        return copy
     }
 
     nonisolated private func receive(_ context: [String: Any]) {

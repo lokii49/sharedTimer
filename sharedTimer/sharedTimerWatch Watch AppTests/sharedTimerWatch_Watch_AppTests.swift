@@ -148,6 +148,38 @@ struct sharedTimerWatch_Watch_AppTests {
         #expect(WatchSyncController(defaults: defaults).timers.isEmpty)
     }
 
+    /// The phone's late-rolled copy of the occurrence the watch already moved to keeps
+    /// the watch's span; a different occurrence or a pause takes the phone's.
+    @Test func aLateRollKeepsTheWatchSpan() {
+        var mine = timer("pills", seconds: 3600)
+        mine.repeats = true
+        mine.duration = 86400
+        var phone = mine
+        phone.duration = 3600
+        #expect(WatchSyncController.keepingRolledSpan(phone, shown: mine).duration == 86400)
+        var other = phone
+        other.endDate = phone.endDate.addingTimeInterval(86400)
+        #expect(WatchSyncController.keepingRolledSpan(other, shown: mine).duration == 3600)
+        var paused = phone
+        paused.pausedRemaining = 100
+        #expect(WatchSyncController.keepingRolledSpan(paused, shown: mine).duration == 3600)
+    }
+
+    /// A timer the phone left out for size keeps its last copy (and its taps); one the
+    /// phone removed goes.
+    @Test func aTimerLeftOutForSizeKeepsItsCopy() throws {
+        let suite = "watch-sync-test.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let sync = WatchSyncController(defaults: defaults)
+        sync.apply(["timers": try JSONEncoder().encode([timer("tea", seconds: 100), timer("egg", seconds: 200)])])
+        sync.apply(["timers": try JSONEncoder().encode([timer("tea", seconds: 100)]), "omitted": ["egg"]])
+        #expect(Set(sync.timers.map(\.id)) == ["tea", "egg"])
+        #expect(sync.applyOptimistic(id: "egg", op: "pause") != nil)
+        sync.apply(["timers": try JSONEncoder().encode([timer("tea", seconds: 100)])])
+        #expect(sync.timers.map(\.id) == ["tea"])
+    }
+
     /// A +1:00's optimistic result equals the phone's applied one. Once a phone context
     /// arrived after the tap, a late reply error must not roll the extend back.
     @Test func minusTakesAMinuteOffButNeverTheEndOrARepeat() throws {

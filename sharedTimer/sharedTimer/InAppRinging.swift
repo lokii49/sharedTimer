@@ -44,18 +44,17 @@ final class InAppRinging: ObservableObject {
         }
     }
 
-    /// The alarm loop couldn't start: rings keep only their vibration, and a ring with
-    /// nothing left goes.
+    /// The alarm loop couldn't start (one system tone and a buzz played instead): the
+    /// rings stay, so the banner still names the finish and its Stop acknowledges it,
+    /// but none claims the loop.
     private func soundFailed() {
         rings = Self.withoutSound(rings)
         settle()
     }
 
-    /// Pure: every ring without its sound, and the rings left with nothing dropped.
+    /// Pure: every ring without its sound.
     nonisolated static func withoutSound(_ rings: [String: Ring]) -> [String: Ring] {
-        rings.compactMapValues { ring in
-            ring.vibrate ? Ring(copy: ring.copy, ended: ring.ended, sound: false, vibrate: true, startedAt: ring.startedAt) : nil
-        }
+        rings.mapValues { Ring(copy: $0.copy, ended: $0.ended, sound: false, vibrate: $0.vibrate, startedAt: $0.startedAt) }
     }
 
     /// A finish the app itself sounds (AlarmKit isn't handling it).
@@ -121,7 +120,7 @@ final class InAppRinging: ObservableObject {
     }
 
     /// Pure: which loops the remaining rings still want.
-    static func wants(_ rings: [Ring]) -> (sound: Bool, vibrate: Bool) {
+    nonisolated static func wants(_ rings: [Ring]) -> (sound: Bool, vibrate: Bool) {
         (rings.contains(where: \.sound), rings.contains(where: \.vibrate))
     }
 

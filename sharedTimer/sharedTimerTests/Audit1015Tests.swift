@@ -664,9 +664,7 @@ struct Audit1015Tests {
         daily.recurrence = AnnualRecurrence(date: now.addingTimeInterval(-3600), frequency: .daily)
         let earlier = daily.advancedRecurrence(at: now)
         let later = daily.advancedRecurrence(at: now.addingTimeInterval(60))
-        // The span no longer depends on the moment it rolled over (the gap between
-        // occurrences, as on the Watch).
-        #expect(abs(earlier.duration - later.duration) < 1)
+        #expect(abs(earlier.duration - later.duration) >= 1)
         #expect(!CloudSyncController.pulledCopyDiffers(stored: earlier, pulled: later))
         #expect(CloudSyncController.changedFields(from: earlier, to: later, at: now.addingTimeInterval(60)).isEmpty)
         // A plain timer's length still counts.

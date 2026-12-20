@@ -131,9 +131,15 @@ enum CloudSyncController {
     /// pointed pushes at the old account's zones, which failed silently. Timers stay on
     /// this phone as local ones. Main app: at launch and on `CKAccountChanged`.
     static func checkAccount(completion: @escaping () -> Void = {}) {
+        checkAccount(reporting: { _ in completion() })
+    }
+
+    /// `read` is false when the account couldn't be read (signed out, offline).
+    static func checkAccount(reporting: @escaping (_ read: Bool) -> Void) {
+        let completion = { reporting(true) }
         container.fetchUserRecordID { recordID, _ in
             // Signed out or offline: leave everything as it is.
-            guard let name = recordID?.recordName else { return completion() }
+            guard let name = recordID?.recordName else { return reporting(false) }
             let previous = groupDefaults?.string(forKey: accountUserKey)
             // The new name is stored after the reset: stored first, a process ended in
             // between skipped the reset for good (sync audit #11).
@@ -2345,19 +2351,26 @@ enum CloudSyncController {
     /// Delete in Messages or a widget then reaches the record, a Pause uploads, and the
     /// app's pull finds the link already there. It still never saves a token or drops a
     /// link.
-    static func pullChanges(peek: Bool = false, forMessages: Bool = false, linksOwnRecords: Bool = false, completion: @escaping (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void) {
+    static func pullChanges(peek: Bool = false, forMessages: Bool = false, linksOwnRecords: Bool = false, gateDone: Bool = false, completion: @escaping (_ updated: [TimerPayload], _ deletedIDs: [String]) -> Void) {
         // A pull that can delete (the app's, Messages' peek) waits for this process's
         // first account check: started beside it, a pull right after a switch of Apple
         // ID ran on the old account's links and tokens, found its records missing in
         // the new account, and deleted the old account's timers from the phone, where
         // they should stay as local ones (deeper audit G4). Never in the test host,
         // which skips the account check on purpose.
-        if !peek || forMessages, !accountChecked.withLock({ $0 }),
+        if !gateDone, !peek || forMessages, !accountChecked.withLock({ $0 }),
            ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
-            checkAccount {
-                accountChecked.withLock { $0 = true }
-                pullChanges(peek: peek, forMessages: forMessages, linksOwnRecords: linksOwnRecords, completion: completion)
+            // Once: the account answer or 10 s, whichever comes first. Only an account
+            // actually read counts as checked; a pull that went ahead without it waits
+            // again next time. Signed out or offline, the pull itself fails anyway.
+            let once = OSAllocatedUnfairLock(initialState: false)
+            let go = { (read: Bool) in
+                guard once.withLock({ ran in defer { ran = true }; return !ran }) else { return }
+                if read { accountChecked.withLock { $0 = true } }
+                pullChanges(peek: peek, forMessages: forMessages, linksOwnRecords: linksOwnRecords, gateDone: true, completion: completion)
             }
+            checkAccount(reporting: go)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 10) { go(false) }
             return
         }
         // The app's own pulls (foreground, push handler, pullRequested) run one at a
