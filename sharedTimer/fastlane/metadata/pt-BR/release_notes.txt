@@ -1,4 +1,4 @@
-• Celebrações: faça a contagem regressiva para o Ano-Novo, o Natal, um aniversário, as festas ou um lançamento. Quando chega o momento, sua mensagem e seus emojis aparecem com fogos de artifício, confete, chuva de emojis ou um brilho suave, para todos com quem você compartilha e, se quiser, à meia-noite de cada um. Aniversários e o Natal voltam todo ano.
-• Um novo visual: Meus, Compartilhados e Histórico têm cada um sua aba, e + inicia um timer, uma contagem regressiva, uma sequência ou uma celebração.
-• Veja quem está em cada timer: a aba Compartilhados mostra quem entrou, a última mudança e quem está pedindo para entrar.
-• E outras correções.
+• Convites dizem quem e o quê: veja quem convidou você e se você pode mudar o timer. Agora Não sai dele, então as mudanças param de chegar. Um timer que ainda está entrando aparece em Compartilhados até o iCloud poder ser alcançado.
+• Toque para ver quem está nele: em um timer compartilhado, toque na linha abaixo do tempo para ver quem entrou, quem pede para entrar e o que cada pessoa pode fazer.
+• Um convite que você não respondeu volta na próxima vez que você abrir o Timer.
+• Além de muitas correções em compartilhamento, alarmes, sequências, celebrações e widgets.

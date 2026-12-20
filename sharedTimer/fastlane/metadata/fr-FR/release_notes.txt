@@ -1,4 +1,4 @@
-• Célébrations : comptez jusqu’au Nouvel An, à Noël, à un anniversaire, à des fêtes ou à un lancement. Le moment venu, votre message et vos emojis apparaissent avec des feux d’artifice, des confettis, une pluie d’emojis ou une lueur douce, pour toutes les personnes avec qui vous le partagez, et si vous le souhaitez à minuit chez chacune. Les anniversaires et Noël reviennent chaque année.
-• Un nouveau look : Les miens, Partagés et Historique ont chacun leur onglet, et + lance un minuteur, un compte à rebours, une séquence ou une célébration.
-• Voyez qui suit chaque minuteur : l’onglet Partagés montre qui a rejoint, le dernier changement et qui demande à rejoindre.
-• Et d’autres corrections.
+• Les invitations disent qui et quoi : voyez qui vous a invité et si vous pouvez modifier le minuteur. Plus tard vous en retire : ses changements ne vous parviennent plus. Un minuteur en cours d’ajout s’affiche dans Partagés jusqu’à ce qu’iCloud soit joignable.
+• Touchez pour voir qui y participe : sur un minuteur partagé, touchez la ligne sous l’heure pour voir qui a rejoint, qui demande à rejoindre et ce que chacun peut faire.
+• Une invitation restée sans réponse revient la prochaine fois que vous ouvrez Timer.
+• Et de nombreuses corrections pour le partage, les alarmes, les séquences, les célébrations et les widgets.

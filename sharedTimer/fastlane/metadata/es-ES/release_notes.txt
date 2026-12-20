@@ -1,4 +1,4 @@
-• Celebraciones: cuenta atrás para Año Nuevo, Navidad, un cumpleaños, unas fiestas o un lanzamiento. Cuando llega el momento, tu mensaje y tus emojis aparecen con fuegos artificiales, confeti, lluvia de emojis o un brillo suave, para todas las personas con quienes lo compartes y, si quieres, a la medianoche de cada una. Los cumpleaños y la Navidad vuelven cada año.
-• Un nuevo aspecto: Míos, Compartidos e Historial tienen cada uno su pestaña, y + inicia un temporizador, una cuenta atrás, una secuencia o una celebración.
-• Ve quién está en cada temporizador: la pestaña Compartidos muestra quién se unió, el último cambio y quién pide unirse.
-• Y otras correcciones.
+• Las invitaciones dicen quién y qué: mira quién te invitó y si puedes cambiar el temporizador. Ahora no te saca de él, así que dejan de llegar sus cambios. Un temporizador que aún se está uniendo aparece en Compartidos hasta que se pueda conectar con iCloud.
+• Toca para ver quién está: en un temporizador compartido, toca la línea bajo la hora para ver quién se unió, quién pide unirse y qué puede hacer cada persona.
+• Una invitación que no respondiste vuelve la próxima vez que abras Timer.
+• Además, muchas correcciones en compartir, alarmas, secuencias, celebraciones y widgets.

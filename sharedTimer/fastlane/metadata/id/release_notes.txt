@@ -1,4 +1,4 @@
-• Perayaan: hitung mundur ke Tahun Baru, Natal, ulang tahun, hari raya, atau peluncuran. Saat waktunya tiba, pesan dan emoji Anda muncul dengan kembang api, konfeti, hujan emoji, atau cahaya lembut, untuk semua orang yang Anda bagikan, dan bila mau, pada tengah malam masing-masing. Ulang tahun dan Natal kembali setiap tahun.
-• Tampilan baru: Milikku, Dibagikan, dan Riwayat masing-masing punya tab, dan + memulai timer, hitung mundur, urutan, atau perayaan.
-• Lihat siapa saja di tiap timer: tab Dibagikan menunjukkan siapa yang bergabung, perubahan terakhir, dan siapa yang meminta bergabung.
-• Serta perbaikan kecil lainnya.
+• Undangan menyebut siapa dan apa: lihat siapa yang mengundang Anda dan apakah Anda bisa mengubah timer. Jangan Sekarang membuat Anda keluar, jadi perubahannya berhenti datang. Timer yang masih bergabung tampil di Dibagikan sampai iCloud bisa dihubungi.
+• Ketuk untuk melihat siapa saja di dalamnya: di timer bersama, ketuk baris di bawah waktu untuk melihat siapa yang bergabung, siapa yang minta bergabung, dan apa yang bisa dilakukan tiap orang.
+• Undangan yang belum Anda jawab muncul lagi saat Anda membuka Timer berikutnya.
+• Ditambah banyak perbaikan untuk berbagi, alarm, urutan, perayaan, dan widget.

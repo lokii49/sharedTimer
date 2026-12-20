@@ -1,4 +1,4 @@
-• Celebrations: count down to New Year, Christmas, a birthday, a holiday or a launch. When the moment comes, your message and emoji appear with fireworks, confetti, emoji rain or a calm glow, for everyone you share it with, at each person's own midnight if you like. Birthdays and Christmas come back every year.
-• A new look: Mine, Shared and History each have a tab, and + starts a timer, countdown, sequence or celebration.
-• See who's on each timer: the Shared tab shows who joined, the last change and who is asking to join.
-• Plus smaller fixes.
+• Invites say who and what: see who invited you and whether you can change the timer. Not Now leaves it, so its changes stop coming. A timer still joining shows in Shared until iCloud can be reached.
+• Tap to see who's on it: on a shared timer, tap the line under the time to see who joined, who asks to join and what each person can do.
+• An invite you didn't answer comes back the next time you open Timer.
+• Plus many fixes for sharing, alarms, sequences, celebrations and widgets.
