@@ -638,15 +638,7 @@ enum CloudSyncController {
             let wasOnShare = metadata.participantStatus == .accepted
             OfferTrace.note(payload.id, "metadata wasOnShare=\(wasOnShare) status=\(metadata.participantStatus.rawValue)")
             checkedMembership?(wasOnShare)
-            #if DEBUG
-            // `-DebugAcceptDelay <s>`: hold the accept here, so a device test can answer
-            // the offer while its accept is in flight (it otherwise lands in 2-4 s).
-            let hold = UserDefaults.standard.double(forKey: "DebugAcceptDelay")
-            if hold > 0, !wasOnShare {
-                OfferTrace.note(payload.id, "debugHold \(hold)")
-                Thread.sleep(forTimeInterval: min(hold, 30))
-            }
-            #endif
+            debugHold(payload.id, at: "beforeGate", unless: wasOnShare)
             if !wasOnShare, let stillWanted, !stillWanted() {
                 OfferTrace.note(payload.id, "withheld")
                 log("acceptShare(\(payload.id)): declined before it joined; not joining")
@@ -654,6 +646,7 @@ enum CloudSyncController {
                 completion(nil)
                 return
             }
+            debugHold(payload.id, at: "afterGate", unless: wasOnShare)
             let acceptOp = CKAcceptSharesOperation(shareMetadatas: [metadata])
             acceptOp.acceptSharesResultBlock = { result in
                 switch result {
@@ -666,6 +659,7 @@ enum CloudSyncController {
                         _ = freshJoins.withLock { $0.insert(payload.id) }
                         joinedFresh?()
                     }
+                    debugHold(payload.id, at: "afterJoin", unless: wasOnShare)
                     // Opening the link again is an explicit re-join.
                     CloudLinkStore.clearLeft(timerID: payload.id)
                     // The accepted record is the copy every caller stores (or, for a change
@@ -706,6 +700,19 @@ enum CloudSyncController {
             }
         }
         container.add(metadataOp)
+    }
+
+    /// DEBUG only. `-DebugAcceptDelay <s>` (with `-DebugAcceptStage beforeGate|afterGate|afterJoin`,
+    /// default beforeGate) holds a joining accept at that point, so a device test can
+    /// answer the offer while it's in flight (it otherwise lands in 2-4 s).
+    private static func debugHold(_ timerID: String, at stage: String, unless wasOnShare: Bool) {
+        #if DEBUG
+        let hold = UserDefaults.standard.double(forKey: "DebugAcceptDelay")
+        let wanted = UserDefaults.standard.string(forKey: "DebugAcceptStage") ?? "beforeGate"
+        guard hold > 0, !wasOnShare, wanted == stage else { return }
+        OfferTrace.note(timerID, "debugHold \(stage) \(hold)")
+        Thread.sleep(forTimeInterval: min(hold, 30))
+        #endif
     }
 
     /// Whether this account is on a share, read from its link without accepting it.

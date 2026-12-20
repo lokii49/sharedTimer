@@ -935,6 +935,11 @@ final class sharedTimerUITests: XCTestCase {
     /// - `add`: Add during the hold: Shared shows it joining, then it joins.
     /// - `kill`: Not Now, then Timer killed during the hold and opened again: the
     ///   declined offer is settled by a metadata read (not on the share: forgotten).
+    /// - `late`: held after the gate: Not Now while the accept goes ahead. It joins,
+    ///   then leaves (the decline is honoured after the join).
+    /// - `joinkill`: held after the join lands, before the link is saved: Not Now, then
+    ///   killed. The relaunch finds the account on the share and hides it on this phone
+    ///   (owner's pick: a declined offer found on the share is hidden, never left).
     @MainActor
     func testDeviceSlowAccept() throws {
         let env = ProcessInfo.processInfo.environment
@@ -945,14 +950,39 @@ final class sharedTimerUITests: XCTestCase {
         let link = try XCTUnwrap(own.url)
         let label = parsed.queryItems?.first(where: { $0.name == "label" })?.value ?? "Not Now test"
         let app = XCUIApplication()
-        app.launchArguments = ["-DebugAcceptDelay", "12"]
+        let stage = ["late": "afterGate", "joinkill": "afterJoin"][mode] ?? "beforeGate"
+        app.launchArguments = ["-DebugAcceptDelay", "12", "-DebugAcceptStage", stage]
         app.launch()
         XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
         XCUIDevice.shared.system.open(link)
         let addButton = app.buttons["Add to My Timers"]
         XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet")
-        sleep(3)  // past the metadata read, inside the hold
+        // Past the metadata read (and, for joinkill, the accept itself), inside the hold.
+        sleep(mode == "joinkill" ? 8 : 3)
         switch mode {
+        case "late":
+            app.buttons["Not Now"].tap()
+            sleep(2)
+            XCTAssertFalse(addButton.exists, "Not Now didn't close the sheet")
+            sleep(30)  // the hold ends, the accept joins, the decline leaves
+            let any = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            print("NN slow late shown=\(any.exists)")
+            XCTAssertFalse(any.exists, "the declined timer showed up")
+        case "joinkill":
+            app.buttons["Not Now"].tap()
+            sleep(1)
+            app.terminate()
+            sleep(5)
+            app.launchArguments = []
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            let offered = addButton.waitForExistence(timeout: 15)
+            print("NN slow joinkill reoffered=\(offered)")
+            XCTAssertFalse(offered, "a declined offer was shown again")
+            sleep(15)  // the membership check, then hide
+            let any = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            print("NN slow joinkill shown=\(any.exists)")
+            XCTAssertFalse(any.exists, "the declined timer showed up")
         case "add":
             addButton.tap()
             if !tab(app, "shared").waitForExistence(timeout: 5) { XCTFail("no Shared tab"); return }
