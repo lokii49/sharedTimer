@@ -205,7 +205,7 @@ test("insights: a valid Access token gets the page and the data, never cached pu
   assert.match(page.headers.get("content-type"), /text\/html/);
   assert.equal(page.headers.get("cache-control"), "private, no-store");
   assert.match(page.headers.get("x-robots-tag"), /noindex/);
-  const data = await handleInsights(req("/timer/insights.json", token), env(), { certs });
+  const data = await handleInsights(req("/timer/insights/data.json", token), env(), { certs });
   assert.equal(data.status, 200);
   assert.equal(await data.text(), '{"version":1}');
   assert.equal(data.headers.get("cache-control"), "private, no-store");
@@ -216,15 +216,15 @@ test("insights fail closed: 404 without Access set up, a token, or a token that 
   const cases = [
     [req("/timer/insights", ok), env({ ACCESS_AUD: "" })],
     [req("/timer/insights", ok), env({ ACCESS_TEAM_DOMAIN: undefined })],
-    [req("/timer/insights.json"), env()],
-    [req("/timer/insights.json", await jwt({ aud: ["other"] })), env()],
-    [req("/timer/insights.json", await jwt({ iss: "https://evil.cloudflareaccess.com" })), env()],
-    [req("/timer/insights.json", await jwt({ exp: Math.floor(Date.now() / 1000) - 5 })), env()],
-    [req("/timer/insights.json", await jwt({}, { alg: "none" })), env()],
-    [req("/timer/insights.json", await jwt({}, { kid: "unknown" })), env()],
-    [req("/timer/insights.json", ok.slice(0, -4) + "AAAA"), env()],
-    [req("/timer/insights.json", "garbage"), env()],
-    [req("/timer/insights.json", ok), env({ INSIGHTS_EMAIL: "someone@else.com" })],
+    [req("/timer/insights/data.json"), env()],
+    [req("/timer/insights/data.json", await jwt({ aud: ["other"] })), env()],
+    [req("/timer/insights/data.json", await jwt({ iss: "https://evil.cloudflareaccess.com" })), env()],
+    [req("/timer/insights/data.json", await jwt({ exp: Math.floor(Date.now() / 1000) - 5 })), env()],
+    [req("/timer/insights/data.json", await jwt({}, { alg: "none" })), env()],
+    [req("/timer/insights/data.json", await jwt({}, { kid: "unknown" })), env()],
+    [req("/timer/insights/data.json", ok.slice(0, -4) + "AAAA"), env()],
+    [req("/timer/insights/data.json", "garbage"), env()],
+    [req("/timer/insights/data.json", ok), env({ INSIGHTS_EMAIL: "someone@else.com" })],
   ];
   for (const [r, e] of cases) {
     const res = await handleInsights(r, e, { certs });
@@ -237,15 +237,22 @@ test("insights fail closed: 404 without Access set up, a token, or a token that 
 test("insights: other spellings under the prefix are handled here, never passed through", async () => {
   const token = await jwt();
   assert.equal((await handleInsights(req("/timer/insights/", token), env(), { certs })).status, 200);
-  assert.equal((await handleInsights(req("/timer/insights/x", token), env(), { certs })).status, 404);
+  assert.equal((await handleInsights(req("/timer/insights.json", token), env(), { certs })).status, 404);
   let passedThrough = false;
   const realFetch = globalThis.fetch;
   globalThis.fetch = async () => { passedThrough = true; return new Response("pages"); };
   try {
-    const res = await worker.fetch(req("/TIMER/INSIGHTS.JSON"), env());
+    const res = await worker.fetch(req("/TIMER/INSIGHTS/DATA.JSON"), env());
     assert.equal(res.status, 404);
     assert.equal(passedThrough, false);
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test("insights: a token signed with a key the cert cache doesn't know refetches the certs once", async () => {
+  let calls = 0;
+  const rotating = async (team, fresh) => { calls++; return fresh ? [jwk] : []; };
+  assert.equal(await verifyAccess(req("/timer/insights", await jwt()), env(), { certs: rotating }), true);
+  assert.equal(calls, 2);
 });

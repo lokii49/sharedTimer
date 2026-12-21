@@ -1,4 +1,5 @@
-// The private /timer/insights page and its data (insights.json, written by status/build.mjs).
+// The private /timer/insights page and its data at /timer/insights/data.json (KV key
+// insights.json, written by status/build.mjs). One Access path covers both.
 //
 // Cloudflare Access guards /timer/insights* and signs every request it lets through
 // (Cf-Access-Jwt-Assertion). This Worker checks that token itself too and fails closed:
@@ -37,7 +38,7 @@ export async function handleInsights(request, env, { certs = accessCerts, now = 
       },
     });
   }
-  if (path === "/timer/insights.json") {
+  if (path === "/timer/insights/data.json") {
     const body = await env.STATUS?.get("insights.json");
     if (!body) return new Response(JSON.stringify({ error: "not yet published" }), { status: 503, headers: { "content-type": "application/json; charset=utf-8", ...PRIVATE_HEADERS } });
     return new Response(body, { headers: { "content-type": "application/json; charset=utf-8", ...PRIVATE_HEADERS } });
@@ -55,9 +56,10 @@ const b64urlJson = (s) => JSON.parse(new TextDecoder().decode(b64urlBytes(s)));
 
 let certCache = { team: null, at: 0, keys: [] };
 
-// The team's signing keys (rotated by Cloudflare), cached for an hour.
-async function accessCerts(team) {
-  if (certCache.team === team && Date.now() - certCache.at < 3600e3) return certCache.keys;
+// The team's signing keys (rotated by Cloudflare), cached for an hour; `fresh` skips the
+// cache, for a token signed with a key the cache doesn't know yet.
+async function accessCerts(team, fresh = false) {
+  if (!fresh && certCache.team === team && Date.now() - certCache.at < 3600e3) return certCache.keys;
   const res = await fetch(`https://${team}/cdn-cgi/access/certs`);
   if (!res.ok) return [];
   const keys = (await res.json()).keys || [];
@@ -83,7 +85,7 @@ export async function verifyAccess(request, env, { certs = accessCerts, now = Da
     if (typeof claims.nbf === "number" && claims.nbf * 1000 > now + 60e3) return false;
     const pinned = (env.INSIGHTS_EMAIL || "").trim().toLowerCase();
     if (pinned && String(claims.email || "").toLowerCase() !== pinned) return false;
-    const jwk = (await certs(team)).find((k) => k.kid === header.kid);
+    const jwk = (await certs(team)).find((k) => k.kid === header.kid) || (await certs(team, true)).find((k) => k.kid === header.kid);
     if (!jwk) return false;
     const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
     return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlBytes(s), new TextEncoder().encode(`${h}.${p}`));
