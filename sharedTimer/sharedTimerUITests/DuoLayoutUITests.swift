@@ -217,4 +217,81 @@ extension sharedTimerUITests {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+
+    /// Show on Screen on the open Duo (owner's picks A + 2C, 2026-12-21): the time
+    /// (Portrait) beside its controls, flat and bent; closed, the cover's Portrait alone.
+    @MainActor
+    func testDuoRealHingeShowOnScreenStands() throws {
+        guard let hinge = XCUIDevice.shared.hinge else { throw XCTSkip("no hinge: only the iPhone Duo has one") }
+        continueAfterFailure = true
+        hinge.angle = .pi
+        defer { hinge.angle = 0 }
+        let app = XCUIApplication()
+        app.launchArguments = ["-DisplayControlsStay"]
+        app.launch()
+        let id = try importDuoTimer(app, label: "Duo show", seconds: 900)
+        defer { removeDuoTimer(app, id: id) }
+        app.open(URL(string: "sharedtimer://timer/" + id)!)
+        let share = app.buttons["Share"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 10))
+        share.tap()
+        if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+        if app.buttons["SendInvite"].waitForExistence(timeout: 8) {
+            let other = app.buttons["otherWaysToShare"]
+            for _ in 0..<3 where !other.isHittable { app.swipeUp() }
+            other.tap()
+        }
+        let show = app.buttons["ShowOnScreen"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        show.tap()
+        let start = app.buttons["StartDisplay"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+
+        let pane = app.descendants(matching: .any)["DisplayStandPane"]
+        let time = app.descendants(matching: .any)["DisplayLayout-portrait"]
+        let pause = app.buttons["DisplayStandPause"]
+        let middle = Self.openWidth / 2
+
+        // Flat: the halves meet at the middle.
+        XCTAssertTrue(pane.waitForExistence(timeout: 10), "open flat shows the controls half")
+        XCTAssertTrue(time.exists, "the time half is the Portrait layout")
+        XCTAssertLessThanOrEqual(time.frame.maxX, middle + 1, "time left of the middle: \(time.frame)")
+        XCTAssertGreaterThanOrEqual(pause.frame.minX, middle - 1, "Pause right of the middle: \(pause.frame)")
+        duoShot("Duo · Show on Screen flat")
+
+        // A tap changes the timer through the Lock Screen card's path.
+        pause.tap()
+        let resumed = NSPredicate(format: "label CONTAINS %@", "Resume")
+        expectation(for: resumed, evaluatedWith: pause)
+        waitForExpectations(timeout: 8)
+        XCTAssertTrue(app.buttons["+1:00"].exists, "a paused timer keeps +1:00")
+
+        // Bent: each half clear of the fold.
+        hinge.angle = .pi / 2
+        sleep(2)
+        XCTAssertTrue(pane.exists, "bent keeps the controls half")
+        XCTAssertLessThanOrEqual(time.frame.maxX, Self.foldStart + 1, "time clear of the fold: \(time.frame)")
+        XCTAssertGreaterThanOrEqual(pause.frame.minX, Self.foldEnd - 1, "controls clear of the fold: \(pause.frame)")
+        duoShot("Duo · Show on Screen bent")
+        pause.tap()
+        let paused = NSPredicate(format: "label CONTAINS %@", "Pause")
+        expectation(for: paused, evaluatedWith: pause)
+        waitForExpectations(timeout: 8)
+
+        // Closed: the cover is today's Portrait, no controls half.
+        hinge.angle = 0
+        sleep(3)
+        XCTAssertTrue(time.waitForExistence(timeout: 5), "closed shows the Portrait layout")
+        XCTAssertFalse(pane.exists, "closed has no controls half")
+        duoShot("Duo · Show on Screen closed")
+
+        // Open again, then Done closes it.
+        hinge.angle = .pi
+        sleep(2)
+        XCTAssertTrue(pane.waitForExistence(timeout: 5), "open again brings the controls back")
+        app.buttons["DisplayDone"].firstMatch.tap()
+        XCTAssertTrue(pane.waitForNonExistence(timeout: 5), "Done closes Show on Screen")
+        if app.buttons["ShowOnScreenClose"].waitForExistence(timeout: 3) { app.buttons["ShowOnScreenClose"].tap() }
+    }
 }
