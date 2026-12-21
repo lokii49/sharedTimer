@@ -98,6 +98,15 @@ Rules that apply everywhere (some from the moved notes):
 - **Tags and notes stay on this phone's list**: never in links, CloudKit, the Watch snapshot, widgets, Live Activities, Spotlight or `TimerChoice`. **Photos are never uploaded or sent in links** (the Lock Screen cards draw local copies through `TimerCardPhoto`). Count-ups are not `TimerPayload`s. The tags/notes and count-up blobs are never overwritten when this build can't decode them. Details: `features-1010` skill.
 - **Messages sheets need `.preferredColorScheme(.dark)`**: Messages forces dark on its controller and a SwiftUI sheet doesn't inherit it.
 
+### iPhone Duo (1.0.17, `sharedTimer/DuoPosture.swift`)
+
+Owner's picks "Open · Mine" and "Standing" (2026-12-21, canvas https://claude.ai/artifact/SwVUpv4SC6nPaqma1UDiy3). Open flat, each tab is two pages split at the fold (`ContentView.duoPages`): the list left, the picked timer (`navigationPath.last`, iPad-style select-in-place via `selectsInPlace`) right, the fold black. Half open with a running/paused timer this phone may change (`DuoPosture.standable`), that timer's `TimerDetailView` draws its Stand page (`duoStandFold` environment: time | Pause, +1:00, +5:00), which turns Keep Screen On on and back off only if it did. Rules easy to undo:
+- **The split comes from UIKit's `.division` reserved regions, never from width or the hinge.** Apple's `UIHinge.h` says not to lay out from hinge updates; a Pro Max in landscape (956 pt) is wider than the open Duo (951). The hinge (`UIHingeInteraction`) only tells standing from flat. Both are iOS 27.1+ and UIKit-only (`HingeReader`, a clear view behind the root that ignores the safe area, so its space is the root's). Without a fold everything is the old phone layout, before any store read.
+- A `GeometryProxy`'s size leaves out safe areas even under `ignoresSafeArea()`: the screen size adds the insets back.
+- Each page gets `horizontalSizeClass` compact (a landscape screen's regular width would pick iPad layouts inside a phone-sized page).
+- No identifier on the Stand page's container: it replaced `standPause`'s.
+- Unverified: the open screen itself (the simulator shows only the closed cover, 466×678, no division), where iOS puts the tab bar there, and what the hinge reports half open. DEBUG `-ForceDuoPosture open|stand|closed` fakes a centre fold; `-DuoReadout YES` prints size, size classes, idiom, hinge and fold. UI tests `testDuoOpenShowsTheListBesideThePickedTimer`, `testDuoStandingShowsTheStandPage` (iPhone in landscape, forced); unit `DuoPostureTests`.
+
 ### Watch app (`WatchSyncController.swift`, both sides)
 
 App Groups do **not** sync between an iPhone and its paired Watch (separate devices, separate
