@@ -22,6 +22,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Someone joined, left or asked to join one of this person's own shares.
         CloudSyncController.ownerShareChanged = { ShareInvites.ownerShareChanged($0) }
+        CloudSyncController.declinesJoin = { ShareInvites.PendingRequests.stoppedWaitingRecently(timerID: $0) }
         CloudSyncController.accountChanged = {
             ShareInvites.PendingRequests.removeAll()
             ShareInvites.OwnICloudName.forget()
@@ -51,6 +52,36 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             CloudLinkStore.set(CloudLink(timerID: id, recordName: id, zoneName: "SharedTimers", zoneOwnerName: "_seeded-owner",
                                          isOwner: false, shareRecordName: "seeded-share-\(id)"))
             ShareInviteMemoryStore.update(id) { $0.ownerName = "Sam" }
+        }
+        // E3 UI test: `-SeedWaiting <timer id> <label> <owner>` stores a request to join
+        // this phone is waiting on (its share link never resolves: the retry fails quietly).
+        // The id must start with "waiting-seed"; without the flag a seed a failed test left
+        // behind is removed (it lives two weeks).
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedWaiting"), i + 3 < ProcessInfo.processInfo.arguments.count {
+            let a = ProcessInfo.processInfo.arguments
+            ShareInvites.PendingRequests.set(.init(shareURL: URL(string: "https://www.icloud.com/share/seeded-waiting")!, label: a[i + 2],
+                                                   ownerName: a[i + 3], askedAt: Date()), timerID: a[i + 1])
+        } else {
+            for id in ShareInvites.PendingRequests.all().keys where id.hasPrefix("waiting-seed") {
+                ShareInvites.PendingRequests.set(nil, timerID: id)
+            }
+        }
+        // Pick 5 UI test: `-SeedJoining <label>` stores a copy whose live link waits for
+        // iCloud (an accept retry, no link). Without the flag a seed left behind is removed.
+        for payload in TimerStore.loadAll() where payload.id.hasPrefix("joining-seed") {
+            TimerStore.delete(id: payload.id)
+            CloudLinkStore.setAcceptRetry(timerID: payload.id, link: nil)
+        }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedJoining"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            let payload = TimerPayload(id: "joining-seed-" + UUID().uuidString, label: ProcessInfo.processInfo.arguments[i + 1],
+                                       endDate: Date().addingTimeInterval(1800), duration: 1800, kind: .timer)
+            TimerStore.save(payload)
+            CloudLinkStore.setAcceptRetry(timerID: payload.id, link: URL(string: payload.url().absoluteString + "&ckshare=seeded"))
+        }
+        // E4 UI test: `-SeedGoneShare <label>` as if a pull had just removed a timer
+        // shared with this person.
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedGoneShare"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            CloudLinkStore.noteGoneShares(["seeded-gone": ProcessInfo.processInfo.arguments[i + 1]])
         }
         // Celebration UI test: `-SeedCelebration <seconds>` stores a New Year celebration
         // (made by "Sam") that reaches zero that many seconds after launch.
@@ -89,8 +120,12 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             CloudSyncController.SyncBase.store(record, timerID: args[i + 1])
         }
         // Screen checks: `-ForceInviteOutcome notOwner|everyoneShare|off` (see sendInvite).
+        // Absent, it's cleared: a forced outcome left by one run (it lives in the App
+        // Group) changed every later Send.
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-ForceInviteOutcome"), i + 1 < ProcessInfo.processInfo.arguments.count {
             UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.set(ProcessInfo.processInfo.arguments[i + 1], forKey: ShareInvites.forcedInviteOutcomeKey)
+        } else {
+            UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.removeObject(forKey: ShareInvites.forcedInviteOutcomeKey)
         }
         // People UI test: `-SeedPeople <timer id> people|everyone` answers ShareInvites.load
         // with a fixed list (the simulator has no iCloud account). Changes still fail.
@@ -101,7 +136,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             ShareInvites.seeded[id] = ProcessInfo.processInfo.arguments[i + 2] == "everyone"
                 ? .everyone(access: .canChange, joined: 3, url: URL(string: "https://www.icloud.com/share/seeded"))
                 : .invites([
-                    .init(id: "own", name: "Lokesh", label: nil, status: .owner, access: nil),
+                    .init(id: "own", name: "Jordan", label: nil, status: .owner, access: nil),
                     .init(id: "s", name: "Sam", label: nil, status: .opened, access: .viewOnly),
                     .init(id: "a", name: "Alex", label: nil, status: .opened, access: .canChange),
                     .init(id: "g", name: nil, label: "Grandma", status: .notOpened, access: .viewOnly),
@@ -118,7 +153,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in
         // the store — arm to it before that push (and any intent awaiting it) returns.
         CloudSyncController.rearmAdopted = { payload in
-            await TimerArming.armAwaiting(payload)
+            // The stored copy as of now: a change stored while an earlier arm ran wins
+            // (deeper audit G2), and a timer deleted meanwhile arms nothing.
+            await TimerArming.armIfStillStored(id: payload.id)
             await MainActor.run {
                 NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
                 WatchSyncController.pushCurrentState()
@@ -185,6 +222,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             return
         }
 
+        // A push that failed (Messages, the Lock Screen, the Watch) waited for the list
+        // to open, while every pull skipped that timer for up to a day (sync audit #3).
+        CloudSyncController.retryOwedPushes()
+        // A Repeat on an alert while Timer was closed reaches everyone now (G3).
+        AlarmController.foldPanelRepeats()
         CloudSyncController.pullChanges { updated, deletedIDs in
             // Stored in the same main-thread turn the pull wrote the sync bases (a Task
             // hop first left a gap where a tap pushed old values as edits).
@@ -197,14 +239,21 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             // alarm/notification change is awaited before it — a fire-and-forget
             // reschedule left a locked recipient's alarm at the old time.
             Task { @MainActor in
-                for payload in updated {
+                // Deletions first: the change tokens are already saved, so one cut off
+                // by iOS after the arming below kept its link and alarms for good (sync
+                // audit #4). Each is quick; arming can take seconds.
+                for id in deletedIDs { await TimerArming.removeDeletedAwaiting(id: id) }
+                // Deleted in the same pull: never armed again after its removal.
+                for payload in updated where !deletedIDs.contains(payload.id) {
                     // Same arming sequence as ContentView.armAlerts: AlarmKit alarm when
                     // either toggle is on (either kind), local notification only when both
                     // are off, and the custom Live Activity only for that both-off case
                     // (AlarmKit runs its own whenever it owns the alert).
-                    await TimerArming.armAwaiting(payload)
+                    // The stored copy as of now, not the pulled one: arming the timers
+                    // before it took seconds, and a Lock Screen pause stored meanwhile
+                    // was re-armed as running (deeper audit G2).
+                    await TimerArming.armIfStillStored(id: payload.id)
                 }
-                for id in deletedIDs { await TimerArming.removeDeletedAwaiting(id: id) }
                 if !updated.isEmpty || !deletedIDs.isEmpty {
                     WatchSyncController.pushCurrentState()
                     NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)

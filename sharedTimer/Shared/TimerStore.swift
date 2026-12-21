@@ -61,11 +61,56 @@ enum TimerStore {
                 // leaves the finish where it was (a CloudKit echo of this device's own
                 // Stop, a rename) must keep the Stop, or the app re-alerts on next open.
                 // 1s absorbs the CloudKit Date round-trip.
-                if finishMoved(from: prior, to: payload) {
+                if stoppedEarly(from: prior, to: payload) {
+                    noteStoppedEarly(payload)
+                } else if finishMoved(from: prior, to: payload) {
                     clearAcknowledgedFinish(id: payload.id)
                 }
+                noteCelebrationRunEnded(prior: prior, saved: payload)
             }
             persist(all, storeWasComplete: complete)
+        }
+    }
+
+    /// Saves `payload` only while the stored copy is still the one `prior` read (same
+    /// stamp, same finish), checked under the write lock. For a peek (the notification
+    /// service, Messages), whose `prior` was read before a pull that can take seconds:
+    /// meanwhile the app's own pull or a tap may have stored something newer, which the
+    /// peek's older copy overwrote (audit 2026-12-19, Y2). False when not saved.
+    @discardableResult
+    static func save(_ payload: TimerPayload, ifStillMatching prior: TimerPayload?) -> Bool {
+        var saved = false
+        withWriteLock {
+            var (all, complete) = loadAllReportingCompleteness()
+            let current = all.first { $0.id == payload.id }
+            guard Self.unchangedSince(prior, current: current?.advancedSequence()) else { return }
+            all.removeAll { $0.id == payload.id }
+            all.append(Self.keepingExtraTime(of: current, in: payload))
+            if stoppedEarly(from: current, to: payload) {
+                noteStoppedEarly(payload)
+            } else if finishMoved(from: current, to: payload) {
+                clearAcknowledgedFinish(id: payload.id)
+            }
+            noteCelebrationRunEnded(prior: current, saved: payload)
+            persist(all, storeWasComplete: complete)
+            saved = true
+        }
+        return saved
+    }
+
+    /// Whether `current` is still the copy `prior` described: both missing, or the same
+    /// stamp and finish.
+    static func unchangedSince(_ prior: TimerPayload?, current: TimerPayload?) -> Bool {
+        switch (prior, current) {
+        case (nil, nil): return true
+        case let (prior?, current?):
+            let sameStamp: Bool = switch (prior.updatedAt, current.updatedAt) {
+            case (nil, nil): true
+            case let (a?, b?): abs(a.timeIntervalSince(b)) < 1
+            default: false
+            }
+            return sameStamp && !finishMoved(from: prior, to: current)
+        default: return false
         }
     }
 
@@ -74,10 +119,34 @@ enum TimerStore {
             var (all, complete) = loadAllReportingCompleteness()
             all.removeAll { $0.id == id }
             persist(all, storeWasComplete: complete)
+            noteDeleted(id: id)
             clearAcknowledgedFinish(id: id)
+            forgetCelebrationMoments(id: id)
             updateIDSet(alarmKitArmedKey, id: id, member: false)
             updateIDSet(readOnlyKey, id: id, member: false)
         }
+    }
+
+    /// When each timer was deleted (any process), so History can tell a timer
+    /// deleted while still running from one that ended and was then deleted: the app,
+    /// suspended meanwhile, sees only that it's gone.
+    private static let deletedAtKey = "timerDeletedAt.v1"
+    /// Kept as long as History keeps a run (90 days; History's last view of a timer is
+    /// on disk, so an app unopened for days still scans a timer deleted mid-run), the
+    /// newest 500.
+    static let deletionMarkLifetime: TimeInterval = 90 * 86_400
+    private static func noteDeleted(id: String, now: Date = Date()) {
+        var marks = (defaults?.dictionary(forKey: deletedAtKey) as? [String: Double]) ?? [:]
+        marks = marks.filter { now.timeIntervalSince1970 - $0.value < deletionMarkLifetime }
+        marks[id] = now.timeIntervalSince1970
+        if marks.count > 500 {
+            marks = Dictionary(uniqueKeysWithValues: marks.sorted { $0.value > $1.value }.prefix(500).map { ($0.key, $0.value) })
+        }
+        defaults?.set(marks, forKey: deletedAtKey)
+    }
+
+    static func deletionTimes() -> [String: Date] {
+        ((defaults?.dictionary(forKey: deletedAtKey) as? [String: Double]) ?? [:]).mapValues { Date(timeIntervalSince1970: $0) }
     }
 
     /// Every read-modify-write of this store runs under an exclusive `flock` on a
@@ -108,11 +177,18 @@ enum TimerStore {
     /// foreground only, with a complete store (see the caller).
     static func pruneIDSets(keeping timerIDs: Set<String>) {
         withWriteLock {
+            // Read again under the lock: a timer saved by another process after the
+            // caller's read had its fresh flag dropped (audit C8).
+            guard let stored = loadAllIfComplete() else { return }
+            let timerIDs = timerIDs.union(stored.map(\.id))
             for key in [acknowledgedFinishKey, alarmKitArmedKey, readOnlyKey] {
                 let ids = defaults?.stringArray(forKey: key) ?? []
                 let kept = ids.filter { timerIDs.contains($0) }
                 if kept.count != ids.count { defaults?.set(kept, forKey: key) }
             }
+            let seen = defaults?.stringArray(forKey: seenMomentsKey) ?? []
+            let keptSeen = seen.filter { timerIDs.contains(String($0.split(separator: "|").first ?? "")) }
+            if keptSeen.count != seen.count { defaults?.set(keptSeen, forKey: seenMomentsKey) }
         }
     }
 
@@ -190,8 +266,128 @@ enum TimerStore {
         withWriteLock { updateIDSet(acknowledgedFinishKey, id: id, member: true) }
     }
 
+    /// A Stop in Messages or the Clip: marks the finish stopped only while the stored
+    /// copy, as of now, is still finished. A sequence phase or repeating countdown that
+    /// just rang is already advanced, and the mark then silenced the *next* phase's
+    /// in-app alert (deeper audit R2; the app's `InAppRinging.stopAcknowledges`).
+    @discardableResult
+    static func acknowledgeFinishIfStillFinished(id: String, at date: Date = Date()) -> Bool {
+        var marked = false
+        withWriteLock {
+            guard let stored = loadAll().first(where: { $0.id == id })?.advancedSequence(at: date),
+                  !stored.isPaused, stored.endDate <= date else { return }
+            updateIDSet(acknowledgedFinishKey, id: id, member: true)
+            marked = true
+        }
+        return marked
+    }
+
+    /// Whether the stored copy's run differs from the shown one as of `date` (end,
+    /// pause, phase): a change made elsewhere the shown copy lags. Never the stamp or the
+    /// label, so an echo of the same run still rings. Another process advancing the
+    /// same phase reads the same. Pure (deeper audit R6).
+    static func runMovedElsewhere(shown: TimerPayload, stored: TimerPayload, at date: Date = Date()) -> Bool {
+        let a = stored.advancedSequence(at: date), b = shown.advancedSequence(at: date)
+        return abs(a.endDate.timeIntervalSince(b.endDate)) >= 1 || a.isPaused != b.isPaused
+            || abs((a.pausedRemaining ?? 0) - (b.pausedRemaining ?? 0)) >= 1
+            || a.sequence?.phaseIndex != b.sequence?.phaseIndex || a.sequence?.loopIndex != b.sequence?.loopIndex
+    }
+
     static func isFinishAcknowledged(id: String) -> Bool {
         (defaults?.stringArray(forKey: acknowledgedFinishKey) ?? []).contains(id)
+    }
+
+    // MARK: Celebration moments seen (1.0.16)
+
+    /// The moments this phone has shown, as "id|end" (end in whole seconds). A one-off's
+    /// finish has `acknowledgeFinish`, but a repeating celebration moves its finish on to
+    /// next year at once, which clears that, so its moment on open (owner, 2026-12-19:
+    /// "within the hour, like New Year") is kept per occurrence here.
+    static let seenMomentsKey = "celebrationMomentsSeen.v1"
+
+    /// The moment marked seen for this timer (one per timer), whatever its end: a
+    /// repeating celebration's stored copy has moved on from it (re-audit, Undo).
+    static func celebrationSeenEnd(id: String) -> Date? {
+        (defaults?.stringArray(forKey: seenMomentsKey) ?? []).lazy
+            .filter { $0.hasPrefix(id + "|") }
+            .compactMap { Double($0.dropFirst(id.count + 1)) }
+            .first.map { Date(timeIntervalSince1970: $0) }
+    }
+
+    static func markCelebrationSeen(id: String, end: Date) {
+        withWriteLock {
+            var seen = (defaults?.stringArray(forKey: seenMomentsKey) ?? []).filter { !$0.hasPrefix(id + "|") }
+            seen.append("\(id)|\(Int(end.timeIntervalSince1970.rounded()))")
+            defaults?.set(Array(seen.suffix(200)), forKey: seenMomentsKey)
+        }
+    }
+
+    /// `after`: also seen when shown up to this long after `end`. A repeating
+    /// celebration's moment found on open is the rule's time; extended or resumed, it was
+    /// shown at its real, later end, and matched only within 60 s, it showed again
+    /// (audit, celebrations #2).
+    static func isCelebrationSeen(id: String, end: Date, after: TimeInterval = 0) -> Bool {
+        (defaults?.stringArray(forKey: seenMomentsKey) ?? []).contains { entry in
+            let parts = entry.split(separator: "|")
+            guard parts.count == 2, parts[0] == Substring(id), let seconds = Double(parts[1]) else { return false }
+            let offset = seconds - end.timeIntervalSince1970
+            return offset > -60 && offset < max(60, after)
+        }
+    }
+
+    /// A moment that waited (for a sheet to close) is still shown: within the hour of its
+    /// end, not shown here meanwhile, and the timer still stored (audit, celebrations #4;
+    /// the app and Messages).
+    static func celebrationMomentStillDue(_ moment: TimerPayload, at date: Date = Date()) -> Bool {
+        date.timeIntervalSince(moment.endDate) < TimerPayload.overtimeLimit
+            // The window `unseenCelebrationMoment` uses: a repeating moment found at its
+            // rule's time was seen at its real, later end (deeper audit).
+            && !isCelebrationSeen(id: moment.id, end: moment.endDate,
+                                  after: moment.recurrence == nil ? 0 : TimerPayload.overtimeLimit)
+            && loadAll().contains(where: { $0.id == moment.id })
+    }
+
+    /// Caller holds the write lock.
+    private static func forgetCelebrationMoments(id: String) {
+        let seen = defaults?.stringArray(forKey: seenMomentsKey) ?? []
+        let kept = seen.filter { !$0.hasPrefix(id + "|") }
+        if kept.count != seen.count { defaults?.set(kept, forKey: seenMomentsKey) }
+    }
+
+    /// The end of a repeating celebration's run that the store has since moved on to its
+    /// next occurrence (the rederive, any process): an extended run ended later than its
+    /// rule's time, and once moved on only the rule's time was known, so the moment
+    /// shown on opening said the rule's time (audit, celebrations caption). The last one
+    /// per timer, for the hour a moment can still show. Caller holds the write lock.
+    private static let celebrationRunEndsKey = "celebrationRunEnds.v1"
+    /// Recorded as read on this phone's clock (a floating one's projected end), which is
+    /// how `recentCelebrationMoment` compares it; a stored copy made in a zone west of
+    /// here ended hours "after" the rule's time read here, and no moment showed.
+    private static func noteCelebrationRunEnded(prior: TimerPayload?, saved: TimerPayload, now: Date = Date()) {
+        guard let raw = prior, raw.celebration != nil, raw.recurrence != nil, !raw.isPaused else { return }
+        let prior = raw.projectedCelebration()
+        guard prior.endDate <= now, saved.projectedCelebration().endDate > prior.endDate.addingTimeInterval(1) else { return }
+        var ends = (defaults?.dictionary(forKey: celebrationRunEndsKey) as? [String: Double]) ?? [:]
+        ends = ends.filter { now.timeIntervalSince1970 - $0.value < TimerPayload.overtimeLimit }
+        ends[prior.id] = prior.endDate.timeIntervalSince1970
+        defaults?.set(ends, forKey: celebrationRunEndsKey)
+    }
+
+    static func celebrationRunEnd(id: String) -> Date? {
+        ((defaults?.dictionary(forKey: celebrationRunEndsKey) as? [String: Double])?[id]).map { Date(timeIntervalSince1970: $0) }
+    }
+
+    /// The celebration moment to show for `payload` when it's opened at `date`: one that
+    /// ended within the hour and not yet shown on this phone.
+    static func unseenCelebrationMoment(_ payload: TimerPayload, at date: Date = Date(), timeZone: TimeZone = .current) -> TimerPayload? {
+        guard let moment = payload.recentCelebrationMoment(at: date, timeZone: timeZone, runEnd: celebrationRunEnd(id: payload.id)),
+              !isCelebrationSeen(id: moment.id, end: moment.endDate,
+                                 after: moment.recurrence == nil ? 0 : TimerPayload.overtimeLimit) else { return nil }
+        // A Stop doesn't count as seen, a one-off's included (owner's pick 2A,
+        // 2026-12-20, reversing K14): Stop on the Lock Screen alarm silenced it while
+        // nobody saw the moment. The moment marks itself seen when it shows; a stop made
+        // on another phone is marked seen when it's stored (`noteStoppedEarly`).
+        return moment
     }
 
     /// CloudKit records don't carry `extraTime`, so a pulled copy arrives with 0. When it
@@ -237,6 +433,13 @@ enum TimerStore {
     static func restore(_ payload: TimerPayload, finishAcknowledged: Bool) {
         save(payload)
         if finishAcknowledged { acknowledgeFinish(id: payload.id) }
+        // Not deleted after all: a later run leaving by the 24 h prune read as "deleted
+        // before it ended", and History dropped it (re-audit, History #5b).
+        withWriteLock {
+            guard var marks = defaults?.dictionary(forKey: deletedAtKey) as? [String: Double],
+                  marks.removeValue(forKey: payload.id) != nil else { return }
+            defaults?.set(marks, forKey: deletedAtKey)
+        }
     }
 
     static func finishMoved(from stored: TimerPayload?, to saved: TimerPayload) -> Bool {
@@ -244,6 +447,31 @@ enum TimerStore {
         guard let prior = stored?.projectedCelebration() else { return true }
         let payload = saved.projectedCelebration()
         return abs(prior.endDate.timeIntervalSince(payload.endDate)) >= 1 || prior.isPaused != payload.isPaused
+    }
+
+    /// Whether `saved` ends a run `prior` still had running: a Stop (✕, End Sequence,
+    /// Cancel) here or on another phone, never a finish reached on its own (both copies
+    /// end at the same time then). Pure.
+    static func stoppedEarly(from prior: TimerPayload?, to saved: TimerPayload, at date: Date = Date()) -> Bool {
+        guard let prior else { return false }
+        let before = prior.advancedSequence(at: date), after = saved.advancedSequence(at: date)
+        return !before.isPaused && before.endDate > date.addingTimeInterval(1)
+            && !after.isPaused && after.endDate <= date
+    }
+
+    /// A run stopped early is stopped here too: a ✕ on another phone saved here as a
+    /// finished copy rang the in-app alarm and opened the celebration's moment on every
+    /// other phone, though nobody reached the end (deeper audit R1). Caller holds the
+    /// write lock.
+    private static func noteStoppedEarly(_ payload: TimerPayload) {
+        updateIDSet(acknowledgedFinishKey, id: payload.id, member: true)
+        if payload.celebration != nil {
+            var seen = (defaults?.stringArray(forKey: seenMomentsKey) ?? []).filter { !$0.hasPrefix(payload.id + "|") }
+            // As readers compute the moment: a floating one's end in this zone.
+            let end = payload.projectedCelebration().endDate
+            seen.append("\(payload.id)|\(Int(end.timeIntervalSince1970.rounded()))")
+            defaults?.set(Array(seen.suffix(200)), forKey: seenMomentsKey)
+        }
     }
 
     /// Caller holds the write lock.

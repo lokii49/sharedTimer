@@ -9,6 +9,9 @@ import UIKit
 
 struct TimerRunningView: View {
     static let storeChange = Notification.Name("SharedTimerMessagesStoreChange")
+    /// Why this timer's live link didn't join, or a change the owner refused: object the
+    /// timer id, userInfo["text"] the words (deeper audit P2, P6, P7, P8).
+    static let joinNote = Notification.Name("SharedTimerMessagesJoinNote")
     /// Whether this timer was in the store when the view appeared — only then does its
     /// disappearance mean "deleted" (a bubble can show a timer that was never stored).
     @State private var wasStored = false
@@ -48,8 +51,13 @@ struct TimerRunningView: View {
     @State private var confirmingDeleteForEveryone = false
     @State private var confirmingDeleteEverywhere = false
     @State private var showingEdit = false
+    /// A moment that came while Edit or Custom extend was open: shown when it closes
+    /// (a cover can't present over a sheet; it was dropped).
+    @State private var waitingMoment: TimerPayload?
+    private var anySheetOpen: Bool { showingEdit || showingCustomExtend }
     /// The finish "Done" was tapped for here, so the count and the pill go at once.
     @State private var acknowledgedEnd: Date?
+    @State private var joinNote: String?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -146,10 +154,21 @@ struct TimerRunningView: View {
                             alarm.stop()
                             vibration.stop()
                             // The same acknowledgment as the app's Stop, so neither keeps
-                            // counting overtime or alerting for this finish.
-                            TimerStore.acknowledgeFinish(id: payload.id)
+                            // counting overtime or alerting for this finish — never for
+                            // a next phase that's already running (R2).
+                            TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
                         }
                         .buttonStyle(.glassPill)
+                    }
+
+                    if let joinNote {
+                        Label(joinNote, systemImage: "icloud.slash")
+                            .font(.footnote)
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 10)
                     }
 
                     if isParticipant {
@@ -260,7 +279,10 @@ struct TimerRunningView: View {
                 guard isExpired, !hasBuzzedFinish else { return }
                 hasBuzzedFinish = true
                 // Before a yearly one advances: the moment is the one that just passed.
-                if payload.celebration != nil, !TimerStore.isFinishAcknowledged(id: payload.id) { celebrating = payload }
+                if payload.celebration != nil, !TimerStore.isFinishAcknowledged(id: payload.id),
+                   !TimerStore.isCelebrationSeen(id: payload.id, end: payload.endDate) {
+                    if anySheetOpen { waitingMoment = payload } else { celebrating = payload }
+                }
                 // The app arms this timer through AlarmKit: its full-screen alert already
                 // rings and buzzes. Our loop on top was a second alarm, and stopping one
                 // left the other going (the app checks the same: shouldSoundInAppAlarm).
@@ -295,6 +317,19 @@ struct TimerRunningView: View {
                                       celebrating = nil
                                   },
                                   onBack: { celebrating = nil })
+        }
+        .onChange(of: anySheetOpen) { _, open in
+            guard !open, let moment = waitingMoment else { return }
+            waitingMoment = nil
+            Task { @MainActor in
+                // After the sheet's dismissal has finished, or the cover is dropped too.
+                try? await Task.sleep(for: .milliseconds(450))
+                // Only if still due: a sheet left open past the hour showed it late, and
+                // a deleted timer's moment came back (audit, celebrations #4).
+                // Seen, not Stopped, decides (deeper audit R5, as in the app).
+                guard TimerStore.celebrationMomentStillDue(moment) else { return }
+                celebrating = moment
+            }
         }
         // Presented from here, outside the 1s TimelineView's running branch, so it stays
         // open if the timer ends mid-pick (the add is then skipped).
@@ -338,6 +373,14 @@ struct TimerRunningView: View {
                 CloudSyncController.refreshPermissions(for: [payload.id]) { refreshPermissionState() }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: Self.joinNote)) { notification in
+            guard notification.object as? String == payload.id else { return }
+            joinNote = notification.userInfo?["text"] as? String
+        }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.changeRefused)) { notification in
+            guard let refused = notification.object as? TimerPayload, refused.id == payload.id else { return }
+            joinNote = String(localized: "Only the owner can change “\(refused.label)” now. Your change wasn't saved.")
+        }
         .onReceive(NotificationCenter.default.publisher(for: Self.storeChange).merge(with: NotificationCenter.default.publisher(for: CloudSyncController.revertedToServer))) { _ in
             reloadFromStore()
         }
@@ -361,10 +404,8 @@ struct TimerRunningView: View {
             payload = payload.advancedSequence()
             hasBuzzedFinish = payload.isExpired
             // Opened after zero, within the hour and not yet seen: the moment.
-            if payload.celebration != nil, payload.isExpired, payload.overtime() != nil,
-               !TimerStore.isFinishAcknowledged(id: payload.id) {
-                celebrating = payload
-            }
+            // Yearly ones too (1.0.16): the occurrence that just passed.
+            if let moment = TimerStore.unseenCelebrationMoment(payload) { celebrating = moment }
             CloudSyncController.fetchParticipantCount(for: payload) { participantCount = $0 }
         }
         .onDisappear {
@@ -465,7 +506,7 @@ struct TimerRunningView: View {
     /// the finished card goes instead of counting for its last minutes.
     private func finishOvertime() {
         acknowledgedEnd = payload.endDate
-        TimerStore.acknowledgeFinish(id: payload.id)
+        TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
         LiveActivityController.end(id: payload.id)
     }
 

@@ -89,14 +89,18 @@ struct TimerWidgetSnapshot {
         let first = TimerWidgetSnapshot(payload: payload, at: date)
         guard let current = first.payload, first.status == .scheduled || first.status == .running else { return [first] }
         var dates: [Date] = []
+        var midnights = 0
         if first.status == .scheduled, let start = current.scheduledStartDate {
             dates.append(start)
-            // "Tomorrow 7:00 AM" must read "Today 7:00 AM" after midnight.
+            // "Tomorrow 7:00 AM" must read "Today 7:00 AM" after midnight: every midnight
+            // before the start, up to a week (two said "Tomorrow" on the morning of a
+            // start three days out, audit C3). The start's own entry comes after them.
             let calendar = Calendar.current
             var midnight = calendar.startOfDay(for: date)
-            for _ in 0..<2 {
+            for _ in 0..<7 {
                 guard let next = calendar.date(byAdding: .day, value: 1, to: midnight), next < start else { break }
                 dates.append(next)
+                midnights += 1
                 midnight = next
             }
         }
@@ -105,7 +109,7 @@ struct TimerWidgetSnapshot {
         } else {
             dates.append(current.endDate)
         }
-        let future = Array(Set(dates.filter { $0 > date })).sorted().prefix(max(1, limit))
+        let future = Array(Set(dates.filter { $0 > date })).sorted().prefix(max(1, limit) + midnights)
         return [first] + future.map { TimerWidgetSnapshot(payload: current, at: $0) }
     }
 

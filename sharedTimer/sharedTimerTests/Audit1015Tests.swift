@@ -426,7 +426,12 @@ struct Audit1015Tests {
         let queue = CloudSyncController.PushQueue(refreshEvery: 0.05) { _, busy in marks.withLock { $0.append(busy) } }
         let release = Locked<(() -> Void)?>(nil)
         queue.run("t") { done in release.withLock { $0 = done } }
-        try await Task.sleep(for: .milliseconds(300))
+        // Polled, not a fixed wait: a slow CI runner gave fewer than three refreshes
+        // in 300 ms.
+        let deadline = Date().addingTimeInterval(5)
+        while marks.withLock({ $0.count }) < 3 && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
         let whileBusy = marks.withLock { $0 }
         #expect(whileBusy.count >= 3 && whileBusy.allSatisfy { $0 }, "marks while busy: \(whileBusy)")
         release.withLock { $0 }?()
@@ -468,7 +473,11 @@ struct Audit1015Tests {
         try await Task.sleep(for: .milliseconds(200))
         order.withLock { $0.append("first done") }
         first.unlock()
-        try await Task.sleep(for: .milliseconds(200))
+        // Polled: a slow CI runner may take longer than a fixed wait to wake the waiter.
+        let deadline = Date().addingTimeInterval(5)
+        while order.withLock({ $0.count }) < 2 && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         #expect(order.withLock { $0 } == ["first done", "second"])
         if let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.lokesh.sharedTimer") {
             try? FileManager.default.removeItem(at: dir.appendingPathComponent("\(name).lock"))
@@ -736,12 +745,22 @@ struct Audit1015Tests {
         let done = TimerPayload(id: "done", label: "Done", endDate: now.addingTimeInterval(-5), duration: 60)
         let other = TimerPayload(id: "other", label: "Other", endDate: now.addingTimeInterval(-3), duration: 60)
         let running = TimerPayload(id: "run", label: "Run", endDate: now.addingTimeInterval(300), duration: 600)
-        let none: (String) -> Bool = { _ in false }
-        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, running], acknowledged: none))
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: nil, timers: [done], acknowledged: none))
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: "run", timers: [done, running], acknowledged: none))
-        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: none))
-        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", timers: [done, other], acknowledged: { $0 == "other" }))
+        _ = (other)
+        #expect(ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done"], shownFinished: true))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: nil, ringingIDs: ["done"], shownFinished: true))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "run", ringingIDs: ["done"], shownFinished: false))
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done", "other"], shownFinished: true))
+        // Another timer ringing while a finished one's screen is open: the banner stays.
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["other"], shownFinished: true))
+        // Re-audit HIGH: a sequence ringing on its own screen, already on its next phase:
+        // that screen has no Stop, so the banner stays.
+        #expect(!ContentView.detailShowsItsOwnStop(shownID: "done", ringingIDs: ["done"], shownFinished: false))
+        #expect(ContentView.detailIsOnItsFinish("done", in: [done, running], at: now))
+        #expect(!ContentView.detailIsOnItsFinish("run", in: [done, running], at: now))
+        let phases = [SequencePhase(label: "Work", duration: 60), SequencePhase(label: "Break", duration: 300)]
+        var seq = TimerPayload.composeSequence(phases: phases, loopCount: 1)
+        seq.endDate = now.addingTimeInterval(-3)
+        #expect(!ContentView.detailIsOnItsFinish(seq.id, in: [seq], at: now))
     }
 
     /// Glass Room stage 1: a detail pushed under Mine isn't in front while History or

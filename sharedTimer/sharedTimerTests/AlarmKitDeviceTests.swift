@@ -60,6 +60,36 @@ final class AlarmKitDeviceTests {
         return TimerPayload(id: UUID().uuidString, label: phase.label, endDate: end, duration: phase.duration, kind: .timer, sequence: seq)
     }
 
+    /// AL3: the tick advances a sequence the moment its phase ends and re-arms. AlarmKit
+    /// can still list the ending phase's alarm as counting down then; cancelling it lost
+    /// the alert. Vibrate-only (silent tone), so nothing sounds.
+    @MainActor
+    @Test func reArmAtThePhaseEndKeepsTheEndingAlert() async throws {
+        let phases = [SequencePhase(label: "Zero crossing", duration: 5, alarmEnabled: false, vibrationEnabled: true),
+                      SequencePhase(label: "After", duration: 120, alarmEnabled: false, vibrationEnabled: true)]
+        let end = Date().addingTimeInterval(5)
+        let payload = TimerPayload(id: UUID().uuidString, label: "Zero crossing", endDate: end, duration: 5,
+                                   alarmEnabled: false, vibrationEnabled: true,
+                                   sequence: SequenceInfo(phases: phases, loopCount: 1, phaseIndex: 0, loopIndex: 0))
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let first = AlarmController.phaseAlarmID(timerID: payload.id, globalIndex: 0)
+        #expect(alarmsByID()[first] != nil)
+        try await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 0.02))
+        let advanced = payload.advancedSequence()
+        #expect(advanced.sequence?.phaseIndex == 1)
+        TimerStore.save(advanced)
+        await AlarmController.rescheduleAwaiting(for: advanced)
+        var rang = false
+        for _ in 0..<30 {
+            if alarmsByID()[first]?.state == .alerting { rang = true; break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(rang, "the ending phase's alert was cancelled by the re-arm")
+        await tearDown()
+    }
+
     private func phaseIDs(_ payload: TimerPayload, _ range: Range<Int>) -> [UUID] {
         range.map { AlarmController.phaseAlarmID(timerID: payload.id, globalIndex: $0) }
     }
@@ -1121,6 +1151,44 @@ final class AlarmKitDeviceTests {
         await tearDown()
     }
 
+    /// Cross-check X2: with Timer open, the tick re-arms a daily repeat at its zero
+    /// crossing, when AlarmKit may still list the firing alarm as scheduled. Its slot was
+    /// handed the next date and the alert cancelled. Vibrate-only (silent tone).
+    @MainActor
+    @Test func reArmAtARepeatsEndKeepsItsAlert() async throws {
+        let end = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 + 6).rounded())
+        let before = Set(alarmsByID().keys)
+        let payload = TimerPayload.composeAnnual(label: "Repeat zero crossing", targetDate: end, timeZone: .gmt, frequency: .daily,
+                                                 alarmEnabled: false, vibrationEnabled: true)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let firing = try #require(alarmsByID().first { _, alarm in
+            if case .fixed(let date)? = alarm.schedule { return abs(date.timeIntervalSince(end)) < 1 }
+            return false
+        }?.key)
+        try await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 0.02))
+        let advanced = payload.advancedSequence()
+        #expect(advanced.endDate > end.addingTimeInterval(3600))
+        TimerStore.save(advanced)
+        await AlarmController.rescheduleAwaiting(for: advanced)
+        var rang = false
+        for _ in 0..<30 {
+            if alarmsByID()[firing]?.state == .alerting { rang = true; break }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(rang, "the repeat's alert was cancelled by the re-arm")
+        // The next day is still armed.
+        let fixed = alarmsByID().values.compactMap { alarm -> Date? in
+            guard case .fixed(let date)? = alarm.schedule else { return nil }
+            return date
+        }
+        #expect(fixed.contains { abs($0.timeIntervalSince(advanced.endDate)) < 1 })
+        // Every alarm this test made (the repeat arms eight days ahead).
+        for id in Set(alarmsByID().keys).subtracting(before) { try? AlarmManager.shared.cancel(id: id) }
+        await tearDown()
+    }
+
     // MARK: Buttons on a ringing alert (1.0.9)
 
     /// Waits up to `seconds` for one of `ids` to be ringing.
@@ -1163,6 +1231,121 @@ final class AlarmKitDeviceTests {
         stopped.endDate = payload.endDate.addingTimeInterval(-30)  // a finish moved elsewhere
         await AlarmController.rescheduleAwaiting(for: stopped)
         #expect(alarmsByID()[id]?.state != .alerting, "a moved finish kept ringing")
+        await tearDown()
+    }
+
+    /// Alarms audit #8: Repeat on the alert restarts the alarm's countdown while the
+    /// stored copy still has the finish it rang for. A re-arm of that copy (a rename
+    /// pulled from another phone) cancelled the new run.
+    @Test func panelRepeatSurvivesARearmOfTheFinishedCopy() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "Panel repeat test", endDate: Date().addingTimeInterval(2), duration: 30)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+        #expect(await waitForRinging([id]))
+        try? AlarmManager.shared.countdown(id: id)  // what the alert's Repeat does
+        // Past `justFired`'s 10 s after the end, so the zero-crossing guard can't be
+        // what keeps it: only the panel-Repeat rule is tested (re-audit).
+        try? await Task.sleep(for: .seconds(11))
+        var renamed = payload
+        renamed.label = "Panel repeat test 2"
+        await AlarmController.rescheduleAwaiting(for: renamed)
+        #expect(alarmsByID()[id]?.state == .countdown, "the Repeat's new run was cancelled by the re-arm")
+        await tearDown()
+    }
+
+    /// Alarms audit #4: at the zero crossing AlarmKit can still list the alarm as
+    /// counting down; a re-arm right then (a rename pulled as it ended) cancelled it and
+    /// nothing rang. On the iPhone 14 Pro (iOS 27.2, 2026-12-19) AlarmKit already read
+    /// `.alerting` by the time the re-arm looked, so this passes with the fix removed
+    /// too: a guard, not proof of the fix (the other three here fail without theirs).
+    @Test func aRearmJustAfterTheEndStillRings() async {
+        let end = Date().addingTimeInterval(3)
+        let payload = TimerPayload(id: UUID().uuidString, label: "Zero crossing test", endDate: end, duration: 3)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+        try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 0.02))
+        var renamed = payload
+        renamed.label = "Zero crossing test 2"
+        await AlarmController.rescheduleAwaiting(for: renamed)
+        #expect(await waitForRinging([id], seconds: 4), "a re-arm at the end cancelled the alarm")
+        await tearDown()
+    }
+
+    /// Re-audit, Watch #5: a Watch/Siri/Live Activity change on a timer deleted
+    /// meanwhile arms nothing (it re-created the alarm the delete had just cleared).
+    @Test func armingATimerDeletedMeanwhileLeavesNoAlarm() async {
+        let payload = TimerPayload(id: UUID().uuidString, label: "Deleted meanwhile", endDate: Date().addingTimeInterval(600), duration: 600)
+        created.append(payload)
+        TimerStore.save(payload)
+        TimerStore.delete(id: payload.id)
+        let armed = await TimerArming.armIfStillStored(id: payload.id)
+        #expect(!armed)
+        #expect(alarmsByID()[AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!] == nil)
+        await tearDown()
+    }
+
+    /// Probe (prints only): which change tokens the app on this phone keeps as files and
+    /// which still sit in defaults (sync #7), after the app's own pull ran. The test host
+    /// never pulls, so files here were written by the launched app.
+    @Test func changeTokenFilesProbe() {
+        let keys = CloudSyncController.storedTokenKeys().sorted()
+        let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+        for key in keys {
+            let inDefaults = defaults?.data(forKey: key) != nil
+            let bytes = CloudSyncController.storedTokenData(key: key)?.count ?? 0
+            print("TOKENPROBE \(key.hasPrefix("db") ? "db" : "zone") bytes=\(bytes) legacyDefaults=\(inDefaults)")
+        }
+        print("TOKENPROBE count=\(keys.count)")
+    }
+
+    /// Probe (prints only): the state AlarmKit reports a few hundredths after the end,
+    /// the moment the zero-crossing guard (alarms audit #4) is for.
+    @Test func zeroCrossingStateProbe() async {
+        var seen: [String] = []
+        for round in 0..<15 {
+            let end = Date().addingTimeInterval(2)
+            let payload = TimerPayload(id: UUID().uuidString, label: "Probe \(round)", endDate: end, duration: 2)
+            created.append(payload)
+            TimerStore.save(payload)
+            await AlarmController.rescheduleAwaiting(for: payload)
+            let id = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0).last!
+            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow + 0.02))
+            seen.append(alarmsByID()[id].map { "\($0.state)" } ?? "gone")
+            try? AlarmManager.shared.cancel(id: id)
+        }
+        print("ZERO_CROSSING states=\(seen.joined(separator: ","))")
+        await tearDown()
+    }
+
+    /// Alarms audit #1: a one-phase sequence that just ran out, re-armed from the copy
+    /// still on its only phase (as the app opens), cancelled the final alert.
+    @Test func aOnePhaseSequencesFinalAlertSurvivesARearm() async {
+        let payload = TimerPayload.composeSequence(phases: [SequencePhase(label: "One phase test", duration: 2)], loopCount: 1)
+        created.append(payload)
+        TimerStore.save(payload)
+        await AlarmController.rescheduleAwaiting(for: payload)
+        let ids = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0)
+        #expect(await waitForRinging(ids))
+        await AlarmController.rescheduleAwaiting(for: payload)
+        #expect(ids.contains { alarmsByID()[$0]?.state == .alerting }, "the final phase's alert was cancelled")
+        await tearDown()
+    }
+
+    /// Alarms audit #3: a sequence copy a phase behind (a job that waited its turn)
+    /// cancelled the ringing alert and every alarm after it; it's brought up to date
+    /// first now, so the alert rings on and the next phase stays armed.
+    @Test func aSequenceCopyAPhaseBehindKeepsTheAlertAndTheNextPhase() async {
+        let payload = await ringingSequence()
+        let first = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 0)
+        #expect(await waitForRinging(first))
+        await AlarmController.rescheduleAwaiting(for: payload)  // still on phase 0
+        #expect(first.contains { alarmsByID()[$0]?.state == .alerting }, "the ringing phase's alert was cancelled")
+        let next = AlarmController.phaseAlarmIDs(timerID: payload.id, globalIndex: 1)
+        #expect(next.contains { alarmsByID()[$0] != nil }, "the next phase lost its alarm")
         await tearDown()
     }
 

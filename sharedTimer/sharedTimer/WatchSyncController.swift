@@ -30,6 +30,7 @@
 //  for the Messages extension.
 //
 
+import AppIntents
 import Foundation
 import WatchConnectivity
 
@@ -49,9 +50,12 @@ enum WatchSyncController {
     static func pushCurrentState() {
         guard WCSession.isSupported(), session.activationState == .activated,
               session.isPaired, session.isWatchAppInstalled else { return }
-        guard let data = fittedContext(watchSnapshot(TimerStore.loadAll())) else { return }
+        let snapshot = watchSnapshot(TimerStore.loadAll())
+        guard let data = fittedContext(snapshot) else { return }
         do {
-            try session.updateApplicationContext(["timers": data])
+            // Left out only for size: the watch keeps its copy instead of saying
+            // "Removed on iPhone" (deeper audit, accepted-risk round).
+            try session.updateApplicationContext(["timers": data, "omitted": omittedIDs(snapshot, fitted: data)])
         } catch {
             log("pushCurrentState failed: \(error)")
         }
@@ -80,8 +84,17 @@ enum WatchSyncController {
     /// one line).
     static func fittedContext(_ timers: [WatchTimer], at date: Date = Date(), budget: Int = contextBudget) -> Data? {
         let encoder = JSONEncoder()
-        let trimmed = timers.map { $0.trimmedLabel(200) }
+        var trimmed = timers.map { $0.trimmedLabel(200) }
         if let whole = try? encoder.encode(trimmed), whole.count <= budget { return whole }
+        // What comes next goes before any whole timer: first cut to one ahead, then none.
+        for keep in [1, 0] {
+            trimmed = trimmed.map { timer in
+                var timer = timer
+                if let next = timer.next { timer.next = keep == 0 ? nil : Array(next.prefix(keep)) }
+                return timer
+            }
+            if let whole = try? encoder.encode(trimmed), whole.count <= budget { return whole }
+        }
         // Smaller goes first: by how soon it could ring (a paused one at its time left,
         // the earliest it could), finished last (the longest finished last of all).
         func rank(_ t: WatchTimer) -> (Int, TimeInterval) {
@@ -103,6 +116,13 @@ enum WatchSyncController {
         return try? encoder.encode(trimmed.filter { keptIDs.contains($0.id) })
     }
 
+    /// The snapshot's timers the fitted context left out. Pure.
+    static func omittedIDs(_ timers: [WatchTimer], fitted data: Data) -> [String] {
+        struct ID: Decodable { let id: String }
+        let kept = Set(((try? JSONDecoder().decode([ID].self, from: data)) ?? []).map(\.id))
+        return timers.map(\.id).filter { !kept.contains($0) }
+    }
+
     /// The watch's `TimerPayload` coding keys, nothing else (WatchShared/TimerModel.swift).
     struct WatchTimer: Encodable {
         let id: String
@@ -116,11 +136,30 @@ enum WatchSyncController {
         let kind: TimerKind
         let alarmEnabled: Bool
         let vibrationEnabled: Bool
+        /// The next phases or occurrences (WatchShared's `TimerPayload.Next`), so the
+        /// watch moves on at each end without the phone app running. Omitted when none.
+        var next: [Next]?
+
+        struct Next: Encodable, Equatable {
+            var label: String
+            let endDate: Date
+            let duration: TimeInterval
+            let kind: TimerKind
+        }
+
+        /// How many are sent: a phase or occurrence ahead is ~120 bytes. As many as the
+        /// phone arms ahead (`AlarmController.sequenceWindow`): with 4, a watch left
+        /// alone showed a sequence finished while its phases still rang.
+        static let nextLimit = 8
 
         func trimmedLabel(_ limit: Int) -> WatchTimer {
-            guard label.count > limit else { return self }
             var copy = self
-            copy.label = String(label.prefix(limit))
+            if label.count > limit { copy.label = String(label.prefix(limit)) }
+            copy.next = next?.map { run in
+                var run = run
+                if run.label.count > limit { run.label = String(run.label.prefix(limit)) }
+                return run
+            }
             return copy
         }
 
@@ -129,6 +168,27 @@ enum WatchSyncController {
             duration = payload.duration; pausedRemaining = payload.pausedRemaining; extraTime = payload.extraTime; readOnly = TimerStore.isReadOnly(id: payload.id)
             repeats = payload.recurrence != nil
             kind = payload.kind; alarmEnabled = payload.alarmEnabled; vibrationEnabled = payload.vibrationEnabled
+            let upcoming = Self.upcoming(after: payload)
+            next = upcoming.isEmpty ? nil : upcoming
+        }
+
+        /// A running sequence's next phases, or a repeating countdown's next occurrences,
+        /// as `advancedSequence` will reach them. Pure.
+        static func upcoming(after payload: TimerPayload, limit: Int = nextLimit) -> [Next] {
+            guard !payload.isPaused else { return [] }
+            if payload.sequence != nil {
+                return payload.upcomingSequencePhases(limit: limit + 1).dropFirst().map {
+                    Next(label: $0.phase.label, endDate: $0.endDate, duration: $0.phase.duration, kind: $0.phase.kind)
+                }
+            }
+            guard let rule = payload.recurrence else { return [] }
+            var runs: [Next] = []
+            var end = payload.endDate
+            while runs.count < limit, let following = rule.nextDate(after: end.addingTimeInterval(1)), following > end {
+                runs.append(Next(label: payload.label, endDate: following, duration: following.timeIntervalSince(end), kind: payload.kind))
+                end = following
+            }
+            return runs
         }
     }
 
@@ -176,6 +236,8 @@ enum WatchSyncController {
                 guard let id = message["id"] as? String, let op = message["op"] as? String else {
                     reject(); return
                 }
+                // A Repeat on the alert while Timer was closed: the run it started (G3).
+                AlarmController.foldPanelRepeats(ids: [id])
                 let all = TimerStore.loadAll()
                 guard let existing = all.first(where: { $0.id == id })?.advancedSequence() else { reject(); return }
                 // The watch has no pending-state awareness at all (its TimerModel copy
@@ -189,6 +251,14 @@ enum WatchSyncController {
                 guard !existing.isFinished else { reject(); return }
                 // Shared with this phone as view only: the owner alone can change it.
                 guard !TimerStore.isReadOnly(id: id) else { reject(); return }
+                // A sequence phase or yearly occurrence the watch wasn't showing (it moved
+                // on while the tap travelled): the change landed on the next one (audit
+                // C9). Rejected, and the watch gets the real state. Older watch builds
+                // send no end.
+                if let shown = message["end"] as? Double,
+                   !WatchCommandCheck.matchesShownOccurrence(existing, shownEnd: Date(timeIntervalSince1970: shown)) {
+                    reject(); return
+                }
                 let action: String
                 let updated: TimerPayload
                 switch op {
@@ -218,12 +288,22 @@ enum WatchSyncController {
                 // suspend it again before a fire-and-forget reschedule reaches
                 // AlarmKit — same rule as the intents and the push handler.
                 Task { @MainActor in
+                    // Shown at once, before the arming: an open detail screen kept the old
+                    // copy for those seconds, and a Pause tapped there dropped this change
+                    // (audit, Watch #1; the rule LiveActivityActions follows).
+                    NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+                    pushCurrentState()
                     // A person's change on the watch: end an earlier occurrence still ringing.
                     await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
-                    await TimerArming.armAwaiting(updated)
-                    pushCurrentState()
-                    NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+                    // The newest stored copy: two commands close together each armed the
+                    // one they made, so a Pause landing after a Resume could win.
+                    // Deleted meanwhile: nothing to arm (re-arming re-created an alarm the delete
+                    // had just cleared; re-audit, Watch #5).
+                    await TimerArming.armIfStillStored(id: updated.id)
+                    // Answered only once armed: the pending reply is what keeps a woken
+                    // app running until AlarmKit has the change.
                     replyHandler(["ok": true])
+                    TimerShortcuts.updateAppShortcutParameters()
                     await push.send()
                 }
             }
@@ -242,4 +322,14 @@ enum WatchSyncController {
 /// background<->active transitions, not while staying active).
 extension Notification.Name {
     static let externalTimerStoreChange = Notification.Name("externalTimerStoreChange")
+}
+
+enum WatchCommandCheck {
+    /// False when a sequence or repeating countdown is now on a different occurrence than
+    /// the one whose end the watch showed. Plain timers always match (an extend made
+    /// elsewhere is still the same timer).
+    static func matchesShownOccurrence(_ current: TimerPayload, shownEnd: Date) -> Bool {
+        guard current.sequence != nil || current.recurrence != nil, !current.isPaused else { return true }
+        return abs(current.endDate.timeIntervalSince(shownEnd)) < 1
+    }
 }

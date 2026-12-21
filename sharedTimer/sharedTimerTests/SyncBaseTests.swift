@@ -32,6 +32,77 @@ struct SyncBaseTests {
         return payload
     }
 
+    /// Cross-check of K1: Next year on a shared floating celebration stays on this
+    /// phone — a later rename doesn't carry the next run to everyone, and someone else's
+    /// change doesn't put this phone back on the finished run.
+    @Test func aLocalNextRunStaysOnThisPhoneThroughLaterPushesAndPulls() throws {
+        let shared = TimerPayload.composeCelebration(label: "New Year", target: t0.addingTimeInterval(3_600), message: "Happy 2027",
+                                                     emoji: [], effect: .confetti, floating: true, yearly: false, alarmEnabled: false,
+                                                     from: nil, timeZone: .gmt, at: t0)
+        let over = t0.addingTimeInterval(7_200)
+        let next = try #require(ContentView.celebrationNextYear(shared, at: over, timeZone: .gmt))
+        #expect(CloudSyncController.isLocalNextRun(next, of: shared, at: over))
+        var renamed = next
+        renamed.label = "New Year!"
+        renamed.updatedAt = over.addingTimeInterval(60)
+        let later = over.addingTimeInterval(120)
+
+        // With a base: the rename goes up, the run doesn't.
+        let plan = CloudSyncController.plannedPush(local: renamed, action: "edited", server: record(shared), base: record(shared),
+                                                   at: later, keepsLocalRun: true)
+        let sent = try #require(plan.record)
+        #expect(sent["label"] as? String == "New Year!")
+        // The record's own end (a decoded copy is projected into this clock's zone).
+        func end(_ record: CKRecord) -> Date? { record["endDate"] as? Date }
+        #expect(abs(try #require(end(sent)).timeIntervalSince(shared.endDate)) < 1)
+        let sentPayload = try #require(CloudSyncController.makePayload(from: sent))
+        // Without one: the same.
+        let noBase = try #require(CloudSyncController.plannedPush(local: renamed, action: "edited", server: record(shared), base: nil,
+                                                                  at: later, keepsLocalRun: true).record)
+        #expect(noBase["label"] as? String == "New Year!")
+        #expect(abs(try #require(end(noBase)).timeIntervalSince(shared.endDate)) < 1)
+        // Not shared (this person's own devices): the next run goes up as before.
+        let own = try #require(CloudSyncController.plannedPush(local: renamed, action: "edited", server: record(shared), base: record(shared),
+                                                               at: later).record)
+        #expect(abs(try #require(end(own)).timeIntervalSince(next.endDate)) < 1)
+
+        // Someone renames it: this phone keeps its run and takes the name.
+        var theirs = shared
+        theirs.label = "Party"
+        theirs.updatedAt = later
+        let merged = CloudSyncController.keepingLocalRun(pulled: theirs, stored: next, isShared: true, at: later)
+        #expect(merged.label == "Party")
+        #expect(merged.endDate == next.endDate)
+        #expect(CloudSyncController.keepingLocalRun(pulled: theirs, stored: next, isShared: false, at: later).endDate == shared.endDate)
+        // A settle after the rename's push doesn't replace the run either.
+        let settled = CloudSyncController.settlement(pushed: renamed, stored: renamed, serverNow: sentPayload, at: later, keepsLocalRun: true)
+        #expect(!settled.replaceStored)
+        // Once the shared copy moved on too (someone pushed a later run), it's followed.
+        var moved = next
+        moved.endDate = next.endDate.addingTimeInterval(60)
+        #expect(!CloudSyncController.isLocalNextRun(next, of: moved, at: later))
+    }
+
+    /// K1 after travel: a rename of a locally made run, read on another clock, isn't a
+    /// new date; a real new date is.
+    @Test func aRenameAfterTravelKeepsTheLocalRun() throws {
+        let tokyo = TimeZone(identifier: "Asia/Tokyo")!, newYork = TimeZone(identifier: "America/New_York")!
+        let shared = TimerPayload.composeCelebration(label: "New Year", target: t0.addingTimeInterval(3_600), message: "Happy 2027",
+                                                     emoji: [], effect: .confetti, floating: true, yearly: false, alarmEnabled: false,
+                                                     from: nil, timeZone: tokyo, at: t0)
+        let over = t0.addingTimeInterval(7_200)
+        let next = try #require(ContentView.celebrationNextYear(shared, at: over, timeZone: tokyo))
+        // Flown to New York: the run re-projected there, then renamed.
+        var renamed = next.projectedCelebration(in: newYork)
+        #expect(abs(renamed.endDate.timeIntervalSince(next.endDate)) >= 3_600)
+        renamed.label = "New Year!"
+        #expect(!CloudSyncController.editMovesLocalRun(renamed, mark: next.endDate, markZone: tokyo))
+        // A date moved a day is a new date.
+        var moved = next
+        moved.endDate = next.endDate.addingTimeInterval(86_400)
+        #expect(CloudSyncController.editMovesLocalRun(moved, mark: next.endDate, markZone: tokyo))
+    }
+
     @Test func anUntouchedTimerIsNoChangeThroughStoreJSONAndAnArchivedRecord() throws {
         let now = t0.addingTimeInterval(90)
         var sequence = TimerPayload.composeSequence(phases: [SequencePhase(label: "Work", duration: 60), SequencePhase(label: "Rest", duration: 30)], loopCount: 3)

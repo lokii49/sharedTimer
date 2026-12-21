@@ -43,6 +43,9 @@ struct TimerDetailView: View {
     @State private var isShared = false
     @State private var cloudShare: CloudShareItem?
     @State private var loadingShare = false
+    /// Why the people line opened nothing: gone, or iCloud's answer (nil: none).
+    @State private var sharingProblem: SharingProblem?
+    enum SharingProblem: Equatable { case gone, unreachable(String) }
     @State private var showingSaveTemplate = false
     @State private var templateName = ""
     /// Flipped on save so the bookmark redraws as filled.
@@ -53,10 +56,12 @@ struct TimerDetailView: View {
     @State private var replayingCelebration = false
     /// G7/G8, from what's stored on this phone: who's on it and who changed it last.
     @State private var joinedNames: [String] = []
+    @State private var peopleSummary: PeopleSummary?
     @State private var ownerName: String?
     @State private var lastFacts: SharedRoom.BaseFacts?
     @ObservedObject private var alarm = AlarmPlayer.shared
     @ObservedObject private var vibration = VibrationPlayer.shared
+    @ObservedObject private var ringing = InAppRinging.shared
 
     init(payload: TimerPayload, onUpdate: @escaping (TimerPayload, String) -> Void, onSequenceAdvance: @escaping (TimerPayload, Bool) -> Void, onDelete: @escaping (TimerPayload) -> Void, onShare: @escaping (TimerPayload) -> Void) {
         self._payload = State(initialValue: payload)
@@ -258,13 +263,14 @@ struct TimerDetailView: View {
                         }
                     } else if !finishCard {
                         HStack(spacing: 12) {
-                            if alarm.isPlaying || vibration.isVibrating {
+                            // This timer's own ring: another timer's shows the list's banner.
+                            if ringing.isRinging(payload.id) {
                                 Button("Stop") {
-                                    alarm.stop()
-                                    vibration.stop()
                                     // Same acknowledgment the notification's own "Stop"
                                     // action writes — keeps the two Stop paths consistent.
-                                    TimerStore.acknowledgeFinish(id: payload.id)
+                                    // Never a next phase already running (R2).
+                                    TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
+                                    ringing.release(payload.id)
                                 }
                                 .buttonStyle(.glassPill)
                             } else if overtime != nil {
@@ -348,6 +354,15 @@ struct TimerDetailView: View {
             // .onChange has to live in here to see the flip.
             .onChange(of: done) { _, isExpired in
                 guard isExpired, !hasBuzzedFinish else { return }
+                // A newer stored copy (a pause made elsewhere this screen hasn't
+                // reloaded) is shown: never rung at the old end nor saved over (deeper
+                // audit R6).
+                if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }),
+                   TimerStore.runMovedElsewhere(shown: payload, stored: stored) {
+                    payload = stored.advancedSequence()
+                    hasBuzzedFinish = payload.isExpired
+                    return
+                }
                 hasBuzzedFinish = true
                 // ContentView's own root-level check also catches this zero-crossing
                 // while this screen is pushed, but AlarmPlayer/VibrationPlayer.start()
@@ -358,13 +373,10 @@ struct TimerDetailView: View {
                 // alert (see AlarmController.shouldSoundInAppAlarm/shouldVibrateInApp,
                 // and checkForNewlyExpired for why this can't key on alarm-dismissed
                 // state).
-                if AlarmController.shouldSoundInAppAlarm(for: payload) {
-                    alarm.start()
-                }
                 if AlarmController.shouldVibrateInApp(for: payload) {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    vibration.start()
                 }
+                ringing.start(payload)
                 // This view holds its own @State copy, seeded once when pushed, so it
                 // needs the same advance-and-reseed ContentView's checkForNewlyExpired
                 // does — nothing else refreshes it on a plain tick. Same no-rearm rule
@@ -439,6 +451,13 @@ struct TimerDetailView: View {
                 }
             }
         }
+        .alert(sharingProblem == .gone ? String(localized: "“\(payload.label)” is no longer shared with you.")
+                                       : String(localized: "Couldn't reach iCloud"),
+               isPresented: Binding(get: { sharingProblem != nil }, set: { if !$0 { sharingProblem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            if case .unreachable(let text) = sharingProblem { Text(text) }
+        }
         .alert("Save as Template", isPresented: $showingSaveTemplate) {
             TextField("Name", text: $templateName)
             Button("Save") {
@@ -466,11 +485,13 @@ struct TimerDetailView: View {
                                   fromName: payload.celebration?.from.flatMap { $0 == DisplayNameStore.name ? nil : $0 },
                                   onDone: { replayingCelebration = false; if overtimeShowing { finishOvertime() } },
                                   onBack: { replayingCelebration = false })
+                .inAppAlarmStop()
         }
         .sheet(isPresented: $showingEdit) {
             EditTimerSheet(payload: payload, fullScreenAlarmsOff: AlarmController.fullScreenAlarmsDenied, showsTagsAndNote: true) { edited in
                 applyEdit(edited)
             }
+            .inAppAlarmStop()
         }
         .onReceive(SwayingSkyGradient.lowPowerPublisher) { lowPower = $0 }
         // Feedback for the taps that change the timer (pause/resume, extend, repeat).
@@ -604,15 +625,29 @@ struct TimerDetailView: View {
         myName = DisplayNameStore.name
         let memory = ShareInviteMemoryStore.get(payload.id)
         joinedNames = memory.summary?.joinedNames ?? []
+        peopleSummary = memory.summary
         ownerName = memory.ownerName
         lastFacts = isShared ? SharedRoom.storedFacts(timerID: payload.id) : nil
     }
 
     private func manageSharing() {
         loadingShare = true
-        CloudSyncController.fetchShare(for: payload) { result in
-            loadingShare = false
-            if let (share, container) = result { cloudShare = CloudShareItem(share: share, container: container) }
+        CloudSyncController.fetchShareResult(for: payload) { result in
+            switch result {
+            case .share(let share, let container):
+                loadingShare = false
+                cloudShare = CloudShareItem(share: share, container: container)
+            case .gone:
+                // Said, not silent: the people line is a button now.
+                loadingShare = false
+                sharingProblem = .gone
+            case .unreachable:
+                Task { @MainActor in
+                    let problem = await ShareInvites.iCloudProblem()
+                    loadingShare = false
+                    sharingProblem = .unreachable(ShareInvites.failureText(for: problem))
+                }
+            }
         }
     }
 
@@ -659,24 +694,47 @@ struct TimerDetailView: View {
     @ViewBuilder private func peoplePill(at date: Date) -> some View {
         let change = SharedRoom.lastChange(lastFacts, stored: payload).map { "\($0.phrase) \(SharedRoom.relative($0.at, now: date))" }
             ?? attribution.flatMap { $0.name == myName ? nil : CloudSyncController.attributionPhrase(name: $0.name, action: $0.action) }
-        let line = SharedRoom.detailLine(isOwner: !isParticipant, joinedNames: joinedNames, ownerName: ownerName, change: change)
+        let line = SharedRoom.detailLine(isOwner: !isParticipant, summary: peopleSummary, ownerName: ownerName, change: change)
         let initials = SharedRoom.initials(isParticipant ? [ownerName].compactMap { $0 } : [myName ?? String(localized: "You")] + joinedNames)
         if !line.isEmpty {
-            HStack(spacing: 8) {
-                if !isParticipant, !initials.isEmpty { GlassAvatars(initials: initials, size: 26).accessibilityHidden(true) }
-                Text(line)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+            // A button since 2026-12-20 (owner's pick A): the owner gets People, someone
+            // it was shared with Apple's sharing screen, as the toolbar's person icon. A
+            // plain Button: this is built inside the 1 s tick, where a Menu lost taps.
+            Button {
+                isParticipant ? manageSharing() : onShare(payload)
+            } label: {
+                HStack(spacing: 8) {
+                    if !initials.isEmpty { GlassAvatars(initials: initials, size: 26).accessibilityHidden(true) }
+                    Text(line)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Group {
+                        if loadingShare {
+                            ProgressView().controlSize(.mini).tint(.white)
+                        } else {
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.white.opacity(0.75))
+                        }
+                    }
+                    .accessibilityHidden(true)
+                }
+                .padding(.leading, initials.isEmpty ? 14 : 6)
+                .padding(.trailing, 12)
+                .padding(.vertical, 6)
+                .frame(minHeight: 44)
+                .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
-            .padding(.leading, isParticipant ? 14 : 6)
-            .padding(.trailing, 14)
-            .padding(.vertical, 6)
-            // Real glass, like the note and tag pills beside it.
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .buttonStyle(.plain)
+            .disabled(loadingShare)
+            // Real glass, like the note and tag pills beside it; it answers a touch.
+            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .padding(.horizontal, 24)
-            .accessibilityElement(children: .combine)
+            .accessibilityLabel(line)
+            .accessibilityHint(Text("Shows who's on this timer."))
+            .accessibilityIdentifier("peoplePill")
         }
     }
 
@@ -740,11 +798,10 @@ struct TimerDetailView: View {
             .finishCardSecondary()
             .accessibilityIdentifier("celebrationReplay")
         }
-        if alarm.isPlaying || vibration.isVibrating {
+        if ringing.isRinging(payload.id) {
             Button {
-                alarm.stop()
-                vibration.stop()
-                TimerStore.acknowledgeFinish(id: payload.id)
+                TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
+                ringing.release(payload.id)
             } label: {
                 Text("Stop").foregroundStyle(GlassRoom.ink)
             }
@@ -774,8 +831,7 @@ struct TimerDetailView: View {
     private func applyEdit(_ edited: TimerPayload) {
         guard canChange() else { return }
         if payload.isFinished && !edited.isFinished {
-            alarm.stop()
-            vibration.stop()
+            ringing.release(payload.id)
             hasBuzzedFinish = false
         }
         payload = edited
@@ -804,8 +860,7 @@ struct TimerDetailView: View {
 
     private func repeatTimer() {
         guard canChange() else { return }
-        alarm.stop()
-        vibration.stop()
+        ringing.release(payload.id)
         hasBuzzedFinish = false
         payload = payload.repeated()
         onUpdate(payload, "repeated")
@@ -843,7 +898,7 @@ private struct NoteEditorSheet: View {
                         .focused($focused)
                         .accessibilityIdentifier("noteEditor")
                 } footer: {
-                    Text("Kept on this iPhone. People you share the timer with don't see it.")
+                    Text("Kept on this device. People you share the timer with don't see it.")
                 }
             }
             .scrollContentBackground(.hidden)

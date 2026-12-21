@@ -129,8 +129,8 @@ struct PauseTimerIntent: AppIntent, UndoableIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let payload = try await TimerIntentActions.perform(timerID: timer.id, mutation: .pause)
-        IntentUndo.register(undoManager, timerID: timer.id, stamp: payload.updatedAt, did: .pause)
+        let (payload, changed) = try await TimerIntentActions.performChange(timerID: timer.id, mutation: .pause)
+        if changed { IntentUndo.register(undoManager, timerID: timer.id, stamp: payload.updatedAt, did: .pause) }
         return .result(dialog: "\(payload.label) is paused with \(TimerIntentActions.spokenTime(payload.remaining)) left.")
     }
 }
@@ -143,8 +143,8 @@ struct ResumeTimerIntent: AppIntent, UndoableIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let payload = try await TimerIntentActions.perform(timerID: timer.id, mutation: .resume)
-        IntentUndo.register(undoManager, timerID: timer.id, stamp: payload.updatedAt, did: .resume)
+        let (payload, changed) = try await TimerIntentActions.performChange(timerID: timer.id, mutation: .resume)
+        if changed { IntentUndo.register(undoManager, timerID: timer.id, stamp: payload.updatedAt, did: .resume) }
         return .result(dialog: "\(payload.label) is running with \(TimerIntentActions.spokenTime(payload.remaining)) left.")
     }
 }
@@ -159,7 +159,9 @@ struct ExtendTimerIntent: AppIntent, UndoableIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let payload = try await TimerIntentActions.perform(timerID: timer.id, mutation: .extend(minutes: minutes))
-        IntentUndo.register(undoManager, timerID: timer.id, stamp: payload.updatedAt, did: .extend(minutes: minutes))
+        if TimerIntentActions.canUndo(.extend(minutes: minutes), on: payload) {
+            IntentUndo.register(undoManager, timerID: timer.id, stamp: payload.updatedAt, did: .extend(minutes: minutes))
+        }
         if payload.isPaused {
             return .result(dialog: "Added \(TimerIntentActions.spokenTime(minutes * 60)) to \(payload.label). It is still paused with \(TimerIntentActions.spokenTime(payload.remaining)) left.")
         }

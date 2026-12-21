@@ -30,6 +30,17 @@ enum TimerArming {
     /// Same as `arm`, but awaits the (re)scheduling — for an intent's `perform()`, which
     /// the system may tear down the instant it returns (see CLAUDE.md,
     /// `rescheduleAwaiting`).
+    /// Arms the newest stored copy, or nothing when the timer was deleted meanwhile:
+    /// arming the copy in hand re-created an alarm the delete had just cleared
+    /// (re-audit, Watch #5). The Watch relay, Siri and Live Activity actions use it.
+    /// Returns whether it armed.
+    @discardableResult
+    static func armIfStillStored(id: String) async -> Bool {
+        guard let newest = TimerStore.loadAll().first(where: { $0.id == id }) else { return false }
+        await armAwaiting(newest)
+        return true
+    }
+
     static func armAwaiting(_ payload: TimerPayload) async {
         await AlarmController.rescheduleAwaiting(for: payload)
         await TimerReminders.syncAwaiting(payload)
@@ -37,6 +48,7 @@ enum TimerArming {
         // updated or ended, and could be torn down first.
         if !AlarmController.usesCustomCard(for: payload) {
             await LiveActivityController.endAwaiting(id: payload.id)
+            CardMemory.forget(id: payload.id)
         } else if payload.isPaused {
             await LiveActivityController.updateAwaiting(for: payload)
         } else {
@@ -72,6 +84,9 @@ enum TimerArming {
             // this same id before the main app armed AlarmKit; end it so the two don't
             // double up. A no-op when there's none.
             LiveActivityController.end(id: payload.id)
+            // Ended by the app, not swiped away: a quiet phase after this one gets its
+            // card again (alarms audit #2).
+            CardMemory.forget(id: payload.id)
             return
         }
         if payload.isPaused {

@@ -29,6 +29,7 @@ struct ShareTimerSheet: View {
     @State private var showingQR = false
     @State private var cloudShare: CloudShareItem?
     @State private var loadingShare = false
+    @State private var manageSharingProblem: String?
     /// A per-person share: whoever gets this link asks the owner to join.
     @State private var asksOwner = false
     @ObservedObject private var sharePlay = SharePlayController.shared
@@ -40,7 +41,9 @@ struct ShareTimerSheet: View {
     init(payload: TimerPayload) {
         self.payload = payload
         let link = CloudLinkStore.get(timerID: payload.id)
-        _isOwnerView = State(initialValue: link == nil || link?.isOwner == true)
+        // A copy still joining someone else's share isn't this person's to invite to
+        // (cross-check N2): it gets the participant's view, a copy to send.
+        _isOwnerView = State(initialValue: (link == nil && !ShareInvites.isJoiningElsewhere(timerID: payload.id)) || link?.isOwner == true)
     }
 
     /// The owner's People list is what the sheet shows (not the too-long note alone).
@@ -78,6 +81,11 @@ struct ShareTimerSheet: View {
         // class can't tell) didn't scroll its list or grow from a drag on it, so Invite
         // Someone and Stop Sharing were out of reach (iOS 27.2 simulator, portrait).
         .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
+        .alert("Couldn't open Manage Sharing", isPresented: Binding(get: { manageSharingProblem != nil }, set: { if !$0 { manageSharingProblem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(manageSharingProblem ?? "")
+        }
         .sheet(item: $cloudShare) { item in
             CloudSharingView(item: item, title: payload.label) {
                 CloudSyncController.didStopSharing(timerID: payload.id)
@@ -259,7 +267,12 @@ struct ShareTimerSheet: View {
         loadingShare = true
         CloudSyncController.fetchShare(for: payload) { result in
             loadingShare = false
-            if let (share, container) = result { cloudShare = CloudShareItem(share: share, container: container) }
+            if let (share, container) = result {
+                cloudShare = CloudShareItem(share: share, container: container)
+            } else {
+                // It did nothing before (audit L3).
+                Task { @MainActor in manageSharingProblem = ShareInvites.failureText(for: await ShareInvites.iCloudProblem()) }
+            }
         }
     }
 
@@ -361,57 +374,148 @@ struct CloudSharingView: UIViewControllerRepresentable {
 /// Confirmation sheet for a timer arriving via universal link while the full app is
 /// already installed — its sky, then what it is, then the choice.
 struct AddSharedTimerSheet: View {
+    /// The end time, with its day when that isn't today: a timer ending tomorrow read
+    /// as ending at a time later today (deeper audit P11). Pure.
+    static func joinText(_ problem: JoinProblem) -> LocalizedStringKey {
+        switch problem {
+        case .waiting: "Couldn't reach iCloud. Add keeps a copy for now; it joins the shared timer when iCloud answers."
+        case .signedOut: "Sign in to iCloud to join this shared timer. Add keeps a copy for now; it joins once you're signed in."
+        case .gone: "This timer is no longer shared. Add keeps your own copy."
+        case .alreadyYours: "This timer is already on this phone, so this link can't join it."
+        case .couldNotJoin: "This shared timer couldn't be joined. Add keeps your own copy."
+        }
+    }
+
+    static func endText(_ end: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        calendar.isDate(end, inSameDayAs: now)
+            ? end.formatted(date: .omitted, time: .shortened)
+            : end.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    /// Why its live link didn't join (yet). Each says so: one "couldn't reach iCloud"
+    /// text was shown for a signed-out phone and for a share that's gone, and a dead
+    /// share was silently offered as if live (deeper audit P6, P7).
+    enum JoinProblem: Equatable {
+        /// Offline or iCloud slow: Add keeps a copy that joins later.
+        case waiting
+        /// No iCloud account: it joins once the person signs in.
+        case signedOut
+        /// The share was stopped or deleted: Add keeps a copy, nothing more.
+        case gone
+        /// This phone already follows another record with this id (its own timer, or
+        /// one it joined another way).
+        case alreadyYours
+        /// Refused for another reason: Add keeps a copy, nothing more.
+        case couldNotJoin
+    }
+
+    /// A live share this phone joined from the link: who invited and with what rights
+    /// (owner's pick 5, 2026-12-20: the sheet says it's an invite).
+    struct Invite: Equatable {
+        var ownerName: String?
+        var readOnly: Bool
+    }
+
+    /// The invite this offer is, read from what the accept stored: a participant link.
+    static func invite(link: CloudLink?, ownerName: String?, readOnly: Bool) -> Invite? {
+        guard let link, !link.isOwner else { return nil }
+        return Invite(ownerName: ownerName.flatMap { $0.isEmpty ? nil : $0 }, readOnly: readOnly)
+    }
+
+    static func inviteHeadline(_ invite: Invite) -> String {
+        invite.ownerName.map { String(localized: "\($0) invited you") } ?? String(localized: "You're invited to a shared timer")
+    }
+
     let payload: TimerPayload
+    var joinProblem: JoinProblem?
+    var invite: Invite? = nil
     let onAdd: (TimerPayload) -> Void
     let onDismiss: () -> Void
+    /// The Not Now button itself (a swipe down calls neither): it may leave a share
+    /// this offer joined (owner's pick 1A).
+    var onNotNow: (() -> Void)? = nil
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
-                SkyCard(payload: payload, date: Date())
-                    .padding(.horizontal, 20)
+            // Scrolls, with the choice pinned below: at the largest text sizes, and on
+            // iPad's half sheet, Add sat below the visible edge (audit 2026-12-19, A2).
+            ScrollView {
+                VStack(spacing: 18) {
+                    SkyCard(payload: payload, date: Date())
+                        .padding(.horizontal, 20)
 
-                VStack(spacing: 6) {
-                    Text(payload.recurrence != nil ? "Shared yearly countdown from a link" : payload.sequence == nil ? "Shared timer from a link" : "Shared sequence from a link")
-                        .font(.subheadline)
-                        .foregroundStyle(Sky.roomInk)
-                    if let sequence = payload.sequence {
-                        Text("Phases: \(sequence.phases.count) · Loops: \(sequence.loopCount)")
-                            .font(.footnote).foregroundStyle(Sky.roomInk)
-                    } else if payload.kind == .timer {
-                        Text("Ends at \(payload.endDate.formatted(date: .omitted, time: .shortened))")
+                    VStack(spacing: 6) {
+                        if let invite {
+                            Text(Self.inviteHeadline(invite))
+                                .font(.headline)
+                                .foregroundStyle(Sky.roomInk)
+                            Label(invite.readOnly ? "View only" : "Can make changes",
+                                  systemImage: invite.readOnly ? "eye" : "hand.tap")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Sky.roomInk)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .glassEffect(.regular, in: Capsule())
+                                .accessibilityIdentifier("inviteRights")
+                        } else {
+                            Text(payload.recurrence != nil ? "Shared yearly countdown from a link" : payload.sequence == nil ? "Shared timer from a link" : "Shared sequence from a link")
+                                .font(.subheadline)
+                                .foregroundStyle(Sky.roomInk)
+                        }
+                        if let sequence = payload.sequence {
+                            Text("Phases: \(sequence.phases.count) · Loops: \(sequence.loopCount)")
+                                .font(.footnote).foregroundStyle(Sky.roomInk)
+                        } else if payload.isPaused || payload.isExpired {
+                            // A paused copy's end is stale and a finished one's is past: the
+                            // card above says which (deeper audit P11).
+                            EmptyView()
+                        } else if payload.kind == .timer {
+                            Text("Ends at \(Self.endText(payload.endDate))")
+                                .font(.footnote)
+                                .foregroundStyle(Sky.roomInk)
+                        } else {
+                            Text("Counting down to \(TimeFormat.targetDate(payload.endDate))")
+                                .font(.footnote)
+                                .foregroundStyle(Sky.roomInk)
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+                    if let joinProblem {
+                        Label(Self.joinText(joinProblem), systemImage: joinProblem == .gone ? "person.crop.circle.badge.xmark" : "icloud.slash")
                             .font(.footnote)
-                            .foregroundStyle(Sky.roomInk)
-                    } else {
-                        Text("Counting down to \(TimeFormat.targetDate(payload.endDate))")
-                            .font(.footnote)
-                            .foregroundStyle(Sky.roomInk)
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 20)
                     }
                 }
+                .padding(.top, 26)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 12) {
+                    Button {
+                        onAdd(payload)
+                    } label: {
+                        Text("Add to My Timers")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassPill)
+                    .padding(.horizontal, 20)
 
-                Spacer()
-
-                Button {
-                    onAdd(payload)
-                } label: {
-                    Text("Add to My Timers")
-                        .frame(maxWidth: .infinity)
+                    Button("Not Now") {
+                        (onNotNow ?? onDismiss)()
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Sky.roomInk)
                 }
-                .buttonStyle(.glassPill)
-                .padding(.horizontal, 20)
-
-                Button("Not Now") {
-                    onDismiss()
-                }
-                .font(.footnote)
-                .foregroundStyle(Sky.roomInk)
+                .padding(.top, 8)
                 .padding(.bottom, 16)
             }
-            .padding(.top, 26)
             .background(GlassRoomBackground())
             .navigationBarTitleDisplayMode(.inline)
         }
-        .presentationDetents([.medium])
+        // iPad: full height (its half sheet is compact inside and cut the column off).
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
     }
 }
 

@@ -31,6 +31,10 @@ final class AlarmPlayer: ObservableObject {
     /// Bumped by every start/stop (main thread), so a start whose session came up after
     /// a Stop doesn't begin playing.
     private var generation = 0
+    /// Told (on main) when a start couldn't play the loop and fell back to one system
+    /// tone: the app's per-timer rings then drop their sound, or the screen kept offering
+    /// Stop for a loop that wasn't playing (deeper audit, accepted-risk round).
+    var onStartFailed: (() -> Void)?
 
     /// Activating/deactivating the audio session can block for a while; on the main
     /// thread Xcode flags it ("AVAudioSession Hang Risk"). The async activate/deactivate
@@ -71,6 +75,7 @@ final class AlarmPlayer: ObservableObject {
                 // finishing a timer in total silence.
                 AudioServicesPlaySystemSound(Self.fallbackSystemSoundID)
                 AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+                onStartFailed?()
             }
         }
     }

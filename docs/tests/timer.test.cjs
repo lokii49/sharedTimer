@@ -596,6 +596,41 @@ test('an unreadable celebration leaves a plain countdown', () => {
     assert.equal(p.elements.status.textContent, "Time's up");
   }
 });
+test('a yearly celebration shows its moment for the hour after each occurrence (1.0.16)', () => inZone('Europe/London', () => {
+  // Christmas-like: yearly at 08:00:05 on 15 Jan in London, 5 s from now.
+  const rule = annualRule({ month: 1, day: 15, hour: 8, minute: 0, second: 5, timeZoneID: 'Europe/London' });
+  const p = page({ kind: 'countdown', annual: rule, end: String(epoch + 5), dur: '60', cel: cel({ message: 'Merry Christmas!' }) });
+  assert.equal(p.elements.celebrate.hidden, true);
+  p.advance(6);
+  assert.equal(p.elements.celebrate.hidden, false);
+  assert.equal(p.elements.cmsg.textContent, 'Merry Christmas!');
+  assert.equal(p.elements.confetti.children.length, 60);
+  assert(p.elements.clock.textContent.startsWith('364d'));
+  // Opened within the hour, a link whose end is the occurrence that just passed.
+  const late = page({ kind: 'countdown', annual: rule, end: String(epoch - 600), dur: '60', cel: cel() });
+  assert.equal(late.elements.celebrate.hidden, false);
+  // A daily one made after today's occurrence never had today's moment.
+  const daily = JSON.stringify({ version: 1, recurrence: { month: 1, day: 15, hour: 7, minute: 30, second: 0, timeZoneID: 'Europe/London', frequency: 'daily' } });
+  const fresh = page({ kind: 'countdown', repeat: daily, end: String(epoch + 86400 - 1800), dur: '86000', cel: cel() });
+  assert.equal(fresh.elements.celebrate.hidden, true);
+}));
+test('a repeat that moved on is sized by its new run, like the app (1.0.16)', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../t.html'), 'utf8');
+  const fresh = name => JSON.parse(new RegExp(`${name}:\\s*\\{ fresh: (\\[\\[.*?\\]\\])`).exec(html)[1]);
+  const daily = JSON.stringify({ version: 1, recurrence: { month: 1, day: 1, hour: 7, minute: 0, second: 0, timeZoneID: 'GMT', frequency: 'daily' } });
+  // Made with 10 minutes to go, opened a day later: the next occurrence is 23 h away.
+  const p = page({ kind: 'countdown', repeat: daily, end: String(epoch - 3600 - 86400), dur: '600' });
+  assert(p.document.body.style.background.includes(`rgb(${fresh('dusk')[0].join(',')})`));
+});
+test('a celebration whose floating is not true or false is unreadable, as in the app', () => {
+  const p = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', cel: cel({ floating: 1 }) });
+  p.advance(6);
+  assert.equal(p.elements.celebrate.hidden, true);
+});
+test('a floating end in this browser’s spring gap moves to the first minute that exists', () => inZone('America/New_York', () => {
+  const p = page({ kind: 'countdown', end: String(Date.parse('2027-03-14T02:30:00Z') / 1000), dur: '86400', cel: cel({ zone: 'GMT' }) });
+  assert.equal(evaluate(p, 'endSeconds'), Date.parse('2027-03-14T07:00:00Z') / 1000);
+}));
 test('a timer never shows a celebration', () => {
   const p = page({ kind: 'timer', end: String(epoch + 5), dur: '60', cel: cel() });
   p.advance(6);

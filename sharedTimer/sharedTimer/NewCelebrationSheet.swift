@@ -87,7 +87,7 @@ struct NewCelebrationSheet: View {
             return Values(name: String(localized: "Birthday"), target: tomorrow,
                           message: String(localized: "Happy birthday!"), emoji: "🎂🎈🎉", floating: true, yearly: true)
         case .launch:
-            return Values(name: String(localized: "Launch"), target: calendar.date(byAdding: .hour, value: 9, to: tomorrow)!,
+            return Values(name: String(localized: "Launch"), target: calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) ?? tomorrow,
                           message: String(localized: "We’re live!"), emoji: "🚀🎉💜", floating: false, yearly: false)
         case .custom:
             return Values(name: "", target: tomorrow, message: "", emoji: "", floating: true, yearly: false)
@@ -108,8 +108,13 @@ struct NewCelebrationSheet: View {
     }
 
     private var timeText: String { target.formatted(date: .omitted, time: .shortened) }
+    /// In the reader's language; a zone with no city gives its name ("GMT-05:00"): the
+    /// identifier's last part was English everywhere, and "Etc/GMT+5" read as UTC+5,
+    /// though it is UTC-5 (audit, celebrations #6).
     private var cityText: String {
-        TimeZone.current.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") } ?? TimeZone.current.identifier
+        CelebrationMomentView.cityName(of: .current, at: target)
+            ?? TimeZone.current.localizedName(for: .shortStandard, locale: .current)
+            ?? TimeZone.current.identifier
     }
 
     private func canStart(at date: Date) -> Bool { target > date.addingTimeInterval(1) }
@@ -155,7 +160,10 @@ struct NewCelebrationSheet: View {
                             .foregroundStyle(GlassRoom.sub)
                             .accessibilityIdentifier("celebrationMessage")
                             .onChange(of: message) { _, value in
-                                if value.count > 140 { message = String(value.prefix(140)) }
+                                // What travels (280 bytes, ~93 Chinese characters), so
+                                // nothing is cut silently on Start.
+                                let kept = TimerPayload.clampedLabel(value, maxBytes: Celebration.maxMessageBytes)
+                                if kept != value { message = kept }
                             }
                     }
                     divider

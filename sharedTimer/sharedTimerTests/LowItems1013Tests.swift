@@ -123,6 +123,26 @@ struct LowItems1013Tests {
         TimerReminders.cancel(id: payload.id)
     }
 
+    /// Cross-check X3: heads-ups count against the notification budget. With the app's
+    /// pending total at the budget only the earliest goes in; a full budget never drops
+    /// a finish alert for them.
+    @Test func headsUpsStayWithinTheNotificationBudget() async {
+        #expect(NotificationScheduler.reminderBudgetedCount(wanted: 4, others: 0) == 4)
+        #expect(NotificationScheduler.reminderBudgetedCount(wanted: 4, others: 46) == 2)
+        #expect(NotificationScheduler.reminderBudgetedCount(wanted: 4, others: 60) == 1)
+        #expect(NotificationScheduler.reminderBudgetedCount(wanted: 0, others: 60) == 0)
+        let payload = TimerPayload(id: "low1013-\(UUID().uuidString)", label: "Tea", endDate: Date().addingTimeInterval(600), duration: 600, kind: .timer)
+        TimerReminders.set([.oneMinute, .halfway], for: payload.id)
+        defer { TimerReminders.set([], for: payload.id) }
+        let full = (0..<48).map { "other-\($0)" } + [TimerReminders.identifier(payload.id, .halfway)]
+        let added = Box()
+        await TimerReminders.syncAwaiting(payload, at: Date(), status: { .authorized }, pendingIDs: { $0(full) },
+                                          add: { request, done in added.append(request.identifier); done() })
+        // Only the earliest (halfway, at 5 min); its own old copy isn't counted.
+        #expect(added.values == [TimerReminders.identifier(payload.id, .halfway)])
+        TimerReminders.cancel(id: payload.id)
+    }
+
     private final class Box: @unchecked Sendable {
         private let lock = NSLock()
         private var stored: [String] = []

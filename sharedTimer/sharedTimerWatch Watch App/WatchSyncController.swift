@@ -98,7 +98,10 @@ final class WatchSyncController: NSObject, ObservableObject, WCSessionDelegate {
     @discardableResult
     func applyOptimistic(id: String, op: String) -> (before: TimerPayload, optimistic: TimerPayload)? {
         guard let index = timers.firstIndex(where: { $0.id == id }) else { return nil }
-        let before = timers[index]
+        // On the phase or occurrence running now: the stored entry may be one that
+        // already ended (the phone sent what comes next), and Pause on it showed 0:00
+        // until the phone answered (cross-check). The phone acts on its own copy.
+        let before = timers[index].current(at: Date())
         switch op {
         case "pause": timers[index] = before.paused()
         case "resume": timers[index] = before.resumed()
@@ -123,7 +126,8 @@ final class WatchSyncController: NSObject, ObservableObject, WCSessionDelegate {
         // in the phone's WCD logs ("delegate does not implement delegate method") when this
         // was nil. A real closure here selects the matching selector.
         let generation = contextGeneration
-        WCSession.default.sendMessage(["id": id, "op": op], replyHandler: { [weak self] reply in
+        // The end it showed: a tap at a phase change must not land on the next phase.
+        WCSession.default.sendMessage(["id": id, "op": op, "end": before.endDate.timeIntervalSince1970], replyHandler: { [weak self] reply in
             // The phone rejected it (finished, scheduled, gone): undo. It also pushes
             // its real state, which lands separately.
             guard reply["ok"] as? Bool == false else {
@@ -163,13 +167,33 @@ final class WatchSyncController: NSObject, ObservableObject, WCSessionDelegate {
         guard let data = context["timers"] as? Data,
               let decoded = try? JSONDecoder().decode([TimerPayload].self, from: data) else { return }
         contextGeneration += 1
-        timers = decoded
+        // On the phone but left out of this context for its size: the last copy stays
+        // (list, complication and taps keep working; the phone acts on its own copy).
+        let omitted = Set(context["omitted"] as? [String] ?? [])
+        let decodedIDs = Set(decoded.map(\.id))
+        let now = Date()
+        let shown = Dictionary(timers.map { ($0.id, $0.current(at: now)) }, uniquingKeysWith: { a, _ in a })
+        timers = decoded.map { Self.keepingRolledSpan($0, shown: shown[$0.id]) }
+            + timers.filter { omitted.contains($0.id) && !decodedIDs.contains($0.id) }
         // The phone's state is now known: a later failed tap falls back to it, not to
         // a state from before a tap this context already reflects.
         for id in inFlight.keys {
             if let fresh = decoded.first(where: { $0.id == id }) { inFlight[id]?.fallback = fresh }
         }
         persistSnapshot()
+    }
+
+    /// A repeating countdown the watch already moved to its next occurrence (spanning
+    /// the gap since the last one) keeps that span when the phone's copy names the same
+    /// occurrence: the phone sizes a run it rolled late from that moment, and the ring
+    /// jumped back to full (deeper audit, accepted-risk round). Pure.
+    nonisolated static func keepingRolledSpan(_ incoming: TimerPayload, shown: TimerPayload?) -> TimerPayload {
+        guard incoming.repeats, incoming.pausedRemaining == nil, let shown, shown.pausedRemaining == nil,
+              abs(shown.endDate.timeIntervalSince(incoming.endDate)) < 1,
+              shown.duration > incoming.duration, incoming.extraTime == 0 else { return incoming }
+        var copy = incoming
+        copy.duration = shown.duration
+        return copy
     }
 
     nonisolated private func receive(_ context: [String: Any]) {

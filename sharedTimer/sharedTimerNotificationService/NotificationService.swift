@@ -48,22 +48,31 @@ final class NotificationService: UNNotificationServiceExtension {
             // Every field the pulled record carries: the pull also wrote each copy's sync
             // base, so a change left unstored here (a toggle flipped within a second of
             // the last stamp) made the app's next tap push the old value back as an edit.
+            // Saved only over the copy read before the pull (Y2): the app's own pull may
+            // have stored a newer one meanwhile.
             let changed = updated.filter { payload in
-                guard let old = prior[payload.id] else { return true }
-                return CloudSyncController.pulledCopyDiffers(stored: old, pulled: payload)
+                if let old = prior[payload.id], !CloudSyncController.pulledCopyDiffers(stored: old, pulled: payload) { return false }
+                return TimerStore.save(payload, ifStillMatching: prior[payload.id])
             }
             // Delivering lets the system end this extension, so the moved notifications
             // must be handed over first (`scheduleAlert` cancels synchronously and adds
             // asynchronously).
             let scheduled = DispatchGroup()
             for payload in changed {
-                // A paused or stopped timer's reminders must not fire. Only then: the
-                // same push wakes the app, which re-plans a moved finish under the same
-                // ids — a late cancel here would wipe those.
+                // A paused or stopped timer's reminders must not fire. A moved finish
+                // (an extend, a resume) re-plans them: with Timer swiped away nothing
+                // else did, and "5 min left" fired at the old time (deeper audit G7).
+                // The app re-plans the same ids the same way, so whichever runs last
+                // leaves the same reminders.
                 if payload.isPaused || payload.isExpired {
                     NotificationScheduler.cancelReminders(id: payload.id)
+                } else {
+                    scheduled.enter()
+                    Task {
+                        await TimerReminders.syncAwaiting(payload)
+                        scheduled.leave()
+                    }
                 }
-                TimerStore.save(payload)
                 guard !TimerStore.isAlarmKitArmed(id: payload.id) else { continue }
                 NotificationScheduler.cancel(id: payload.id)
                 if !payload.isPaused && !payload.isExpired {
@@ -88,7 +97,7 @@ final class NotificationService: UNNotificationServiceExtension {
                 return self.deliver()
             }
             scheduled.notify(queue: .global(qos: .userInitiated)) {
-                self.describe(changed.first, more: changed.count - 1)
+                self.describe(Array(changed.prefix(4)), more: changed.count - 1)
             }
         }
     }
@@ -96,11 +105,16 @@ final class NotificationService: UNNotificationServiceExtension {
     /// "Pasta" / "Sam paused" (+ "and 2 more"), from the record's last actor. Nothing to
     /// describe, or this phone's own change: keep the generic text, and quietly — an
     /// extension can't drop a notification without an Apple-granted entitlement.
-    private func describe(_ payload: TimerPayload?, more: Int) {
-        guard let payload else { return quiet() }
+    /// The first change in `list` someone else made: one of this account's own changes
+    /// (Sync with iCloud on another of the person's devices) coming first made the whole
+    /// alert generic and quiet, and Sam's pause in the same push lost its banner (deeper
+    /// audit P9). At most four are looked up, one at a time.
+    private func describe(_ list: [TimerPayload], more: Int) {
+        guard let payload = list.first else { return quiet() }
         CloudSyncController.fetchLastChange(for: payload) { [weak self] attribution, byThisAccount in
             guard let self else { return }
-            if byThisAccount { return self.quiet() }
+            // One fewer "more": this account's own change isn't news here.
+            if byThisAccount { return self.describe(Array(list.dropFirst()), more: max(0, more - 1)) }
             self.lock.withLock {
                 guard let content = self.content else { return }
                 content.title = payload.label

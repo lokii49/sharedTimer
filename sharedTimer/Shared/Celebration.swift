@@ -28,6 +28,12 @@ struct Celebration: Codable, Equatable {
     var zone: String?
     /// Who made it (their display name when they made it), shown as "From Sam".
     var from: String?
+    /// The day it was set for (Gregorian month and day, on its own clock). A one-off on
+    /// 29 Feb shown on 28 Feb in a common year went on to 28 Feb for good with Next year;
+    /// this keeps the 29th for the next leap year (1.0.16). Older copies have none and
+    /// keep moving from the shown day.
+    var anchorMonth: Int?
+    var anchorDay: Int?
 
     static let maxMessageBytes = 280
     static let maxEmoji = 3
@@ -53,6 +59,24 @@ struct Celebration: Codable, Equatable {
         floating = try container.decodeIfPresent(Bool.self, forKey: .floating) ?? false
         zone = try container.decodeIfPresent(String.self, forKey: .zone)
         from = try container.decodeIfPresent(String.self, forKey: .from)
+        // An anchor out of range (a hand-made link) is dropped, never the celebration:
+        // the web page ignores it, and the app refusing the whole timer differed
+        // (cross-check). Both or neither.
+        let month = try? container.decodeIfPresent(Int.self, forKey: .anchorMonth)
+        let day = try? container.decodeIfPresent(Int.self, forKey: .anchorDay)
+        if let month, let day, (1...12).contains(month), (1...31).contains(day) {
+            anchorMonth = month
+            anchorDay = day
+        }
+    }
+
+    /// Sets the anchor to `date` read on `timeZone`'s Gregorian clock.
+    mutating func anchor(on date: Date, in timeZone: TimeZone) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        anchorMonth = parts.month
+        anchorDay = parts.day
     }
 
     var isValid: Bool {
@@ -65,7 +89,9 @@ struct Celebration: Codable, Equatable {
 
     /// The emoji, at most three single characters, from whatever was typed.
     static func emoji(from text: String) -> [String] {
-        Array(text.filter { !$0.isWhitespace }.prefix(maxEmoji)).map(String.init)
+        // Only what a celebration keeps (a family emoji with skin tones is 41 bytes: it
+        // showed in the field, then vanished on Start).
+        Array(text.filter { !$0.isWhitespace }.map(String.init).filter { $0.utf8.count <= 32 }.prefix(maxEmoji))
     }
 
     private struct Envelope: Codable { let version: Int; let celebration: Celebration }
@@ -90,14 +116,24 @@ extension TimerPayload {
               zoneID != timeZone.identifier, let from = TimeZone(identifier: zoneID) else { return self }
         var source = Calendar(identifier: .gregorian)
         source.timeZone = from
-        var target = Calendar(identifier: .gregorian)
-        target.timeZone = timeZone
-        let wall = source.dateComponents([.year, .month, .day, .hour, .minute, .second, .nanosecond], from: endDate)
-        guard let end = target.date(from: wall) else { return self }
+        let wall = source.dateComponents([.year, .month, .day, .nanosecond], from: endDate)
+        // The same wall time on this clock, by AnnualRecurrence's rule (the web page's
+        // too): a time a spring change skips moves to the first minute that exists.
+        // `Calendar.date(from:)` moved it by the gap instead (03:30 for 02:30 in New
+        // York, where the page said 03:00).
+        var rule = AnnualRecurrence(date: endDate, timeZone: from)
+        rule.timeZoneID = timeZone.identifier
+        guard let year = wall.year, let month = wall.month, let day = wall.day,
+              let whole = rule.wallTime(year: year, month: month, day: day) else { return self }
+        let end = whole.addingTimeInterval(Double(wall.nanosecond ?? 0) / 1_000_000_000)
         var copy = self
-        let start = endDate.addingTimeInterval(-duration)
+        // The run keeps its start and its extends (assigning `duration` zeroes
+        // `extraTime`; the ring of an extended celebration jumped when read elsewhere).
+        let extra = extraTime
+        let start = endDate.addingTimeInterval(-(duration + extra))
         copy.endDate = min(end, Self.latestEnd)
-        copy.duration = max(1, copy.endDate.timeIntervalSince(start))
+        copy.duration = max(1, copy.endDate.timeIntervalSince(start) - extra)
+        copy.extraTime = extra
         if var rule = recurrence {
             rule.timeZoneID = timeZone.identifier
             copy.recurrence = rule
@@ -105,6 +141,60 @@ extension TimerPayload {
         celebration.zone = timeZone.identifier
         copy.celebration = celebration
         return copy
+    }
+
+    /// A floating celebration whose end is about to be set as an instant on the clock in
+    /// `timeZone` (resume, repeat, a revived alarm): its zone, and a repeating rule's,
+    /// become that clock's. Anything else comes back unchanged.
+    func stampingCelebrationZone(_ timeZone: TimeZone) -> TimerPayload {
+        guard var celebration, celebration.floating else { return self }
+        var copy = self
+        celebration.zone = timeZone.identifier
+        copy.celebration = celebration
+        if var rule = recurrence {
+            rule.timeZoneID = timeZone.identifier
+            copy.recurrence = rule
+        }
+        return copy
+    }
+
+    /// The moment that ended within the last hour at `date`, read on this clock: a
+    /// one-off's own finish, or a repeating one's occurrence that just passed (its stored
+    /// copy may already count to the next). Only an occurrence after the last change to
+    /// the timer (`updatedAt`): a daily one made at 10:10 never had a 10:00 moment. The
+    /// result is this copy with its `endDate` at that moment. Pure.
+    /// `runEnd`: the real end of the run the store moved on from (`TimerStore.celebrationRunEnd`),
+    /// later than the rule's time when it was extended or resumed.
+    func recentCelebrationMoment(at date: Date = Date(), timeZone: TimeZone = .current, runEnd: Date? = nil) -> TimerPayload? {
+        guard celebration != nil, sequence == nil, !isPaused else { return nil }
+        let shown = projectedCelebration(in: timeZone)
+        guard let rule = shown.recurrence else {
+            return shown.endDate <= date && shown.overtime(at: date) != nil ? shown : nil
+        }
+        let since = date.addingTimeInterval(-Self.overtimeLimit)
+        var candidates = [shown.endDate]
+        // The rule's occurrence counts only once the stored copy has moved on to the one
+        // after it. A copy still on that occurrence (extended, or shifted by a pause)
+        // ends at its own end: the rule's time showed the moment minutes early, then
+        // again at the real end (cross-check).
+        // The run's real end when known (extended or resumed past its rule time), once
+        // the stored copy has moved on from it. Taken on its own: the rule's time can be
+        // over an hour before it, outside the window (re-audit).
+        if let runEnd, runEnd > since, runEnd <= date, shown.endDate > runEnd.addingTimeInterval(1) {
+            candidates.append(runEnd)
+        }
+        if let ruleEnd = rule.nextDate(after: since.addingTimeInterval(-1)),
+           let following = rule.nextDate(after: ruleEnd), shown.endDate >= following.addingTimeInterval(-1) {
+            // Not when that occurrence ran on to `runEnd`: its moment is at its real end.
+            // A recorded end still ahead (read on another clock) never hides it.
+            let extendedRun = runEnd.map { $0 >= ruleEnd.addingTimeInterval(-1) && $0 < following && $0 <= date } ?? false
+            if !extendedRun { candidates.append(ruleEnd) }
+        }
+        guard let end = candidates.filter({ $0 > since && $0 <= date }).max(),
+              end > (updatedAt ?? .distantPast) else { return nil }
+        var moment = shown
+        moment.endDate = end
+        return moment
     }
 
     func withCelebration(_ celebration: Celebration?) -> TimerPayload {
@@ -118,14 +208,17 @@ extension TimerPayload {
                                    floating: Bool, yearly: Bool, alarmEnabled: Bool, from: String?,
                                    timeZone: TimeZone = .current, at date: Date = Date()) -> TimerPayload {
         var payload: TimerPayload
+        let label = label.trimmingCharacters(in: .whitespacesAndNewlines)
         if yearly {
             payload = composeAnnual(label: label, targetDate: target, timeZone: timeZone, alarmEnabled: alarmEnabled, vibrationEnabled: false, at: date)
         } else {
             payload = TimerPayload(id: UUID().uuidString, label: label, endDate: min(target, latestEnd), duration: max(1, target.timeIntervalSince(date)),
                                    kind: .countdown, alarmEnabled: alarmEnabled, vibrationEnabled: false, updatedAt: date)
         }
-        payload.celebration = Celebration(message: message, emoji: emoji, effect: effect, floating: floating,
-                                          zone: timeZone.identifier, from: from)
+        var celebration = Celebration(message: message, emoji: emoji, effect: effect, floating: floating,
+                                      zone: timeZone.identifier, from: from)
+        celebration.anchor(on: target, in: timeZone)
+        payload.celebration = celebration
         return payload
     }
 }

@@ -478,7 +478,8 @@ struct CustomExtendSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        // iPad's form sheet is fixed size: a medium detent there cut the wheels (A7).
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium])
     }
 }
 

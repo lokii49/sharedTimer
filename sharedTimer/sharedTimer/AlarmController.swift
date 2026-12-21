@@ -324,6 +324,14 @@ enum AlarmController {
             TimerStore.setAlarmKitArmed(id: payload.id, true)
             return
         }
+        // Repeat tapped on the alert restarted the alarm's countdown; the stored copy
+        // still has the finish it rang for until the app folds the Repeat in
+        // (`reconcileRepeat`). A pull re-arming that copy (a rename from another phone)
+        // cancelled the new run (alarms audit #8).
+        if keepsPanelRepeat(for: payload) {
+            TimerStore.setAlarmKitArmed(id: payload.id, true)
+            return
+        }
         await cancelAlarm(id: payload.id)
         // Pessimistic until AlarmKit actually accepts the alarm below — every early
         // return leaves no AlarmKit alarm armed, so extensions must arm their own.
@@ -354,8 +362,10 @@ enum AlarmController {
         derivedUUID("\(timerID)#annual.\(year).\(slot)")
     }
     /// Slots an occurrence in `year` may use: two for yearly (an extension over New
-    /// Year's Eve puts two in one year), one per armed occurrence otherwise.
-    static let annualSlotsPerYear = 8
+    /// Year's Eve puts two in one year), one per armed occurrence otherwise, plus one
+    /// for the occurrence still ringing, which keeps its slot: with eight, a ringing daily
+    /// alarm left the eighth date unarmed (audit 2026-12-19, AL5).
+    static let annualSlotsPerYear = 9
     static func annualSlotIDs(timerID: String, year: Int, frequency: AnnualRecurrence.Frequency) -> [UUID] {
         (0..<(frequency == .yearly ? 2 : annualSlotsPerYear)).map { annualAlarmID(timerID: timerID, year: year, slot: $0) }
     }
@@ -375,7 +385,15 @@ enum AlarmController {
     /// What planning needs to know about an existing annual-slot alarm: the fixed date it
     /// can be kept for (nil when it can't be kept: no fixed date, a countdown, a stale
     /// presentation), and whether it is ringing.
+    /// `isAlerting`: the slot can't take another date — alerting, or just fired (below).
     struct AnnualSlot { var keptDate: Date?; var isAlerting: Bool }
+
+    /// A slot whose alarm is alerting, or (unless the timer is paused) fired within the
+    /// last 10 s and not marked alerting by AlarmKit yet: giving it the next date
+    /// cancelled the alert at its zero crossing (cross-check X2, the repeat side of AL3).
+    static func annualSlotBusy(alerting: Bool, scheduled: Date?, paused: Bool, now: Date = Date()) -> Bool {
+        alerting || (!paused && justFired(intendedEnd: scheduled, now: now))
+    }
 
     /// Which slot each upcoming date goes in. Dates already armed keep their slot first;
     /// only then do the rest take a free one. Deciding date by date gave a moved date the
@@ -400,17 +418,32 @@ enum AlarmController {
         }
         return planned
     }
+    /// An alarm whose end passed within the last 10 s: AlarmKit may not list it as
+    /// alerting yet. Re-arms leave it, as they leave an alerting one (AL3).
+    static func justFired(intendedEnd: Date?, now: Date = Date()) -> Bool {
+        guard let intendedEnd else { return false }
+        let since = now.timeIntervalSince(intendedEnd)
+        return since >= 0 && since < 10
+    }
+
     private static func performAnnualReschedule(for payload: TimerPayload) async {
-        guard let recurrence = payload.recurrence else { return }
-        let current = payload.advancedRecurrence()
+        // This clock's reading (a floating celebration's yearly rule moves into this
+        // zone), as the notification fallback reads it: unprojected, the alarms and the
+        // excluded dates disagreed after a zone change and both rang.
+        let current = payload.advancedSequence()
+        guard let recurrence = current.recurrence else { return }
         // Both toggles off plans no AlarmKit slot, so the sweep below cancels any armed
         // before the edit — otherwise it kept ringing next to the quiet notification.
         let dates = ownsAlert(for: current) ? current.upcomingAnnualDates(limit: recurrence.frequency.armedAhead) : []
         let existing = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let slots = existing.mapValues { alarm -> AnnualSlot in
             var fixed: Date?
-            if case .fixed(let date)? = alarm.schedule, alarm.countdownDuration == nil, signatureMatches(current, for: alarm.id) { fixed = date }
-            return AnnualSlot(keptDate: fixed, isAlerting: alarm.state == .alerting)
+            var scheduled: Date?
+            if case .fixed(let date)? = alarm.schedule {
+                scheduled = date
+                if alarm.countdownDuration == nil, signatureMatches(current, for: alarm.id) { fixed = date }
+            }
+            return AnnualSlot(keptDate: fixed, isAlerting: annualSlotBusy(alerting: alarm.state == .alerting, scheduled: scheduled, paused: current.isPaused))
         }
         let planned = planAnnualSlots(dates: dates, existing: slots) { end in
             annualSlotIDs(timerID: current.id, year: recurrence.year(of: end), frequency: recurrence.frequency)
@@ -421,8 +454,12 @@ enum AlarmController {
         let annual = annualIDs(timerID: current.id)
         let plain = alarmID(for: current.id)
         for id in existing.keys where (id == plain || annual.contains(id)) && !wanted.contains(id) {
-            // A natural rollover leaves the just-fired alert for the person to dismiss.
-            if !current.isPaused && existing[id]?.state == .alerting { continue }
+            // A natural rollover leaves the just-fired alert for the person to dismiss —
+            // also one AlarmKit hasn't marked alerting yet at the zero crossing (AL3).
+            if !current.isPaused, let alarm = existing[id] {
+                if alarm.state == .alerting { continue }
+                if case .fixed(let fixed)? = alarm.schedule, justFired(intendedEnd: fixed) { continue }
+            }
             try? AlarmManager.shared.cancel(id: id)
         }
         var covered: Set<Date> = []
@@ -482,24 +519,29 @@ enum AlarmController {
     /// Otherwise it re-arms as usual and the timer gets its on-time alarm back.
     static func releaseTV(_ payload: TimerPayload) async {
         let held = tvHeld.withLock { $0.removeValue(forKey: payload.id) } != nil
-        NotificationScheduler.cancel(id: payload.id)
         await Serializer.shared.runAndWait(payload.id) {
             // A second of margin: an on-time alarm for under a second may never be armed.
             guard held, payload.endDate <= Date().addingTimeInterval(1), tvFinishWindowOpen(payload, at: Date()) else {
+                NotificationScheduler.cancel(id: payload.id)
                 await performReschedule(for: payload)
                 return
             }
             let backup = tvBackupID(for: payload.id)
             try? AlarmManager.shared.cancel(id: backup)
-            do {
-                if await scheduleAlarm(for: payload, id: backup, fixedAt: Date().addingTimeInterval(2), tvBackup: true) == .scheduled {
-                    // Recorded as the window's backup, so a re-arm before it rings keeps it.
-                    recordScheduled(signature: signature(of: payload) + "|tv", end: payload.endDate.addingTimeInterval(tvFinishWindow), for: backup)
-                    TimerStore.setAlarmKitArmed(id: payload.id, true)
-                } else if await scheduleAlarm(for: payload, id: backup, fixedAt: payload.endDate.addingTimeInterval(tvFinishWindow), tvBackup: true) != .scheduled {
-                    // Neither took: never leave the finish with nothing to ring.
-                    print("AlarmController: TV backup could not be re-armed for \(payload.id)")
-                }
+            // The buzz goes only once a backup is armed: cancelled first, a failure of
+            // both left the finish with nothing at all (audit 2026-12-19, AL10).
+            if await scheduleAlarm(for: payload, id: backup, fixedAt: Date().addingTimeInterval(2), tvBackup: true) == .scheduled {
+                NotificationScheduler.cancel(id: payload.id)
+                // Recorded as the window's backup, so a re-arm before it rings keeps it.
+                recordScheduled(signature: signature(of: payload) + "|tv", end: payload.endDate.addingTimeInterval(tvFinishWindow), for: backup)
+                TimerStore.setAlarmKitArmed(id: payload.id, true)
+            } else if await scheduleAlarm(for: payload, id: backup, fixedAt: payload.endDate.addingTimeInterval(tvFinishWindow), tvBackup: true) == .scheduled {
+                NotificationScheduler.cancel(id: payload.id)
+            } else {
+                // Neither took: the app is running (the stream just ended), so it rings
+                // itself, and the buzz stays.
+                print("AlarmController: TV backup could not be re-armed for \(payload.id)")
+                await MainActor.run { InAppRinging.shared.start(payload, sound: true, vibrate: false) }
             }
         }
     }
@@ -610,7 +652,12 @@ enum AlarmController {
     ///   remaining`, no schedule) unless pending; only *future* occurrences, whose
     ///   countdown window hasn't started yet, get `.fixed(end)` + `preAlert: duration`
     ///   — the one `.fixed` combination confirmed on device (see `scheduleAlarm`).
-    private static func performSequenceReschedule(for payload: TimerPayload) async {
+    private static func performSequenceReschedule(for handed: TimerPayload) async {
+        // Brought up to date first, as the yearly path is: a phase that ended while this
+        // job waited its turn (the push handler arms one timer after another) left an
+        // empty window, and every alarm from it on, a ringing one too, was cancelled
+        // (alarms audit #3). Idempotent for a copy already current.
+        let payload = handed.advancedSequence()
         guard let sequence = payload.sequence, let current = payload.sequenceGlobalIndex else { return }
         let total = sequence.phases.count * sequence.loopCount
         let existing = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -656,15 +703,27 @@ enum AlarmController {
         // plus the single-id alarm 1.0.3 and earlier used for every sequence phase.
         var stale: [UUID] = [alarmID(for: payload.id)]
         if current < total {
+            // Never one ringing or just fired that isn't being replaced here: a copy
+            // handed in a loop behind (a one-phase sequence that just ran out reads as
+            // unmoved) cancelled the final phase's alert as the app opened (alarms
+            // audit #1).
+            let replaced = Set(toSchedule.map(\.id))
             stale += (current..<total).map { phaseAlarmID(timerID: payload.id, globalIndex: $0) }
+                .filter { id in
+                    replaced.contains(id)
+                        || !((existing[id].map { $0.state == .alerting } ?? false) || justFired(intendedEnd: intendedEnd(for: id)))
+                }
         }
         // Earlier occurrences are over as far as the model is concerned — cancel any
         // still counting down / scheduled / paused (e.g. "Next" tapped on the Live
         // Activity mid-phase left the skipped phase's alarm running: two cards, and it
         // would still have rung). Only one actually *alerting* is left alone: that's
         // the just-finished phase's alert the user hasn't dismissed yet.
+        // Nor one whose end has only just passed: at the zero crossing AlarmKit can still
+        // list it counting down for a moment, and cancelling it then lost the alert (AL3).
         stale += (0..<min(current, total)).map { phaseAlarmID(timerID: payload.id, globalIndex: $0) }
             .filter { existing[$0].map { $0.state != .alerting } ?? false }
+            .filter { !justFired(intendedEnd: intendedEnd(for: $0)) }
         #if DEBUG
         func occ(_ id: UUID) -> String {
             (0..<total).first { phaseAlarmID(timerID: payload.id, globalIndex: $0) == id }.map(String.init) ?? "?"
@@ -883,8 +942,32 @@ enum AlarmController {
     private static func keepsRingingFinish(for payload: TimerPayload) -> Bool {
         let id = alarmID(for: payload.id)
         guard let alarm = ((try? AlarmManager.shared.alarms) ?? []).first(where: { $0.id == id }) else { return false }
-        return keepsRingingFinish(payload, alerting: alarm.state == .alerting, intendedEnd: intendedEnd(for: id),
-                                  acknowledged: TimerStore.isFinishAcknowledged(id: payload.id))
+        let end = intendedEnd(for: id)
+        return keepsRingingFinish(payload, alerting: treatsAsRinging(alerting: alarm.state == .alerting, intendedEnd: end),
+                                  intendedEnd: end, acknowledged: TimerStore.isFinishAcknowledged(id: payload.id))
+    }
+
+    private static func keepsPanelRepeat(for payload: TimerPayload) -> Bool {
+        let id = alarmID(for: payload.id)
+        guard let alarm = ((try? AlarmManager.shared.alarms) ?? []).first(where: { $0.id == id }) else { return false }
+        return keepsPanelRepeat(payload, counting: alarm.state == .countdown, intendedEnd: intendedEnd(for: id),
+                                acknowledged: TimerStore.isFinishAcknowledged(id: payload.id))
+    }
+
+    /// A plain finished copy whose alarm counts down again although its recorded end
+    /// (the finish this copy still has) has passed: Repeat on the alert. Pure.
+    static func keepsPanelRepeat(_ payload: TimerPayload, counting: Bool, intendedEnd: Date?, acknowledged: Bool, at date: Date = Date()) -> Bool {
+        guard counting, !acknowledged, let intendedEnd, intendedEnd <= date, payload.sequence == nil, payload.recurrence == nil,
+              !payload.isPaused, payload.endDate <= date, ownsAlert(for: payload) else { return false }
+        return abs(intendedEnd.timeIntervalSince(payload.endDate)) < 1
+    }
+
+    /// Ringing, or about to: at the zero crossing AlarmKit can list the alarm as still
+    /// counting down for a moment, and a re-arm then (a rename pulled as it ended)
+    /// cancelled it and nothing rang (alarms audit #4; the sequence and yearly paths
+    /// had this guard already). Pure.
+    static func treatsAsRinging(alerting: Bool, intendedEnd: Date?, now: Date = Date()) -> Bool {
+        alerting || justFired(intendedEnd: intendedEnd, now: now)
     }
 
     /// A plain timer whose own alarm is ringing for the end it still has: finished,
@@ -1211,7 +1294,8 @@ enum AlarmController {
                 continue
             }
             let length = alarm.countdownDuration?.postAlert ?? timers[index].duration
-            var revived = timers[index]
+            // Its end is an instant on this clock: a floating celebration's zone moves here.
+            var revived = timers[index].stampingCelebrationZone(.current)
             // The countdown started at the Repeat tap, maybe long before this foreground:
             // its own end, read from AlarmKit's card. "Now + length" made the copy end
             // late here and for everyone it syncs to, and the re-arm then moved the alarm
@@ -1226,6 +1310,31 @@ enum AlarmController {
             revivedIDs.append(revived.id)
         }
         return revivedIDs
+    }
+
+    /// Folds a Repeat tapped on AlarmKit's alert into the store, for every path that can
+    /// run with the app closed: the Lock Screen buttons, Siri, the Watch relay, the push
+    /// handler, background refresh. Only the list's foreground did, so until Timer was
+    /// opened the new run read as finished there: Pause on its card did nothing, Siri
+    /// said "finished", the Watch refused, the widget's Repeat started a second run, and
+    /// nobody else saw the Repeat (deeper audit G3). Saves and pushes each revived copy.
+    @discardableResult
+    static func foldPanelRepeats(ids: Set<String>? = nil) -> [TimerPayload] {
+        var all = TimerStore.loadAll().filter { ids?.contains($0.id) ?? true }.map { $0.advancedSequence() }
+        guard all.contains(where: { $0.isFinished }) else { return [] }
+        let revivedIDs = reconcileRepeat(into: &all)
+        let revived = all.filter { revivedIDs.contains($0.id) }
+        for payload in revived {
+            TimerStore.save(payload)
+            CloudSyncController.pushUp(payload, action: "repeated")
+        }
+        if !revived.isEmpty {
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+                WatchSyncController.pushCurrentState()
+            }
+        }
+        return revived
     }
 
     // MARK: - AlarmKit plumbing

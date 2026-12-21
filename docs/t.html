@@ -322,6 +322,7 @@
     const graphemes = text => typeof Intl !== 'undefined' && Intl.Segmenter ? Array.from(new Intl.Segmenter().segment(text)).length : 1;
     if (!emoji.every(x => typeof x === 'string' && x.length > 0 && graphemes(x) === 1 && bytes(x) <= 32)) return null;
     const effect = ['confetti', 'fireworks', 'emoji', 'calm'].includes(c.effect) ? c.effect : 'confetti';
+    if (c.floating !== undefined && c.floating !== null && typeof c.floating !== 'boolean') return null;
     const floating = c.floating === true;
     const zone = typeof c.zone === 'string' ? c.zone : null;
     if (c.zone !== undefined && c.zone !== null && (zone === null || bytes(zone) > 128)) return null;
@@ -662,7 +663,17 @@
     openEl.textContent = ios ? "Open in Timer" : "Get Timer for iPhone";
     openEl.hidden = false;
   }
-  let exportEnd = null, exportURL = null;
+  let exportEnd = null, exportURL = null, rolledAt = null, rolledEnd = null;
+  // A repeating celebration's occurrence that came within the last hour (the app's
+  // TimerPayload.recentCelebrationMoment): its moment shows while the clock counts to
+  // the next one. Never one before the link's own end (a daily one made after today's).
+  function recentOccurrence(now) {
+    if (!recurrence || Number.isFinite(pausedSeconds)) return null;
+    const since = now - 3600;
+    const candidates = [endSeconds, nextAnnual(recurrence, since - 1)];
+    const hits = candidates.filter(t => Number.isFinite(t) && t > since && t <= now && t >= endSeconds - 1);
+    return hits.length ? Math.max(...hits) : null;
+  }
   function tick() {
     const now = Date.now() / 1000;
     if (invalidSequence || !Number.isFinite(endSeconds)) {
@@ -692,7 +703,7 @@
       }
     }
     document.body.classList.toggle("done", done);
-    if (celebration) showCelebration(done);
+    if (celebration) showCelebration(done || recentOccurrence(now) !== null);
     // Overtime, like the app (TimerPayload.overtime): a finished plain timer or
     // countdown counts up for an hour. Not sequences or yearly countdowns, never paused.
     const over = done && !sequence && !recurrence && !Number.isFinite(pausedSeconds) ? now - endSeconds : -1;
@@ -706,14 +717,23 @@
       : Number.isFinite(pausedSeconds) ? "Paused" : sequence ? "counting down"
       : displayMode ? displayEndText(kind === "countdown", annualEnd)
       : kind === "countdown" ? formatTargetDate(annualEnd * 1000) : "counting down";
-    const currentDuration = projected ? projected.phase.duration : (Number.isFinite(duration) && duration > 0 ? duration : Math.max(1, endSeconds - now));
+    // A repeat that moved on to its next occurrence is a new run from that moment, as
+    // the app's advancedRecurrence (duration = next − now): sized and drained by it, not
+    // by the link's old length (a day-later daily link showed ember, the app dusk).
+    const rolled = recurrence && annualEnd !== endSeconds;
+    // Each roll is a new run from that moment: a page left open across two occurrences
+    // kept the first roll's start (cross-check).
+    if (rolled && rolledEnd !== annualEnd) { rolledAt = now; rolledEnd = annualEnd; }
+    const currentDuration = projected ? projected.phase.duration
+      : rolled ? Math.max(1, annualEnd - rolledAt)
+      : (Number.isFinite(duration) && duration > 0 ? duration : Math.max(1, endSeconds - now));
     // Paused before done, like Sky.colors: a paused timer is never expired in the app,
     // so one paused at 0 is mist there, not overcast (core F8).
     const family = Number.isFinite(pausedSeconds) ? "mist" : done ? "over" : familyFor(currentDuration);
     // Drain against the whole run, extends included (`ext`, TimerPayload.extraTime);
     // without it an extended link drained below zero. A sequence keeps it only while
     // on the link's own phase, like the app (core F9): a later phase is a fresh run.
-    const onLinkPhase = !projected || projected.index === sequence.loopIndex * sequence.phases.length + sequence.phaseIndex;
+    const onLinkPhase = !rolled && (!projected || projected.index === sequence.loopIndex * sequence.phases.length + sequence.phaseIndex);
     const span = currentDuration + (onLinkPhase && Number.isFinite(extraSeconds) && extraSeconds > 0 ? extraSeconds : 0);
     const drained = done || pending || Number.isFinite(pausedSeconds) ? 0 : Math.min(1, Math.max(0, 1 - remaining / Math.max(1, span)));
     paintSky(family, drained);

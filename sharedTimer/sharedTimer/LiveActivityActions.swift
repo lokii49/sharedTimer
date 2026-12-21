@@ -60,6 +60,10 @@ enum LiveActivityActions {
             await LiveActivityController.endAwaiting(id: payload.id)
             return await refreshUI()
         }
+        // A scheduled run hasn't started: a card shown ahead of its start must not
+        // cancel it for everyone it's shared with (audit, Live Activity #4), as Pause
+        // refuses it too.
+        if payload.isPending() { return await refreshUI() }
         if payload.sequence != nil {
             return await endSequence(timerID: timerID)
         }
@@ -70,7 +74,7 @@ enum LiveActivityActions {
         if let skipped = payload.skippingOccurrence(endingAt: payload.endDate) {
             return await commit(skipped, action: "advanced")
         }
-        var updated = payload
+        var updated = payload.stampingCelebrationZone(.current)
         updated.recurrence = nil
         updated.endDate = Date()
         updated.pausedRemaining = nil
@@ -166,7 +170,9 @@ enum LiveActivityActions {
         if occurrenceEnd.isFinite, abs(occurrenceEnd) <= 253_402_300_799 {
             await AlarmController.dismissRinging(timerID: timerID, ids: AlarmController.annualAlarmIDs(timerID: timerID, around: Date(timeIntervalSince1970: occurrenceEnd)), reason: "next-occurrence")
         }
-        guard let payload = await stored(timerID, project: false),
+        // This clock's reading of a floating celebration, without rolling past the
+        // occurrence the button belongs to.
+        guard let payload = await stored(timerID, project: false)?.projectedCelebration(),
               occurrenceEnd.isFinite, abs(occurrenceEnd) <= 253_402_300_799,
               let skipped = payload.skippingOccurrence(endingAt: Date(timeIntervalSince1970: occurrenceEnd)) else { return await refreshUI() }
         await commit(skipped, action: "advanced")
@@ -238,6 +244,8 @@ enum LiveActivityActions {
         // Every action here changes the timer, which a view-only share can't — treat it
         // as absent (the buttons are hidden for it anyway; a stale card could still tap).
         guard !TimerStore.isReadOnly(id: timerID) else { return nil }
+        // A Repeat on the alert while Timer was closed: the run it started (G3).
+        AlarmController.foldPanelRepeats(ids: [timerID])
         guard let payload = TimerStore.loadAll().first(where: { $0.id == timerID }) else {
             // A card whose timer is gone (deleted in Messages, say — extensions can't
             // reach AlarmKit): its buttons did nothing and a paused card stayed forever.
@@ -260,7 +268,10 @@ enum LiveActivityActions {
         await showChange()
         // A button tap is a person's change: end an earlier occurrence still ringing.
         await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
-        await TimerArming.armAwaiting(updated)
+        // The newest stored copy: two taps close together each armed the one they made.
+        // Deleted meanwhile: nothing to arm (re-arming re-created an alarm the delete
+        // had just cleared; re-audit, Watch #5).
+        await TimerArming.armIfStillStored(id: updated.id)
         await push.send()
         WatchSyncController.pushCurrentState()
         await reindex()
@@ -279,6 +290,9 @@ enum LiveActivityActions {
         TimerStatusSnippetIntent.reload()
         await MainActor.run {
             NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
+            // Siri's list of timer names: a timer started or renamed from Control Center
+            // with the app closed wasn't known to "Pause Pasta" (audit, Siri #5).
+            TimerShortcuts.updateAppShortcutParameters()
         }
     }
 

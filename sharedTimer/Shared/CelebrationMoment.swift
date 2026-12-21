@@ -49,7 +49,12 @@ struct CelebrationMomentView: View {
         }
         .overlay(alignment: .bottom) { buttons }
         .preferredColorScheme(.dark)
-        .onAppear { play() }
+        .onAppear {
+            // Shown once per occurrence on this phone (a yearly one's finish moves on at
+            // once, so the finish acknowledgment can't say it was seen).
+            TimerStore.markCelebrationSeen(id: payload.id, end: payload.endDate)
+            play()
+        }
         // Contain first: an identifier on a plain container is given to every
         // child, which hid Done / Next year's own identifiers.
         .accessibilityElement(children: .contain)
@@ -77,10 +82,28 @@ struct CelebrationMomentView: View {
         }
     }
 
+    /// Whether a zone names a city ("Asia/Kolkata"), not an offset ("GMT", "Etc/GMT+5"). Pure.
+    static func hasCity(_ zone: TimeZone) -> Bool {
+        let id = zone.identifier
+        return id.contains("/") && !id.hasPrefix("Etc/") && !id.hasPrefix("SystemV/")
+    }
+
+    /// The zone's city in the reader's language ("VVV": Kolkata, कोलकाता, كولكاتا), nil for
+    /// a zone with no city.
+    static func cityName(of zone: TimeZone, at date: Date = Date(), locale: Locale = .current) -> String? {
+        guard hasCity(zone) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = zone
+        formatter.dateFormat = "VVV"
+        return formatter.string(from: date)
+    }
+
     private var caption: String {
         let time = payload.endDate.formatted(date: .omitted, time: .shortened)
-        let city = TimeZone.current.identifier.split(separator: "/").last.map { $0.replacingOccurrences(of: "_", with: " ") }
-            ?? TimeZone.current.identifier
+        // A clock set to a zone with no city (GMT, UTC, Etc/GMT+5): "VVV" said
+        // "Unknown City" there (cross-check W8). Just the name and time.
+        guard let city = Self.cityName(of: .current, at: payload.endDate) else { return "\(payload.label) · \(time)" }
         return String(localized: "\(payload.label) · \(time) in \(city)")
     }
 

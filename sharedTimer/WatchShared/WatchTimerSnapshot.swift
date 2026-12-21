@@ -56,7 +56,8 @@ struct WatchTimerSnapshot {
     /// Against the whole run, extends included (the phone's `span`).
     var progress: Double { min(1, remaining / max(1, timer.map { $0.duration + $0.extraTime } ?? 1)) }
 
-    static func select(_ timers: [TimerPayload], id: String? = nil, at date: Date) -> WatchTimerSnapshot {
+    static func select(_ stored: [TimerPayload], id: String? = nil, at date: Date) -> WatchTimerSnapshot {
+        let timers = stored.map { $0.current(at: date) }
         // A removed configured timer stays empty; never silently switch to another.
         if let id { return Self(date: date, timer: timers.first { $0.id == id }) }
         let running = timers.filter { $0.pausedRemaining == nil && $0.endDate > date }
@@ -74,13 +75,27 @@ struct WatchTimerSnapshot {
         let lastHour = timer.endDate.addingTimeInterval(-3600)
         let middle = lastHour > date ? [Self(date: lastHour, timer: timer)] : []
         let hours = hourlyRollovers(until: timer.endDate, from: date).map { Self(date: $0, timer: timer) }
-        return [first] + hours + middle + [Self(date: timer.endDate, timer: timer)]
+        // Each later phase or occurrence the phone sent starts at an end: the face moves
+        // on to it instead of sitting on Done; after the last, Done as before.
+        let later = timer.next.map(\.endDate).filter { $0 > timer.endDate }
+        let boundaries = ([timer.endDate] + later).map { Self(date: $0, timer: timer.current(at: $0)) }
+        return [first] + hours + middle + boundaries
     }
 
     /// A coarse "3d 4h" changes each time the remaining time crosses a whole hour, and
     /// reads live once under a day. Entries cost no reload budget: up to `limit` of
     /// those moments, plus the one-day mark when it falls within them, instead of a
     /// reload every hour (ext F7).
+    /// When a running timer's complication timeline reloads. Pure.
+    /// Just after this run's end, not after the last later run the phone sent: those
+    /// entries only bridge the gap, and a day-long next run drawn as a static "1d"
+    /// stayed frozen for days, an unconfigured face stayed on this timer when another
+    /// ended sooner (re-audit, Watch #1). Over a day: after the last hourly change.
+    static func reloadDate(for timer: TimerPayload, from now: Date) -> Date {
+        hourlyRollovers(until: timer.endDate, from: now).last.map { $0.addingTimeInterval(1) }
+            ?? timer.endDate.addingTimeInterval(60)
+    }
+
     static func hourlyRollovers(until end: Date, from date: Date, limit: Int = 24) -> [Date] {
         let left = end.timeIntervalSince(date)
         guard left >= 86400 else { return [] }

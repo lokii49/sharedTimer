@@ -83,12 +83,23 @@ struct SharedRoomTests {
 
     @Test func theDetailLineSaysWhoIsOnItThenWhoChangedIt() {
         // G7, owner: "You, Maya · Maya paused 2 min ago".
-        #expect(SharedRoom.detailLine(isOwner: true, joinedNames: ["Maya"], ownerName: nil, change: "Maya paused 2 min ago")
+        #expect(SharedRoom.detailLine(isOwner: true, summary: PeopleSummary(joinedNames: ["Maya"], joined: 1), ownerName: nil, change: "Maya paused 2 min ago")
                 == [String(localized: "You"), "Maya"].formatted(.list(type: .and, width: .narrow)) + " · Maya paused 2 min ago")
-        #expect(SharedRoom.detailLine(isOwner: true, joinedNames: [], ownerName: nil, change: nil) == String(localized: "You"))
+        #expect(SharedRoom.detailLine(isOwner: true, summary: nil, ownerName: nil, change: nil) == String(localized: "You"))
+        // B2: an invite not opened, and a joined person with no name, show.
+        let waiting = SharedRoom.detailLine(isOwner: true, summary: PeopleSummary(joinedNames: ["Maya"], joined: 2, notOpened: 1), ownerName: nil, change: nil)
+        #expect(waiting.contains(String(localized: "\(2) joined")))
+        #expect(waiting.contains(String(localized: "\(1) invites not opened")))
+        #expect(waiting.hasPrefix(String(localized: "You")))
         // G8, shared with you: "Shared by Sam · Sam extended".
-        #expect(SharedRoom.detailLine(isOwner: false, joinedNames: [], ownerName: "Sam", change: "Sam extended") == "Shared by Sam · Sam extended")
-        #expect(SharedRoom.detailLine(isOwner: false, joinedNames: [], ownerName: nil, change: nil) == "")
+        #expect(SharedRoom.detailLine(isOwner: false, summary: nil, ownerName: "Sam", change: "Sam extended") == "Shared by Sam · Sam extended")
+        // Someone asking leads the owner's line; never shown to someone it was shared with.
+        let asking = PeopleSummary(joinedNames: ["Maya"], joined: 1, askingNames: ["Sam"], asking: 1)
+        #expect(SharedRoom.detailLine(isOwner: true, summary: asking, ownerName: nil, change: nil).hasPrefix(String(localized: "Sam asks to join")))
+        let two = PeopleSummary(joinedNames: [], joined: 0, askingNames: ["Sam", "Ana"], asking: 2)
+        #expect(SharedRoom.detailLine(isOwner: true, summary: two, ownerName: nil, change: nil).hasPrefix(String(localized: "2 people ask to join")))
+        #expect(!SharedRoom.detailLine(isOwner: false, summary: asking, ownerName: "Sam", change: nil).contains(String(localized: "Sam asks to join")))
+        #expect(SharedRoom.detailLine(isOwner: false, summary: nil, ownerName: nil, change: nil) == "")
     }
 
     @Test func askingToJoinNamesOnePersonOrCountsSeveral() {
@@ -107,7 +118,7 @@ struct SharedRoomTests {
     /// typed name still counts.
     @Test func peopleSummaryCountsEveryRowOfPeople() {
         let people: [ShareInvites.Person] = [
-            .init(id: "own", name: "Lokesh", label: nil, status: .owner, access: nil),
+            .init(id: "own", name: "Jordan", label: nil, status: .owner, access: nil),
             .init(id: "s", name: "Sam", label: nil, status: .opened, access: .viewOnly),
             .init(id: "x", name: nil, label: nil, status: .opened, access: .canChange),
             .init(id: "g", name: nil, label: "Grandma", status: .notOpened, access: .viewOnly),
@@ -117,7 +128,8 @@ struct SharedRoomTests {
             .init(id: "request:r", name: "Rita", label: nil, status: .asked, access: nil),
             .init(id: "request:q", name: nil, label: nil, status: .asked, access: nil)
         ]
-        #expect(ShareInvites.summary(of: people) == PeopleSummary(joinedNames: ["Sam"], joined: 2, notOpened: 3, askingNames: ["Rita"], asking: 2))
+        // Someone let in counts as joined, not as an invite not opened (O7).
+        #expect(ShareInvites.summary(of: people) == PeopleSummary(joinedNames: ["Sam", "Lee"], joined: 3, notOpened: 2, askingNames: ["Rita"], asking: 2))
     }
 
     /// Memory written by an older build (no summary, no owner name) still decodes.

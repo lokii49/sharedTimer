@@ -19,6 +19,8 @@
 //    invite-setup  (owner)        private share, one view-only + one can-change invite;
 //                                 prints both links and the timer id
 //    invite-join   (participant)  accepts CLASH_SHARE_URL, prints its permission, tries a write
+//    invite-peek   (participant)  only reads CLASH_SHARE_URL's metadata, never accepts (L4:
+//                                 an offer closed with Not Now, or an accept that failed)
 //    invite-status (owner)        CLASH_TIMER_ID: every participant's role/permission/status/name
 //    invite-flip   (owner)        CLASH_TIMER_ID, CLASH_PERMISSION=ro|rw for accepted people
 //    invite-check  (participant)  CLASH_TIMER_ID: permission now + a write attempt
@@ -36,6 +38,9 @@
 //    layer-remove  CLASH_TIMER_ID CLASH_PERSON
 //    layer-decide  CLASH_TIMER_ID CLASH_DECIDE=approve-ro|deny (the first person asking)
 //    purge on the owner afterwards removes the record.
+//    nn-invite     (owner) a view-only invite "Pro" on a new timer, or on CLASH_TIMER_ID
+//                  (Invite Again); prints the link the person taps. The 14 Pro's UI test
+//                  testDeviceNotNowOnAJoinedInvite then answers the Add sheet (picks 1A, C).
 //
 //  Each round: the owner resets the record to "running, 30 min left"; both read it;
 //  at T the owner pauses and, 0.3 s later, the participant adds 5 min — each pushing from
@@ -70,6 +75,7 @@ struct TwoDeviceClashTests {
         case "viewonly": try await viewonly()
         case "invite-setup": try await inviteSetup()
         case "invite-join": try await inviteJoin()
+        case "invite-peek": try await invitePeek()
         case "invite-status": try await inviteStatus()
         case "invite-flip": try await inviteFlip()
         case "invite-check": try await inviteCheck()
@@ -91,6 +97,8 @@ struct TwoDeviceClashTests {
         case "layer-accept": await layerAccept()
         case "invite-changes": await inviteChanges(mark: false)
         case "links-check": await linksCheck()
+        case "owner-pause": try await ownerPause()
+        case "follow": try await follow()
         case "base-join": try await baseJoin()
         case "base-change": try await baseChange()
         case "base-extend": try await baseExtend()
@@ -103,6 +111,7 @@ struct TwoDeviceClashTests {
         case "refetch-gone": try await refetchGone()
         case "layer-leave": await layerLeave()
         case "link-of": await linkOf()
+        case "metadata-only": await metadataOnly()
         case "owed-retry": try await owedRetry()
         case "actor-id": try await actorID()
         case "pull-gate": try await pullGate()
@@ -113,6 +122,8 @@ struct TwoDeviceClashTests {
         case "actor-read": try await actorRead()
         case "m1-invite": try await m1Invite()
         case "h3-race": try await h3Race()
+        case "nn-invite": await nnInvite()
+        case "peer-list": try await peerList()
         default: Issue.record("unknown CLASH_ROLE")
         }
     }
@@ -550,6 +561,17 @@ struct TwoDeviceClashTests {
         print("CLASH_JOIN write=\(await writeAttempt(link))")
     }
 
+    private func invitePeek() async throws {
+        await diagnose()
+        let url = shareURL(from: try #require(env["CLASH_SHARE_URL"].flatMap(URL.init(string:))))
+        do {
+            let metadata = try await Self.container.shareMetadata(for: url)
+            print("CLASH_PEEK metadata role=\(metadata.participantRole.rawValue) status=\(metadata.participantStatus.rawValue) permission=\(metadata.participantPermission.rawValue)")
+        } catch {
+            print("CLASH_PEEK metadata failed code=\((error as? CKError)?.code.rawValue ?? -1) \(error.localizedDescription)")
+        }
+    }
+
     private func ownerShare(_ id: String) async throws -> CKShare {
         let link = try #require(CloudLinkStore.get(timerID: id))
         let shareName = try #require(link.shareRecordName)
@@ -602,8 +624,38 @@ struct TwoDeviceClashTests {
         case .everyoneShare: "everyoneShare"
         case .notOwner: "notOwner"
         case .failed: "failed"
+        case .timerUnavailable: "timerUnavailable"
         case .timedOut(let id): "timedOut pid=\(id.prefix(6))"
         }
+    }
+
+    /// peer-list (participant): what this phone reads of the share's people, the
+    /// question behind "Apple's screen or ours" (2026-12-20). Counts and states only,
+    /// never names.
+    private func peerList() async throws {
+        let link = try #require(CloudLinkStore.get(timerID: env["CLASH_TIMER_ID"] ?? ""))
+        let zone = CKRecordZone.ID(zoneName: link.zoneName, ownerName: link.zoneOwnerName)
+        let shareID = try #require(link.shareRecordName.map { CKRecord.ID(recordName: $0, zoneID: zone) })
+        let share = try #require(try await Self.container.sharedCloudDatabase.record(for: shareID) as? CKShare)
+        print("CLASH_PEERS isOwner=\(link.isOwner) count=\(share.participants.count) me=\(share.currentUserParticipant.map { "\($0.role.rawValue)/\($0.acceptanceStatus.rawValue)" } ?? "nil")")
+        for p in share.participants {
+            print("CLASH_PEERS role=\(p.role.rawValue) status=\(p.acceptanceStatus.rawValue) perm=\(p.permission.rawValue) named=\(p.userIdentity.nameComponents != nil) me=\(p == share.currentUserParticipant)")
+        }
+    }
+
+    private func nnInvite() async {
+        await diagnose()
+        let payload: TimerPayload
+        if let id = env["CLASH_TIMER_ID"], let stored = TimerStore.loadAll().first(where: { $0.id == id }) {
+            payload = stored
+        } else {
+            payload = TimerPayload(label: "Not Now test", duration: 3600, alarmEnabled: false, vibrationEnabled: false)
+            TimerStore.save(payload)
+        }
+        let result = await ShareInvites.createInvite(for: payload, access: .viewOnly, label: "Pro", timeout: 30)
+        print("CLASH_NN id=\(payload.id) \(outcome(result))")
+        if case .link(let url, _) = result { print("CLASH_NN_URL=\(payload.url(liveShare: url).absoluteString)") }
+        await layerLoad(payload.id)
     }
 
     private func layerLoad(_ id: String) async {
@@ -940,6 +992,9 @@ struct TwoDeviceClashTests {
         guard let id = env["CLASH_TIMER_ID"] else { return }
         CloudSyncController.pushDelete(id: id)
         TimerStore.delete(id: id)
+        // An aborted `NN_ANSWER=kill` run leaves its offer remembered: it would pop up
+        // over later device UI tests.
+        UnansweredOffers.remove(id)
         try? await Task.sleep(for: .seconds(5))
         print("CLASH_CLEANUP id=\(id) linkLeft=\(CloudLinkStore.get(timerID: id) != nil)")
     }
@@ -976,6 +1031,44 @@ struct TwoDeviceClashTests {
     //               the owner's change), pushed by the app's pushUp; the owner's Vibrate must
     //               survive and the end move 5 min
     // invite-deleted (owner): a timer deleted here gets no invite and no record
+
+    /// owner-pause (owner): CLASH_TIMER_ID paused through the app's own push.
+    private func ownerPause() async throws {
+        let id = try #require(env["CLASH_TIMER_ID"])
+        let link = try #require(CloudLinkStore.get(timerID: id))
+        let server = try #require(await serverPayload(link))
+        // Pause only (device runs execute each test twice; a toggle resumed it again).
+        let paused = server.isPaused ? server : server.paused()
+        TimerStore.save(paused)
+        if !server.isPaused { await CloudSyncController.pushUpAwaiting(paused, action: "paused") }
+        let after = try #require(await serverPayload(link))
+        print("CLASH_OWNER_PAUSE paused=\(after.isPaused) upd=\(after.updatedAt?.timeIntervalSince1970 ?? 0)")
+        #expect(after.isPaused == paused.isPaused)
+    }
+
+    /// follow (participant, after owner-pause): the app's own pull brings the owner's
+    /// change in. Pins `ignoresSharedZoneChange` against the owner name CloudKit really
+    /// gives a joined zone (re-audit; the spelling was never seen on two phones).
+    private func follow() async throws {
+        let id = try #require(env["CLASH_TIMER_ID"])
+        let link = try #require(CloudLinkStore.get(timerID: id))
+        let server = try #require(await serverPayload(link))
+        let before = TimerStore.loadAll().first { $0.id == id }
+        let (updated, deleted): ([TimerPayload], [String]) = await withCheckedContinuation { continuation in
+            CloudSyncController.pullChanges { updated, deleted in continuation.resume(returning: (updated, deleted)) }
+        }
+        // Handled as the app's own pull handles them (this host shares the installed
+        // app's store, tokens and bases): every copy saved, every deletion applied, or
+        // the committed tokens would skip them for the app. Arming waits for its launch.
+        TimerStore.save(contentsOf: updated)
+        for gone in deleted { TimerStore.delete(id: gone) }
+        let stored = TimerStore.loadAll().first { $0.id == id }
+        // The real test: the owner's pause arrives through the shared-zone filter.
+        print("CLASH_FOLLOW inPull=\(updated.contains { $0.id == id }) beforePaused=\(before.map { "\($0.isPaused)" } ?? "missing") serverPaused=\(server.isPaused) storedPaused=\(stored.map { "\($0.isPaused)" } ?? "missing") pulled=\(updated.count) deleted=\(deleted.count) owner=\(link.zoneOwnerName.hasPrefix("_") ? "record-name" : link.zoneOwnerName)")
+        // The installed app may have pulled it first (a push woke it): then `inPull` is
+        // false and the stored copy alone shows the filter let it through.
+        #expect(stored?.isPaused == server.isPaused)
+    }
 
     private func baseJoin() async throws {
         await diagnose()
@@ -1062,6 +1155,19 @@ struct TwoDeviceClashTests {
 
     /// Read-only: for CLASH_IDS (comma-separated), the link, the stored copy and whether
     /// the record exists on the server (looked up by the timer id in the private zone too).
+    /// Reads an invite's share metadata only (no accept, no UI): does that alone claim a
+    /// one-time slot? Compare the owner's `invite-status` before and after.
+    /// `CLASH_SHARE_URL` is the iCloud share URL (the `ckshare` value).
+    private func metadataOnly() async {
+        guard let text = env["CLASH_SHARE_URL"], let url = URL(string: text) else {
+            return print("CLASH_META no CLASH_SHARE_URL")
+        }
+        let membership = await withCheckedContinuation { done in
+            CloudSyncController.shareMembership(from: url) { done.resume(returning: $0) }
+        }
+        print("CLASH_META membership=\(membership)")
+    }
+
     private func linkOf() async {
         for id in (env["CLASH_IDS"] ?? "").split(separator: ",").map(String.init) {
             let link = CloudLinkStore.get(timerID: id)
@@ -1072,7 +1178,8 @@ struct TwoDeviceClashTests {
                 let record = try await database.record(for: CKRecord.ID(recordName: link?.recordName ?? id, zoneID: zone))
                 onServer = "yes share=\(record.share != nil)"
             } catch { onServer = "no \((error as? CKError)?.code.rawValue ?? -1)" }
-            print("CLASH_LINK_OF \(id.prefix(8)) link=\(link.map { "owner=\($0.isOwner) zoneOwner=\($0.zoneOwnerName) share=\($0.shareRecordName != nil)" } ?? "none") stored=\(TimerStore.loadAll().contains { $0.id == id }) left=\(CloudLinkStore.hasLeft(timerID: id)) server=\(onServer)")
+            print("CLASH_LINK_OF \(id.prefix(8)) link=\(link.map { "owner=\($0.isOwner) zoneOwner=\($0.zoneOwnerName) share=\($0.shareRecordName != nil)" } ?? "none") stored=\(TimerStore.loadAll().contains { $0.id == id }) left=\(CloudLinkStore.hasLeft(timerID: id)) offer=\(UnansweredOffers.get(id).map { "joined=\($0.joined),wasMember=\($0.wasMember.map(String.init) ?? "nil"),declined=\($0.declined),hidden=\($0.hidden)" } ?? "none") retry=\(CloudLinkStore.acceptRetries()[id] != nil) server=\(onServer)")
+            for line in OfferTrace.lines(for: id) { print("CLASH_TRACE \(line)") }
         }
     }
 

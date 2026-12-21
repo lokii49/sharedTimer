@@ -71,10 +71,7 @@ struct WatchTimerProvider: AppIntentTimelineProvider {
         }
         // Over a day: the hourly changes are entries (`hourlyRollovers`); reload after
         // the last of them, not every hour.
-        let rollovers = WatchTimerSnapshot.hourlyRollovers(until: timer.endDate, from: now)
-        let nextReload = rollovers.last.map { $0.addingTimeInterval(1) }
-            ?? entries.last!.date.addingTimeInterval(60)
-        return Timeline(entries: entries, policy: .after(nextReload))
+        return Timeline(entries: entries, policy: .after(WatchTimerSnapshot.reloadDate(for: timer, from: now)))
     }
 }
 

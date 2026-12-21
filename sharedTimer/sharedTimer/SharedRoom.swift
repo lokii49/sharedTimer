@@ -11,6 +11,31 @@ import CloudKit
 /// with), who is on it from the summary People keeps (`ShareInviteMemory.summary`), and
 /// the owner's name from the accept (`ownerName`). Nothing here reaches iCloud.
 enum SharedRoom {
+    /// A request to join this phone sent and is still waiting on (E3, owner's pick C).
+    struct Waiting: Identifiable, Equatable {
+        let id: String
+        let label: String
+        let ownerName: String?
+    }
+
+    /// Newest first: the one just asked for sits on top.
+    static func waiting(_ requests: [String: ShareInvites.PendingRequests.Entry]) -> [Waiting] {
+        requests.sorted { $0.value.askedAt > $1.value.askedAt }
+            .map { Waiting(id: $0.key, label: $0.value.label, ownerName: $0.value.ownerName) }
+    }
+
+    /// "Waiting for Sam" when the owner's name is known.
+    static func waitingTitle(_ waiting: Waiting) -> String {
+        if let owner = waiting.ownerName, !owner.isEmpty { return String(localized: "Waiting for \(owner)") }
+        return String(localized: "Waiting to join")
+    }
+
+    /// The note when a waiting request turns into the timer.
+    static func joinedNote(label: String, ownerName: String?) -> String {
+        if let owner = ownerName, !owner.isEmpty { return String(localized: "You're in: “\(label)”. \(owner) let you in.") }
+        return String(localized: "You're in: “\(label)”.")
+    }
+
     /// A timer you share shows in Mine and in Shared: each tab zooms from its own card.
     static func zoomID(_ timerID: String) -> String { "shared-" + timerID }
 
@@ -58,10 +83,29 @@ enum SharedRoom {
 
     /// G7 / G8: who's on it, then who changed it last. The owner reads "You, Maya ·
     /// Maya paused 2 min ago"; someone it was shared with "Shared by Sam · Sam added".
-    static func detailLine(isOwner: Bool, joinedNames: [String], ownerName: String?, change: String?) -> String {
+    /// The owner's part counts like the Shared tab's caption: a joined person with no
+    /// name, and invites not opened yet, read as "You" alone after sharing, which
+    /// looked like the share hadn't worked (deeper audit B2).
+    static func detailLine(isOwner: Bool, summary: PeopleSummary?, ownerName: String?, change: String?) -> String {
         var parts: [String] = []
+        // Someone waiting on the owner leads (owner's pick, 2026-12-20): the line is a
+        // button to People, where the request is answered.
+        if isOwner, let summary, summary.asking > 0 {
+            if summary.asking == 1, let name = summary.askingNames.first, !name.isEmpty {
+                parts.append(String(localized: "\(name) asks to join"))
+            } else if summary.asking == 1 {
+                parts.append(String(localized: "Someone asks to join"))
+            } else {
+                parts.append(String(localized: "\(summary.asking) people ask to join"))
+            }
+        }
         if isOwner {
-            parts.append(([String(localized: "You")] + joinedNames).formatted(.list(type: .and, width: .narrow)))
+            let named = summary?.joinedNames ?? []
+            parts.append(([String(localized: "You")] + named).formatted(.list(type: .and, width: .narrow)))
+            if let summary {
+                if summary.joined > named.count { parts.append(String(localized: "\(summary.joined) joined")) }
+                if summary.notOpened > 0 { parts.append(String(localized: "\(summary.notOpened) invites not opened")) }
+            }
         } else if let ownerName {
             parts.append(String(localized: "Shared by \(ownerName)"))
         }
@@ -121,16 +165,36 @@ enum SharedRoom {
         Array(names.compactMap { $0.trimmingCharacters(in: .whitespaces).first.map { String($0).uppercased() } }.prefix(4))
     }
 
+    /// The owner's avatar row: an initial per named person, then "+2" for everyone else
+    /// who joined (iCloud gives no name, or there are more than fit), so a shared timer
+    /// never reads as yours alone once people joined (owner's pick 5, 2026-12-20). Pure.
+    static func ownerAvatars(_ summary: PeopleSummary?) -> [String] {
+        guard let summary, summary.joined > 0 else { return [] }
+        let shown = initials(summary.joinedNames.prefix(3).map { $0 })
+        let rest = summary.joined - shown.count
+        return shown + (rest > 0 ? ["+\(rest)"] : [])
+    }
+
+    /// Stored copies whose live link is still joining: an accept retry, no link yet. Pure.
+    static func joining(retries: Set<String>, links: [String: CloudLink], stored: Set<String>) -> Set<String> {
+        retries.filter { links[$0] == nil && stored.contains($0) }
+    }
+
     /// What the tab reads from the App Group, loaded off the main thread.
     struct Snapshot {
         var links: [String: CloudLink] = [:]
         var facts: [String: BaseFacts] = [:]
         var memory: [String: ShareInviteMemory] = [:]
         var readOnly: Set<String> = []
+        /// Copies kept while their live link waits for iCloud to join (an accept retry):
+        /// Shared shows them as "Joining…" instead of nothing (owner's pick 5, 2026-12-20).
+        var joining: Set<String> = []
 
         static func load(for timers: [TimerPayload]) -> Snapshot {
             var snapshot = Snapshot()
             snapshot.links = CloudLinkStore.all()
+            snapshot.joining = SharedRoom.joining(retries: Set(CloudLinkStore.acceptRetries().keys), links: snapshot.links,
+                                                  stored: Set(timers.map(\.id)))
             for payload in timers where side(of: snapshot.links[payload.id]) != nil {
                 snapshot.facts[payload.id] = SharedRoom.facts(from: CloudSyncController.SyncBase.load(timerID: payload.id))
                 snapshot.memory[payload.id] = ShareInviteMemoryStore.get(payload.id)
@@ -155,22 +219,44 @@ struct SharedRoomView: View {
     var selectedID: String? = nil
     /// iPhone: the namespace a pushed row zooms from, as Mine's cards do.
     var zoom: Namespace.ID? = nil
+    /// Requests to join this phone is waiting on (E3).
+    var waiting: [SharedRoom.Waiting] = []
+    var onStopWaiting: (String) -> Void = { _ in }
 
     var body: some View {
         let sections = SharedRoom.sections(timers, links: snapshot.links)
         Group {
             if !loaded {
                 Color.clear
-            } else if sections.youShare.isEmpty && sections.withYou.isEmpty {
+            } else if sections.youShare.isEmpty && sections.withYou.isEmpty && waiting.isEmpty && joiningTimers.isEmpty {
                 emptyState
             } else {
                 List {
+                    if !waiting.isEmpty {
+                        Section { ForEach(waiting) { waitingRow($0) } } header: { header("Asked to join") }
+                    }
+                    if !joiningTimers.isEmpty {
+                        Section { ForEach(joiningTimers) { joiningRow($0) } } header: { header("Joining") }
+                    }
                     if !sections.youShare.isEmpty {
                         Section { ForEach(sections.youShare) { row($0, side: .youShare) } } header: { header("You share") }
                     }
                     if !sections.withYou.isEmpty {
                         Section { ForEach(sections.withYou) { row($0, side: .withYou) } } header: { header("Shared with you") }
                     }
+                    // Owner's pick 5: the next timer to share, without going back to Mine.
+                    Button { onShareATimer() } label: {
+                        Label("Share Another Timer", systemImage: "plus")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.glass)
+                    .frame(maxWidth: 560)
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 4, trailing: 16))
+                    .accessibilityIdentifier("shareAnother")
                     Text("Copies opened from a plain link or a QR code are yours alone: they stay in Mine.")
                         .font(.footnote)
                         .foregroundStyle(GlassRoom.sub)
@@ -185,6 +271,28 @@ struct SharedRoomView: View {
         .background(GlassRoomBackground())
     }
 
+    private var joiningTimers: [TimerPayload] {
+        timers.filter { snapshot.joining.contains($0.id) }
+    }
+
+    /// A copy whose live link waits for iCloud: it joins on its own, so no button.
+    private func joiningRow(_ payload: TimerPayload) -> some View {
+        JoiningRowText(label: payload.label)
+        .foregroundStyle(.white)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .modifier(SharedRowOpen(id: payload.id, onOpen: onOpen, selected: selectedID == payload.id, zoom: nil))
+        .accessibilityIdentifier("joining-\(payload.id)")
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+    }
+
     private func header(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .glassSectionTitle()
@@ -194,11 +302,11 @@ struct SharedRoomView: View {
     private func row(_ payload: TimerPayload, side: SharedRoom.Side) -> some View {
         let memory = snapshot.memory[payload.id]
         let change = SharedRoom.lastChange(snapshot.facts[payload.id], stored: payload)
-        let names = side == .youShare ? (memory?.summary?.joinedNames ?? []) : (memory?.ownerName.map { [$0] } ?? [])
+        let avatars = side == .youShare ? SharedRoom.ownerAvatars(memory?.summary) : SharedRoom.initials(memory?.ownerName.map { [$0] } ?? [])
         let badge: String? = side == .withYou
             ? (snapshot.readOnly.contains(payload.id) ? String(localized: "View only") : String(localized: "Can change"))
             : nil
-        return LiveGlassCard(payload: payload, change: nil, badge: badge, people: SharedRoom.initials(names),
+        return LiveGlassCard(payload: payload, change: nil, badge: badge, people: avatars,
                              caption: { date in
                                  SharedRoom.caption(side: side, change: change, ownerName: memory?.ownerName, summary: memory?.summary, now: date)
                              }) {
@@ -218,14 +326,66 @@ struct SharedRoomView: View {
         .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
     }
 
+    private func waitingRow(_ waiting: SharedRoom.Waiting) -> some View {
+        AskRow(text: SharedRoom.waitingTitle(waiting) + " · " + waiting.label, icon: "hourglass") {
+            // Solid, as Review: no glass on the row's glass.
+            Button("Stop Waiting") { onStopWaiting(waiting.id) }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(GlassRoom.ink)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 14)
+                .frame(minHeight: 32)
+                .background(Capsule().fill(.white))
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("stopWaiting-\(waiting.id)")
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("waiting-\(waiting.id)")
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
+    }
+
+    /// Icon beside the text; above it at accessibility sizes, where a Label's icon
+    /// pushed the second line in under it.
+    private struct JoiningRowText: View {
+        let label: String
+        @Environment(\.dynamicTypeSize) private var typeSize
+
+        var body: some View {
+            let icon = Image(systemName: "arrow.triangle.2.circlepath.icloud").font(.subheadline)
+            let text = VStack(alignment: .leading, spacing: 2) {
+                Text("Joining “\(label)”…").font(.subheadline.weight(.semibold))
+                Text("It joins once this phone is online and signed in to iCloud. Until then it's your own copy, in Mine.")
+                    .font(.footnote)
+                    .foregroundStyle(GlassRoom.sub)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) { icon; text }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 10) { icon; text }
+            }
+        }
+    }
+
     /// Side by side; stacked at accessibility sizes, where "Review" broke mid-word.
     private struct AskRow<Action: View>: View {
         let text: String
+        var icon = "bell"
         @ViewBuilder var action: () -> Action
         @Environment(\.dynamicTypeSize) private var typeSize
 
         var body: some View {
-            let label = Label { Text(text).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: "bell") }
+            let label = Label { Text(text).frame(maxWidth: .infinity, alignment: .leading) } icon: { Image(systemName: icon) }
                 .font(.subheadline)
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 8) { label; action() }

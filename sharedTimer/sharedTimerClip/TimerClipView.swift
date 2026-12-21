@@ -103,7 +103,8 @@ struct TimerClipView: View {
                         Button("Stop") {
                             alarm.stop()
                             vibration.stop()
-                            TimerStore.acknowledgeFinish(id: payload.id)
+                            // Never a next phase already running (deeper audit R2).
+                            TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
                         }
                         .buttonStyle(.glassPill)
                         .padding(.top, 10)
@@ -112,7 +113,7 @@ struct TimerClipView: View {
                         // pick A, 2026-11-28; the Clip has no Repeat to sit beside).
                         Button("Done") {
                             acknowledgedEnd = payload.endDate
-                            TimerStore.acknowledgeFinish(id: payload.id)
+                            TimerStore.acknowledgeFinishIfStillFinished(id: payload.id)
                         }
                         .buttonStyle(.glassPill)
                         .padding(.top, 10)
@@ -145,7 +146,8 @@ struct TimerClipView: View {
                 guard payload.recurrence != nil else { return }
                 let before = current ?? self.payload
                 // A yearly celebration has already moved on: its moment is the one that just passed.
-                if before.celebration != nil, !before.isPaused, before.endDate <= Date(), before.endDate > Date().addingTimeInterval(-5) {
+                if before.celebration != nil, !before.isPaused, before.endDate <= Date(), before.endDate > Date().addingTimeInterval(-5),
+                   !TimerStore.isCelebrationSeen(id: before.id, end: before.endDate) {
                     celebrating = before
                 }
                 // Only an occurrence that really finished rings here, never a paused one
@@ -160,7 +162,9 @@ struct TimerClipView: View {
             .onChange(of: done) { _, isExpired in
                 guard payload.sequence == nil, isExpired, !hasAlarmed else { return }
                 hasAlarmed = true
-                if payload.celebration != nil { celebrating = payload }
+                // Not after Stop/Done (the Clip didn't check, unlike Messages).
+                if payload.celebration != nil, !TimerStore.isFinishAcknowledged(id: payload.id),
+                   !TimerStore.isCelebrationSeen(id: payload.id, end: payload.endDate) { celebrating = payload }
                 guard !TimerStore.isAlarmKitArmed(id: payload.id) else { return }
                 if payload.alarmEnabled { alarm.start() }
                 if payload.vibrationEnabled {
@@ -174,10 +178,8 @@ struct TimerClipView: View {
             current = payload.advancedSequence()
             hasAlarmed = current!.isExpired
             // Opened after zero, within the hour and not yet seen: the moment.
-            if let shown = current, shown.celebration != nil, shown.isExpired, shown.overtime() != nil,
-               !TimerStore.isFinishAcknowledged(id: shown.id) {
-                celebrating = shown
-            }
+            // Yearly ones too (1.0.16): the occurrence that just passed.
+            if let shown = current, let moment = TimerStore.unseenCelebrationMoment(shown) { celebrating = moment }
         }
         .fullScreenCover(item: $celebrating) { moment in
             CelebrationMomentView(payload: moment, fromName: moment.celebration?.from,

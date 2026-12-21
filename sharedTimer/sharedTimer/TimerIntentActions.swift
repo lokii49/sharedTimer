@@ -69,34 +69,54 @@ enum TimerIntentActions {
     }
 
     static func read(timerID: String) throws -> Snapshot {
-        try snapshot(TimerStore.loadAll().first { $0.id == timerID })
+        // A Repeat on the alert while Timer was closed: the run it started (G3).
+        AlarmController.foldPanelRepeats(ids: [timerID])
+        return try snapshot(TimerStore.loadAll().first { $0.id == timerID })
     }
 
     static func perform(timerID: String, mutation: Mutation) async throws -> TimerPayload {
+        try await performChange(timerID: timerID, mutation: mutation).payload
+    }
+
+    /// As `perform`, also saying whether anything changed: Pause on a paused timer
+    /// (Resume on a running one) changes nothing, and must not offer an undo that would
+    /// do the opposite (audit 2026-12-19, C4).
+    static func performChange(timerID: String, mutation: Mutation) async throws -> (payload: TimerPayload, changed: Bool) {
         // Use the ID only: a saved Shortcut's entity name/state can be days old.
+        // A Repeat on the alert while Timer was closed: the run it started (G3).
+        AlarmController.foldPanelRepeats(ids: [timerID])
         let stored = TimerStore.loadAll().first { $0.id == timerID }
         guard !TimerStore.isReadOnly(id: timerID) else { throw TimerIntentError.timerReadOnly }
         let updated = try updated(stored, mutation: mutation)
-        if case .pause = mutation, stored?.isPaused == true { return updated }
-        if case .resume = mutation, stored?.isPaused == false { return updated }
+        if case .pause = mutation, stored?.isPaused == true { return (updated, false) }
+        if case .resume = mutation, stored?.isPaused == false { return (updated, false) }
         TimerStore.save(updated)
         // Reserved with the save, sent after arming (S1, see `reservePush`).
         let push = CloudSyncController.reservePush(updated, action: mutation.action)
         defer { push.open() }
+        // Shown at once, before the arming (audit, Watch #1): an open detail screen kept
+        // the old copy meanwhile, and a Pause tapped there dropped this change.
+        await MainActor.run { NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil) }
+        WatchSyncController.pushCurrentState()
         // A person's change (Siri / Shortcuts): end an earlier occurrence still ringing.
         await AlarmController.dismissRinging(timerID: updated.id, reason: "change")
-        await TimerArming.armAwaiting(updated)
-        // Refresh local surfaces before waiting for the best-effort cloud upload.
-        WatchSyncController.pushCurrentState()
-        await MainActor.run {
-            TimerShortcuts.updateAppShortcutParameters()
-            NotificationCenter.default.post(name: .externalTimerStoreChange, object: nil)
-        }
+        // The newest stored copy, so two changes close together arm the later one.
+        // Deleted meanwhile: nothing to arm (re-arming re-created an alarm the delete
+        // had just cleared; re-audit, Watch #5).
+        await TimerArming.armIfStillStored(id: updated.id)
+        await MainActor.run { TimerShortcuts.updateAppShortcutParameters() }
         // iCloud before Spotlight: the people sharing it matter more than search,
         // and Spotlight's wait can run to its timeout.
         await push.send()
         await TimerSpotlightIndex.shared.refreshAwaiting()
-        return updated
+        return (updated, true)
+    }
+
+    /// Whether an undo can reverse `mutation` on `payload`: Remove Time refuses a
+    /// repeating countdown, so undoing Add Time on one did nothing (C7).
+    static func canUndo(_ mutation: Mutation, on payload: TimerPayload) -> Bool {
+        if case .extend = mutation { return payload.recurrence == nil }
+        return true
     }
 
     static func spokenTime(_ seconds: Double) -> String {

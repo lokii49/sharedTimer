@@ -72,7 +72,14 @@ enum CloudLinkStore {
             links[link.timerID] = link
             persist(links)
         }
+        // The record is this timer's again: a queued removal of it as a stray upload
+        // would delete the live timer on every device (cross-check of Y5).
+        if link.isOwner { removePendingDelete(timerID: strayUploadPrefix + link.timerID) }
     }
+
+    /// `pendingDeletes` key prefix for an upload queued for removal (not a timer's id).
+    static let strayUploadPrefix = "stray-upload:"
+
 
     /// Read-modify-write of one existing link under the lock — `transform` sees the
     /// current stored value, so a concurrent `set`/`remove` isn't overwritten with a
@@ -145,8 +152,12 @@ enum CloudLinkStore {
     /// owner deleted it for everyone (or stopped sharing) during the Undo window — a pull
     /// applied that and dropped the link. Undo then says so instead of restoring a copy
     /// that no longer follows anyone (owner's call F11, 2026-12-17).
-    static func undoFindsShareGone(leftShare: Bool, linkNow: CloudLink?) -> Bool {
-        leftShare && linkNow == nil
+    /// `hadLink`: the timer was in iCloud when removed. Its link gone by Undo means it
+    /// was deleted elsewhere meanwhile (the owner, or another of this person's devices):
+    /// restored unlinked, Sync with iCloud uploaded it again to every device (removal
+    /// audit #9).
+    static func undoFindsShareGone(leftShare: Bool, linkNow: CloudLink?, hadLink: Bool = false) -> Bool {
+        (leftShare || hadLink) && linkNow == nil
     }
 
     /// Signed in to another Apple ID (`CloudSyncController.checkAccount`): deletes and
@@ -201,6 +212,7 @@ enum CloudLinkStore {
     }
 
     static func addPendingLeave(_ link: CloudLink) {
+        OfferTrace.note(link.timerID, "pendingLeave")
         lock.withLock {
             var links = pendingLeaves().filter { $0.timerID != link.timerID }
             links.append(link)
@@ -231,6 +243,7 @@ enum CloudLinkStore {
     private static let marksLock = AppGroupLock("CloudLinkMarks")
 
     static func markLeft(timerID: String) {
+        OfferTrace.note(timerID, "markLeft")
         marksLock.lock(); defer { marksLock.unlock() }
         var ids = Set(defaults?.stringArray(forKey: leftKey) ?? [])
         guard ids.insert(timerID).inserted else { return }
@@ -252,6 +265,11 @@ enum CloudLinkStore {
 
     static func isUndoPending(timerID: String, now: Date = Date()) -> Bool {
         hasMark(undoPendingKey, timerID: timerID, now: now)
+    }
+
+    static func undoPendingIDs(now: Date = Date()) -> Set<String> {
+        let marks = (defaults?.dictionary(forKey: undoPendingKey) as? [String: Double]) ?? [:]
+        return Set(marks.filter { $0.value > now.timeIntervalSince1970 }.keys)
     }
 
     /// A push of this timer is running or queued in some process (app, Messages, an
@@ -286,11 +304,13 @@ enum CloudLinkStore {
     /// a pause made offline stayed on this phone only, and the next pull put the
     /// server's copy over it (audit 2026-12-17, S2). While owed, pulls leave the stored
     /// copy alone; the app re-sends it on its next pull (`retryOwedPushes`), through the
-    /// usual merge. Expires after a day, so a push that can't go doesn't hold the
-    /// timer's pulls back for ever.
+    /// usual merge. Each failed retry renews it; untouched, it expires after a week, so
+    /// a push that can't go doesn't hold the timer's pulls back for ever. (A day lost a
+    /// change made offline when Timer wasn't opened again within it: the pull then put
+    /// the server's copy over it.)
     private static let pushOwedKey = "cloudPushOwed"
     private static let pushOwedActionKey = "cloudPushOwedAction"
-    static let pushOwedLifetime: TimeInterval = 86_400
+    static let pushOwedLifetime: TimeInterval = 7 * 86_400
 
     static func setPushOwed(timerID: String, action: String?, now: Date = Date()) {
         setMark(pushOwedKey, timerID: timerID, action != nil, lifetime: pushOwedLifetime, now: now)
@@ -324,12 +344,112 @@ enum CloudLinkStore {
     private static let acceptInFlightKey = "cloudAcceptInFlight"
     static let acceptInFlightLifetime: TimeInterval = 30
 
+    /// Live links whose accept failed (offline, iCloud slow) for a timer that was added as
+    /// a copy: the link to try again on the next foreground, for two weeks. It used to
+    /// stay a copy for good, saying "Shared timer from a link" (audit 2026-12-19, M6).
+    private static let acceptRetryKey = "acceptRetries.v1"
+    static let acceptRetryLifetime: TimeInterval = 14 * 86400
+
+    static func setAcceptRetry(timerID: String, link: URL?, now: Date = Date()) {
+        marksLock.lock(); defer { marksLock.unlock() }
+        var all = (defaults?.dictionary(forKey: acceptRetryKey) as? [String: [String: Any]]) ?? [:]
+        all = all.filter { (($0.value["at"] as? Double) ?? 0) > now.timeIntervalSince1970 - acceptRetryLifetime }
+        all[timerID] = link.map { ["url": $0.absoluteString, "at": now.timeIntervalSince1970] }
+        defaults?.set(all, forKey: acceptRetryKey)
+    }
+
+    /// Where `ShareInvites.PendingRequests` keeps join requests (App Group). Read here
+    /// too, by `isJoiningSomeoneElses`, since the sync code can't see ShareInvites.
+    static let joinRequestsKey = "shareAccessRequests.v1"
+
+    /// A copy this phone is still trying to join someone else's share of: a failed accept
+    /// to retry, or a join request waiting for the owner (14 days, as PendingRequests).
+    static func isJoiningSomeoneElses(timerID: String, now: Date = Date()) -> Bool {
+        if acceptRetries(now: now)[timerID] != nil { return true }
+        struct Asked: Decodable { let askedAt: Date }
+        guard let data = defaults?.data(forKey: joinRequestsKey),
+              let asked = (try? JSONDecoder().decode([String: Asked].self, from: data))?[timerID] else { return false }
+        return now.timeIntervalSince(asked.askedAt) < 14 * 24 * 3600
+    }
+
+    static func acceptRetries(now: Date = Date()) -> [String: URL] {
+        let all = (defaults?.dictionary(forKey: acceptRetryKey) as? [String: [String: Any]]) ?? [:]
+        return all.reduce(into: [:]) { result, entry in
+            guard (entry.value["at"] as? Double ?? 0) > now.timeIntervalSince1970 - acceptRetryLifetime,
+                  let text = entry.value["url"] as? String, let url = URL(string: text) else { return }
+            result[entry.key] = url
+        }
+    }
+
+    /// Shares this person stopped (by share record name), for a day: a pull that read the
+    /// record before the stop wrote the dead share back onto the link, and the timer read
+    /// as shared, with "Delete for Everyone", until the next foreground (audit M5).
+    private static let stoppedSharesKey = "stoppedShares.v1"
+    static func rememberStoppedShare(_ shareRecordName: String, now: Date = Date()) {
+        setMark(stoppedSharesKey, timerID: shareRecordName, true, lifetime: 86400, now: now)
+    }
+    static func isStoppedShare(_ shareRecordName: String?, now: Date = Date()) -> Bool {
+        guard let shareRecordName else { return false }
+        return hasMark(stoppedSharesKey, timerID: shareRecordName, now: now)
+    }
+
     static func setAcceptInFlight(timerID: String, _ inFlight: Bool, now: Date = Date()) {
         setMark(acceptInFlightKey, timerID: timerID, inFlight, lifetime: acceptInFlightLifetime, now: now)
     }
 
     static func isAcceptInFlight(timerID: String, now: Date = Date()) -> Bool {
         hasMark(acceptInFlightKey, timerID: timerID, now: now)
+    }
+
+    /// Shared-with-you timers a pull removed (owner removed this person, stopped
+    /// sharing or deleted it; iCloud doesn't say which), waiting to be told once on this
+    /// phone (E4, owner's pick B). Timer id → label; kept a day.
+    private static let goneSharesKey = "goneSharedTimers.v1"
+    static func noteGoneShares(_ labels: [String: String], now: Date = Date()) {
+        guard !labels.isEmpty else { return }
+        marksLock.lock(); defer { marksLock.unlock() }
+        var notes = (defaults?.dictionary(forKey: goneSharesKey) as? [String: [String: Any]]) ?? [:]
+        notes = notes.filter { (($0.value["at"] as? Double) ?? 0) > now.timeIntervalSince1970 - 86400 }
+        for (id, label) in labels { notes[id] = ["label": label, "at": now.timeIntervalSince1970] }
+        defaults?.set(notes, forKey: goneSharesKey)
+    }
+
+    /// The labels waiting to be told, oldest first; they're forgotten as they're read.
+    static func takeGoneShares(now: Date = Date()) -> [String] {
+        marksLock.lock(); defer { marksLock.unlock() }
+        let notes = (defaults?.dictionary(forKey: goneSharesKey) as? [String: [String: Any]]) ?? [:]
+        defaults?.removeObject(forKey: goneSharesKey)
+        return notes.values
+            .filter { (($0["at"] as? Double) ?? 0) > now.timeIntervalSince1970 - 86400 }
+            .sorted { (($0["at"] as? Double) ?? 0) < (($1["at"] as? Double) ?? 0) }
+            .compactMap { $0["label"] as? String }
+    }
+
+    /// Shared floating celebrations whose next run was made on this phone (Next year,
+    /// Repeat), with that run's end as stored: kept here, never sent (K1). An Edit that
+    /// moves the date drops it, so a deliberate new date reaches everyone. Kept 400 days.
+    private static let localRunsKey = "localCelebrationRuns.v1"
+    /// The clock each mark was made on: a floating run's instant moves with the phone's
+    /// time zone, so "the date moved" is judged on that clock.
+    private static let localRunZonesKey = "localCelebrationRunZones.v1"
+    static func setLocalRun(timerID: String, end: Date?, zone: TimeZone = .current, now: Date = Date()) {
+        marksLock.lock(); defer { marksLock.unlock() }
+        var all = (defaults?.dictionary(forKey: localRunsKey) as? [String: [Double]]) ?? [:]
+        all = all.filter { ($0.value.last ?? 0) > now.timeIntervalSince1970 - 400 * 86400 }
+        all[timerID] = end.map { [$0.timeIntervalSince1970, now.timeIntervalSince1970] }
+        defaults?.set(all, forKey: localRunsKey)
+        var zones = (defaults?.dictionary(forKey: localRunZonesKey) as? [String: String]) ?? [:]
+        zones = zones.filter { all[$0.key] != nil }
+        zones[timerID] = end == nil ? nil : zone.identifier
+        defaults?.set(zones, forKey: localRunZonesKey)
+    }
+    static func localRunZone(timerID: String) -> TimeZone? {
+        ((defaults?.dictionary(forKey: localRunZonesKey) as? [String: String])?[timerID]).flatMap(TimeZone.init(identifier:))
+    }
+    static func localRunEnd(timerID: String, now: Date = Date()) -> Date? {
+        let all = (defaults?.dictionary(forKey: localRunsKey) as? [String: [Double]]) ?? [:]
+        guard let entry = all[timerID], entry.count == 2, entry[1] > now.timeIntervalSince1970 - 400 * 86400 else { return nil }
+        return Date(timeIntervalSince1970: entry[0])
     }
 
     /// Per-timer expiry times in the App Group, shared by every process.
@@ -391,6 +511,10 @@ struct ShareInviteMemory: Codable, Equatable {
     /// the share: its typed name and rights are kept meanwhile, so an invite that lands
     /// after a timeout (or after a pull read the share first) keeps its name.
     var pendingInvites: [String: Double] = [:]
+    /// participantID → when a send gave up on its invite (Cancel, a copy sent instead):
+    /// its link went to nobody, so it's cancelled whenever it shows up in the share, by
+    /// whichever process reads the share next (Messages may end before it lands).
+    var abandoned: [String: Double] = [:]
     /// Who is on the share, as last read (People, the owner's pull, an answer to a
     /// request, the foreground check), so the Shared tab can show it without iCloud.
     var summary: PeopleSummary?
@@ -408,6 +532,7 @@ struct ShareInviteMemory: Codable, Equatable {
         lastAccess = (try? c.decodeIfPresent([String: String].self, forKey: .lastAccess)) ?? [:]
         announced = (try? c.decodeIfPresent([String].self, forKey: .announced)) ?? []
         pendingInvites = (try? c.decodeIfPresent([String: Double].self, forKey: .pendingInvites)) ?? [:]
+        abandoned = (try? c.decodeIfPresent([String: Double].self, forKey: .abandoned)) ?? [:]
         summary = try? c.decodeIfPresent(PeopleSummary.self, forKey: .summary)
         ownerName = try? c.decodeIfPresent(String.self, forKey: .ownerName)
     }
@@ -507,5 +632,91 @@ final class AppGroupLock: NSLocking, @unchecked Sendable {
             fd = -1
         }
         threads.unlock()
+    }
+}
+
+/// Timer ids Messages keeps in the App Group for two weeks (at most 500, newest kept),
+/// so they outlive the extension's process. Each is kept for the bubble (its link) it
+/// was seen through: a bubble still selected when Messages comes back is the same link,
+/// while a newer bubble of the same timer (an update, a Repeat) is a new one and opens it
+/// again (cross-check N1). Without a bubble it covers every bubble of the timer.
+final class PersistedIDSet {
+    private let key: String
+    private let defaults: UserDefaults?
+    private static let lifetime: TimeInterval = 14 * 86400
+    private static let lock = AppGroupLock("PersistedIDSet")
+
+    init(key: String, defaults: UserDefaults? = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")) {
+        self.key = key
+        self.defaults = defaults
+    }
+
+    /// "id" alone (older builds, or no bubble) matches every bubble of it.
+    static func entryKey(_ id: String, bubble: URL?) -> String {
+        bubble.map { id + "\n" + $0.absoluteString } ?? id
+    }
+
+    static func matches(_ entry: String, id: String, bubble: URL?) -> Bool {
+        entry == id || (bubble != nil && entry == entryKey(id, bubble: bubble))
+    }
+
+    private func load(now: Date = Date()) -> [String: Double] {
+        let all = (defaults?.dictionary(forKey: key) as? [String: Double]) ?? [:]
+        return all.filter { $0.value > now.timeIntervalSince1970 - Self.lifetime }
+    }
+
+    private func save(_ all: [String: Double]) {
+        let kept = all.count > 500 ? Dictionary(uniqueKeysWithValues: all.sorted { $0.value > $1.value }.prefix(500).map { ($0.key, $0.value) }) : all
+        defaults?.set(kept, forKey: key)
+    }
+
+    func contains(_ id: String, bubble: URL?) -> Bool {
+        load().keys.contains { Self.matches($0, id: id, bubble: bubble) }
+    }
+
+    /// Any bubble of it.
+    func containsAny(_ id: String) -> Bool {
+        load().keys.contains { $0 == id || $0.hasPrefix(id + "\n") }
+    }
+
+    func insert(_ id: String, bubble: URL?, now: Date = Date()) {
+        Self.lock.lock(); defer { Self.lock.unlock() }
+        var all = load(now: now)
+        all[Self.entryKey(id, bubble: bubble)] = now.timeIntervalSince1970
+        save(all)
+    }
+
+    /// Every bubble of it.
+    func remove(_ id: String) {
+        Self.lock.lock(); defer { Self.lock.unlock() }
+        var all = load()
+        let before = all.count
+        all = all.filter { $0.key != id && !$0.key.hasPrefix(id + "\n") }
+        guard all.count != before else { return }
+        save(all)
+    }
+}
+
+
+/// DEBUG only: what happened to an offered share on a test phone, read back by the
+/// two-phone tests' `link-of` role (a device's system log can't be read from the Mac
+/// here). Each note carries its callers. Nothing in release builds.
+enum OfferTrace {
+    static let key = "debugOfferTrace.v1"
+    static func note(_ timerID: @autoclosure () -> String, _ event: @autoclosure () -> String) {
+        #if DEBUG
+        let timerID = timerID(), event = event()
+        let callers = Thread.callStackSymbols.dropFirst(2).prefix(3)
+            .map { $0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).first.map(String.init) ?? "?" }
+            .joined(separator: "<")
+        let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+        var lines = defaults?.stringArray(forKey: key) ?? []
+        lines.append("\(timerID.prefix(8)) \(Date().timeIntervalSince1970) \(event) [\(callers)]")
+        defaults?.set(Array(lines.suffix(80)), forKey: key)
+        #endif
+    }
+    static func lines(for timerID: String) -> [String] {
+        (UserDefaults(suiteName: "group.com.lokesh.sharedTimer")?.stringArray(forKey: key) ?? [])
+            .filter { $0.hasPrefix(String(timerID.prefix(8))) }
     }
 }

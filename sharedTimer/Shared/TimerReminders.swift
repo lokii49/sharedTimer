@@ -127,6 +127,9 @@ enum TimerReminder: String, CaseIterable, Codable, Identifiable {
 enum TimerReminders {
     private static let key = "timerReminders"
     private static let defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+    /// The app and Messages both write the choices: a read-modify-write without it lost
+    /// one side's change (cross-check C8).
+    private static let choicesLock = AppGroupLock("timerReminders")
 
     static func get(_ timerID: String) -> Set<TimerReminder> {
         let map = defaults?.dictionary(forKey: key) as? [String: [String]] ?? [:]
@@ -134,6 +137,7 @@ enum TimerReminders {
     }
 
     static func set(_ reminders: Set<TimerReminder>, for timerID: String) {
+        choicesLock.lock(); defer { choicesLock.unlock() }
         var map = defaults?.dictionary(forKey: key) as? [String: [String]] ?? [:]
         map[timerID] = reminders.isEmpty ? nil : reminders.map(\.rawValue).sorted()
         defaults?.set(map, forKey: key)
@@ -144,6 +148,7 @@ enum TimerReminders {
     /// while it sat deleted in the 5 s Undo window (Undo then re-armed no heads-ups)
     /// and those of timers a newer build stored.
     static func prune(keeping timerIDs: Set<String>) {
+        choicesLock.lock(); defer { choicesLock.unlock() }
         let map = defaults?.dictionary(forKey: key) as? [String: [String]] ?? [:]
         let kept = map.filter { timerIDs.contains($0.key) }
         if kept.count != map.count { defaults?.set(kept, forKey: key) }
@@ -159,8 +164,34 @@ enum TimerReminders {
         }
     }
 
-    static func identifier(_ timerID: String, _ reminder: TimerReminder) -> String {
-        "\(timerID).reminder.\(reminder.rawValue)"
+    static func identifier(_ timerID: String, _ reminder: TimerReminder, occurrence: Int = 0) -> String {
+        occurrence == 0 ? "\(timerID).reminder.\(reminder.rawValue)" : "\(timerID).reminder.\(reminder.rawValue).\(occurrence)"
+    }
+
+    /// A repeating countdown's reminders cover its next occurrence too: planned for the
+    /// current one only, a closed app gave the next one none (audit 2026-12-19, AL8).
+    static let occurrencesAhead = 2
+
+    /// The runs reminders are planned for: this one, and for a repeat the next.
+    static func runs(of payload: TimerPayload, at date: Date) -> [TimerPayload] {
+        guard payload.recurrence != nil, !payload.isPaused else { return [payload] }
+        let ends = payload.upcomingAnnualDates(limit: occurrencesAhead, at: date)
+        guard ends.first.map({ abs($0.timeIntervalSince(payload.endDate)) < 1 }) == true else { return [payload] }
+        var result = [payload]
+        for index in ends.indices.dropFirst() {
+            var next = payload
+            next.duration = ends[index].timeIntervalSince(ends[index - 1])
+            next.endDate = ends[index]
+            result.append(next)
+        }
+        return result
+    }
+
+    /// Every reminder to add for `payload`, with its occurrence index.
+    static func planned(for payload: TimerPayload, choices: Set<TimerReminder>, at date: Date) -> [(reminder: TimerReminder, occurrence: Int, run: TimerPayload, fire: Date)] {
+        runs(of: payload, at: date).enumerated().flatMap { index, run in
+            choices.compactMap { reminder in reminder.fireDate(for: run, at: date).map { (reminder, index, run, $0) } }
+        }
     }
 
     private static let lock = NSLock()
@@ -172,21 +203,31 @@ enum TimerReminders {
     /// later sync or cancel for the same timer makes a still-waiting one do nothing.
     static func sync(_ payload: TimerPayload, at date: Date = Date()) {
         cancel(id: payload.id)
-        let planned = get(payload.id).compactMap { reminder in reminder.fireDate(for: payload, at: date).map { (reminder, $0) } }
+        let planned = planned(for: payload, choices: get(payload.id), at: date)
         guard !planned.isEmpty else { return }
         let generation = UUID()
         lock.lock(); generations[payload.id] = generation; lock.unlock()
-        let id = payload.id, label = payload.label, end = payload.endDate
+        let id = payload.id, label = payload.label
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-            // The check and the adds under one lock (as NotificationScheduler does): a
-            // `cancel` (delete) between them left the heads-ups pending.
-            lock.lock(); defer { lock.unlock() }
-            guard granted, generations[id] == generation else { return }
-            for (reminder, fire) in planned {
-                let wait = fire.timeIntervalSinceNow
-                guard wait > 0 else { continue }
-                center.add(request(id, reminder, label: label, end: end, wait: wait))
+            guard granted, lock.withLock({ generations[id] == generation }) else { return }
+            let requests = planned.sorted { $0.fire < $1.fire }.compactMap { item -> UNNotificationRequest? in
+                let wait = item.fire.timeIntervalSinceNow
+                guard wait > 0 else { return nil }
+                return request(id, item.reminder, label: label, end: item.run.endDate, wait: wait, occurrence: item.occurrence)
+            }
+            // Within the notification budget (X3). The check and the adds under one
+            // lock (as NotificationScheduler does): a `cancel` (delete) between them
+            // left the heads-ups pending.
+            NotificationScheduler.addReminders(requests, timerID: id) { chosen, done in
+                lock.lock(); defer { lock.unlock() }
+                guard generations[id] == generation else { return done() }
+                let group = DispatchGroup()
+                for request in chosen {
+                    group.enter()
+                    center.add(request) { _ in group.leave() }
+                }
+                group.notify(queue: .global(), execute: done)
             }
         }
     }
@@ -207,6 +248,8 @@ enum TimerReminders {
     /// wait used to be overridden — the older payload's reminders came back.
     static func syncAwaiting(_ payload: TimerPayload, at date: Date,
                              status: () async -> UNAuthorizationStatus,
+                             pendingIDs: @escaping (@escaping ([String]) -> Void) -> Void = { done in
+                                 UNUserNotificationCenter.current().getPendingNotificationRequests { done($0.map(\.identifier)) } },
                              add: @escaping (UNNotificationRequest, @escaping () -> Void) -> Void) async {
         cancel(id: payload.id)
         let generation = UUID()
@@ -215,26 +258,28 @@ enum TimerReminders {
         guard lock.withLock({ generations[payload.id] == generation }) else { return }
         guard status != .notDetermined else { return sync(payload, at: date) }
         guard status == .authorized || status == .provisional || status == .ephemeral else { return }
-        let requests = get(payload.id).compactMap { reminder -> UNNotificationRequest? in
-            guard let fire = reminder.fireDate(for: payload, at: date) else { return nil }
-            let wait = fire.timeIntervalSinceNow
+        let requests = planned(for: payload, choices: get(payload.id), at: date).sorted { $0.fire < $1.fire }.compactMap { item -> UNNotificationRequest? in
+            let wait = item.fire.timeIntervalSinceNow
             guard wait > 0 else { return nil }
-            return request(payload.id, reminder, label: payload.label, end: payload.endDate, wait: wait)
+            return request(payload.id, item.reminder, label: payload.label, end: item.run.endDate, wait: wait, occurrence: item.occurrence)
         }
         guard !requests.isEmpty else { return }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            lock.lock(); defer { lock.unlock() }
-            guard generations[payload.id] == generation else { return continuation.resume() }
-            let group = DispatchGroup()
-            for request in requests {
-                group.enter()
-                add(request) { group.leave() }
-            }
-            group.notify(queue: .global()) { continuation.resume() }
+            // Within the notification budget, on its turn (X3).
+            NotificationScheduler.addReminders(requests, timerID: payload.id, pendingIDs: pendingIDs, add: { chosen, done in
+                lock.lock(); defer { lock.unlock() }
+                guard generations[payload.id] == generation else { return done() }
+                let group = DispatchGroup()
+                for request in chosen {
+                    group.enter()
+                    add(request) { group.leave() }
+                }
+                group.notify(queue: .global(), execute: done)
+            }, completion: { continuation.resume() })
         }
     }
 
-    private static func request(_ id: String, _ reminder: TimerReminder, label: String, end: Date, wait: TimeInterval) -> UNNotificationRequest {
+    private static func request(_ id: String, _ reminder: TimerReminder, label: String, end: Date, wait: TimeInterval, occurrence: Int = 0) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = label
         content.body = String(localized: "\(reminder.body) · ends \(end.formatted(date: .omitted, time: .shortened))")
@@ -242,13 +287,13 @@ enum TimerReminders {
         content.userInfo["timerID"] = id
         content.filterCriteria = NotificationScheduler.headsUpCriteria
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, wait), repeats: false)
-        return UNNotificationRequest(identifier: identifier(id, reminder), content: content, trigger: trigger)
+        return UNNotificationRequest(identifier: identifier(id, reminder, occurrence: occurrence), content: content, trigger: trigger)
     }
 
     static func cancel(id: String) {
         lock.lock(); generations[id] = nil; lock.unlock()
         UNUserNotificationCenter.current().removePendingNotificationRequests(
-            withIdentifiers: TimerReminder.allCases.map { identifier(id, $0) })
+            withIdentifiers: TimerReminder.allCases.flatMap { reminder in (0..<occurrencesAhead).map { identifier(id, reminder, occurrence: $0) } })
     }
 
     /// Drops pending reminders whose timer is no longer stored — deleted somewhere that
@@ -267,103 +312,6 @@ enum TimerReminders {
             return !storedIDs.contains(String(identifier[..<range.lowerBound]))
         }
         if !orphaned.isEmpty { center.removePendingNotificationRequests(withIdentifiers: orphaned) }
-    }
-}
-
-/// The "Heads-up" chip row for the compose and edit sheets' "When it ends" section.
-struct ReminderChips: View {
-    let kind: TimerKind
-    /// The run these reminders are for — dims ones that don't fit.
-    let span: TimeInterval
-    /// A repeating countdown's rule: its later occurrences decide what fits too.
-    var repeating: AnnualRecurrence.Frequency? = nil
-    /// A countdown's end: "1 day before" is judged by the clock (`fits(span:endingAt:)`).
-    /// Nil judges by `span` alone.
-    var end: Date? = nil
-    /// A repeating countdown's own time zone (nil: this phone's).
-    var timeZoneID: String? = nil
-    @Binding var selection: Set<TimerReminder>
-
-    private func fits(_ reminder: TimerReminder, repeating: AnnualRecurrence.Frequency?) -> Bool {
-        guard let end else { return reminder.fits(span: span, repeating: repeating) }
-        var calendar = Calendar.current
-        if let zone = timeZoneID.flatMap(TimeZone.init(identifier:)) { calendar.timeZone = zone }
-        return reminder.fits(span: span, endingAt: end, repeating: repeating, calendar: calendar)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Heads-up").font(.subheadline)
-            ChipFlowLayout(spacing: 8) {
-                ForEach(TimerReminder.choices(for: kind)) { reminder in
-                    let on = selection.contains(reminder)
-                    let fits = fits(reminder, repeating: kind == .countdown ? repeating : nil)
-                    Button {
-                        if on { selection.remove(reminder) } else { selection.insert(reminder) }
-                    } label: {
-                        Text(reminder.title)
-                            .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(on ? kind.accentColor.opacity(0.85) : .white.opacity(0.14), in: Capsule())
-                            .foregroundStyle(.white)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!fits)
-                    .opacity(fits ? 1 : 0.4)
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
-            // A repeating countdown's chip stays pickable when this occurrence is too
-            // close for it (Claude's pick, delegated by the owner 2026-12-11): say so,
-            // since a pickable chip otherwise means it will remind.
-            if kind == .countdown, repeating != nil,
-               selection.contains(where: { !fits($0, repeating: nil) && fits($0, repeating: repeating) }) {
-                Text("Too close to remind this time. It will from the next one on.")
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("ReminderNextTime")
-            }
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-/// Left-aligned wrapping row of chips — fills a line, then wraps to the next.
-struct ChipFlowLayout: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > 0 && x + size.width > maxWidth {
-                y += rowHeight + spacing
-                x = 0
-                rowHeight = 0
-            }
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-            widest = max(widest, x - spacing)
-        }
-        return CGSize(width: proposal.width ?? widest, height: y + rowHeight)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + size.width > bounds.maxX {
-                y += rowHeight + spacing
-                x = bounds.minX
-                rowHeight = 0
-            }
-            subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            rowHeight = max(rowHeight, size.height)
-        }
     }
 }
 

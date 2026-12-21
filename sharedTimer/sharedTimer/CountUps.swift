@@ -25,11 +25,20 @@ struct DaysSince: Codable, Identifiable, Equatable {
     init(id: String = UUID().uuidString, label: String, startDate: Date, calendar: Calendar = .current) {
         self.id = id
         self.label = label
-        let parts = calendar.dateComponents([.year, .month, .day], from: startDate)
+        let parts = Self.gregorian(calendar).dateComponents([.year, .month, .day], from: startDate)
         year = parts.year ?? 2000; month = parts.month ?? 1; day = parts.day ?? 1
     }
 
-    private enum CodingKeys: String, CodingKey { case id, label, year, month, day, startDate }
+    /// The day is stored on the Gregorian calendar in `calendar`'s zone: stored in the
+    /// phone's own calendar, a Buddhist year 2569 read back as Gregorian after the
+    /// setting changed, and the count said "Today" (History audit #6).
+    static func gregorian(_ calendar: Calendar) -> Calendar {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, label, year, month, day, startDate, gregorian }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -37,10 +46,18 @@ struct DaysSince: Codable, Identifiable, Equatable {
         label = (try? c.decode(String.self, forKey: .label)) ?? ""
         if let y = try? c.decode(Int.self, forKey: .year), let m = try? c.decode(Int.self, forKey: .month), let d = try? c.decode(Int.self, forKey: .day) {
             year = y; month = m; day = d
+            // Written before 1.0.16, in the phone's calendar of the time (taken to be
+            // today's): moved to Gregorian once.
+            if (try? c.decodeIfPresent(Bool.self, forKey: .gregorian)) != true,
+               Calendar.current.identifier != .gregorian,
+               let start = Calendar.current.date(from: DateComponents(year: y, month: m, day: d)) {
+                let parts = Self.gregorian(.current).dateComponents([.year, .month, .day], from: start)
+                year = parts.year ?? y; month = parts.month ?? m; day = parts.day ?? d
+            }
         } else {
             // A first-build copy stored an instant; read its day where it is now.
             let legacy = (try? c.decode(Date.self, forKey: .startDate)) ?? Date()
-            let parts = Calendar.current.dateComponents([.year, .month, .day], from: legacy)
+            let parts = Self.gregorian(.current).dateComponents([.year, .month, .day], from: legacy)
             year = parts.year ?? 2000; month = parts.month ?? 1; day = parts.day ?? 1
         }
     }
@@ -49,15 +66,16 @@ struct DaysSince: Codable, Identifiable, Equatable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id); try c.encode(label, forKey: .label)
         try c.encode(year, forKey: .year); try c.encode(month, forKey: .month); try c.encode(day, forKey: .day)
+        try c.encode(true, forKey: .gregorian)
     }
 
     /// Midnight of the start day in `calendar`'s zone.
     func startDate(calendar: Calendar = .current) -> Date {
-        calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? Date()
+        Self.gregorian(calendar).date(from: DateComponents(year: year, month: month, day: day)) ?? Date()
     }
 
     mutating func restart(on date: Date = Date(), calendar: Calendar = .current) {
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        let parts = Self.gregorian(calendar).dateComponents([.year, .month, .day], from: date)
         year = parts.year ?? year; month = parts.month ?? month; day = parts.day ?? day
     }
 
@@ -154,7 +172,33 @@ enum CountUpStore {
 
     static func load() -> CountUps {
         lock.lock(); defer { lock.unlock() }
-        return read()
+        let value = read()
+        migrateToGregorianIfNeeded(value)
+        return value
+    }
+
+    /// A day stored before 1.0.16 is moved to Gregorian as it's read, in the phone's
+    /// calendar of the moment; written back at once, or a phone switched to Gregorian
+    /// later read the old Buddhist year (2569) as Gregorian (cross-check). Only a blob
+    /// this build reads whole. Caller holds the lock.
+    private static func migrateToGregorianIfNeeded(_ value: CountUps) {
+        guard let data = defaults?.data(forKey: key), Self.needsGregorianMigration(data),
+              Self.readsWhole(data, as: value),
+              let encoded = try? JSONEncoder().encode(value) else { return }
+        defaults?.set(encoded, forKey: key)
+    }
+
+    /// Pure: every day in the blob was read. The decode is lenient (an unreadable list
+    /// reads as empty), so a whole-blob decode always "succeeds" (re-audit #6).
+    static func readsWhole(_ data: Data, as value: CountUps) -> Bool {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return ((object["daysSince"] as? [Any])?.count ?? 0) == value.daysSince.count
+    }
+
+    /// Pure: a stored blob with a day written before the `gregorian` mark.
+    static func needsGregorianMigration(_ data: Data) -> Bool {
+        let text = String(decoding: data, as: UTF8.self)
+        return text.contains("\"year\"") && !text.contains("\"gregorian\"")
     }
 
     /// Read-modify-write; a stored blob this build can't decode is left untouched.
@@ -227,7 +271,7 @@ struct NewDaysSinceSheet: View {
                         .accessibilityIdentifier("daysSinceLabel")
                     DatePicker("Since", selection: $day, in: ...Date(), displayedComponents: .date)
                 } footer: {
-                    Text("Counts whole days, ticking over at midnight. Kept on this iPhone.")
+                    Text("Counts whole days, ticking over at midnight. Kept on this device.")
                 }
             }
             .scrollContentBackground(.hidden)

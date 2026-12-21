@@ -6,6 +6,8 @@
 //
 
 import XCTest
+import Network
+import os
 
 final class sharedTimerUITests: XCTestCase {
 
@@ -60,6 +62,18 @@ final class sharedTimerUITests: XCTestCase {
     func revealSidebarIfNeeded(_ app: XCUIApplication) {
         let show = app.buttons["Show Sidebar"]
         if !tab(app, "mine").waitForExistence(timeout: 3), show.exists { show.tap() }
+    }
+
+    /// E1 (owner's pick B): Share on a timer nobody's on opens the invite card first;
+    /// closing it leaves People underneath.
+    @MainActor
+    func closeFirstInvite(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let send = app.buttons["SendInvite"]
+        XCTAssertTrue(send.waitForExistence(timeout: 10), "the first Share opens the invite card", file: file, line: line)
+        let other = app.buttons["otherWaysToShare"]
+        for _ in 0..<3 where !other.isHittable { app.swipeUp() }
+        other.tap()
+        XCTAssertTrue(send.waitForNonExistence(timeout: 5), file: file, line: line)
     }
 
     /// Back to the list: the Mine tab (iPhone tab bar, iPad sidebar).
@@ -136,6 +150,7 @@ final class sharedTimerUITests: XCTestCase {
         // First share asks for a display name unless one is already stored.
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
+        closeFirstInvite(app)
         // Not shared yet: People, with Copy in its Copy / QR / Screen row (G9).
         let shareLink = app.buttons["SendCopy"]
         XCTAssertTrue(shareLink.waitForExistence(timeout: 10))
@@ -288,7 +303,6 @@ final class sharedTimerUITests: XCTestCase {
     @MainActor
     func testSharedTabShowsWhoIsOnEachTimer() throws {
         #if targetEnvironment(simulator)
-        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad has no tabs yet") }
         let app = XCUIApplication()
         let tag = UUID().uuidString.prefix(4)
         let ownID = UUID().uuidString, joinedID = UUID().uuidString
@@ -327,6 +341,7 @@ final class sharedTimerUITests: XCTestCase {
             if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
         }
         // G4, while nothing is shared: How invites work, then Share a Timer → pick → People.
+        revealSidebarIfNeeded(app)
         let emptyShared = tab(app, "shared")
         XCTAssertTrue(emptyShared.waitForExistence(timeout: 10))
         emptyShared.tap()
@@ -344,6 +359,7 @@ final class sharedTimerUITests: XCTestCase {
         pick.tap()
         // A fresh install asks for a name at the first share.
         if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+        closeFirstInvite(app)
         // People for that timer (the simulator has no iCloud, so it offers a copy). Its
         // rows are built as they scroll in.
         XCTAssertTrue(app.collectionViews["peopleList"].waitForExistence(timeout: 15))
@@ -356,6 +372,7 @@ final class sharedTimerUITests: XCTestCase {
         app.launchArguments = ["-SeedPeople", ownID, "people", "-SeedJoined", joinedID,
                                "-SeedLastChange", joinedID, stamp, "Maya", "extended"]
         app.launch()
+        revealSidebarIfNeeded(app)
         let sharedTab = tab(app, "shared")
         XCTAssertTrue(sharedTab.waitForExistence(timeout: 10))
         sharedTab.tap()
@@ -365,7 +382,8 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(text("label ==[c] %@", "You share").waitForExistence(timeout: 10))
         XCTAssertTrue(text("label ==[c] %@", "Shared with you").exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch.exists)
-        XCTAssertTrue(text("label == %@", "2 joined · 2 invites not opened").exists)
+        // Lee was let in: joined, not an invite waiting (deeper audit O7).
+        XCTAssertTrue(text("label == %@", "3 joined · 1 invite not opened").exists)
         XCTAssertTrue(text("label == %@", "Rita asks to join").exists)
         XCTAssertTrue(text("label BEGINSWITH %@", "From Sam · Maya extended · ").exists)
         // The card speaks as one element; its rights badge is in the value.
@@ -374,7 +392,7 @@ final class sharedTimerUITests: XCTestCase {
 
         // Review opens People for that timer.
         app.buttons["reviewRequest-" + ownID].tap()
-        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Jordan (you)"].waitForExistence(timeout: 10))
         app.buttons["Done"].tap()
 
         // A timer opened here: no tab bar on its screen, Back returns to Shared.
@@ -383,9 +401,32 @@ final class sharedTimerUITests: XCTestCase {
         joinedCard.tap()
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
         XCTAssertFalse(sharedTab.exists)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // The people line is a button (owner's pick A, 2026-12-20). Shared with you: Apple's
+        // sharing screen, which needs iCloud; the simulator has none, so it says so.
+        let pill = app.buttons["peoplePill"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5))
+        XCTAssertTrue(pill.label.hasPrefix("Shared by Sam"), pill.label)
+        pill.tap()
+        XCTAssertTrue(app.alerts["Couldn't reach iCloud"].waitForExistence(timeout: 20))
+        app.alerts.buttons["OK"].tap()
+        // iPad shows the list beside the detail; its first bar button there is Show
+        // Sidebar, whose overlay then took the next tap.
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(text("label ==[c] %@", "Shared with you").waitForExistence(timeout: 5))
-        XCTAssertTrue(sharedTab.isSelected)
+        // iPad's sidebar is closed after a pick (testIPadOpenKeepsHistorySelected checks its tab).
+        if phone { XCTAssertTrue(sharedTab.isSelected) }
+        // Your own: the line leads with who's asking, and opens People.
+        let ownCard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch
+        ownCard.tap()
+        // On iPad the detail column swaps in place: wait for this timer's line, not any.
+        let ownPill = app.buttons.matching(NSPredicate(format: "identifier == 'peoplePill' AND label BEGINSWITH 'Rita asks to join'")).firstMatch
+        XCTAssertTrue(ownPill.waitForExistence(timeout: 5), pill.label)
+        let line = XCTAttachment(screenshot: app.screenshot()); line.name = "People line"; line.lifetime = .keepAlways; add(line)
+        pill.tap()
+        XCTAssertTrue(app.collectionViews["peopleList"].waitForExistence(timeout: 15))
+        app.buttons["Done"].firstMatch.tap()
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() }
         #endif
     }
 
@@ -646,6 +687,574 @@ final class sharedTimerUITests: XCTestCase {
         shot("iPad Shared")
     }
 
+    /// E3 (owner's pick C): a request to join this phone is waiting on is a row in Shared,
+    /// with Stop Waiting (the seeded share link never resolves, so the retry stays quiet).
+    @MainActor
+    func testWaitingRequestShowsInShared() throws {
+        let app = XCUIApplication()
+        let id = "waiting-seed-" + UUID().uuidString
+        app.launchArguments = ["-SeedWaiting", id, "Waiting Pasta", "Sam"]
+        app.launch()
+        revealSidebarIfNeeded(app)
+        let shared = tab(app, "shared")
+        XCTAssertTrue(shared.waitForExistence(timeout: 10))
+        shared.tap()
+        let row = app.descendants(matching: .any).matching(identifier: "waiting-\(id)").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        // Section titles are drawn upper case.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Asked to join")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Waiting for Sam · Waiting Pasta"].exists)
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = "Shared, waiting to join"; a.lifetime = .keepAlways; add(a)
+        app.buttons["stopWaiting-\(id)"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "Stop Waiting removes the row")
+        // And it stays gone after a relaunch (the request is forgotten on this phone).
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        revealSidebarIfNeeded(app)
+        XCTAssertTrue(tab(app, "shared").waitForExistence(timeout: 10))
+        tab(app, "shared").tap()
+        XCTAssertFalse(row.waitForExistence(timeout: 3))
+    }
+
+    /// Device only, two phones (picks 1A and C, 2026-12-20): the other phone made a
+    /// view-only invite (TwoDeviceClashTests `nn-invite`) and its link arrives here as
+    /// NN_URL (`TEST_RUNNER_NN_URL`). NN_ANSWER=notnow (default) checks the joined offer
+    /// says it's an invite, can't be swiped away, and Not Now takes it away; =add adds it
+    /// and finds it in Shared. Skipped without NN_URL.
+    @MainActor
+    func testDeviceNotNowOnAJoinedInvite() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let raw = env["NN_URL"], let parsed = URLComponents(string: raw) else { throw XCTSkip("NN_URL not set") }
+        // Through the app's own scheme: `from(url:)` ignores host and path.
+        var own = URLComponents(string: "sharedtimer://share")!
+        own.queryItems = parsed.queryItems
+        let link = try XCTUnwrap(own.url)
+        print("NN raw=\(raw)\nNN link=\(link.absoluteString)")
+        let label = parsed.queryItems?.first(where: { $0.name == "label" })?.value ?? "Not Now test"
+        let app = XCUIApplication()
+        if env["NN_COLD"] == "1" {
+            // The real path for someone tapping an invite: the link launches the app, so
+            // the launch pull overlaps the accept.
+            app.terminate()
+            XCUIDevice.shared.system.open(link)
+        } else {
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            XCUIDevice.shared.system.open(link)
+        }
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet")
+        // The accept joins, then the sheet says it's an invite.
+        let headline = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@ OR label == %@", "invited you", "You're invited to a shared timer")).firstMatch
+        XCTAssertTrue(headline.waitForExistence(timeout: 30), "the invite headline")
+        print("NN headline named=\(headline.label.hasSuffix("invited you"))")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "inviteRights").firstMatch.exists, "the rights pill")
+        print("NN rights=\(app.descendants(matching: .any).matching(identifier: "inviteRights").firstMatch.label)")
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = "Invite offer"; a.lifetime = .keepAlways; add(a)
+        // NN_RETAP=1: the same link tapped again while its offer shows (audit 2026-12-20:
+        // that wiped the join mark, so a swipe or Not Now only hid a joined share).
+        if env["NN_RETAP"] == "1" {
+            XCUIDevice.shared.system.open(link)
+            sleep(8)
+            XCTAssertTrue(addButton.exists, "the re-tap closed the offer")
+            print("NN retap kept sheet=\(addButton.exists)")
+        }
+        // NN_HOLD seconds with the offer up (pulls, the owner's pushes land meanwhile);
+        // NN_HOME=1 sends the app home and back halfway (a foreground pull).
+        let hold = Int(env["NN_HOLD"] ?? "0") ?? 0
+        for second in 0..<hold {
+            sleep(1)
+            if env["NN_HOME"] == "1", second == hold / 2 {
+                XCUIDevice.shared.press(.home)
+                sleep(3)
+                app.activate()
+            }
+            if !addButton.exists { XCTFail("the offer closed by itself after \(second + 1) s"); break }
+        }
+        print("NN hold=\(hold) kept sheet=\(addButton.exists)")
+        // Pick C: a swipe down doesn't close it (NN_NOSWIPE=1: an offer of a share this
+        // Apple ID is already on, which a swipe may close).
+        if env["NN_NOSWIPE"] != "1" {
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        sleep(2)
+        XCTAssertTrue(addButton.exists, "a swipe closed a joined offer")
+        print("NN swipe kept sheet=\(addButton.exists)")
+        }
+        if env["NN_ANSWER"] == "remove" {
+            // Never answered, then removed outside the sheet (audit 2026-12-20: it came
+            // back at the next foreground). The tour holds the re-offer off at launch;
+            // the owner's change (run beside this) has the pull store the timer.
+            app.terminate()
+            app.launchArguments = ["-ShowWhatsNew"]
+            app.launch()
+            let next = app.buttons["whatsNewNext"]
+            XCTAssertTrue(next.waitForExistence(timeout: 15), "the tour")
+            while next.exists { next.tap(); sleep(1) }
+            app.launchArguments = []
+            XCTAssertFalse(addButton.waitForExistence(timeout: 4), "offered over the tour's close")
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            if !row.waitForExistence(timeout: 20) { tab(app, "shared").tap() }
+            XCTAssertTrue(row.waitForExistence(timeout: 20), "the pull stored the timer")
+            guard row.exists else { return }
+            row.press(forDuration: 1.5)
+            let remove = app.buttons["Remove from My Timers"]
+            XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove from My Timers")
+            remove.tap()
+            sleep(8)  // past the Undo window
+            XCUIDevice.shared.press(.home)
+            sleep(3)
+            app.activate()
+            let offered = addButton.waitForExistence(timeout: 10)
+            print("NN remove reoffered after foreground=\(offered)")
+            XCTAssertFalse(offered, "a removed timer was offered again")
+            app.terminate()
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            XCTAssertFalse(addButton.waitForExistence(timeout: 8), "a removed timer was offered at launch")
+            print("NN remove stays answered=\(!addButton.exists)")
+            return
+        }
+        if env["NN_ANSWER"] == "kill" {
+            // Never answered: the app goes away with the offer up, then opens again.
+            app.terminate()
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            // Owner's pick 1: the same offer, still needing Add or Not Now.
+            let offered = addButton.waitForExistence(timeout: 25)
+            print("NN kill reoffered=\(offered)")
+            let c = XCTAttachment(screenshot: app.screenshot()); c.name = "After relaunch"; c.lifetime = .keepAlways; add(c)
+            XCTAssertTrue(offered, "the unanswered offer wasn't shown again")
+            guard offered else { return }
+            // NN_QUICK=1: Not Now at once, before the re-offer's accept can land.
+            if env["NN_QUICK"] != "1" {
+                sleep(4)
+                let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+                top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+                sleep(2)
+                XCTAssertTrue(addButton.exists, "a swipe closed the re-offered join")
+                print("NN kill swipe kept=\(addButton.exists)")
+            }
+            app.buttons["Not Now"].tap()
+            XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
+            // Answered: not offered at the next launch.
+            app.terminate()
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            sleep(6)
+            XCTAssertFalse(addButton.exists, "an answered offer came back")
+            print("NN kill answered stays answered=\(!addButton.exists)")
+            return
+        }
+        if env["NN_ANSWER"] == "add" {
+            addButton.tap()
+            XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
+            tab(app, "shared").tap()
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 15), "added: in Shared")
+            print("NN added inShared=\(row.exists)")
+        } else {
+            app.buttons["Not Now"].tap()
+            XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
+            sleep(3)
+            let anywhere = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            XCTAssertFalse(anywhere.exists, "Not Now left it in Mine")
+            tab(app, "shared").tap()
+            sleep(2)
+            XCTAssertFalse(anywhere.exists, "Not Now left it in Shared")
+            print("NN notnow gone=\(!anywhere.exists)")
+        }
+        let b = XCTAttachment(screenshot: app.screenshot()); b.name = "After answer"; b.lifetime = .keepAlways; add(b)
+    }
+
+    /// Turns Airplane Mode on or off from Control Center (device only). Returns the state
+    /// read back, nil when the switch wasn't found (its labels are printed).
+    /// Whether this phone has a usable network path right now (the test runner's view,
+    /// which is the phone's).
+    /// The cable to the Mac is itself a network interface (Xcode's device tunnel), so
+    /// only Wi-Fi and cellular count.
+    nonisolated static func networkReachable(timeout: TimeInterval = 3) -> Bool {
+        let monitor = NWPathMonitor(prohibitedInterfaceTypes: [.wiredEthernet, .other, .loopback])
+        let done = DispatchSemaphore(value: 0)
+        let result = OSAllocatedUnfairLock(initialState: false)
+        monitor.pathUpdateHandler = { path in
+            let kinds = path.availableInterfaces.map { "\($0.name):\($0.type)" }
+            print("NN path status=\(path.status) wifi=\(path.usesInterfaceType(.wifi)) cell=\(path.usesInterfaceType(.cellular)) interfaces=\(kinds)")
+            result.withLock { $0 = path.status == .satisfied }
+            done.signal()
+        }
+        monitor.start(queue: DispatchQueue(label: "nn.path"))
+        _ = done.wait(timeout: .now() + timeout)
+        monitor.cancel()
+        return result.withLock { $0 }
+    }
+
+    @MainActor
+    @discardableResult
+    func setAirplaneMode(_ on: Bool) -> Bool? {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let start = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.005))
+        start.press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.6)))
+        sleep(2)
+        let toggle = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == 'airplane-mode-button' OR label == 'Airplane Mode'")).firstMatch
+        guard toggle.waitForExistence(timeout: 5) else {
+            print("NN airplane switch not found; labels: \(springboard.buttons.allElementsBoundByIndex.prefix(40).map(\.label))")
+            XCUIDevice.shared.press(.home)
+            return nil
+        }
+        // Reads "On"/"Off" on iOS 27 (1/0 elsewhere).
+        func isOn() -> Bool { ["1", "On"].contains(toggle.value as? String ?? "") || toggle.isSelected }
+        if isOn() != on { toggle.tap(); sleep(2) }
+        let state = isOn()
+        print("NN airplane wanted=\(on) now=\(state) value=\(String(describing: toggle.value))")
+        // iOS can keep Wi-Fi on in Airplane Mode: offline means Wi-Fi off too, and back
+        // online means it's on again.
+        // The tile is the element "wifi-button" (type other, value On/Off); an image with id "wifi"
+        // (the status bar icon) also matches a looser query and does nothing on a tap.
+        let wifi = springboard.descendants(matching: .any)["wifi-button"]
+        if wifi.waitForExistence(timeout: 3) {
+            func wifiOn() -> Bool { (wifi.value as? String) == "On" || (wifi.value as? String) == "1" }
+            if wifiOn() == on { wifi.tap(); sleep(on ? 3 : 12) }
+            print("NN wifi wanted=\(!on) now=\(wifiOn()) value=\(String(describing: wifi.value))")
+        } else {
+            print("NN wifi tile not found")
+        }
+        print("NN network online=\(Self.networkReachable())")
+        // Close Control Center.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
+            .press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        sleep(1)
+        return state
+    }
+
+    /// An invite answered while its accept is still in flight (device only; NN_URL from
+    /// the `nn-invite` role; the app holds the accept with `-DebugAcceptDelay`). NN_SLOW:
+    /// - `notnow`: Not Now during the hold: the accept stops, nothing joins.
+    /// - `add`: Add during the hold: Shared shows it joining, then it joins.
+    /// - `kill`: Not Now, then Timer killed during the hold and opened again: the
+    ///   declined offer is settled by a metadata read (not on the share: forgotten).
+    /// - `late`: held after the gate: Not Now while the accept goes ahead. It joins,
+    ///   then leaves (the decline is honoured after the join).
+    /// - `joinkill`: held after the join lands, before the link is saved: Not Now, then
+    ///   killed. The relaunch finds the account on the share and hides it on this phone
+    ///   (owner's pick: a declined offer found on the share is hidden, never left).
+    @MainActor
+    func testDeviceSlowAccept() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let mode = env["NN_SLOW"] else { throw XCTSkip("NN_SLOW not set") }
+        guard let raw = env["NN_URL"], let parsed = URLComponents(string: raw) else { throw XCTSkip("NN_URL not set") }
+        var own = URLComponents(string: "sharedtimer://share")!
+        own.queryItems = parsed.queryItems
+        let link = try XCTUnwrap(own.url)
+        let label = parsed.queryItems?.first(where: { $0.name == "label" })?.value ?? "Not Now test"
+        let app = XCUIApplication()
+        let stage = ["late": "afterGate", "joinkill": "afterJoin"][mode] ?? "beforeGate"
+        app.launchArguments = ["-DebugAcceptDelay", "12", "-DebugAcceptStage", stage]
+        app.launch()
+        XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+        XCUIDevice.shared.system.open(link)
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet")
+        // Past the metadata read (and, for joinkill, the accept itself), inside the hold.
+        sleep(mode == "joinkill" ? 8 : 3)
+        switch mode {
+        case "late":
+            app.buttons["Not Now"].tap()
+            sleep(2)
+            XCTAssertFalse(addButton.exists, "Not Now didn't close the sheet")
+            sleep(30)  // the hold ends, the accept joins, the decline leaves
+            let any = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            print("NN slow late shown=\(any.exists)")
+            XCTAssertFalse(any.exists, "the declined timer showed up")
+        case "joinkill":
+            app.buttons["Not Now"].tap()
+            sleep(1)
+            app.terminate()
+            sleep(5)
+            app.launchArguments = []
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            let offered = addButton.waitForExistence(timeout: 15)
+            print("NN slow joinkill reoffered=\(offered)")
+            XCTAssertFalse(offered, "a declined offer was shown again")
+            sleep(15)  // the membership check, then hide
+            let any = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            print("NN slow joinkill shown=\(any.exists)")
+            XCTAssertFalse(any.exists, "the declined timer showed up")
+        case "add":
+            addButton.tap()
+            if !tab(app, "shared").waitForExistence(timeout: 5) { XCTFail("no Shared tab"); return }
+            tab(app, "shared").tap()
+            let joining = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'joining-'")).firstMatch
+            let shown = joining.waitForExistence(timeout: 6)
+            print("NN slow add joiningRow=\(shown)")
+            XCTAssertTrue(shown, "no Joining row while the accept is in flight")
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            let joined = row.waitForExistence(timeout: 40)
+            print("NN slow add joined=\(joined)")
+            XCTAssertTrue(joined, "it never joined")
+        case "kill":
+            app.buttons["Not Now"].tap()
+            sleep(1)
+            app.terminate()
+            sleep(15)  // the hold would have ended; the process is gone
+            app.launchArguments = []
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            let offered = addButton.waitForExistence(timeout: 15)
+            print("NN slow kill reoffered=\(offered)")
+            XCTAssertFalse(offered, "a declined offer was shown again")
+            sleep(10)  // the membership check
+        default:
+            app.buttons["Not Now"].tap()
+            sleep(2)
+            XCTAssertFalse(addButton.exists, "Not Now didn't close the sheet")
+            sleep(20)  // the hold ends; the accept must stop there
+            let any = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            print("NN slow notnow shown=\(any.exists)")
+            XCTAssertFalse(any.exists, "the declined timer showed up")
+        }
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = "Slow accept \(mode)"; a.lifetime = .keepAlways; add(a)
+    }
+
+    /// An invite answered with no connection (device only; NN_URL from the `nn-invite`
+    /// role on the other phone). NN_OFFLINE:
+    /// - `probe`: Airplane Mode on and off, nothing else.
+    /// - `notnow`: opened and Not Now while offline; back online it isn't offered again.
+    /// - `rejoin`: opened online (joins), app closed, reopened offline: offered again;
+    ///   Not Now offline; the leave goes out once online.
+    /// - `add`: Add while offline: Shared shows it joining; online, it joins.
+    /// Airplane Mode is always turned off at the end, failed or not.
+    @MainActor
+    func testDeviceOfflineInvite() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let mode = env["NN_OFFLINE"] else { throw XCTSkip("NN_OFFLINE not set") }
+        addTeardownBlock { @MainActor in
+            for _ in 0..<2 where self.setAirplaneMode(false) != false { sleep(2) }
+        }
+        if mode == "state" {
+            print("NN state online=\(Self.networkReachable())")
+            return
+        }
+        if mode == "probe" {
+            XCTAssertEqual(setAirplaneMode(true), true)
+            XCTAssertFalse(Self.networkReachable(), "still online with Airplane Mode on")
+            sleep(3)
+            XCTAssertEqual(setAirplaneMode(false), false)
+            return
+        }
+        guard let raw = env["NN_URL"], let parsed = URLComponents(string: raw) else { throw XCTSkip("NN_URL not set") }
+        var own = URLComponents(string: "sharedtimer://share")!
+        own.queryItems = parsed.queryItems
+        let link = try XCTUnwrap(own.url)
+        let label = parsed.queryItems?.first(where: { $0.name == "label" })?.value ?? "Not Now test"
+        let app = XCUIApplication()
+        let addButton = app.buttons["Add to My Timers"]
+        let anywhere = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        func shot(_ name: String) {
+            let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+        }
+        func backOnline() {
+            XCTAssertEqual(setAirplaneMode(false), false, "Airplane Mode off")
+            // Wi-Fi/cellular take a while to come back.
+            sleep(20)
+            XCUIDevice.shared.press(.home)
+            sleep(3)
+            app.activate()
+        }
+        switch mode {
+        case "notnow":
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            XCTAssertEqual(setAirplaneMode(true), true, "Airplane Mode on")
+            XCTAssertFalse(Self.networkReachable(), "still online with Airplane Mode on")
+            app.activate()
+            XCUIDevice.shared.system.open(link)
+            XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet offline")
+            sleep(8)  // the accept fails (no network)
+            shot("Offline offer")
+            app.buttons["Not Now"].tap()
+            XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
+            backOnline()
+            let offered = addButton.waitForExistence(timeout: 15)
+            print("NN offline notnow reoffered online=\(offered)")
+            XCTAssertFalse(offered, "an offline Not Now was offered again")
+            tab(app, "shared").tap()
+            sleep(15)  // a pull
+            print("NN offline notnow absent=\(!anywhere.exists)")
+            XCTAssertFalse(anywhere.exists, "an offline Not Now came into Shared")
+            shot("Online after Not Now")
+        case "rejoin":
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            XCUIDevice.shared.system.open(link)
+            let headline = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "invited you")).firstMatch
+            XCTAssertTrue(headline.waitForExistence(timeout: 30), "joined online")
+            app.terminate()
+            XCTAssertEqual(setAirplaneMode(true), true, "Airplane Mode on")
+            XCTAssertFalse(Self.networkReachable(), "still online with Airplane Mode on")
+            app.launch()
+            let offered = addButton.waitForExistence(timeout: 25)
+            print("NN offline rejoin reoffered=\(offered)")
+            XCTAssertTrue(offered, "not offered again offline")
+            sleep(6)
+            // Still joined: a swipe doesn't close it.
+            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+            top.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            sleep(2)
+            print("NN offline rejoin swipe kept=\(addButton.exists)")
+            XCTAssertTrue(addButton.exists, "a swipe closed a joined offer offline")
+            shot("Offline re-offer")
+            app.buttons["Not Now"].tap()
+            XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
+            backOnline()
+            sleep(20)  // the queued leave goes out
+            let again = addButton.exists
+            print("NN offline rejoin reoffered online=\(again) absent=\(!anywhere.exists)")
+            XCTAssertFalse(again, "offered again after Not Now")
+            XCTAssertFalse(anywhere.exists, "Not Now left it here")
+        case "add":
+            app.launch()
+            XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 15))
+            XCTAssertEqual(setAirplaneMode(true), true, "Airplane Mode on")
+            XCTAssertFalse(Self.networkReachable(), "still online with Airplane Mode on")
+            app.activate()
+            XCUIDevice.shared.system.open(link)
+            XCTAssertTrue(addButton.waitForExistence(timeout: 15), "the Add sheet offline")
+            sleep(8)
+            addButton.tap()
+            XCTAssertTrue(addButton.waitForNonExistence(timeout: 10))
+            tab(app, "shared").tap()
+            let joining = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "joining-")).firstMatch
+            let showsJoining = joining.waitForExistence(timeout: 10)
+            print("NN offline add joiningRow=\(showsJoining)")
+            XCTAssertTrue(showsJoining, "no Joining row offline")
+            shot("Offline add: Joining")
+            backOnline()
+            tab(app, "shared").tap()
+            let joined = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            var done = false
+            for _ in 0..<12 where !done {
+                sleep(5)
+                done = joined.exists && !joining.exists
+            }
+            print("NN offline add joined=\(done)")
+            XCTAssertTrue(done, "it didn't join once online")
+            shot("Online: joined")
+        default:
+            XCTFail("unknown NN_OFFLINE \(mode)")
+        }
+    }
+
+    /// Owner's pick 5 (2026-12-20): a copy whose live link waits for iCloud shows in
+    /// Shared as "Joining…", and Share Another Timer sits under the list. Default,
+    /// largest text and Arabic.
+    @MainActor
+    func testJoiningRowAndShareAnother() throws {
+        var looks: [(String, [String])] = [
+            ("default", []),
+            ("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        ]
+        // On iPad the sidebar's Show Sidebar button is found by its English label.
+        if UIDevice.current.userInterfaceIdiom == .phone { looks.append(("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])) }
+        for (name, extra) in looks {
+            let app = XCUIApplication()
+            // An instance left running (an earlier run's last launch) was sometimes the
+            // one driven, without the seed (seen in the app's log: no arguments).
+            app.terminate()
+            app.launchArguments = ["-SeedJoining", "Joining Pasta"] + extra
+            app.launch()
+            revealSidebarIfNeeded(app)
+            // The tab bar finds items by their (translated) label on iPhone.
+            let shared = name == "Arabic" && UIDevice.current.userInterfaceIdiom == .phone
+                ? app.tabBars.buttons["المشتركة"] : tab(app, "shared")
+            XCTAssertTrue(shared.waitForExistence(timeout: 10), "\(name): Shared tab")
+            shared.tap()
+            let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "joining-joining-seed")).firstMatch
+            if !row.waitForExistence(timeout: 10), app.descendants(matching: .any).matching(identifier: "shareATimer").firstMatch.exists {
+                // Every other run on an existing install, the process driven had been
+                // started without any arguments (its own log said so), so nothing was
+                // seeded and Shared showed its empty screen. Launch once more.
+                app.terminate()
+                app.launch()
+                revealSidebarIfNeeded(app)
+                XCTAssertTrue(shared.waitForExistence(timeout: 10))
+                shared.tap()
+            }
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "\(name): Joining row")
+            let another = app.descendants(matching: .any).matching(identifier: "shareAnother").firstMatch
+            for _ in 0..<4 where !another.isHittable { app.swipeUp() }
+            XCTAssertTrue(another.exists, "\(name): Share Another Timer")
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "Shared, joining (\(name))"; a.lifetime = .keepAlways; add(a)
+            if name == "default" {
+                another.tap()
+                XCTAssertTrue(app.navigationBars["Share a Timer"].waitForExistence(timeout: 5), "Share Another opens the picker")
+                let b = XCTAttachment(screenshot: app.screenshot()); b.name = "Share another: picker"; b.lifetime = .keepAlways; add(b)
+            }
+            app.terminate()
+        }
+        // No plain relaunch here: the next run's first launch then came up without its
+        // arguments (alternate runs failed). Any later launch removes the seed.
+    }
+
+    /// E4 (owner's pick B): a timer shared with this person that a pull removed is told
+    /// once, at the next open.
+    @MainActor
+    func testGoneShareIsToldOnce() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SeedGoneShare", "Gone Pasta", "-SharingNoteStays"]
+        app.launch()
+        let note = app.descendants(matching: .any).matching(identifier: "sharingNote").firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        XCTAssertEqual(note.label, "“Gone Pasta” is no longer shared with you.")
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = "No longer shared"; a.lifetime = .keepAlways; add(a)
+        app.terminate()
+        app.launchArguments = ["-SharingNoteStays"]
+        app.launch()
+        XCTAssertTrue(tab(app, "mine").waitForExistence(timeout: 10) || app.buttons["Show Sidebar"].exists)
+        XCTAssertFalse(note.waitForExistence(timeout: 3), "told once")
+    }
+
+    /// A8 (owner's pick B): on iPad, opening a timer keeps the sidebar where it is: the
+    /// timer shows in the detail column beside History. History's Open and a timer link
+    /// both go through `openTimerDetails`; the link is the one a test can drive.
+    @MainActor
+    func testIPadOpenKeepsHistorySelected() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id),
+            URLQueryItem(name: "label", value: "Kept History"),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(900).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "900"),
+            URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"),
+            URLQueryItem(name: "vib", value: "0")
+        ]
+        widgetTestURL = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        let history = tab(app, "history")
+        XCTAssertTrue(history.waitForExistence(timeout: 10))
+        history.tap()
+        XCTAssertTrue(history.waitForSelected(timeout: 3))
+        // Not `app.open`: it relaunches the app.
+        XCUIDevice.shared.system.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
+        XCTAssertTrue(app.buttons["Share"].waitForExistence(timeout: 10), "the timer opened in the detail column")
+        XCTAssertTrue(app.staticTexts["Kept History"].exists)
+        XCTAssertTrue(history.isSelected, "History stays selected")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "iPad: opened beside History"; a.lifetime = .keepAlways; add(a)
+    }
+
     /// The New panel above the system tab bar at the largest text size and in landscape:
     /// every choice reachable, × still tappable (screenshots).
     @MainActor
@@ -761,7 +1370,6 @@ final class sharedTimerUITests: XCTestCase {
     /// closes it; From Calendar opens New Countdown straight into Import from Calendar.
     @MainActor
     func testPlusMenuOffersEveryNewThing() throws {
-        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad keeps its toolbar menu until stage 7") }
         let app = XCUIApplication()
         app.launch()
         let plus = plusButton(app)
@@ -769,6 +1377,13 @@ final class sharedTimerUITests: XCTestCase {
         plus.tap()
         for id in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar", "New Celebration"] {
             XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 3), id)
+        }
+        // iPad's + is a plain menu (no panel, no ×): its seven choices, then From Calendar.
+        if UIDevice.current.userInterfaceIdiom != .phone {
+            app.buttons["From Calendar"].tap()
+            XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 8))
+            app.terminate()
+            return
         }
         XCTAssertEqual(plus.label, "Close")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Plus menu"; shot.lifetime = .keepAlways; add(shot)
@@ -892,13 +1507,56 @@ final class sharedTimerUITests: XCTestCase {
         #endif
     }
 
+    /// Re-audit HIGH: a sequence phase ringing in the app while its own screen is open.
+    /// That screen has moved on to the next phase (no Stop of its own), so the banner's
+    /// Stop must stay. With the banner hidden there, nothing on screen could silence it.
+    @MainActor
+    func testARingingSequenceKeepsAStopOnItsOwnScreen() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        let id = UUID().uuidString
+        let label = "Ring seq \(id.prefix(4))"
+        let phases: [[String: Any]] = [
+            ["label": label, "kind": "timer", "duration": 25, "alarmEnabled": false, "vibrationEnabled": true],
+            ["label": "Quiet next", "kind": "timer", "duration": 300, "alarmEnabled": false, "vibrationEnabled": false]
+        ]
+        let envelope: [String: Any] = ["version": 1, "sequence": ["phases": phases, "loopCount": 1, "phaseIndex": 0, "loopIndex": 0]]
+        let json = try JSONSerialization.data(withJSONObject: envelope)
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: label),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(25).timeIntervalSince1970)), URLQueryItem(name: "dur", value: "25"),
+            URLQueryItem(name: "kind", value: "timer"), URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "1"),
+            URLQueryItem(name: "seq", value: String(data: json, encoding: .utf8))
+        ]
+        widgetTestURL = try XCTUnwrap(URL(string: "sharedtimer://timer/" + id))
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        XCTAssertTrue(addButton.waitForNonExistence(timeout: 5))
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        let stop = app.buttons["Stop"]
+        XCTAssertFalse(stop.exists)
+        XCTAssertTrue(stop.waitForExistence(timeout: 40), "a Stop shows on the ringing sequence's own screen")
+        XCTAssertTrue(app.staticTexts["Quiet next"].firstMatch.exists, "the screen has moved on to the next phase")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Sequence ringing on its own screen"; shot.lifetime = .keepAlways; add(shot)
+        stop.tap()
+        XCTAssertTrue(stop.waitForNonExistence(timeout: 5))
+        #else
+        throw XCTSkip("In-app ring needs AlarmKit off (simulator)")
+        #endif
+    }
+
     /// Glass Room stage 1: the 1 s tick lives above the tabs, so a timer that ends while
     /// History is in front still rings in-app (AlarmKit is off on the simulator) and its
     /// banner's Stop shows there, over the tab bar.
     @MainActor
     func testATimerEndingWhileHistoryShowsStillRings() throws {
         #if targetEnvironment(simulator)
-        guard UIDevice.current.userInterfaceIdiom != .pad else { throw XCTSkip("iPad has no tabs yet") }
         let app = XCUIApplication()
         let id = UUID().uuidString
         let label = "Tab tick \(id.prefix(4))"
@@ -923,7 +1581,12 @@ final class sharedTimerUITests: XCTestCase {
         // Still running when it reached History, so the ring below comes from a tick there.
         XCTAssertFalse(stop.exists)
         XCTAssertTrue(stop.waitForExistence(timeout: 50), "the banner's Stop shows on History")
-        XCTAssertTrue(tab(app, "history").isSelected)
+        // iPad portrait keeps the sidebar hidden: the column's title says which tab shows.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(tab(app, "history").isSelected)
+        } else {
+            XCTAssertTrue(app.navigationBars["History"].exists)
+        }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Time's up over History"; shot.lifetime = .keepAlways; add(shot)
         stop.tap()
         // Don't leave the fixture in History: Stats' top names fill up with test runs.
@@ -1163,6 +1826,7 @@ final class sharedTimerUITests: XCTestCase {
         shareButton.tap()
         let skipName = app.alerts.buttons["Skip"]
         if skipName.waitForExistence(timeout: 3) { skipName.tap() }
+        closeFirstInvite(app)
         XCTAssertTrue(app.buttons["InviteSomeone"].waitForExistence(timeout: 10))
         app.buttons["Done"].tap()
     }
@@ -1205,6 +1869,7 @@ final class sharedTimerUITests: XCTestCase {
             XCTAssertTrue(shareButton.waitForExistence(timeout: 10))
             shareButton.tap()
             if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+            closeFirstInvite(app)
             let show = app.buttons["ShowOnScreen"]
             XCTAssertTrue(show.waitForExistence(timeout: 10))
             show.tap()
@@ -1342,7 +2007,7 @@ final class sharedTimerUITests: XCTestCase {
 
         // People: each person with their own rights.
         openShareSheet(seed: "-SeedPeople", "people")
-        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Jordan (you)"].waitForExistence(timeout: 10))
         shot("People")
         // In list order: rows below the sheet's edge are built as they scroll in.
         XCTAssertTrue(scrollPeople(app, to: app.staticTexts["For Grandma"]))
@@ -1375,6 +2040,8 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(scrollPeople(app, to: app.buttons["InviteSomeone"]))
         app.buttons["InviteSomeone"].tap()
         XCTAssertTrue(app.textFields["InviteName"].waitForExistence(timeout: 5))
+        // Owner's pick 5: the name is a label for the owner only.
+        XCTAssertEqual(app.textFields["InviteName"].placeholderValue, "Name (only you see it)")
         XCTAssertTrue(app.buttons["SendInvite"].exists)
         shot("Invite Someone")
         app.buttons["Cancel"].tap()
@@ -1383,7 +2050,7 @@ final class sharedTimerUITests: XCTestCase {
         // A refusal no retry can fix says why, with no Try Again (owner's pick, 2026-12-17).
         // The refusal is forced by a DEBUG-simulator switch: reaching it for real needs a race.
         openShareSheet(seed: "-SeedPeople", "people", extra: ["-ForceInviteOutcome", "notOwner"])
-        XCTAssertTrue(app.staticTexts["Lokesh (you)"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Jordan (you)"].waitForExistence(timeout: 10))
         XCTAssertTrue(scrollPeople(app, to: app.buttons["InviteSomeone"]))
         app.buttons["InviteSomeone"].tap()
         XCTAssertTrue(app.buttons["SendInvite"].waitForExistence(timeout: 5))
@@ -1391,6 +2058,8 @@ final class sharedTimerUITests: XCTestCase {
         let refusal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Only the timer")).firstMatch
         XCTAssertTrue(refusal.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["SendInvite"].exists)
+        // Owner's pick 5: the refusal offers a copy right there.
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "sendCopyInstead").firstMatch.exists)
         shot("Invite refused: not the owner")
         app.buttons["Cancel"].tap()
         app.buttons["Done"].tap()
@@ -1424,7 +2093,10 @@ final class sharedTimerUITests: XCTestCase {
         // The detail button carries the same label: tap the dialog's (the last match).
         let confirms = app.buttons.matching(NSPredicate(format: "label == %@", "Delete for Everyone"))
         if confirms.element(boundBy: 1).waitForExistence(timeout: 3) { confirms.element(boundBy: confirms.count - 1).tap() }
-        XCTAssertFalse(app.buttons["Share"].waitForExistence(timeout: 3))
+        // Gone, not "absent at one instant": waitForExistence returns at once while the
+        // detail is still closing (failed once in a full run, 2026-12-20).
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Share"])
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 8), .completed, "the deleted timer's detail stayed")
         app.terminate()
         #endif
     }
@@ -2104,14 +2776,13 @@ final class sharedTimerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShowWhatsNew"]
         app.launch()
-        let titles = ["Count down to New Year together", "Christmas, your way", "Every holiday, birthday and launch",
-                      "A new look", "See who's on each timer"]
+        let titles = ["Invites say who and what", "Tap to see who's on it"]
         for (index, title) in titles.enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: index == 0 ? 10 : 5), title)
             // The label is drawn in capitals; match it case-insensitively.
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@",
                 "New in \(WhatsNewVersion.current) · \(index + 1) of \(titles.count)")).firstMatch.exists, title)
-            // Celebration pages count down 3 s and then burst; the room pages come in within 4 s.
+            // The room pages come in within 4 s.
             sleep(4)
             let page = XCTAttachment(screenshot: app.screenshot())
             page.name = "What's New page \(index + 1)"
@@ -2126,6 +2797,24 @@ final class sharedTimerUITests: XCTestCase {
         app.buttons["Start"].tap()
         XCTAssertTrue(app.buttons["New"].waitForExistence(timeout: 5) || app.navigationBars["Mine"].waitForExistence(timeout: 5))
         for title in titles { XCTAssertFalse(app.staticTexts[title].exists, title) }
+        // The same pages at the largest text size and in Arabic (screenshots only).
+        var looks = [("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])]
+        if UIDevice.current.userInterfaceIdiom == .phone { looks.append(("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"])) }
+        for (name, args) in looks {
+            app.terminate()
+            app.launchArguments = ["-ShowWhatsNew"] + args
+            app.launch()
+            for index in titles.indices {
+                XCTAssertTrue(app.buttons["whatsNewNext"].waitForExistence(timeout: 10), name)
+                sleep(4)
+                let page = XCTAttachment(screenshot: app.screenshot())
+                page.name = "What's New page \(index + 1), \(name)"
+                page.lifetime = .keepAlways
+                add(page)
+                app.buttons["whatsNewNext"].tap()
+            }
+            XCTAssertFalse(app.buttons["whatsNewNext"].waitForExistence(timeout: 2), name)
+        }
     }
 
     @MainActor
@@ -2166,8 +2855,17 @@ final class sharedTimerUITests: XCTestCase {
         // read at once, it was still disabled under a full suite's load).
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: save)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        // On iPad the keyboard lifts the form sheet: a tap aimed while it moved landed
+        // where Save had been. Wait until Save stays put.
+        var frame = save.frame
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.3)
+            if save.frame == frame { break }
+            frame = save.frame
+        }
         save.tap()
-
+        // The sheet's own preview card says "Edited UI" too: wait for it to close first.
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Edited UI"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Edit Me UI"].exists)
         let attachment = XCTAttachment(screenshot: app.screenshot())
@@ -2356,7 +3054,7 @@ private extension XCUIElement {
 
 /// The tour's version, kept beside the UI test so a new tour updates both.
 enum WhatsNewVersion {
-    static let current = "1.0.15"
+    static let current = "1.0.16"
 }
 
 extension XCUIElement {

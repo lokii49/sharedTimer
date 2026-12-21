@@ -18,13 +18,13 @@ struct ContentView: View {
     /// their stale end). Read at the tick's date, so a timer that finishes while the list
     /// is open leaves it instead of sitting at 00:00 until the next phone update.
     private func active(at date: Date) -> [TimerPayload] {
-        sync.timers.filter { $0.isPaused || $0.endDate > date }
+        sync.timers.map { $0.current(at: date) }.filter { $0.isPaused || $0.endDate > date }
             .sorted { ($0.pausedRemaining ?? $0.endDate.timeIntervalSince(date)) < ($1.pausedRemaining ?? $1.endDate.timeIntervalSince(date)) }
     }
 
     private var endSchedule: [Date] {
         let now = Date()
-        return [now] + sync.timers.filter { !$0.isPaused && $0.endDate > now }.map(\.endDate).sorted()
+        return [now] + sync.timers.flatMap(\.ends).filter { $0 > now }.sorted()
     }
 
     var body: some View {
@@ -99,12 +99,15 @@ private struct TimerDetailView: View {
         self._lastKnown = State(initialValue: payload)
     }
 
-    private var payload: TimerPayload {
+    private var stored: TimerPayload {
         sync.timers.first(where: { $0.id == payloadID }) ?? lastKnown
     }
 
+    private var gone: Bool { !sync.timers.contains { $0.id == payloadID } }
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
+            let payload = stored.current(at: context.date)
             let remaining = payload.remaining(at: context.date)
             let done = payload.isExpired(at: context.date)
 
@@ -121,8 +124,13 @@ private struct TimerDetailView: View {
                 if payload.isPaused {
                     Text("Paused").font(.footnote).foregroundStyle(.secondary)
                 }
+                // Deleted on the phone while open here: the copy is stale and a tap did
+                // nothing (audit, Watch #3), so say so instead of offering controls.
+                if gone {
+                    Text("Removed on iPhone").font(.footnote).foregroundStyle(.secondary)
+                }
 
-                if !done {
+                if !done && !gone {
                     HStack(spacing: 6) {
                         Button(payload.isPaused ? String(localized: "Resume") : String(localized: "Pause")) {
                             sync.send(id: payload.id, op: payload.isPaused ? "resume" : "pause")

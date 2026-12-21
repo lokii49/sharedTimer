@@ -27,14 +27,14 @@ enum LiveActivityController {
             if existing.activityState == .pending {
                 Task {
                     await existing.end(nil, dismissalPolicy: .immediate)
-                    requestUnlessReplaced(payload)
+                    await requestUnlessReplaced(payload)
                 }
                 return
             }
             Task { await existing.update(content(for: payload)) }
             return
         }
-        guard shouldRequest(payload) else { return }
+        guard shouldRequest(payload), CardMemory.mayRequest(payload) else { return }
         request(payload)
     }
 
@@ -52,17 +52,20 @@ enum LiveActivityController {
     /// as soon as it returns (same rule as `AlarmController.rescheduleAwaiting`).
     static func startAwaiting(for payload: TimerPayload) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        guard !payload.isPending() else { return schedule(payload) }
+        guard !payload.isPending() else { return await scheduleAwaiting(payload) }
         if let existing = activeActivity(for: payload.id) {
             if existing.activityState == .pending {
                 await existing.end(nil, dismissalPolicy: .immediate)
-                requestUnlessReplaced(payload)
+                await requestUnlessReplaced(payload)
                 return
             }
             await existing.update(content(for: payload))
             return
         }
-        guard shouldRequest(payload) else { return }
+        guard shouldRequest(payload), CardMemory.mayRequest(payload) else { return }
+        // Awaited: an intent's process may end as soon as it returns, and the old card's
+        // end left in a bare Task could be cut off (audit 2026-12-19, AL9).
+        await endLingering(payload.id)
         request(payload)
     }
 
@@ -72,12 +75,22 @@ enum LiveActivityController {
     /// Not for a timer deleted while its waiting card was being ended (Start Now, then a
     /// quick Delete): its `end(id:)` ran before this request, which left a running card
     /// for a timer no longer there (alerts F12).
-    private static func requestUnlessReplaced(_ payload: TimerPayload) {
+    private static func requestUnlessReplaced(_ payload: TimerPayload) async {
         guard stillStored(payload.id) else { return }
         if let live = activeActivity(for: payload.id), live.activityState != .pending {
-            Task { await live.update(content(for: payload)) }
+            await live.update(content(for: payload))
         } else if shouldRequest(payload) {
+            await endLingering(payload.id)
             request(payload)
+        }
+    }
+
+    /// A finished card of this timer lingers ended for 5 min (`endFinished`) and isn't
+    /// reusable (`activeActivity`): a Repeat in that window showed both the old
+    /// "Finished" card and the new running one. Taken down before a request.
+    private static func endLingering(_ id: String) async {
+        for old in Activity<TimerActivityAttributes>.activities where old.attributes.timerID == id && old.activityState == .ended {
+            await old.end(nil, dismissalPolicy: .immediate)
         }
     }
 
@@ -118,6 +131,23 @@ enum LiveActivityController {
             Task { await existing.update(content(for: payload)) }
             return
         }
+        requestScheduled(payload, start: start)
+    }
+
+    /// `schedule`, awaited: the intent path's update of a waiting card was a bare Task
+    /// an ending process could cut off (cross-check AL9). The request itself stays
+    /// synchronous, as in `schedule`, so two calls can't both request one.
+    private static func scheduleAwaiting(_ payload: TimerPayload) async {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, shouldSchedule(payload),
+              let start = payload.scheduledStartDate else { return }
+        if let existing = activeActivity(for: payload.id) {
+            await existing.update(content(for: payload))
+            return
+        }
+        requestScheduled(payload, start: start)
+    }
+
+    private static func requestScheduled(_ payload: TimerPayload, start: Date) {
         let label = TimerPayload.clampedLabel(payload.label, maxBytes: 256)
         let attributes = TimerActivityAttributes(timerID: payload.id, label: label, kind: payload.kind)
         let alert = AlertConfiguration(title: LocalizedStringResource("\(label) started"),
@@ -126,6 +156,9 @@ enum LiveActivityController {
         do {
             _ = try Activity.request(attributes: attributes, content: content(for: payload), pushType: nil,
                                      style: .standard, alertConfiguration: alert, start: start)
+            // Remembered like a live request: swiped away once live, a phase change
+            // requested it again (alarms audit #7).
+            CardMemory.noteRequested(payload)
         } catch {
             print("SharedTimer scheduled live activity error: \(error)")
         }
@@ -135,14 +168,14 @@ enum LiveActivityController {
         // Labels capped by bytes: ActivityKit rejects content over 4 KB, and a plain
         // timer's label (unlike a link's or a phase's) is otherwise unbounded.
         let attributes = TimerActivityAttributes(timerID: payload.id, label: TimerPayload.clampedLabel(payload.label, maxBytes: 256), kind: payload.kind)
-        // A finished card of this timer lingers ended for 5 min (`endFinished`) and isn't
-        // reusable (`activeActivity`): a Repeat in that window showed both the old
-        // "Finished" card and the new running one. Take the old one down now.
+        // A lingering finished card goes first (`endLingering`; `start` awaits it, the
+        // other callers end it here without waiting).
         for old in Activity<TimerActivityAttributes>.activities where old.attributes.timerID == payload.id && old.activityState == .ended {
             Task { await old.end(nil, dismissalPolicy: .immediate) }
         }
         do {
             _ = try Activity.request(attributes: attributes, content: content(for: payload))
+            CardMemory.noteRequested(payload)
         } catch {
             print("SharedTimer live activity start error: \(error)")
         }
@@ -269,5 +302,51 @@ enum LiveActivityController {
         let quiet = payload.upcomingSequencePhases(limit: 5).dropFirst()
             .prefix { !ringingHaveAlarmKitCard || (!$0.phase.alarmEnabled && !$0.phase.vibrationEnabled) }
         return quiet.map { TimerActivityAttributes.Phase(label: TimerPayload.clampedLabel($0.phase.label, maxBytes: 120), kind: $0.phase.kind, endDate: $0.endDate) }
+    }
+}
+
+/// Which run of a timer last got a custom card, so a card the person swiped away isn't
+/// requested again for the same run: every foreground re-armed quiet repeating
+/// countdowns, and every launch every quiet timer, and each brought it back (audit
+/// 2026-12-19, AL4). A new run (Repeat, Resume, Extend, the next occurrence) may get
+/// one; so may the same run 8 hours on, when iOS has ended the first card itself.
+enum CardMemory {
+    static var defaults = UserDefaults(suiteName: "group.com.lokesh.sharedTimer")
+    private static let key = "liveCardRequested.v1"
+    static let systemLifetime: TimeInterval = 8 * 3600
+
+    /// The run a card shows: a sequence's whole run (its final end), a paused timer's
+    /// time left, otherwise the end.
+    static func runKey(_ payload: TimerPayload, at date: Date = Date()) -> String {
+        if let left = payload.pausedRemaining { return "p\(Int(left.rounded()))" }
+        if let sequence = payload.sequence {
+            let total = sequence.phases.count * sequence.loopCount
+            let last = payload.upcomingSequencePhases(limit: max(1, total)).last?.endDate ?? payload.endDate
+            return "s\(Int(last.timeIntervalSince1970.rounded()))"
+        }
+        return "e\(Int(payload.endDate.timeIntervalSince1970.rounded()))"
+    }
+
+    static func mayRequest(_ payload: TimerPayload, at date: Date = Date()) -> Bool {
+        guard let entry = (defaults?.dictionary(forKey: key) as? [String: [String: Any]])?[payload.id],
+              entry["run"] as? String == runKey(payload, at: date),
+              let at = entry["at"] as? Double else { return true }
+        return date.timeIntervalSince1970 - at >= systemLifetime
+    }
+
+    /// The app ended the card itself (AlarmKit took the alert over for a phase): a later
+    /// quiet phase of the same run may have one again. Only a card the person swiped
+    /// away stays away (alarms audit #2).
+    static func forget(id: String) {
+        var all = (defaults?.dictionary(forKey: key) as? [String: [String: Any]]) ?? [:]
+        guard all.removeValue(forKey: id) != nil else { return }
+        defaults?.set(all, forKey: key)
+    }
+
+    static func noteRequested(_ payload: TimerPayload, at date: Date = Date()) {
+        var all = (defaults?.dictionary(forKey: key) as? [String: [String: Any]]) ?? [:]
+        all = all.filter { (($0.value["at"] as? Double) ?? 0) > date.timeIntervalSince1970 - 7 * 86400 }
+        all[payload.id] = ["run": runKey(payload, at: date), "at": date.timeIntervalSince1970]
+        defaults?.set(all, forKey: key)
     }
 }

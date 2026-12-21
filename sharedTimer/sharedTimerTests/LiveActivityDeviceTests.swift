@@ -8,6 +8,7 @@
 //
 
 import ActivityKit
+import AlarmKit
 import Foundation
 import Testing
 @testable import sharedTimer
@@ -16,6 +17,45 @@ import Testing
 struct LiveActivityDeviceTests {
     private func cards(_ id: String) -> [Activity<TimerActivityAttributes>] {
         Activity<TimerActivityAttributes>.activities.filter { $0.attributes.timerID == id }
+    }
+
+    /// Alarms audit #2: a quiet sequence phase's card, ended by the app when an alarm
+    /// phase took over, comes back for the next quiet phase of the same run (the card
+    /// memory kept the whole run as "requested" and refused it). Needs AlarmKit allowed,
+    /// so the alarm phase really is AlarmKit's.
+    /// Skipped (not failed) without AlarmKit: CI's simulator has Live Activities but
+    /// no AlarmKit permission, and there the middle phase would keep the card.
+    @Test(.enabled(if: AlarmManager.shared.authorizationState == .authorized))
+    func aQuietPhaseAfterAnAlarmPhaseGetsItsCardBack() async throws {
+        // Advanced on the clock, as a real run is: restarting a phase "now" moves the
+        // run's end, and the memory never refused it (the first version passed with
+        // the fix removed).
+        let phases = [SequencePhase(label: "Card quiet 1", duration: 3, alarmEnabled: false, vibrationEnabled: false),
+                      SequencePhase(label: "Card alarm", duration: 3, alarmEnabled: false, vibrationEnabled: true),
+                      SequencePhase(label: "Card quiet 2", duration: 600, alarmEnabled: false, vibrationEnabled: false)]
+        let seq = TimerPayload.composeSequence(phases: phases, loopCount: 1)
+        defer {
+            TimerStore.delete(id: seq.id)
+            AlarmController.clear(seq)
+        }
+        TimerStore.save(seq)
+        await TimerArming.armAwaiting(seq)
+        #expect(cards(seq.id).contains { $0.activityState == .active }, "the first quiet phase has a card")
+        try? await Task.sleep(for: .seconds(seq.endDate.timeIntervalSinceNow + 0.5))
+        let alarm = seq.advancedSequence()
+        #expect(alarm.label == "Card alarm")
+        TimerStore.save(alarm)
+        await TimerArming.armAwaiting(alarm)
+        #expect(!cards(seq.id).contains { $0.activityState == .active }, "AlarmKit's card replaces ours")
+        try? await Task.sleep(for: .seconds(alarm.endDate.timeIntervalSinceNow + 0.5))
+        let quiet = alarm.advancedSequence()
+        #expect(quiet.label == "Card quiet 2")
+        #expect(CardMemory.runKey(quiet) == CardMemory.runKey(seq), "one run throughout")
+        TimerStore.save(quiet)
+        await TimerArming.armAwaiting(quiet)
+        #expect(cards(seq.id).contains { $0.activityState == .active }, "the next quiet phase gets its card back")
+        await LiveActivityController.endAwaiting(id: seq.id)
+        await AlarmController.clearAwaiting(id: seq.id)
     }
 
     /// Arming a timer again after its card's end (a widget Repeat, a quiet sequence's

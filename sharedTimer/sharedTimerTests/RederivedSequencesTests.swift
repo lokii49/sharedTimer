@@ -49,6 +49,18 @@ struct RederivedSequencesTests {
         #expect(result.timers[2].sequence?.phaseIndex == 0)
     }
 
+    /// Alarms audit #1: a one-phase sequence on its last loop that runs out keeps its end
+    /// and phase; it still moved (finished), or the old copy was re-armed while ringing.
+    @Test func aOnePhaseSequenceThatRanOutMoves() throws {
+        let plank = TimerPayload(id: "rd-plank", label: "Plank", endDate: now.addingTimeInterval(-5), duration: 60,
+                                 sequence: SequenceInfo(phases: [SequencePhase(label: "Plank", duration: 60)], loopCount: 3,
+                                                        phaseIndex: 0, loopIndex: 2))
+        let result = ContentView.rederivedSequences([plank], at: now)
+        #expect(result.moved.map(\.id) == ["rd-plank"])
+        let done = try #require(result.timers.first)
+        #expect(done.sequence?.loopIndex == 3)
+    }
+
     @Test func nothingToMoveLeavesTheListAsItWas() {
         let plain = TimerPayload(id: "rd-only", label: "Tea", endDate: now.addingTimeInterval(120), duration: 180)
         let result = ContentView.rederivedSequences([plain], at: now)

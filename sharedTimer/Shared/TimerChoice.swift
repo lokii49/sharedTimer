@@ -108,9 +108,12 @@ struct TimerChoiceQuery: EntityStringQuery, EnumerableEntityQuery {
             let exhausted = payload.sequence.map { $0.loopIndex >= $0.loopCount } ?? false
             return remaining > 0 && !exhausted
         }
+        // By time left: a paused timer's stored end is where it stopped, long past, so
+        // sorting by end put it above one about to ring (audit C10).
+        func left(_ payload: TimerPayload) -> TimeInterval { payload.pausedRemaining ?? payload.endDate.timeIntervalSince(date) }
         let sorted: [TimerPayload] = active.sorted { lhs, rhs in
-            if lhs.endDate == rhs.endDate { return lhs.id < rhs.id }
-            return lhs.endDate < rhs.endDate
+            if left(lhs) == left(rhs) { return lhs.id < rhs.id }
+            return left(lhs) < left(rhs)
         }
         return sorted.map { TimerChoice(payload: $0, at: date) }
     }

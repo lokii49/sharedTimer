@@ -5,6 +5,7 @@
 
 import Foundation
 import UserNotifications
+import os
 
 enum NotificationScheduler {
     /// Category for a vibration-only finish notification (alarm off, vibration on) —
@@ -178,6 +179,12 @@ enum NotificationScheduler {
             let content = UNMutableNotificationContent()
             content.title = phase.label
             content.body = current.recurrence?.frequency == .yearly ? String(localized: "Anniversary reached!") : current.recurrence != nil ? String(localized: "Countdown complete!") : index == nil ? (phase.kind == .countdown ? String(localized: "Countdown complete!") : String(localized: "Timer finished!")) : String(localized: "Sequence phase finished!")
+            // A celebration's message is the banner, loud fallback included (it said
+            // "Countdown complete!" when the alarm was on and AlarmKit wasn't allowed).
+            if let celebration = current.celebration {
+                let line = ([celebration.message] + [celebration.emoji.joined(separator: " ")]).filter { !$0.isEmpty }.joined(separator: " ")
+                if !line.isEmpty { content.body = line }
+            }
             content.userInfo["timerID"] = current.id
             if let index { content.userInfo[current.recurrence != nil ? "annualYear" : "sequenceGlobalIndex"] = index }
             if phase.alarmEnabled || phase.vibrationEnabled {
@@ -191,12 +198,10 @@ enum NotificationScheduler {
                 // target that schedules these) keeps the buzz without an audible tone.
                 content.sound = UNNotificationSound(named: UNNotificationSoundName("vibration_silent.caf"))
                 content.categoryIdentifier = finishEndsRun(current, occurrence: index) ? vibrationFinishCategoryID : vibrationFinishStopOnlyCategoryID
-            } else if let celebration = current.celebration {
+            } else if current.celebration != nil {
                 // A celebration ends with a notification and the person's tone, nothing
-                // full screen (owner's P3): its message is the banner.
+                // full screen (owner's P3).
                 content.sound = UNNotificationSound(named: UNNotificationSoundName(AlarmTone.selected.fileName))
-                let line = ([celebration.message] + [celebration.emoji.joined(separator: " ")]).filter { !$0.isEmpty }.joined(separator: " ")
-                if !line.isEmpty { content.body = line }
             } else {
                 content.sound = .default
             }
@@ -222,15 +227,98 @@ enum NotificationScheduler {
     private static func schedule(_ payload: TimerPayload, generation: UUID, excludingSequenceIndices: Set<Int>, excludingAnnualDates: Set<Date>,
                                  center: UNUserNotificationCenter, completion: @escaping @Sendable () -> Void) {
         let wanted = requests(for: payload, excludingSequenceIndices: excludingSequenceIndices, excludingAnnualDates: excludingAnnualDates)
-        guard wanted.count > 2 else {
+        guard !wanted.isEmpty else {
             return add(wanted, payload: payload, generation: generation, center: center, completion: completion)
         }
-        center.getPendingNotificationRequests { existing in
-            let ownIDs = Set(requestIDs(id: payload.id))
-            let others = existing.filter { !ownIDs.contains($0.identifier) }.count
-            add(Array(wanted.prefix(budgetedCount(wanted: wanted.count, others: others))),
-                payload: payload, generation: generation, center: center, completion: completion)
+        // Every timer takes the turn, even one adding only one or two: added outside it,
+        // they landed between another timer's count and its adds, and together went past
+        // 64 (cross-check of AL2).
+        // One timer at a time: timers armed together (launch, foreground) all read the
+        // same pending count and together went past 64, and iOS dropped the oldest
+        // (AL2, seen on the 14 Pro: 80 wanted, one timer lost its next alert). The next
+        // reads the count only after this one's requests were added.
+        let asked = Date()
+        budgetQueue.async {
+            let held = takeBudgetTurn()
+            answeredOnce(within: 10, ask: { done in center.getPendingNotificationRequests { done($0.map(\.identifier)) } }) { existing in
+                let ownIDs = Set(requestIDs(id: payload.id))
+                let others = existing.filter { !ownIDs.contains($0) }.count
+                let timed = retimed(wanted, waited: Date().timeIntervalSince(asked))
+                add(Array(timed.prefix(budgetedCount(wanted: timed.count, others: others))),
+                    payload: payload, generation: generation, center: center) {
+                    if held { budgetTurn.signal() }
+                    completion()
+                }
+            }
         }
+    }
+
+    /// How many of a timer's heads-up reminders to add when `others` are pending: the
+    /// earliest always, the rest only within `pendingBudget`. Pure.
+    static func reminderBudgetedCount(wanted: Int, others: Int) -> Int {
+        max(min(wanted, 1), min(wanted, pendingBudget - others))
+    }
+
+    /// Heads-up reminders (`TimerReminders`) take the same turn and budget as finish
+    /// alerts: added outside them, they pushed the total past 64 and iOS dropped the
+    /// oldest added — possibly a finish alert (cross-check X3). `wanted` is in fire
+    /// order. `add` runs on the turn and calls back when its adds are in.
+    static func addReminders(_ wanted: [UNNotificationRequest], timerID: String,
+                             pendingIDs: @escaping (@escaping ([String]) -> Void) -> Void = { done in
+                                 UNUserNotificationCenter.current().getPendingNotificationRequests { done($0.map(\.identifier)) } },
+                             add: @escaping ([UNNotificationRequest], @escaping () -> Void) -> Void,
+                             completion: @escaping @Sendable () -> Void = {}) {
+        guard !wanted.isEmpty else { return completion() }
+        let asked = Date()
+        budgetQueue.async {
+            let held = takeBudgetTurn()
+            answeredOnce(within: 10, ask: pendingIDs) { existing in
+                let own = "\(timerID).reminder."
+                let others = existing.filter { !$0.hasPrefix(own) }.count
+                let timed = retimed(wanted, waited: Date().timeIntervalSince(asked))
+                add(Array(timed.prefix(reminderBudgetedCount(wanted: timed.count, others: others)))) {
+                    if held { budgetTurn.signal() }
+                    completion()
+                }
+            }
+        }
+    }
+
+    /// Requests whose time-interval triggers were counted from before they waited their
+    /// turn, moved earlier by that wait: a trigger counts from when it's added, so each
+    /// fired late by its time in the queue (alarms audit #5). One already due fires in
+    /// 1 s. Calendar triggers are absolute and stay as they are. Pure.
+    static func retimed(_ requests: [UNNotificationRequest], waited: TimeInterval) -> [UNNotificationRequest] {
+        guard waited >= 0.5 else { return requests }
+        return requests.map { request in
+            guard let trigger = request.trigger as? UNTimeIntervalNotificationTrigger, !trigger.repeats else { return request }
+            let interval = max(1, trigger.timeInterval - waited)
+            return UNNotificationRequest(identifier: request.identifier, content: request.content,
+                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false))
+        }
+    }
+
+    /// The pending ids, or none after `within` seconds: a read that never answered kept
+    /// the turn and its caller waiting for good (alarms audit #5). Answers once.
+    static func answeredOnce(within seconds: TimeInterval, ask: (@escaping ([String]) -> Void) -> Void,
+                             answer: @escaping ([String]) -> Void) {
+        let once = OSAllocatedUnfairLock(initialState: false)
+        let reply: ([String]) -> Void = { ids in
+            guard once.withLock({ done in defer { done = true }; return !done }) else { return }
+            answer(ids)
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { reply([]) }
+        ask(reply)
+    }
+
+    private static let budgetQueue = DispatchQueue(label: "com.lokesh.sharedTimer.notificationBudget")
+    private static let budgetTurn = DispatchSemaphore(value: 1)
+
+    /// Waits for the turn, at most 10 s: a pending-list read that never answered would
+    /// otherwise hold every later alert in this process. Past that it goes ahead without
+    /// the turn (and gives back nothing it didn't take).
+    private static func takeBudgetTurn() -> Bool {
+        budgetTurn.wait(timeout: .now() + 10) == .success
     }
 
     private static func add(_ pending: [UNNotificationRequest], payload: TimerPayload, generation: UUID,

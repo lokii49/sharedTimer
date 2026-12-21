@@ -13,15 +13,19 @@ struct AskToJoinView: View {
     /// Sends the request; true when iCloud took it.
     let onAsk: () async -> Bool
     let onClose: () -> Void
+    /// Forgets the request on this phone (nothing tells the asker about a refusal).
+    var onStopWaiting: (() -> Void)?
 
     @State private var step: Step
+    @State private var problem: ShareInvites.ICloudProblem?
 
     init(label: String, ownerName: String?, step: Step = .ask,
-         onAsk: @escaping () async -> Bool, onClose: @escaping () -> Void) {
+         onAsk: @escaping () async -> Bool, onClose: @escaping () -> Void, onStopWaiting: (() -> Void)? = nil) {
         self.label = label
         self.ownerName = ownerName
         self.onAsk = onAsk
         self.onClose = onClose
+        self.onStopWaiting = onStopWaiting
         _step = State(initialValue: step)
     }
 
@@ -117,6 +121,12 @@ struct AskToJoinView: View {
                 secondary(String(localized: "Not Now"), action: onClose)
             case .waiting:
                 secondary(String(localized: "Done"), action: onClose)
+                // A refusal never reaches the asker: asking again stays possible, and
+                // so does giving up (it waited two weeks with no way out, audit H3).
+                HStack(spacing: 10) {
+                    secondary(String(localized: "Ask Again")) { ask() }
+                    if let onStopWaiting { secondary(String(localized: "Stop Waiting"), action: onStopWaiting) }
+                }
             case .failed:
                 primary(String(localized: "Try Again"), busy: false) { ask() }
                 secondary(String(localized: "Not Now"), action: onClose)
@@ -155,6 +165,8 @@ struct AskToJoinView: View {
     private func ask() {
         step = .sending
         Task { @MainActor in
+            problem = await ShareInvites.iCloudProblem()
+            guard problem == nil else { step = .failed; return }
             step = await onAsk() ? .waiting : .failed
         }
     }
@@ -182,7 +194,7 @@ struct AskToJoinView: View {
         case .waiting:
             String(localized: "They get your request now. “\(label)” shows up in Timer when they let you in.")
         case .failed:
-            String(localized: "iCloud didn't answer. Check you're signed in to iCloud, then try again.")
+            ShareInvites.failureText(for: problem)
         }
     }
 }

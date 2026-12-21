@@ -80,7 +80,7 @@ struct AnnualRecurrence: Codable, Equatable {
     /// 04:00 for 02:50 instead of 03:45. A result that isn't the rule's exact wall time
     /// on that day is redone minute by minute from the rule's time (seconds dropped
     /// after the first minute), keeping the earliest instant that exists.
-    private func wallTime(year: Int, month: Int, day: Int) -> Date? {
+    func wallTime(year: Int, month: Int, day: Int) -> Date? {
         guard let dayStart = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
         if let exact = calendar.nextDate(after: dayStart.addingTimeInterval(-1),
                                          matching: DateComponents(hour: hour, minute: minute, second: second),
@@ -144,10 +144,25 @@ struct AnnualRecurrence: Codable, Equatable {
     /// The same rule repeating at another frequency (Edit's Repeat). Month, day and time
     /// stay as they were (a clamped occurrence doesn't bake its clamp in); a weekly rule
     /// takes the shown occurrence's weekday.
+    /// A daily or weekly rule's month and day are only the day it was made, and a
+    /// monthly rule's month too: those come from the shown occurrence (1.0.16 — weekly →
+    /// yearly rang on the creation date, daily → monthly on the creation day).
     func changingFrequency(to newFrequency: Frequency, shown: Date) -> AnnualRecurrence {
         var result = self
+        let parts = calendar.dateComponents([.month, .day, .weekday], from: shown)
+        if frequency != .yearly, let month = parts.month { result.month = month }
+        if frequency == .daily || frequency == .weekly, let day = parts.day { result.day = day }
+        // A monthly 29th–31st shown in a shorter month (30 Apr, 28 Feb) takes that month's
+        // last day: 31 April made an invalid rule, and the stored timer stopped decoding
+        // (cross-check X1).
+        // Only a day that month can never have: a yearly 29 Feb made monthly in a common
+        // year stays on the 29th (it rang then), not the 28th for good (alarms audit #6).
+        let longest = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][max(1, min(12, result.month)) - 1]
+        if result.day > longest, let length = calendar.range(of: .day, in: .month, for: shown)?.count {
+            result.day = min(length, longest)
+        }
         result.frequency = newFrequency
-        result.weekday = newFrequency == .weekly ? calendar.component(.weekday, from: shown) : nil
+        result.weekday = newFrequency == .weekly ? parts.weekday : nil
         return result
     }
 
