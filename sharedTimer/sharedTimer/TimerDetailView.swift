@@ -26,9 +26,11 @@ struct TimerDetailView: View {
     @State private var myName = DisplayNameStore.name
     @State private var keepAwake = false
     /// iPhone Duo standing half open: the fold to split the Stand page at (nil otherwise).
-    @Environment(\.duoStandFold) private var standFold
+    @Environment(\.duoStand) private var stand
     /// Keep Screen On was switched on by Stand, so leaving Stand switches it off again.
     @State private var standTurnedOnAwake = false
+    /// Stand's own switch of Keep Screen On goes unannounced: the page says it.
+    @State private var standSwitchesAwake = false
     /// N1 spoken cues (sequences only; remembered per run and per sequence pattern).
     @State private var voiceOn = false
     @Environment(\.scenePhase) private var scenePhase
@@ -91,11 +93,11 @@ struct TimerDetailView: View {
             let finishCard = done && !pending && payload.recurrence == nil
             // iPhone Duo standing: a running or paused timer this phone may change.
             // Finished, scheduled and view-only timers keep the usual screen.
-            let standing = standFold != nil && !done && !pending && !readOnly
+            let standing = stand != nil && !done && !pending && !readOnly
 
             Group {
-            if standing, let standFold {
-                standPage(remaining: remaining, fold: standFold, date: context.date)
+            if standing, let stand {
+                standPage(remaining: remaining, stand: stand, date: context.date)
             } else {
             ZStack {
                 Group {
@@ -352,9 +354,11 @@ struct TimerDetailView: View {
             // gives it back off on leaving only if it was off before.
             .onChange(of: standing, initial: true) { _, on in
                 if on, !keepAwake {
+                    standSwitchesAwake = true
                     keepAwake = true
                     standTurnedOnAwake = true
                 } else if !on, standTurnedOnAwake {
+                    standSwitchesAwake = true
                     standTurnedOnAwake = false
                     keepAwake = false
                 }
@@ -364,7 +368,8 @@ struct TimerDetailView: View {
             // the stored copy reads finished for a moment before it advances. Before, it
             // never counted as finished, so the screen stayed on with its button gone.
             .keepsScreenAwake($keepAwake, finished: payload.recurrence == nil
-                              && (payload.sequence.map { $0.loopIndex >= $0.loopCount } ?? done))
+                              && (payload.sequence.map { $0.loopIndex >= $0.loopCount } ?? done),
+                              quietNext: $standSwitchesAwake)
             // N1: the cues due since the last tick — only while this screen is in front.
             .onChange(of: context.date) { previous, now in
                 guard voiceOn, scenePhase == .active else { return }
@@ -425,7 +430,7 @@ struct TimerDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(.dark, for: .navigationBar)
         // Standing, the pages carry everything; opening flat brings the bar back.
-        .toolbarVisibility(standFold != nil && !readOnly && !payload.isFinished && !payload.isPending() ? .hidden : .automatic, for: .navigationBar)
+        .toolbarVisibility(stand != nil && !readOnly && !payload.isFinished && !payload.isPending() ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             if payload.sequence != nil && !payload.isFinished && !payload.isPending() {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -705,9 +710,9 @@ struct TimerDetailView: View {
     /// iPhone Duo standing half open (owner's pick, 2026-12-21): the time large on the
     /// left page, big controls on the right, nothing on the fold. Made to read and tap
     /// from across a kitchen.
-    @ViewBuilder private func standPage(remaining: TimeInterval, fold: CGRect, date: Date) -> some View {
+    @ViewBuilder private func standPage(remaining: TimeInterval, stand: DuoStand, date: Date) -> some View {
         GeometryReader { geometry in
-            let pages = DuoPosture.pages(width: geometry.size.width, fold: fold)
+            let pages = DuoPosture.pages(in: geometry.frame(in: .global), fold: stand.fold)
             HStack(spacing: 0) {
                 ZStack {
                     if let photo = TimerPhotos.image(for: payload.id) {

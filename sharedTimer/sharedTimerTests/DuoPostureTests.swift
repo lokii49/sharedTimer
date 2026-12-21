@@ -49,6 +49,24 @@ import UIKit
         #expect(off.left == 400 && off.gutter == 0 && off.right == 0)
     }
 
+    @Test func pagesSplitAtTheRealFoldInANarrowerContainer() {
+        // The Duo open: fold at 455, 40 wide; a tab 80 pt narrower than the screen
+        // (the system rail on the right) still splits at the fold, not mid-width.
+        let fold = CGRect(x: 455, y: 0, width: 40, height: 669)
+        let tab = DuoPosture.pages(in: CGRect(x: 0, y: 0, width: 871, height: 669), fold: fold)
+        #expect(tab.left == 455 && tab.gutter == 40 && tab.right == 376)
+        // A container starting right of the screen's edge measures from its own edge.
+        let shifted = DuoPosture.pages(in: CGRect(x: 20, y: 0, width: 931, height: 669), fold: fold)
+        #expect(shifted.left == 435 && shifted.gutter == 40 && shifted.right == 456)
+    }
+
+    @Test func standWaitsForTheHingeToSettle() {
+        let now = Date()
+        #expect(!DuoPosture.standSettled(halfOpenSince: nil, now: now))
+        #expect(!DuoPosture.standSettled(halfOpenSince: now.addingTimeInterval(-0.2), now: now), "passing through half open")
+        #expect(DuoPosture.standSettled(halfOpenSince: now.addingTimeInterval(-DuoPosture.standDwell), now: now))
+    }
+
     @Test func whatCanStand() {
         let running = TimerPayload(id: UUID().uuidString, label: "Pasta", endDate: Date().addingTimeInterval(600), duration: 900)
         #expect(DuoPosture.standable(running, readOnly: false))

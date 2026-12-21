@@ -43,8 +43,10 @@ enum DuoPosture {
     /// The fake fold's width for DEBUG `-ForceDuoPosture`.
     static let forcedFoldWidth: CGFloat = 24
 
-    /// The fold that splits the pages: an active division region running top to
-    /// bottom. A fold across (the open screen held the other way) keeps one page.
+    /// The fold that splits the pages: a division region running top to bottom, in
+    /// window space. Active or not: on the Duo simulator (iOS 27.2) the division reads
+    /// inactive whenever the hinge is fully open and active only when bent, but the
+    /// owner's pick splits open flat too. A fold across keeps one page.
     static func verticalFold(in regions: [CGRect], screen: CGSize) -> CGRect? {
         regions.first { $0.height > $0.width && $0.minX > 0 && $0.maxX < screen.width }
     }
@@ -59,9 +61,27 @@ enum DuoPosture {
 
     /// The left page, the fold and the right page across `width`.
     static func pages(width: CGFloat, fold: CGRect) -> (left: CGFloat, gutter: CGFloat, right: CGFloat) {
-        let left = max(0, min(fold.minX, width))
-        let gutter = max(0, min(fold.width, width - left))
+        pages(in: CGRect(x: 0, y: 0, width: width, height: 1), fold: fold)
+    }
+
+    /// The pages across a container at `frame` (window space; the fold too). A
+    /// container narrower than the window (a tab beside the system rail) still
+    /// splits at the real fold.
+    static func pages(in frame: CGRect, fold: CGRect) -> (left: CGFloat, gutter: CGFloat, right: CGFloat) {
+        let width = max(0, frame.width)
+        let left = max(0, min(fold.minX - frame.minX, width))
+        let gutter = max(0, min(fold.width, width - left, fold.maxX - frame.minX - left))
         return (left, gutter, max(0, width - left - gutter))
+    }
+
+    /// How long the hinge must stay half open before Stand: opening or closing passes
+    /// through half open, and Stand flashing by would rebuild the timer's screen.
+    static let standDwell: TimeInterval = 0.6
+
+    /// Half open long enough to stand. Pure: when it went half open (nil = it isn't).
+    static func standSettled(halfOpenSince: Date?, now: Date) -> Bool {
+        guard let halfOpenSince else { return false }
+        return now.timeIntervalSince(halfOpenSince) >= standDwell
     }
 
     /// A timer the Stand page can run: counting or paused, started, not finished, and
@@ -89,12 +109,16 @@ enum DuoPosture {
 }
 
 /// The fold and hinge as the app sees them, kept by a `HingeReader` behind the root.
+/// Publishes only what changes the layout: hinge angles stream while it moves.
 @MainActor
 final class HingeMonitor: ObservableObject {
     static let shared = HingeMonitor()
+    /// Closed, open, or half open long enough to stand (`DuoPosture.standDwell`).
     @Published private(set) var posture: HingePosture = DuoPosture.forcedPosture ?? .none
-    /// Active division regions, in the reader's (the root view's) space, margins included.
+    /// Division regions, active or not, in window space, margins included.
     @Published private(set) var divisions: [CGRect] = []
+    private var halfOpenSince: Date?
+    private var settleTask: Task<Void, Never>?
 
     func update(divisions: [CGRect]) {
         if self.divisions != divisions { self.divisions = divisions }
@@ -109,19 +133,41 @@ final class HingeMonitor: ObservableObject {
         }
         return DuoPosture.verticalFold(in: divisions, screen: screen)
     }
-    /// Radians, for the DEBUG readout only.
-    @Published private(set) var angle: Double?
-    @Published private(set) var rawStatus = "none"
 
-    func update(posture: HingePosture, angle: Double?, raw: String) {
-        rawStatus = raw
-        self.angle = angle
+    func update(hinge reported: HingePosture) {
         if let forced = DuoPosture.forcedPosture {
-            if self.posture != forced { self.posture = forced }
+            if posture != forced { posture = forced }
             return
         }
-        if self.posture != posture { self.posture = posture }
+        guard reported == .halfOpen else {
+            halfOpenSince = nil
+            settleTask?.cancel()
+            if posture != reported { posture = reported }
+            return
+        }
+        // Half open: read as open until it has stayed there for the dwell.
+        if halfOpenSince == nil { halfOpenSince = Date() }
+        if DuoPosture.standSettled(halfOpenSince: halfOpenSince, now: Date()) {
+            if posture != .halfOpen { posture = .halfOpen }
+            return
+        }
+        if posture == .closed || posture == .none { posture = .open }
+        settleTask?.cancel()
+        settleTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(DuoPosture.standDwell))
+            guard !Task.isCancelled, let self, self.halfOpenSince != nil else { return }
+            self.posture = .halfOpen
+        }
     }
+}
+
+/// DEBUG `-DuoReadout`: the raw hinge and every division region, inactive ones too, so
+/// one screenshot from the real open screen says what the layout gate sees.
+@MainActor
+final class HingeReadings: ObservableObject {
+    static let shared = HingeReadings()
+    @Published var hinge = "none"
+    @Published var regions = "none"
 }
 
 /// Reads the fold's division regions on every layout pass (UIKit lays it out again
@@ -131,8 +177,13 @@ private final class FoldReaderView: UIView {
         super.layoutSubviews()
         #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
-            let frames = reservedRegions(kind: .division).filter(\.isActive).map(\.frame)
-            Task { @MainActor in HingeMonitor.shared.update(divisions: frames) }
+            let all = reservedRegions(kind: .division, options: .includeInactive)
+            let frames = all.map { convert($0.frame, to: nil) }
+            let described = all.isEmpty ? "none" : all.map { "\(Int($0.frame.minX))+\(Int($0.frame.width))×\(Int($0.frame.height))\($0.isActive ? "" : " inactive")" }.joined(separator: ", ")
+            Task { @MainActor in
+                HingeMonitor.shared.update(divisions: frames)
+                if DuoPosture.showsReadout { HingeReadings.shared.regions = described }
+            }
         }
         #endif
     }
@@ -157,8 +208,11 @@ struct HingeReader: UIViewRepresentable {
                 case .fullyOpen?: posture = .open; raw = "fullyOpen"
                 default: posture = .none; raw = hinge == nil ? "no hinge" : "unknown"
                 }
-                let angle = hinge.map { Double($0.angle) }
-                Task { @MainActor in HingeMonitor.shared.update(posture: posture, angle: angle, raw: raw) }
+                let degrees = hinge.map { Int((Double($0.angle) * 180 / .pi).rounded()) }
+                Task { @MainActor in
+                    HingeMonitor.shared.update(hinge: posture)
+                    if DuoPosture.showsReadout { HingeReadings.shared.hinge = raw + (degrees.map { " \($0)°" } ?? "") }
+                }
             }
             view.addInteraction(interaction)
         }
@@ -175,13 +229,13 @@ struct DuoReadout: View {
     let screen: CGSize
     let layout: DuoLayout
     let fold: CGRect?
-    @ObservedObject var hinge = HingeMonitor.shared
+    @ObservedObject var readings = HingeReadings.shared
     @Environment(\.horizontalSizeClass) private var horizontal
     @Environment(\.verticalSizeClass) private var vertical
 
     var body: some View {
         let idiom = UIDevice.current.userInterfaceIdiom == .phone ? "phone" : "\(UIDevice.current.userInterfaceIdiom.rawValue)"
-        Text(verbatim: "\(Int(screen.width))×\(Int(screen.height)) · h \(horizontal == .regular ? "R" : "C") v \(vertical == .regular ? "R" : "C") · \(idiom) · hinge \(hinge.rawStatus)\(hinge.angle.map { String(format: " %.0f°", $0 * 180 / .pi) } ?? "") · fold \(fold.map { "\(Int($0.minX))+\(Int($0.width))" } ?? "none") · \(layout)")
+        Text(verbatim: "\(Int(screen.width))×\(Int(screen.height)) · h \(horizontal == .regular ? "R" : "C") v \(vertical == .regular ? "R" : "C") · \(idiom) · hinge \(readings.hinge) · divisions \(readings.regions) · fold \(fold.map { "\(Int($0.minX))+\(Int($0.width))" } ?? "none") · \(layout)")
             .font(.caption2.monospaced())
             .foregroundStyle(.white)
             .padding(6)
@@ -191,15 +245,20 @@ struct DuoReadout: View {
     }
 }
 
-private struct DuoStandFoldKey: EnvironmentKey {
-    static let defaultValue: CGRect? = nil
+/// Standing: where the fold is (window space).
+struct DuoStand {
+    let fold: CGRect
+}
+
+private struct DuoStandKey: EnvironmentKey {
+    static let defaultValue: DuoStand? = nil
 }
 
 extension EnvironmentValues {
     /// Set while standing: the detail screen draws its Stand page (time on one page,
-    /// controls on the other), split at this fold. Nil everywhere else.
-    var duoStandFold: CGRect? {
-        get { self[DuoStandFoldKey.self] }
-        set { self[DuoStandFoldKey.self] = newValue }
+    /// controls on the other), split at the fold. Nil everywhere else.
+    var duoStand: DuoStand? {
+        get { self[DuoStandKey.self] }
+        set { self[DuoStandKey.self] = newValue }
     }
 }

@@ -1,8 +1,8 @@
 import XCTest
 
-/// iPhone Duo (1.0.17): the two pages and Stand, driven by DEBUG `-ForceDuoPosture`
-/// (a fake fold down the middle) on an iPhone in landscape. The real fold, the hinge
-/// and the Duo's open screen are device checks: the simulator shows only the cover.
+/// iPhone Duo (1.0.17): the two pages and Stand. On the iPhone Duo simulator the real
+/// hinge is driven through `XCUIDevice.shared.hinge` (`testDuoRealHinge…`); on other
+/// iPhones DEBUG `-ForceDuoPosture` fakes a fold down the middle in landscape.
 extension sharedTimerUITests {
     @MainActor
     private func importDuoTimer(_ app: XCUIApplication, label: String, seconds: Int) throws -> String {
@@ -41,9 +41,99 @@ extension sharedTimerUITests {
         }
     }
 
+    @MainActor
+    private func duoReadout(_ app: XCUIApplication) -> String {
+        let readout = app.staticTexts["duoReadout"].firstMatch
+        return readout.exists ? readout.label : ""
+    }
+
+    @MainActor
+    private func duoTab(_ app: XCUIApplication, _ name: String) {
+        let inBar = app.tabBars.buttons[name].firstMatch
+        if inBar.waitForExistence(timeout: 3) { inBar.tap() } else { app.buttons[name].firstMatch.tap() }
+    }
+
+    /// The iPhone Duo simulator's real hinge, every posture in turn, with no forcing:
+    /// closed, open flat, half open, flat, closed, flat. The pages must sit on each
+    /// side of the real fold, Stand must show and work, and the pick must survive.
+    @MainActor
+    func testDuoRealHingeFoldsThroughEveryPosture() throws {
+        guard let hinge = XCUIDevice.shared.hinge else { throw XCTSkip("no hinge: only the iPhone Duo has one") }
+        continueAfterFailure = true
+        hinge.angle = 0
+        defer { hinge.angle = 0 }
+        let app = XCUIApplication()
+        app.launchArguments = ["-DuoReadout", "YES"]
+        app.launch()
+        let label = "Duo hinge"
+        let id = try importDuoTimer(app, label: label, seconds: 900)
+        XCTAssertTrue(duoReadout(app).hasSuffix("phone"), "closed is the phone: " + duoReadout(app))
+        duoShot("Duo hinge · closed")
+
+        // Open flat: the list on the left page, the pick on the right.
+        hinge.angle = .pi
+        sleep(2)
+        XCTAssertTrue(duoReadout(app).hasSuffix("spread"), "open flat splits: " + duoReadout(app))
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        // The Duo's fold: 455 pt from the left, 40 pt wide (the division the simulator reports).
+        let cardFrame = card.frame
+        XCTAssertLessThanOrEqual(cardFrame.maxX, 456, "the card stays left of the fold: \(cardFrame)")
+        XCTAssertGreaterThanOrEqual(cardFrame.minX, 0, "the list isn't pushed off the screen: \(cardFrame)")
+        let title = app.staticTexts["Mine"].firstMatch
+        XCTAssertGreaterThanOrEqual(title.frame.minX, 8, "Mine's title isn't clipped: \(title.frame)")
+        card.tap()
+        let delete = app.buttons["Delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "the pick opens on the right page")
+        XCTAssertGreaterThanOrEqual(delete.frame.minX, 494, "the detail stays right of the fold: \(delete.frame)")
+        duoShot("Duo hinge · flat · Mine")
+        for name in ["Shared", "History"] {
+            duoTab(app, name)
+            XCTAssertTrue(delete.waitForExistence(timeout: 5), "\(name) keeps the pick beside it")
+            duoShot("Duo hinge · flat · " + name)
+        }
+        duoTab(app, "Mine")
+
+        // Half open: the picked running timer stands.
+        hinge.angle = .pi / 2
+        let pause = app.buttons["standPause"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 5), "half open stands: " + duoReadout(app))
+        XCTAssertGreaterThanOrEqual(pause.frame.minX, 494, "Stand's controls sit right of the fold: \(pause.frame)")
+        duoShot("Duo hinge · half open · Stand")
+        pause.tap()
+        XCTAssertTrue(pause.label.contains("Resume"), pause.label)
+        duoShot("Duo hinge · half open · Stand paused")
+        pause.tap()
+
+        // Flat again: back to the two pages with the same pick.
+        hinge.angle = .pi
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "flat again shows the two pages")
+        XCTAssertFalse(pause.exists)
+        XCTAssertTrue(card.exists, "the list is back beside it")
+
+        // Closed: the phone, still on the picked timer.
+        hinge.angle = 0
+        sleep(2)
+        XCTAssertTrue(duoReadout(app).hasSuffix("phone"), duoReadout(app))
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "closing keeps the pick open")
+        duoShot("Duo hinge · closed again")
+
+        // Open again: the pick is still beside the list.
+        hinge.angle = .pi
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        duoShot("Duo hinge · flat again")
+
+        hinge.angle = 0
+        sleep(2)
+        removeDuoTimer(app, id: id)
+    }
+
     /// Open flat: tapping a card opens it on the right page and the list stays.
     @MainActor
     func testDuoOpenShowsTheListBesideThePickedTimer() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "the Duo is an iPhone; iPad keeps its own split")
+        try XCTSkipIf(XCUIDevice.shared.hinge != nil, "the Duo runs testDuoRealHingeFoldsThroughEveryPosture instead")
         let app = XCUIApplication()
         app.launchArguments = ["-ForceDuoPosture", "open", "-DuoReadout", "YES"]
         app.launch()
@@ -58,12 +148,26 @@ extension sharedTimerUITests {
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5), "the picked timer opens on the right page")
         XCTAssertTrue(card.exists, "the list stays beside it")
         duoShot("Duo · open · Mine")
+        // The other tabs keep the pick on the right page.
+        for name in ["Shared", "History"] {
+            app.tabBars.buttons[name].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5), "\(name) keeps the picked timer beside it")
+            duoShot("Duo · open · " + name)
+        }
+        app.tabBars.buttons["Mine"].firstMatch.tap()
+        // The New panel sits on the list's page, not across the fold.
+        plusButton(app).tap()
+        XCTAssertTrue(app.buttons["New Timer"].waitForExistence(timeout: 5))
+        duoShot("Duo · open · New panel")
+        plusButton(app).tap()
         removeDuoTimer(app, id: id)
     }
 
     /// Standing half open with a running timer picked: its Stand page, whose Pause works.
     @MainActor
     func testDuoStandingShowsTheStandPage() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "the Duo is an iPhone; iPad keeps its own split")
+        try XCTSkipIf(XCUIDevice.shared.hinge != nil, "the Duo runs testDuoRealHingeFoldsThroughEveryPosture instead")
         let app = XCUIApplication()
         app.launchArguments = ["-ForceDuoPosture", "stand", "-DuoReadout", "YES"]
         app.launch()

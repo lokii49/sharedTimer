@@ -439,6 +439,14 @@ struct ContentView: View {
                                  posture: hinge.posture, standable: standable)
     }
 
+    /// iPhone Duo: the page that toasts, the banner and the New panel sit on, so they
+    /// never cross the fold: the list's page, or Stand's controls page.
+    private var duoOverlayPage: (width: CGFloat, alignment: Alignment)? {
+        guard let fold, isSpread else { return nil }
+        let pages = DuoPosture.pages(width: rootSize.width, fold: fold)
+        return duoLayout == .stand ? (pages.right, .trailing) : (pages.left, .leading)
+    }
+
     /// Two pages (or Stand) on a Duo opened up.
     private var isSpread: Bool { duoLayout != .phone }
 
@@ -907,16 +915,18 @@ struct ContentView: View {
         if duoLayout == .stand, let timerID = navigationPath.last {
             NavigationStack {
                 detailDestination(timerID)
-                    .environment(\.duoStandFold, fold)
+                    .environment(\.duoStand, fold.map { DuoStand(fold: $0) })
                     .id("stand-" + timerID)
             }
             .toolbarVisibility(.hidden, for: .tabBar)
         } else {
-            let pages = DuoPosture.pages(width: rootSize.width, fold: fold ?? .zero)
+            let leftPage = left()
+            GeometryReader { geometry in
+            let pages = DuoPosture.pages(in: geometry.frame(in: .global), fold: fold ?? .zero)
             HStack(spacing: 0) {
                 // Each page is phone-sized: the landscape screen's regular width
                 // squeezed Shared's cards and History's rows into iPad layouts.
-                left()
+                leftPage
                     .environment(\.horizontalSizeClass, .compact)
                     .frame(width: pages.left)
                 // The fold: dark, nothing drawn on it.
@@ -926,6 +936,7 @@ struct ContentView: View {
                 NavigationStack { splitDetail }
                     .environment(\.horizontalSizeClass, .compact)
                     .frame(width: pages.right)
+            }
             }
             .ignoresSafeArea(.container, edges: .horizontal)
         }
@@ -1037,6 +1048,9 @@ struct ContentView: View {
             if showingNewMenu && tabBarShowing {
                 glassNewMenu
                     .padding(.bottom, Self.systemTabBarClearance)
+                    .frame(width: duoOverlayPage?.width)
+                    .frame(maxWidth: .infinity, alignment: duoOverlayPage?.alignment ?? .center)
+                    .ignoresSafeArea(.container, edges: duoOverlayPage == nil ? [] : .horizontal)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
                     .accessibilityAction(.escape) { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
             }
@@ -1054,6 +1068,22 @@ struct ContentView: View {
         .onChange(of: sharedPath) { _, path in
             if !path.isEmpty { navigationPath = [] }
         }
+        // iPhone Duo: folding or unfolding keeps the picked timer in front. Opened, a
+        // timer pushed on Shared moves to the right page; shut, a pick made on Shared
+        // or History opens in Mine, where the phone's details live.
+        .onChange(of: isSpread) { _, spread in
+            showingNewMenu = false
+            if spread {
+                if selectedTab == .shared, let picked = sharedPath.last {
+                    navigationPath = [picked]
+                    sharedPath = []
+                }
+            } else if !navigationPath.isEmpty, selectedTab != .mine {
+                selectedTab = .mine
+                sharedPath = []
+            }
+        }
+
     }
 
     private var sharedLoadKey: String {
@@ -1202,6 +1232,10 @@ struct ContentView: View {
             // Above the iPhone's tab bar (the overlay sits outside the tabs); a detail
             // screen hides the bar.
             .padding(.bottom, tabBarShowing ? Self.systemTabBarClearance : 0)
+            // iPhone Duo: on one page, never across the fold.
+            .frame(width: duoOverlayPage?.width)
+            .frame(maxWidth: .infinity, alignment: duoOverlayPage?.alignment ?? .center)
+            .ignoresSafeArea(.container, edges: duoOverlayPage == nil ? [] : .horizontal)
         }
         .animation(GlassMotion.toast(reduceMotion), value: undoableDeletion?.id)
         .animation(GlassMotion.toast(reduceMotion), value: ownerDeletedLabel)
