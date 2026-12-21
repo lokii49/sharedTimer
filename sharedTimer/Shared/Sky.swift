@@ -459,7 +459,7 @@ extension Sky {
             return String(localized: "finished \(payload.endDate.formatted(date: .omitted, time: .shortened))")
         }
         if payload.kind == .countdown {
-            return TimeFormat.targetDate(payload.endDate)
+            return TimeFormat.dateDisplay(payload.endDate)
         }
         return String(localized: "ends \(payload.endDate.formatted(date: .omitted, time: .shortened))")
     }

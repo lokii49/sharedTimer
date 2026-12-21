@@ -25,7 +25,7 @@ struct TimerSubtitleTests {
         #expect(TimerSubtitle.text(for: paused, done: true, pending: false) == String(localized: "Finished \(clock(end))"))
 
         let countdown = TimerPayload(id: "sub-c", label: "Trip", endDate: end, duration: 86400, kind: .countdown)
-        #expect(TimerSubtitle.text(for: countdown, done: false, pending: false) == TimeFormat.targetDate(end))
+        #expect(TimerSubtitle.text(for: countdown, done: false, pending: false) == TimeFormat.dateDisplay(end))
     }
 
     @Test func pendingSequenceShowsItsFirstPhase() throws {

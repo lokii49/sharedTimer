@@ -255,7 +255,7 @@ struct TimerFieldsView: View {
                 VStack(alignment: .leading, spacing: 8) { datePresetButtons }
             }
         } footer: {
-            Text(targetDateDisabled ? "Resume to change the date." : "Counting down to \(TimeFormat.targetDate(targetDate))")
+            Text(targetDateDisabled ? "Resume to change the date." : "Counting down to \(TimeFormat.dateDisplay(targetDate))")
         }
         .disabled(targetDateDisabled)
     }

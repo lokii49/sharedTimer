@@ -155,7 +155,7 @@ private struct LockScreenTimerView: View {
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.7))
                 } else if kind == .countdown {
-                    Text(TimeFormat.targetDate(state.endDate))
+                    Text(TimeFormat.dateDisplay(state.endDate))
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.7))
                 }

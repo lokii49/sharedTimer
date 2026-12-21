@@ -340,7 +340,7 @@ struct TimerComposeView: View {
                         } else if timer.isPaused {
                             Text("Paused")
                         } else if timer.kind == .countdown {
-                            Text(TimeFormat.targetDate(timer.endDate))
+                            Text(TimeFormat.dateDisplay(timer.endDate))
                         } else {
                             Text("Ends \(timer.endDate.formatted(date: .omitted, time: .shortened))")
                         }

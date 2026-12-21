@@ -83,6 +83,8 @@ struct GlassCard<Below: View>: View {
     /// Smaller for words and dates (the boards use 18–20 pt there, 28 for digits).
     var timeIsDigits = true
     var subtitle: String?
+    /// Shown instead of `subtitle` when that doesn't fit on one line (CardText).
+    var compactSubtitle: String? = nil
     var shared = false
     var tags: [String] = []
     /// "View only" / "Can make changes", beside the name (G3).
@@ -132,7 +134,7 @@ struct GlassCard<Below: View>: View {
                         VStack(alignment: .leading, spacing: 3) {
                             titleText.font(.body.weight(.semibold)).lineLimit(1)
                             if !people.isEmpty { GlassAvatars(initials: people).padding(.vertical, 2) }
-                            subtitleText.lineLimit(2)
+                            subtitleText
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         Text(time)
@@ -203,11 +205,23 @@ struct GlassCard<Below: View>: View {
 
     @ViewBuilder private var subtitleText: some View {
         if let subtitle {
-            Text(subtitle)
-                .font(.footnote)
-                .foregroundStyle(GlassRoom.sub)
-                .fixedSize(horizontal: false, vertical: true)
+            if let compactSubtitle {
+                ViewThatFits(in: .horizontal) {
+                    subtitleLine(subtitle).lineLimit(1)
+                    subtitleLine(compactSubtitle).lineLimit(1)
+                    subtitleLine(compactSubtitle).lineLimit(2)
+                }
+            } else {
+                subtitleLine(subtitle).lineLimit(2)
+            }
         }
+    }
+
+    private func subtitleLine(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(GlassRoom.sub)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Owner's pick (2026-12-17): the photo fills the card, darkened, under the glass.
@@ -243,6 +257,9 @@ extension GlassRoom {
         var timeIsDigits = true
         var overtime = false
         var subtitle: String?
+        /// A sequence's line without its end time ("Phase 1 of 2 · Loop 2 of 4"), shown
+        /// when the full line doesn't fit on one line (the digits already say what's left).
+        var compactSubtitle: String?
     }
 
     static func cardText(for payload: TimerPayload, at date: Date, acknowledged: Bool, change: String? = nil) -> CardText {
@@ -269,7 +286,10 @@ extension GlassRoom {
             } else {
                 parts.append(sentence(Sky.endText(for: payload, at: date)))
             }
-            if let caption = payload.sequenceCaption { parts.append(caption) }
+            if let caption = payload.sequenceCaption {
+                text.compactSubtitle = ([caption] + (change.map { [$0] } ?? [])).joined(separator: " · ")
+                parts.append(caption)
+            }
         }
         if let change { parts.append(change) }
         text.subtitle = parts.joined(separator: " · ")
@@ -306,7 +326,7 @@ struct LiveGlassCard<Below: View>: View {
             GlassCard(title: payload.label, symbol: GlassRoom.symbol(for: payload),
                       ringColor: GlassRoom.ringColor(for: payload, at: date), fraction: GlassRoom.fraction(for: payload, at: date),
                       time: text.time, timeColor: text.overtime ? Sky.overtimeInk : .white, timeIsDigits: text.timeIsDigits,
-                      subtitle: captionText ?? text.subtitle, shared: shared, tags: tags, badge: badge, people: people,
+                      subtitle: captionText ?? text.subtitle, compactSubtitle: captionText == nil ? text.compactSubtitle : nil, shared: shared, tags: tags, badge: badge, people: people,
                       photo: TimerPhotos.image(for: payload.id),
                       speech: (SkyCard.accessibilityTitle(for: payload, at: date, tags: tags), spokenValue),
                       below: below)
