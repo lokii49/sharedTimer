@@ -22,6 +22,8 @@ enum DisplayStandControls: Equatable {
     /// A scheduled sequence that hasn't started: nothing to pause or add to yet.
     case waiting
     /// Someone else's view-only share: no buttons, "Only Sam can change this timer."
+    /// At its end it still gets Stop or Done, which only quiet this phone (as on the
+    /// detail screen), never Repeat.
     case viewOnly
     /// Running or paused. `canExtend`: plain timers and countdowns (+1:00 pill);
     /// `canNext`: a sequence, the same pair as its Lock Screen card.
@@ -34,10 +36,15 @@ enum DisplayStandControls: Equatable {
 
     static func make(_ stored: TimerPayload, at now: Date, readOnly: Bool, ringing: Bool,
                      acknowledged: Bool) -> DisplayStandControls {
-        if readOnly { return .viewOnly }
         let payload = stored.advancedSequence(at: now)
-        if payload.isPending(at: now) { return .waiting }
         let left = payload.pausedRemaining ?? payload.endDate.timeIntervalSince(now)
+        if readOnly {
+            guard left <= 0 else { return .viewOnly }
+            let primary: FinishPrimary? = ringing ? .stop
+                : (!acknowledged && payload.overtime(at: now) != nil ? .done : nil)
+            return primary.map { .finished(primary: $0, canRepeat: false) } ?? .viewOnly
+        }
+        if payload.isPending(at: now) { return .waiting }
         if left > 0 {
             return .live(isPaused: payload.isPaused,
                          canExtend: payload.sequence == nil,
@@ -156,7 +163,10 @@ struct DisplayStandPane: View {
                 }
                 if canNext {
                     Button {
-                        act { await LiveActivityActions.advanceSequence(timerID: $0, phaseIndex: -1) }
+                        // The phase on screen, as the Lock Screen card passes: a stored
+                        // copy behind the clock would otherwise restart the phase showing.
+                        let shown = payload.advancedSequence().sequenceGlobalIndex ?? -1
+                        act { await LiveActivityActions.advanceSequence(timerID: $0, phaseIndex: shown) }
                     } label: {
                         Label("Next", systemImage: "forward.end.fill").frame(maxWidth: .infinity)
                     }
