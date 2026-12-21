@@ -122,3 +122,46 @@ test("link counts: a counter older than the window shows quiet days as 0, not nu
   assert.deepEqual(linkSeries([], early, "2026-10-22").opens, [null, null, 0, 0]);
   assert.equal(linkSeries([{ day: at("2026-10-20"), kind: "open", n: 1 }], early, "2026-10-22").since, "2026-10-20");
 });
+
+// ---------- insights.json (private /timer/insights) ----------
+import { mergeSales, mergeUsage, salesDay, salesDaysToFetch, zeroDay } from "./insights.mjs";
+
+const salesTsv = (...rows) => parseTsv(tsv(["Product Type Identifier", "Units", "Apple Identifier", "Country Code", "Device"], ...rows));
+
+test("salesDay splits first-time downloads, redownloads (Watch apart) and updates; first-time matches salesInstalls", () => {
+  const rows = salesTsv(
+    ["1F", "3", "42", "US", "iPhone"], ["1", "1", "42", "GB", "iPad"], ["3F", "5", "42", "US", "Apple Watch"],
+    ["3", "1", "42", "US", "iPhone"], ["7F", "9", "42", "US", "iPhone"], ["1F", "4", "99", "US", "iPhone"], ["IA1", "2", "42", "US", "iPhone"]
+  );
+  const day = salesDay(rows, 42);
+  assert.deepEqual(day, { firstTime: 4, redownloads: 6, watchRedownloads: 5, updates: 9, countries: { US: 3, GB: 1 }, devices: { iPhone: 3, iPad: 1 } });
+  assert.equal(day.firstTime, salesInstalls(rows, 42));
+});
+
+test("salesDaysToFetch: missing days since the start plus the recent window, never ones fetched this run", () => {
+  const stored = ["2026-09-01", "2026-09-02", "2026-09-04", "2026-09-05", "2026-09-06"];
+  const fetched = new Map([["2026-09-06", null]]);
+  assert.deepEqual(salesDaysToFetch(stored, fetched, "2026-09-06", "2026-09-01", 2), ["2026-09-03", "2026-09-05"]);
+});
+
+test("mergeSales: fetched days replace stored ones; a 404 never erases a stored day", () => {
+  const d = (date, n) => ({ date, ...zeroDay(), firstTime: n });
+  const stored = [d("2026-09-01", 1), d("2026-09-02", 2)];
+  const { date: _a, ...three } = d("x", 3);
+  const { date: _b, ...five } = d("x", 5);
+  const fetched = new Map([["2026-09-01", null], ["2026-09-02", five], ["2026-09-03", null], ["2026-09-04", three], ["2026-09-05", null]]);
+  const out = mergeSales(stored, fetched, "2026-09-01");
+  assert.equal(out.reportedThrough, "2026-09-04");
+  assert.deepEqual(out.days.map((x) => [x.date, x.firstTime]), [["2026-09-01", 1], ["2026-09-02", 5], ["2026-09-03", 0], ["2026-09-04", 3]]);
+  // Merging the same fetch again changes nothing.
+  assert.deepEqual(mergeSales(out.days, fetched, "2026-09-01"), out);
+});
+
+test("mergeUsage keeps days Apple no longer serves and takes the newest numbers for the rest", () => {
+  const stored = [{ date: "2026-10-01", sessions: 9, devices: 5 }, { date: "2026-11-01", sessions: 7, devices: 5 }];
+  const merged = new Map([["2026-11-01", { sessions: 8, devices: 6 }], ["2026-11-02", { sessions: 10, devices: 5 }]]);
+  const out = mergeUsage(stored, merged, "2026-11-03");
+  assert.equal(out.reportedThrough, "2026-11-03");
+  assert.deepEqual(out.days.map((x) => [x.date, x.sessions]), [["2026-10-01", 9], ["2026-11-01", 8], ["2026-11-02", 10]]);
+  assert.equal(mergeUsage(stored, new Map(), null).reportedThrough, "2026-11-01");
+});

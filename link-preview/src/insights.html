@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Timer insights (private)</title>
+<style>
+  /* Same night sky as /timer/status. Dark only. */
+  :root {
+    color-scheme: dark;
+    --ink: #ffffff;
+    --ink-soft: rgba(255, 255, 255, 0.72);
+    --ink-faint: rgba(255, 255, 255, 0.5);
+    --card: rgba(255, 255, 255, 0.06);
+    --line: rgba(255, 255, 255, 0.1);
+    --bar: #6191f2;
+    --missing: rgba(255, 255, 255, 0.28);
+    --good: #7fd6a4;
+    --warn: #ffb4a8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    background: #0d0d1a linear-gradient(160deg, #0d0d1a, #1c2247);
+    min-height: 100vh;
+    padding: 40px 16px 64px;
+  }
+  main { max-width: 920px; margin: 0 auto; }
+  .brand { color: var(--ink-faint); font-size: 14px; margin: 0; }
+  h1 { font-size: clamp(28px, 6vw, 36px); font-weight: 600; margin: 4px 0 6px; }
+  .updated { color: var(--ink-faint); font-size: 13px; margin: 0 0 16px; }
+  .updated.error { color: var(--warn); }
+  .lede { font-size: 17px; line-height: 1.5; color: var(--ink-soft); margin: 0 0 24px; max-width: 46em; }
+  .lede b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  h2 { font-size: 18px; font-weight: 600; margin: 32px 0 4px; }
+  .section-sub { color: var(--ink-faint); font-size: 13px; margin: 0 0 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .tile, .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+  .tile { display: flex; flex-direction: column; gap: 4px; }
+  .tile-label { color: var(--ink-soft); font-size: 13px; }
+  .tile-value { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .tile-note { color: var(--ink-faint); font-size: 12px; line-height: 1.4; }
+  .card { margin-top: 12px; }
+  .card h3 { font-size: 15px; font-weight: 600; margin: 0; }
+  .chart-sub { color: var(--ink-faint); font-size: 12px; margin: 2px 0 10px; line-height: 1.45; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; }
+  .two .card { margin-top: 0; }
+  .chart { width: 100%; touch-action: pan-y; min-height: 120px; }
+  .chart svg { display: block; overflow: visible; }
+  .bar { fill: var(--bar); }
+  .bar.faded { opacity: 0.45; }
+  .bar.active { opacity: 0.75; }
+  .line { fill: none; stroke: var(--bar); stroke-width: 2; }
+  .line.projected { stroke-dasharray: 5 4; opacity: 0.8; }
+  .ref { stroke: var(--ink-faint); stroke-dasharray: 2 3; }
+  .missing { stroke: var(--missing); stroke-width: 2; stroke-dasharray: 2 3; }
+  .grid { stroke: var(--line); stroke-width: 1; }
+  .axis-label { fill: var(--ink-faint); font-size: 11px; font-family: inherit; }
+  .value-label { fill: var(--ink); font-size: 12px; font-weight: 600; font-family: inherit; }
+  .hit { fill: transparent; }
+  .dot { fill: var(--bar); stroke: #1c2247; stroke-width: 2; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--ink-faint); font-size: 12px; margin: 0 0 8px; }
+  .sw { display: inline-block; width: 18px; border-top: 2px solid var(--bar); vertical-align: middle; margin-right: 6px; }
+  .sw.dash { border-top-style: dashed; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--ink-soft); font-weight: 600; font-size: 12px; }
+  td:first-child { font-weight: 600; }
+  .empty { color: var(--ink-faint); font-size: 13px; padding: 24px 0; text-align: center; }
+  .tooltip {
+    position: fixed; z-index: 10; pointer-events: none; max-width: 260px;
+    background: #1f2547; border: 1px solid rgba(255,255,255,0.18); border-radius: 10px;
+    padding: 8px 10px; font-size: 12px; line-height: 1.4; color: var(--ink-soft);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35); font-variant-numeric: tabular-nums;
+  }
+  .tooltip b { color: var(--ink); }
+  details { margin-top: 28px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .about li { color: var(--ink-soft); font-size: 14px; line-height: 1.55; }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand">Timer · private</p>
+  <h1>Downloads and growth</h1>
+  <p class="updated" id="updated">Loading…</p>
+  <p class="lede" id="lede" hidden>Timer has <b id="l-total">—</b> first-time downloads since its first download on <b id="l-first">—</b>. New downloads run at about <b id="l-rate">—</b> a day, which reaches <b id="l-next">—</b> around <b id="l-when">—</b>.</p>
+
+  <section class="tiles" aria-label="Headline numbers">
+    <div class="tile"><span class="tile-label">First-time downloads, all time</span><span class="tile-value" id="t-total">—</span><span class="tile-note" id="n-total">&nbsp;</span></div>
+    <div class="tile"><span class="tile-label">Last 28 days</span><span class="tile-value" id="t-28">—</span><span class="tile-note" id="n-28">&nbsp;</span></div>
+    <div class="tile"><span class="tile-label">New downloads per day</span><span class="tile-value" id="t-rate">—</span><span class="tile-note">Average over the last 28 days</span></div>
+    <div class="tile"><span class="tile-label">Devices with Timer installed, at least</span><span class="tile-value" id="t-installed">—</span><span class="tile-note">Most updates on one day in the last 60 days. Not every device updates, so this is a floor.</span></div>
+    <div class="tile"><span class="tile-label">Active devices a day, at most</span><span class="tile-value" id="t-active">—</span><span class="tile-note" id="n-active">People who share analytics only</span></div>
+  </section>
+
+  <h2>Growth</h2>
+  <p class="section-sub">First-time downloads from Apple's daily sales reports: every customer, the same figure as App Store Connect's Units.</p>
+  <div class="card">
+    <h3>Downloads to date</h3>
+    <p class="chart-sub">Running total. The dashed line continues the last 28 days' pace to the next milestone, or a year ahead: a projection, not data.</p>
+    <div class="legend"><span><span class="sw"></span>Actual</span><span><span class="sw dash"></span>At today's pace</span></div>
+    <div class="chart" id="c-cum"></div>
+  </div>
+  <div class="card">
+    <h3>New downloads each week</h3>
+    <p class="chart-sub">Weeks start Monday. A faded bar is a part week.</p>
+    <div class="chart" id="c-weekly"></div>
+  </div>
+
+  <h2>Milestones</h2>
+  <p class="section-sub">What-ifs from today's total. "Today's pace" holds the 28-day rate flat; the other columns grow monthly downloads by that much each month.</p>
+  <div>
+    <div class="card">
+      <h3>When each milestone arrives</h3>
+      <div class="scroll"><table><thead><tr><th>Downloads</th><th>Today's pace</th><th>+5%/mo</th><th>+10%/mo</th><th>+20%/mo</th></tr></thead><tbody id="tb-milestones"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>Pace needed for the bigger goals</h3>
+      <div class="scroll"><table><thead><tr><th>Goal</th><th>Per day</th><th>× today</th><th>Or growth</th></tr></thead><tbody id="tb-needed"></tbody></table></div>
+    </div>
+  </div>
+
+  <h2>Who and where</h2>
+  <div class="two">
+    <div class="card">
+      <h3>Countries</h3>
+      <p class="chart-sub" id="s-devices">First-time downloads by App Store country, all time.</p>
+      <div class="chart" id="c-countries"></div>
+    </div>
+    <div class="card">
+      <h3>Updates per day</h3>
+      <p class="chart-sub" id="s-updates">Release-day spikes are the devices that keep Timer installed and update it.</p>
+      <div class="chart" id="c-updates"></div>
+    </div>
+  </div>
+
+  <h2>Use</h2>
+  <p class="section-sub" id="s-usage">Apple's App Sessions report: only people who share analytics with developers, and no row for a day under 5 of them (dotted).</p>
+  <div class="card">
+    <h3>Active devices per day</h3>
+    <p class="chart-sub">Devices are summed across Apple's breakdowns, so one device can count twice: an upper bound for these people.</p>
+    <div class="chart" id="c-devices"></div>
+  </div>
+
+  <details class="about">
+    <summary>How these numbers are counted</summary>
+    <ul>
+      <li>Sales reports: product type 1 (1, 1F) is a first-time download, 3 a redownload, 7 an update. Apple's sales day is Pacific time, and each day is posted about a day later.</li>
+      <li>Most redownloads are the Watch app installing beside the iPhone app, not people coming back.</li>
+      <li>This page keeps every day since launch. It refreshes every 3 hours with the public status page and keeps sessions days after Apple stops serving them (about 35 days).</li>
+      <li>Projections assume the last 28 days' pace, or a fixed monthly growth on top of it. They are what-ifs, not forecasts.</li>
+      <li>Only you can open this page: Cloudflare Access signs you in, and the server checks that sign-in again.</li>
+    </ul>
+  </details>
+
+  <div class="tooltip" id="tooltip" role="status" hidden></div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const SVG = "http://www.w3.org/2000/svg";
+  const fmt = new Intl.NumberFormat("en-US");
+  const one = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const utc = (iso) => new Date(iso + "T00:00:00Z");
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const addDays = (s, n) => iso(new Date(utc(s).getTime() + n * 86400000));
+  const dayLabel = (s) => utc(s).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const longDay = (s) => utc(s).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const monthYear = (s) => utc(s).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  const monthShort = (s) => utc(s).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+  const regions = new Intl.DisplayNames(["en"], { type: "region" });
+  const regionName = (code) => { try { return regions.of(code) || code; } catch (e) { return code; } };
+  const tooltip = $("tooltip");
+
+  const el = (name, attrs, text) => {
+    const n = document.createElementNS(SVG, name);
+    for (const k in attrs) n.setAttribute(k, String(attrs[k]));
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const niceMax = (max) => {
+    if (max <= 4) return 4;
+    const step = Math.pow(10, Math.floor(Math.log10(max / 4)));
+    return [1, 2, 5, 10].map((m) => m * step).find((u) => u * 4 >= max) * 4;
+  };
+  const barPath = (x, y, w, h, r) => {
+    if (h <= 0) return "";
+    r = Math.min(r, w / 2, h);
+    return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+  };
+
+  function showTip(e, lines, mark) {
+    document.querySelectorAll(".active").forEach((b) => b.classList.remove("active"));
+    if (mark) mark.classList.add("active");
+    tooltip.replaceChildren(...lines.map((l, i) => { const d = document.createElement("div"); if (i === 0) { const b = document.createElement("b"); b.textContent = l; d.appendChild(b); } else d.textContent = l; return d; }));
+    tooltip.hidden = false;
+    const tw = tooltip.offsetWidth;
+    tooltip.style.left = Math.min(window.innerWidth - tw - 8, Math.max(8, e.clientX - tw / 2)) + "px";
+    tooltip.style.top = Math.max(8, e.clientY - tooltip.offsetHeight - 14) + "px";
+  }
+  function hideTip() {
+    tooltip.hidden = true;
+    document.querySelectorAll(".active").forEach((b) => b.classList.remove("active"));
+  }
+  const hover = (node, lines, mark) => {
+    node.addEventListener("pointermove", (e) => showTip(e, lines(), mark));
+    node.addEventListener("pointerdown", (e) => showTip(e, lines(), mark));
+    node.addEventListener("pointerleave", hideTip);
+  };
+  const empty = (host, text) => { const p = document.createElement("p"); p.className = "empty"; p.textContent = text; host.replaceChildren(p); };
+
+  // ---------- numbers ----------
+  const MILESTONES = [1000, 10000, 100000];
+
+  function compute(data) {
+    const days = data.sales.days;
+    const sum = (a) => a.reduce((t, d) => t + d.firstTime, 0);
+    const total = sum(days);
+    const last28 = sum(days.slice(-28)), prev28 = sum(days.slice(-56, -28));
+    const perDay = Math.round(last28 / 28 * 10) / 10;
+    const through = data.sales.reportedThrough;
+    const first = days.find((d) => d.firstTime > 0);
+    const installed = Math.max(0, ...days.slice(-60).map((d) => d.updates));
+    const next = MILESTONES.find((m) => m > total) || null;
+
+    const flatDate = (target) => perDay > 0 ? addDays(through, Math.round((target - total) / perDay)) : null;
+    const growDate = (target, g) => {
+      let tot = total, mon = perDay * 30.4, m = 0;
+      while (tot < target && m < 600) { m++; mon *= 1 + g; tot += mon; }
+      return m >= 600 ? null : addDays(through, Math.round(m * 30.4));
+    };
+    const milestoneText = (d) => !d ? "—" : (utc(d).getUTCFullYear() > 2045 ? "Not reachable (" + utc(d).getUTCFullYear() + ")" : monthYear(d));
+    const milestones = MILESTONES.filter((t) => t > total).map((t) => [fmt.format(t), milestoneText(flatDate(t)), milestoneText(growDate(t, 0.05)), milestoneText(growDate(t, 0.10)), milestoneText(growDate(t, 0.20))]);
+
+    const thisYear = utc(through).getUTCFullYear();
+    const needed = [];
+    for (const target of MILESTONES.filter((t) => t > Math.max(total, 1000))) {
+      for (const y of [thisYear + 1, thisYear + 2]) {
+        const dayCount = Math.round((Date.UTC(y, 11, 31) - utc(through).getTime()) / 86400000);
+        const per = (target - total) / dayCount, months = Math.round(dayCount / 30.4);
+        let lo = 0, hi = 3;
+        for (let i = 0; i < 60; i++) {
+          const g = (lo + hi) / 2; let tot = total, mon = perDay * 30.4;
+          for (let m = 0; m < months; m++) { mon *= 1 + g; tot += mon; }
+          if (tot < target) lo = g; else hi = g;
+        }
+        needed.push([fmt.format(target) + " by end of " + y, fmt.format(Math.round(per)), perDay > 0 ? one.format(per / perDay) + "×" : "—", perDay > 0 ? "+" + Math.round(hi * 100) + "%/mo" : "—"]);
+      }
+    }
+
+    const weeks = new Map();
+    for (const d of days) {
+      const t = utc(d.date), back = (t.getUTCDay() + 6) % 7;
+      const k = addDays(d.date, -back);
+      const w = weeks.get(k) || { week: k, n: 0, days: 0 };
+      w.n += d.firstTime; w.days += 1; weeks.set(k, w);
+    }
+
+    const countries = new Map(), devices = new Map();
+    for (const d of days) {
+      for (const k in d.countries) countries.set(k, (countries.get(k) || 0) + d.countries[k]);
+      for (const k in d.devices) devices.set(k, (devices.get(k) || 0) + d.devices[k]);
+    }
+    const ranked = [...countries].sort((a, b) => b[1] - a[1]);
+    const top = ranked.slice(0, 8).map(([c, n]) => ({ name: regionName(c), n }));
+    const rest = ranked.slice(8).reduce((t, [, n]) => t + n, 0);
+    if (rest) top.push({ name: "Other (" + (ranked.length - 8) + ")", n: rest });
+
+    let cum = 0;
+    const cumulative = days.map((d) => { cum += d.firstTime; return { date: d.date, v: cum }; });
+    // Projected to the next milestone, or a year ahead when that's further off.
+    let projection = [];
+    if (next && perDay > 0) {
+      const yearOut = addDays(through, 365);
+      projection = flatDate(next) <= yearOut ? [{ date: through, v: total }, { date: flatDate(next), v: next }]
+        : [{ date: through, v: total }, { date: yearOut, v: Math.round(total + perDay * 365) }];
+    }
+
+    const usage = data.usage && data.usage.days ? data.usage : null;
+    let active = null;
+    if (usage && usage.days.length) {
+      const from = addDays(usage.reportedThrough, -29);
+      const recent = usage.days.filter((d) => d.date >= from);
+      if (recent.length) active = { avg: recent.reduce((t, d) => t + d.devices, 0) / recent.length, n: recent.length };
+    }
+    return {
+      total, last28, prev28, perDay, through, first: first ? first.date : null, installed, next,
+      nextDate: next ? flatDate(next) : null, milestones, needed, weeks: [...weeks.values()], top, devices, cumulative, projection, usage, active,
+      redownloads: days.reduce((t, d) => t + d.redownloads, 0), watchRedownloads: days.reduce((t, d) => t + d.watchRedownloads, 0),
+    };
+  }
+
+  // ---------- charts ----------
+  function cumulativeChart(host, c) {
+    if (!c.cumulative.length) return empty(host, "No sales reported yet.");
+    const pts = c.cumulative, proj = c.projection;
+    const W = Math.max(280, host.clientWidth), H = W < 500 ? 220 : 270, m = { t: 22, r: 12, b: 24, l: 44 };
+    const t0 = utc(pts[0].date).getTime(), t1 = utc(proj.length ? proj[1].date : pts[pts.length - 1].date).getTime();
+    const reachesNext = proj.length && proj[1].v === c.next;
+    const yMax = reachesNext ? c.next : niceMax(Math.max(pts[pts.length - 1].v, proj.length ? proj[1].v : 0));
+    const x = (s) => m.l + (utc(s).getTime() - t0) / Math.max(1, t1 - t0) * (W - m.l - m.r);
+    const y = (v) => H - m.b - v / yMax * (H - m.t - m.b);
+    const svg = el("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Running total of first-time downloads: " + fmt.format(c.total) + " through " + longDay(c.through) + (proj.length ? ", projected to about " + fmt.format(proj[1].v) + " by " + monthYear(proj[1].date) : "") });
+    for (let i = 0; i <= 4; i++) {
+      const v = yMax / 4 * i;
+      svg.append(el("line", { class: "grid", x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }), el("text", { class: "axis-label", x: m.l - 6, y: y(v) + 4, "text-anchor": "end" }, fmt.format(v)));
+    }
+    const months = [];
+    for (let d = utc(pts[0].date); d.getTime() <= t1; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))) {
+      const s = iso(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)));
+      if (s >= pts[0].date) months.push(s);
+    }
+    const step = Math.max(1, Math.ceil(months.length / Math.max(1, Math.floor((W - m.l) / 52))));
+    months.forEach((s, i) => { if (i % step === 0) svg.append(el("text", { class: "axis-label", x: x(s), y: H - 6, "text-anchor": "middle" }, monthShort(s))); });
+    if (reachesNext) svg.append(el("line", { class: "ref", x1: m.l, x2: W - m.r, y1: y(c.next), y2: y(c.next) }));
+    const path = (list) => list.map((p, i) => (i ? "L" : "M") + x(p.date).toFixed(1) + "," + y(p.v).toFixed(1)).join("");
+    svg.append(el("path", { class: "line", d: path(pts) }));
+    if (proj.length) svg.append(el("path", { class: "line projected", d: path(proj) }));
+    const last = pts[pts.length - 1];
+    svg.append(el("circle", { class: "dot", cx: x(last.date), cy: y(last.v), r: 4 }));
+    svg.append(el("text", { class: "value-label", x: x(last.date) - 8, y: y(last.v) - 10, "text-anchor": "end" }, fmt.format(last.v) + " now"));
+    if (proj.length) svg.append(el("text", { class: "value-label", x: W - m.r, y: y(proj[1].v) - 8, "text-anchor": "end" }, (reachesNext ? "" : "≈ ") + fmt.format(proj[1].v) + (reachesNext ? " ≈ " : " by ") + monthYear(proj[1].date)));
+    const guide = el("line", { class: "grid", y1: m.t, y2: H - m.b, visibility: "hidden" });
+    const dot = el("circle", { class: "dot", r: 4, visibility: "hidden" });
+    const hit = el("rect", { class: "hit", x: m.l, y: 0, width: W - m.l - m.r, height: H });
+    const lines = { v: [] };
+    const move = (e) => {
+      const rect = svg.getBoundingClientRect();
+      const t = t0 + (e.clientX - rect.left - m.l) / (W - m.l - m.r) * (t1 - t0);
+      let p, text;
+      if (!proj.length || t <= utc(last.date).getTime()) {
+        const i = Math.max(0, Math.min(pts.length - 1, Math.round((t - t0) / 86400000)));
+        p = pts[i]; text = [longDay(p.date), fmt.format(p.v) + " downloads to date"];
+      } else {
+        const a = utc(proj[0].date).getTime(), b = utc(proj[1].date).getTime(), f = Math.min(1, (t - a) / (b - a));
+        p = { date: iso(new Date(Math.round(t / 86400000) * 86400000)), v: Math.round(proj[0].v + f * (proj[1].v - proj[0].v)) };
+        text = [longDay(p.date), "about " + fmt.format(p.v) + " at today's pace", "projection"];
+      }
+      guide.setAttribute("x1", x(p.date)); guide.setAttribute("x2", x(p.date)); guide.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", x(p.date)); dot.setAttribute("cy", y(p.v)); dot.setAttribute("visibility", "visible");
+      showTip(e, text);
+    };
+    hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move);
+    hit.addEventListener("pointerleave", () => { hideTip(); guide.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
+    svg.append(guide, dot, hit);
+    host.replaceChildren(svg);
+  }
+
+  // items: [{ label, value (null = missing), tip: [lines], faded }]
+  function barChart(host, items, opts) {
+    if (!items.length) return empty(host, opts.emptyText || "Nothing yet.");
+    const W = Math.max(280, host.clientWidth), H = opts.height || (W < 500 ? 180 : 220), m = { t: 20, r: 6, b: 22, l: 36 };
+    const plotW = W - m.l - m.r, plotH = H - m.t - m.b;
+    const max = niceMax(Math.max(0, ...items.map((i) => i.value || 0)));
+    const slot = plotW / items.length, gap = slot > 6 ? 2 : 0, barW = Math.max(1, slot - gap);
+    const svg = el("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": opts.aria });
+    for (let i = 0; i <= 4; i++) {
+      const v = max / 4 * i, yy = m.t + plotH - v / max * plotH;
+      svg.append(el("line", { class: "grid", x1: m.l, x2: W - m.r, y1: yy, y2: yy }), el("text", { class: "axis-label", x: m.l - 6, y: yy + 4, "text-anchor": "end" }, fmt.format(v)));
+    }
+    let peak = null;
+    items.forEach((it, i) => {
+      const x = m.l + i * slot + gap / 2;
+      let mark;
+      if (it.value === null || it.value === undefined) {
+        mark = el("line", { class: "missing", x1: x, x2: x + barW, y1: m.t + plotH - 1, y2: m.t + plotH - 1 });
+      } else {
+        const h = it.value / max * plotH;
+        mark = el("path", { class: "bar" + (it.faded ? " faded" : ""), d: barPath(x, m.t + plotH - h, barW, h, barW > 6 ? 4 : 0) });
+        if (!peak || it.value > peak.it.value) peak = { it, x };
+      }
+      const hit = el("rect", { class: "hit", x: m.l + i * slot, y: m.t, width: slot, height: plotH });
+      hover(hit, () => it.tip, mark);
+      svg.append(mark, hit);
+      if (opts.tick(it, i)) svg.append(el("text", { class: "axis-label", x: x + barW / 2, y: H - 6, "text-anchor": "middle" }, opts.tick(it, i)));
+    });
+    if (peak && opts.peakLabel) {
+      const yy = m.t + plotH - peak.it.value / max * plotH - 6;
+      const anchor = peak.x > W * 0.7 ? "end" : peak.x < W * 0.2 ? "start" : "middle";
+      svg.append(el("text", { class: "value-label", x: peak.x + barW / 2, y: yy, "text-anchor": anchor }, opts.peakLabel(peak.it)));
+    }
+    host.replaceChildren(svg);
+  }
+
+  function hbarChart(host, rows) {
+    if (!rows.length) return empty(host, "No downloads yet.");
+    const W = Math.max(280, host.clientWidth), rowH = 26;
+    const H = rows.length * rowH;
+    const svg = el("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "First-time downloads by country; " + rows[0].name + " leads with " + fmt.format(rows[0].n) });
+    host.replaceChildren(svg);
+    const labels = rows.map((r, i) => { const t = el("text", { class: "axis-label", y: i * rowH + rowH / 2 + 4, "text-anchor": "end" }, r.name); svg.append(t); return t; });
+    const lw = Math.min(W * 0.45, Math.max(...labels.map((t) => t.getComputedTextLength())) || 90);
+    labels.forEach((t) => t.setAttribute("x", lw));
+    const x0 = lw + 10, max = Math.max(...rows.map((r) => r.n)) || 1, span = W - x0 - 44;
+    rows.forEach((r, i) => {
+      const w = Math.max(1, r.n / max * span);
+      const bar = el("rect", { class: "bar", x: x0, y: i * rowH + 6, width: w, height: rowH - 12, rx: 3 });
+      svg.append(bar, el("text", { class: "value-label", x: x0 + w + 6, y: i * rowH + rowH / 2 + 4 }, fmt.format(r.n)));
+    });
+  }
+
+  function rows(tbody, list) {
+    tbody.replaceChildren(...list.map((cells) => {
+      const tr = document.createElement("tr");
+      for (const c of cells) { const td = document.createElement("td"); td.textContent = c; tr.appendChild(td); }
+      return tr;
+    }));
+  }
+
+  // ---------- page ----------
+  let data = null, c = null;
+  const set = (id, text) => { const n = $(id); if (n) n.textContent = text; };
+
+  function fill() {
+    set("l-total", fmt.format(c.total));
+    set("l-first", c.first ? longDay(c.first) : "—");
+    set("l-rate", one.format(c.perDay));
+    set("l-next", c.next ? fmt.format(c.next) : "—");
+    set("l-when", c.nextDate ? monthYear(c.nextDate) : "—");
+    $("lede").hidden = !c.next;
+    set("t-total", fmt.format(c.total));
+    set("n-total", "Through " + longDay(c.through));
+    set("t-28", fmt.format(c.last28));
+    set("n-28", fmt.format(c.prev28) + " in the 28 days before");
+    set("t-rate", one.format(c.perDay));
+    set("t-installed", fmt.format(c.installed));
+    set("t-active", c.active ? one.format(c.active.avg) : "—");
+    set("n-active", c.active ? "Average of the " + c.active.n + " days Apple reported in the last 30. People who share analytics only." : "No day above Apple's 5-person floor yet");
+    rows($("tb-milestones"), c.milestones);
+    rows($("tb-needed"), c.needed);
+    const dev = [...c.devices].sort((a, b) => b[1] - a[1]).map(([k, n]) => (k === "Desktop" ? "Mac" : k) + " " + fmt.format(n));
+    set("s-devices", "First-time downloads by App Store country, all time. By device: " + dev.join(" · ") + ".");
+    set("s-updates", "Release-day spikes are the devices that keep Timer installed and update it. Redownloads all time: " + fmt.format(c.redownloads) + ", of which " + fmt.format(c.watchRedownloads) + " are the Watch app.");
+  }
+
+  function draw() {
+    if (!c) return;
+    cumulativeChart($("c-cum"), c);
+    const lastWeek = c.weeks[c.weeks.length - 1];
+    const every = (n) => Math.max(1, Math.ceil(n / Math.max(1, Math.floor(($("c-weekly").clientWidth - 40) / 56))));
+    const wStep = every(c.weeks.length);
+    barChart($("c-weekly"), c.weeks.map((w) => ({
+      label: w.week, value: w.n, faded: w.days < 7 && w === lastWeek,
+      tip: ["Week of " + dayLabel(w.week), fmt.format(w.n) + " first-time downloads"].concat(w.days < 7 ? ["part week: " + w.days + " days"] : []),
+    })), { aria: "First-time downloads per week", tick: (it, i) => (i % wStep === 0 ? dayLabel(it.label) : ""), peakLabel: (it) => fmt.format(it.value) });
+    hbarChart($("c-countries"), c.top);
+    const days = data.sales.days;
+    barChart($("c-updates"), days.map((d) => ({ label: d.date, value: d.updates, tip: [longDay(d.date), fmt.format(d.updates) + " updates", fmt.format(d.redownloads) + " redownloads"] })), {
+      aria: "Updates per day", tick: (it) => (it.label.slice(8) === "01" ? monthShort(it.label) : ""), peakLabel: (it) => fmt.format(it.value) + " on " + dayLabel(it.label),
+    });
+    if (c.usage && c.usage.days.length) {
+      const have = new Map(c.usage.days.map((d) => [d.date, d]));
+      const list = [];
+      for (let d = c.usage.days[0].date; d <= c.usage.reportedThrough; d = addDays(d, 1)) list.push(d);
+      barChart($("c-devices"), list.map((d) => {
+        const u = have.get(d);
+        return { label: d, value: u ? u.devices : null, tip: u ? [longDay(d), fmt.format(u.devices) + " devices, at most", fmt.format(u.sessions) + " sessions"] : [longDay(d), "Not reported: fewer than 5 people, or none"] };
+      }), { aria: "Active devices per day, people who share analytics", tick: (it, i) => (it.label.slice(8) === "01" || i === 0 ? dayLabel(it.label) : ""), peakLabel: null });
+    } else {
+      empty($("c-devices"), "No sessions data yet.");
+    }
+  }
+
+  function ago(isoTime) {
+    const min = Math.round((Date.now() - Date.parse(isoTime)) / 60000);
+    if (min < 1) return "just now";
+    if (min < 120) return min === 1 ? "1 minute ago" : min + " minutes ago";
+    const h = Math.round(min / 60);
+    return h < 48 ? h + " hours ago" : Math.round(h / 24) + " days ago";
+  }
+  const updated = $("updated");
+  const stamp = () => {
+    if (!data) return;
+    const stale = [data.sales && data.sales.staleSince && "sales", data.usage && data.usage.staleSince && "sessions"].filter(Boolean);
+    updated.textContent = "Updated " + ago(data.computedAt) + " · sales through " + longDay(data.sales.reportedThrough) + " · refreshes every 3 hours" + (stale.length ? " · " + stale.join(" and ") + " couldn't be refreshed" : "");
+    updated.classList.toggle("error", stale.length > 0);
+  };
+
+  async function load() {
+    try {
+      const res = await fetch("/timer/insights/data.json", { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) throw new Error(String(res.status));
+      const next = await res.json();
+      if (next.version !== 1 || !next.sales || !Array.isArray(next.sales.days)) throw new Error("format");
+      data = next; c = compute(data);
+      fill(); draw(); stamp();
+    } catch (e) {
+      updated.classList.add("error");
+      updated.textContent = data ? "Couldn't refresh. Showing numbers from " + ago(data.computedAt) + "." : "Couldn't load the numbers. Try again in a minute.";
+    }
+  }
+
+  load();
+  let resizeTimer = 0;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(draw, 150); });
+  document.addEventListener("pointerdown", (e) => { if (!e.target.classList || !e.target.classList.contains("hit")) hideTip(); });
+  setInterval(load, 15 * 60 * 1000);
+  setInterval(stamp, 60 * 1000);
+})();
+</script>
+</body>
+</html>

@@ -11,9 +11,13 @@
 // IP address or the user agent. Request logs stay off. /timer/status.json is the
 // summary status/build.mjs writes to KV; the page itself is a static file on Pages.
 
+import { handleInsights, isInsightsPath } from "./insights.js";
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Private, behind Cloudflare Access; never passed through to Pages (see insights.js).
+    if (isInsightsPath(url.pathname)) return handleInsights(request, env);
     if (url.pathname === "/timer/status.json") return serveStatus(env);
     const response = await fetch(request);
     if (!(url.pathname === "/timer" || url.pathname === "/timer.html") || !response.ok) {

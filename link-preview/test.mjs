@@ -171,3 +171,88 @@ test("a celebration link previews like its countdown (the Worker reads no `cel`)
   const cel = encodeURIComponent(JSON.stringify({ version: 1, celebration: { message: "Happy New Year 2027!", emoji: ["🎆"], effect: "confetti", floating: true, zone: "Europe/London" } }));
   assert.equal(describe(p(`label=New%20Year&end=${now + 3 * 86400}&dur=1&kind=countdown&cel=${cel}`), now).description, "3 days to go");
 });
+
+// ---------- private /timer/insights ----------
+import { readFileSync } from "node:fs";
+import { handleInsights, verifyAccess } from "./src/insights.js";
+import { pageModule } from "./build-insights-page.mjs";
+
+test("insights-page.js is generated from insights.html (run build-insights-page.mjs)", () => {
+  assert.equal(readFileSync(new URL("./src/insights-page.js", import.meta.url), "utf8"),
+    pageModule(readFileSync(new URL("./src/insights.html", import.meta.url), "utf8")));
+});
+
+const TEAM = "example.cloudflareaccess.com", AUD = "aud-tag-123";
+const { publicKey, privateKey } = await crypto.subtle.generateKey(
+  { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+const jwk = { ...(await crypto.subtle.exportKey("jwk", publicKey)), kid: "k1", alg: "RS256", use: "sig" };
+const certs = async (team) => (team === TEAM ? [jwk] : []);
+const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
+async function jwt(claims = {}, header = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const h = b64({ alg: "RS256", kid: "k1", typ: "JWT", ...header });
+  const p = b64({ aud: [AUD], iss: `https://${TEAM}`, exp: now + 600, iat: now, email: "owner@example.com", ...claims });
+  const sig = Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, new TextEncoder().encode(`${h}.${p}`))).toString("base64url");
+  return `${h}.${p}.${sig}`;
+}
+const env = (extra = {}) => ({ ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUD, STATUS: { get: async (k) => (k === "insights.json" ? '{"version":1}' : null) }, ...extra });
+const req = (path, token) => new Request(`https://mirrornotes.org${path}`, { headers: token ? { "cf-access-jwt-assertion": token } : {} });
+
+test("insights: a valid Access token gets the page and the data, never cached publicly", async () => {
+  const token = await jwt();
+  const page = await handleInsights(req("/timer/insights", token), env(), { certs });
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-type"), /text\/html/);
+  assert.equal(page.headers.get("cache-control"), "private, no-store");
+  assert.match(page.headers.get("x-robots-tag"), /noindex/);
+  const data = await handleInsights(req("/timer/insights/data.json", token), env(), { certs });
+  assert.equal(data.status, 200);
+  assert.equal(await data.text(), '{"version":1}');
+  assert.equal(data.headers.get("cache-control"), "private, no-store");
+});
+
+test("insights fail closed: 404 without Access set up, a token, or a token that verifies", async () => {
+  const ok = await jwt();
+  const cases = [
+    [req("/timer/insights", ok), env({ ACCESS_AUD: "" })],
+    [req("/timer/insights", ok), env({ ACCESS_TEAM_DOMAIN: undefined })],
+    [req("/timer/insights/data.json"), env()],
+    [req("/timer/insights/data.json", await jwt({ aud: ["other"] })), env()],
+    [req("/timer/insights/data.json", await jwt({ iss: "https://evil.cloudflareaccess.com" })), env()],
+    [req("/timer/insights/data.json", await jwt({ exp: Math.floor(Date.now() / 1000) - 5 })), env()],
+    [req("/timer/insights/data.json", await jwt({}, { alg: "none" })), env()],
+    [req("/timer/insights/data.json", await jwt({}, { kid: "unknown" })), env()],
+    [req("/timer/insights/data.json", ok.slice(0, -4) + "AAAA"), env()],
+    [req("/timer/insights/data.json", "garbage"), env()],
+    [req("/timer/insights/data.json", ok), env({ INSIGHTS_EMAIL: "someone@else.com" })],
+  ];
+  for (const [r, e] of cases) {
+    const res = await handleInsights(r, e, { certs });
+    assert.equal(res.status, 404);
+    assert.equal(res.headers.get("cache-control"), "private, no-store");
+  }
+  assert.equal(await verifyAccess(req("/timer/insights", ok), env({ INSIGHTS_EMAIL: "Owner@Example.com" }), { certs }), true);
+});
+
+test("insights: other spellings under the prefix are handled here, never passed through", async () => {
+  const token = await jwt();
+  assert.equal((await handleInsights(req("/timer/insights/", token), env(), { certs })).status, 200);
+  assert.equal((await handleInsights(req("/timer/insights.json", token), env(), { certs })).status, 404);
+  let passedThrough = false;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { passedThrough = true; return new Response("pages"); };
+  try {
+    const res = await worker.fetch(req("/TIMER/INSIGHTS/DATA.JSON"), env());
+    assert.equal(res.status, 404);
+    assert.equal(passedThrough, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("insights: a token signed with a key the cert cache doesn't know refetches the certs once", async () => {
+  let calls = 0;
+  const rotating = async (team, fresh) => { calls++; return fresh ? [jwk] : []; };
+  assert.equal(await verifyAccess(req("/timer/insights", await jwt()), env(), { certs: rotating }), true);
+  assert.equal(calls, 2);
+});

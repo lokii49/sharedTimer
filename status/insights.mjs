@@ -1,0 +1,91 @@
+// Pure helpers for the private /timer/insights page (status/build.mjs writes its data).
+// Unlike status.json, which shows a rolling 30 days, insights.json keeps every day since
+// launch: each run merges what it fetched into the stored copy, so days Apple no longer
+// serves (analytics after ~35 days, daily sales after a year) are never lost.
+// No network or clock reads here.
+
+import { addDays } from "./lib.mjs";
+
+// The first day fetched. Timer's first download was 2026-09-03.
+export const INSIGHTS_FROM = "2026-09-01";
+
+// Days re-fetched on every run even when stored, so a late or revised file replaces
+// what was stored (status.json's own window already covers the last 30).
+export const INSIGHTS_REFRESH_DAYS = 30;
+
+const num = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+export const zeroDay = () => ({ firstTime: 0, redownloads: 0, watchRedownloads: 0, updates: 0, countries: {}, devices: {} });
+
+// One Sales and Trends daily summary file (parsed with parseTsv) → this app's day.
+// Product types: 1* first-time downloads (salesInstalls' definition), 3* redownloads,
+// 7* updates. Most redownloads are the Watch app installing beside the iPhone app.
+export function salesDay(rows, appId) {
+  const day = zeroDay();
+  for (const r of rows) {
+    if (r["apple identifier"] !== String(appId)) continue;
+    const type = r["product type identifier"] || "";
+    const units = num(r["units"]);
+    const device = (r["device"] || "").trim() || "Other";
+    if (/^1/.test(type)) {
+      day.firstTime += units;
+      const country = (r["country code"] || "").trim() || "??";
+      day.countries[country] = (day.countries[country] || 0) + units;
+      day.devices[device] = (day.devices[device] || 0) + units;
+    } else if (/^3/.test(type)) {
+      day.redownloads += units;
+      if (/watch/i.test(device)) day.watchRedownloads += units;
+    } else if (/^7/.test(type)) {
+      day.updates += units;
+    }
+  }
+  return day;
+}
+
+export function dateRange(from, through) {
+  const out = [];
+  for (let d = from; d <= through; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+// Days to download: every day from INSIGHTS_FROM through `today` that isn't stored,
+// plus the last `refresh` days, minus the ones already fetched this run.
+export function salesDaysToFetch(storedDates, alreadyFetched, today, from = INSIGHTS_FROM, refresh = INSIGHTS_REFRESH_DAYS) {
+  const stored = new Set(storedDates);
+  const recent = addDays(today, -(refresh - 1));
+  return dateRange(from, today).filter((d) => !alreadyFetched.has(d) && (!stored.has(d) || d >= recent));
+}
+
+// Stored days + this run's results (a day object, or null for a 404) → the sales block.
+// A fetched day replaces the stored one. A 404 never replaces a stored day: before the
+// newest posted day it means the vendor sold nothing (a zero day), after it the day
+// isn't posted yet (left out).
+export function mergeSales(storedDays, fetched, from = INSIGHTS_FROM) {
+  const byDate = new Map((storedDays || []).map((d) => [d.date, d]));
+  const posted = [...byDate.keys(), ...[...fetched].filter(([, v]) => v).map(([d]) => d)].sort();
+  const reportedThrough = posted.length ? posted[posted.length - 1] : null;
+  for (const [date, value] of fetched) {
+    if (value) byDate.set(date, { date, ...value });
+    else if (reportedThrough && date <= reportedThrough && !byDate.has(date)) byDate.set(date, { date, ...zeroDay() });
+  }
+  const days = [...byDate.values()].filter((d) => d.date >= from && (!reportedThrough || d.date <= reportedThrough)).sort((a, b) => a.date.localeCompare(b.date));
+  return { from, reportedThrough, days };
+}
+
+// Stored sessions days + this run's merged analytics (Map date → { sessions, devices },
+// newest instance per date already chosen by mergeInstances) → the usage block. Only
+// people who share analytics; a day under Apple's five-person floor has no row at all.
+export function mergeUsage(storedDays, merged, reportedThrough) {
+  const byDate = new Map((storedDays || []).map((d) => [d.date, d]));
+  for (const [date, v] of merged) byDate.set(date, { date, sessions: num(v.sessions), devices: num(v.devices) });
+  const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  const through = [reportedThrough, days.at(-1)?.date].filter(Boolean).sort().pop() ?? null;
+  return { reportedThrough: through, days };
+}
+
+export function buildInsights({ now, sales, usage }) {
+  return { version: 1, computedAt: now.toISOString(), sales, usage };
+}
