@@ -16,12 +16,17 @@
 
 import { createSign, createPrivateKey } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { readFileSync, writeFileSync } from "node:fs";
-import { DAYS, LINK_COUNTING_SINCE, appBlock, buildStatus, firstReportedDate, lastDays, linkSeries, mergeInstances, parseTsv, reducers, addDays, salesBlock, salesInstalls } from "./lib.mjs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { DAYS, LINK_COUNTING_SINCE, appBlock, buildStatus, firstReportedDate, lastDays, linkSeries, mergeInstances, parseTsv, reducers, addDays, salesBlock } from "./lib.mjs";
+import { buildInsights, mergeSales, mergeUsage, salesDay, salesDaysToFetch } from "./insights.mjs";
 
 const env = process.env;
 const outIndex = process.argv.indexOf("--out");
 const outFile = outIndex > 0 ? process.argv[outIndex + 1] : null;
+// Local runs: --insights-out <file> also builds insights.json there, merging into that
+// file if it exists (the published run merges into the copy in KV).
+const insightsIndex = process.argv.indexOf("--insights-out");
+const insightsFile = insightsIndex > 0 ? process.argv[insightsIndex + 1] : null;
 const now = new Date();
 const days = lastDays(now.toISOString().slice(0, 10));
 
@@ -134,6 +139,7 @@ async function appStats() {
     }
     console.log(`${report.attributes.name}: ${instances.length} daily instances`);
     merged[key] = mergeInstances(parsed);
+    if (key === "sessions") fetchedSessions = { merged: merged[key], reportedThrough: latestProcessingDate ? addDays(latestProcessingDate, -1) : null };
     // Apple doesn't backfill before the request existed. While the first instance ever is
     // still fetched, its earliest row is the closest thing to "reporting started".
     const start = firstReportedDate(parsed, firstEver);
@@ -144,28 +150,40 @@ async function appStats() {
 
 // Sales and Trends (what App Store Connect's Units chart shows): one daily summary file
 // per vendor, all apps, every customer. 404 = no file for that day (see salesBlock).
+// This run's sales days for insights.json: date → salesDay(...) or null (404).
+const fetchedSales = new Map();
+let salesComplete = false;
+// This run's merged App Sessions rows for insights.json, set by appStats.
+let fetchedSessions = null;
+
+// One day's sales file → parsed rows, or null for a 404 (no file).
+async function salesRows(day) {
+  const q = new URLSearchParams({
+    "filter[frequency]": "DAILY",
+    "filter[reportType]": "SALES",
+    "filter[reportSubType]": "SUMMARY",
+    "filter[vendorNumber]": env.ASC_VENDOR_NUMBER,
+    "filter[reportDate]": day,
+    "filter[version]": "1_1",
+  });
+  const res = await request(`${ASC}/v1/salesReports?${q}`, {
+    headers: { authorization: `Bearer ${ascToken()}`, accept: "application/a-gzip" },
+    allow: [404],
+  });
+  if (res.status === 404) return null;
+  const raw = Buffer.from(await res.arrayBuffer());
+  return parseTsv((raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw).toString("utf8"));
+}
+
 async function salesStats() {
   const results = new Map();
   for (const day of days) {
-    const q = new URLSearchParams({
-      "filter[frequency]": "DAILY",
-      "filter[reportType]": "SALES",
-      "filter[reportSubType]": "SUMMARY",
-      "filter[vendorNumber]": env.ASC_VENDOR_NUMBER,
-      "filter[reportDate]": day,
-      "filter[version]": "1_1",
-    });
-    const res = await request(`${ASC}/v1/salesReports?${q}`, {
-      headers: { authorization: `Bearer ${ascToken()}`, accept: "application/a-gzip" },
-      allow: [404],
-    });
-    if (res.status === 404) {
-      results.set(day, null);
-      continue;
-    }
-    const raw = Buffer.from(await res.arrayBuffer());
-    results.set(day, salesInstalls(parseTsv((raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw).toString("utf8")), env.ASC_APP_ID));
+    const rows = await salesRows(day);
+    const day_ = rows ? salesDay(rows, env.ASC_APP_ID) : null;
+    fetchedSales.set(day, day_);
+    results.set(day, day_ ? day_.firstTime : null);
   }
+  salesComplete = true;
   const block = salesBlock(results, days);
   console.log(`Sales reports: through ${block.reportedThrough ?? "(none)"}`);
   return block;
@@ -194,7 +212,7 @@ function kvNamespaceId() {
   return id;
 }
 
-const kvUrl = () => `${CF}/storage/kv/namespaces/${kvNamespaceId()}/values/status.json`;
+const kvUrl = (key = "status.json") => `${CF}/storage/kv/namespaces/${kvNamespaceId()}/values/${key}`;
 
 async function previous() {
   try {
@@ -256,5 +274,54 @@ if (outFile) {
   console.log("::warning::Status page not set up: add CF_ACCOUNT_ID and CF_API_TOKEN secrets (see CLAUDE.md, Status page)");
   process.exit(0);
 }
+// ---------- Private insights (/timer/insights) ----------
+// Runs after status.json is published, so a failure here never holds the public page back.
+// Each source merges into the stored copy; a source that failed keeps its stored days.
+
+async function storedInsights() {
+  if (insightsFile) return existsSync(insightsFile) ? JSON.parse(readFileSync(insightsFile, "utf8")) : null;
+  const res = await request(kvUrl("insights.json"), { headers: cfAuth(), allow: [404] });
+  return res.status === 404 ? null : res.json();
+}
+
+async function insights() {
+  const stored = await storedInsights();
+  if (stored && stored.version !== 1) throw new Error(`stored insights.json has version ${stored.version}`);
+  let sales = stored?.sales ?? null;
+  if (salesComplete) {
+    const fetched = new Map(fetchedSales);
+    const today = now.toISOString().slice(0, 10);
+    const more = salesDaysToFetch((sales?.days || []).map((d) => d.date), fetched, today);
+    for (const day of more) {
+      const rows = await salesRows(day);
+      fetched.set(day, rows ? salesDay(rows, env.ASC_APP_ID) : null);
+    }
+    sales = mergeSales(sales?.days, fetched);
+    console.log(`Insights sales: ${sales.days.length} days through ${sales.reportedThrough ?? "(none)"} (${more.length} extra fetched)`);
+  } else if (sales) {
+    sales = { ...sales, staleSince: sales.staleSince || stored.computedAt };
+  }
+  let usage = stored?.usage ?? null;
+  if (fetchedSessions) usage = mergeUsage(usage?.days, fetchedSessions.merged, fetchedSessions.reportedThrough);
+  else if (usage) usage = { ...usage, staleSince: usage.staleSince || stored.computedAt };
+  return buildInsights({ now, sales, usage });
+}
+
+if (insightsFile || (haveCF && !outFile)) {
+  try {
+    const doc = await insights();
+    if (insightsFile) {
+      writeFileSync(insightsFile, JSON.stringify(doc, null, 2));
+      console.log(`Wrote ${insightsFile}`);
+    } else {
+      await request(kvUrl("insights.json"), { method: "PUT", headers: { ...cfAuth(), "content-type": "text/plain" }, body: JSON.stringify(doc) });
+      console.log("Published insights.json to KV");
+    }
+  } catch (e) {
+    failed = true;
+    console.error("Insights failed:", e.message);
+  }
+}
+
 // A failed source still publishes the rest, but the workflow run shows red.
 if (failed) process.exit(1);
