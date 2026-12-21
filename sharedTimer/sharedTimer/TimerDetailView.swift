@@ -25,12 +25,6 @@ struct TimerDetailView: View {
     /// This phone's display name, cached for `statusLine` (read every tick).
     @State private var myName = DisplayNameStore.name
     @State private var keepAwake = false
-    /// iPhone Duo standing half open: the fold to split the Stand page at (nil otherwise).
-    @Environment(\.duoStand) private var stand
-    /// Keep Screen On was switched on by Stand, so leaving Stand switches it off again.
-    @State private var standTurnedOnAwake = false
-    /// Stand's own switch of Keep Screen On goes unannounced: the page says it.
-    @State private var standSwitchesAwake = false
     /// N1 spoken cues (sequences only; remembered per run and per sequence pattern).
     @State private var voiceOn = false
     @Environment(\.scenePhase) private var scenePhase
@@ -91,14 +85,7 @@ struct TimerDetailView: View {
             let overtime = done ? Sky.overtimeText(for: payload, at: context.date, acknowledged: acknowledged) : nil
             // G11: a finished timer shows one glass card (Time's up, Done / Repeat).
             let finishCard = done && !pending && payload.recurrence == nil
-            // iPhone Duo standing: a running or paused timer this phone may change.
-            // Finished, scheduled and view-only timers keep the usual screen.
-            let standing = stand != nil && !done && !pending && !readOnly
 
-            Group {
-            if standing, let stand {
-                standPage(remaining: remaining, stand: stand, date: context.date)
-            } else {
             ZStack {
                 Group {
                     // N13: the timer's own photo (this phone only) in place of the sky.
@@ -348,28 +335,12 @@ struct TimerDetailView: View {
                 .scrollBounceBehavior(.basedOnSize)
                 }
             }
-            }
-            }
-            // Stand keeps the screen on, through the same switch as the toolbar's, and
-            // gives it back off on leaving only if it was off before.
-            .onChange(of: standing, initial: true) { _, on in
-                if on, !keepAwake {
-                    standSwitchesAwake = true
-                    keepAwake = true
-                    standTurnedOnAwake = true
-                } else if !on, standTurnedOnAwake {
-                    standSwitchesAwake = true
-                    standTurnedOnAwake = false
-                    keepAwake = false
-                }
-            }
             // Inside the tick, like `.onChange(of: done)` below. A sequence is done once
             // exhausted (last phase over, or Cancel) — not at each phase boundary, where
             // the stored copy reads finished for a moment before it advances. Before, it
             // never counted as finished, so the screen stayed on with its button gone.
             .keepsScreenAwake($keepAwake, finished: payload.recurrence == nil
-                              && (payload.sequence.map { $0.loopIndex >= $0.loopCount } ?? done),
-                              quietNext: $standSwitchesAwake)
+                              && (payload.sequence.map { $0.loopIndex >= $0.loopCount } ?? done))
             // N1: the cues due since the last tick — only while this screen is in front.
             .onChange(of: context.date) { previous, now in
                 guard voiceOn, scenePhase == .active else { return }
@@ -429,8 +400,6 @@ struct TimerDetailView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarColorScheme(.dark, for: .navigationBar)
-        // Standing, the pages carry everything; opening flat brings the bar back.
-        .toolbarVisibility(stand != nil && !readOnly && !payload.isFinished && !payload.isPending() ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             if payload.sequence != nil && !payload.isFinished && !payload.isPending() {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -705,105 +674,6 @@ struct TimerDetailView: View {
         // The digits roll to the new time (numericText), as the Clock app's do.
         withAnimation(GlassMotion.card(reduceMotion)) { payload = payload.extended(by: interval) }
         onUpdate(payload, "extended")
-    }
-
-    /// iPhone Duo standing half open (owner's pick, 2026-12-21): the time large on the
-    /// left page, big controls on the right, nothing on the fold. Made to read and tap
-    /// from across a kitchen.
-    @ViewBuilder private func standPage(remaining: TimeInterval, stand: DuoStand, date: Date) -> some View {
-        GeometryReader { geometry in
-            let pages = DuoPosture.pages(in: geometry.frame(in: .global), fold: stand.fold)
-            HStack(spacing: 0) {
-                ZStack {
-                    if let photo = TimerPhotos.image(for: payload.id) {
-                        PhotoBackdrop(image: photo)
-                    } else {
-                        SwayingSkyGradient(colors: Sky.colors(for: payload, at: date), swaying: !reduceMotion && !lowPower)
-                    }
-                    VStack(spacing: 12) {
-                        Text(payload.label)
-                            .skyLabel(15)
-                            .foregroundStyle(.white.opacity(0.85))
-                        if let caption = payload.sequenceCaption {
-                            Text(caption)
-                                .font(.subheadline)
-                                .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
-                        }
-                        Text(TimeFormat.display(remaining))
-                            .skyDigits(150, weight: .thin)
-                            .contentTransition(reduceMotion ? .identity : .numericText(value: remaining))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.3)
-                            .padding(.horizontal, 24)
-                            .accessibilityLabel(Text("\(Duration.seconds(max(0, remaining.rounded())).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide, maximumUnitCount: 2))) left"))
-                            .accessibilityAddTraits(.updatesFrequently)
-                        Text(subtitle(done: false))
-                            .font(.title3)
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
-                    }
-                    .background(SkyCenterScrim().padding(.horizontal, -40).padding(.vertical, -20))
-                    .padding(.horizontal, 16)
-                }
-                .frame(width: pages.left)
-                .clipped()
-
-                Color.black
-                    .frame(width: pages.gutter)
-                    .accessibilityHidden(true)
-
-                ZStack {
-                    GlassRoomBackground()
-                    VStack(spacing: 18) {
-                        // What comes next, for a sequence: its name, length and start.
-                        if let next = payload.upcomingSequencePhases(limit: 2).dropFirst().first {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("Up next")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white.opacity(0.7))
-                                Text(verbatim: "\(next.phase.label) · \(Duration.seconds(next.phase.duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)))")
-                                    .font(.title2.weight(.semibold))
-                                    .foregroundStyle(.white)
-                                Text("Starts at \(payload.endDate.formatted(date: .omitted, time: .shortened))")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.white.opacity(0.7))
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(18)
-                            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                            .accessibilityElement(children: .combine)
-                        }
-                        Button { togglePause() } label: {
-                            Label(payload.isPaused ? "Resume" : "Pause", systemImage: payload.isPaused ? "play.fill" : "pause.fill")
-                                .font(.title2.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 64)
-                        }
-                        .buttonStyle(GlassPrimaryPill())
-                        .accessibilityIdentifier("standPause")
-                        HStack(spacing: 14) {
-                            ForEach([60.0, 300.0], id: \.self) { seconds in
-                                Button { extend(by: seconds) } label: {
-                                    Text(verbatim: seconds == 60 ? "+1:00" : "+5:00")
-                                        .font(.title3.weight(.semibold))
-                                        .frame(maxWidth: .infinity, minHeight: 60)
-                                }
-                                .buttonStyle(GlassDarkPill())
-                                .accessibilityLabel(seconds == 60 ? Text("Add 1 minute") : Text("Add 5 minutes"))
-                            }
-                        }
-                        Text("Screen stays on while it stands.")
-                            .font(.footnote)
-                            .foregroundStyle(.white.opacity(0.6))
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: 420)
-                    .padding(.horizontal, 28)
-                }
-                .frame(width: pages.right)
-            }
-        }
-        .ignoresSafeArea()
     }
 
     private var timeControls: some View {

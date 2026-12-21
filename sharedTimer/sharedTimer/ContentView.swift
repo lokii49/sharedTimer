@@ -37,9 +37,10 @@ struct ContentView: View {
     /// again by a pick. Chosen by width, never left to `.automatic`.
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var wideSplit = true
-    /// iPhone Duo: the fold and the hinge, and the whole screen's size (DuoPosture.swift).
-    @ObservedObject private var hinge = HingeMonitor.shared
+    /// iPhone Duo (DuoPosture.swift): the whole screen's size for the DEBUG readout,
+    /// and the list pane's frame, which toasts, the banner and the New panel keep to.
     @State private var rootSize: CGSize = .zero
+    @State private var duoListFrame: CGRect = .zero
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
     /// A link or Quick Action that would present a sheet while another is open waits for
@@ -423,32 +424,14 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// iPad in a regular-width window. Not size class alone: a Pro Max iPhone in
     /// landscape is regular width too, and keeps the iPhone layout.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var isRegular: Bool { UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular }
 
-    /// iPhone Duo (1.0.17): the fold's frame when the open screen is split into pages.
-    private var fold: CGRect? { isRegular ? nil : hinge.fold(screen: rootSize) }
-
-    /// iPhone Duo: one screen, two pages, or the picked timer standing.
-    private var duoLayout: DuoLayout {
-        // Every other phone stops here, before any store read.
-        guard let fold else { return .phone }
-        let picked = navigationPath.last
-        let standable = DuoPosture.standable(timers.first { $0.id == picked },
-                                             readOnly: picked.map { TimerStore.isReadOnly(id: $0) } ?? true)
-        return DuoPosture.layout(idiom: UIDevice.current.userInterfaceIdiom, fold: fold as CGRect?,
-                                 posture: hinge.posture, standable: standable)
+    /// iPhone Duo open (regular × regular): every tab is its list beside the picked
+    /// timer, in Apple's split arrangement.
+    private var isSpread: Bool {
+        DuoPosture.spreads(horizontal: horizontalSizeClass, vertical: verticalSizeClass, iPadLayout: isRegular)
     }
-
-    /// iPhone Duo: the page that toasts, the banner and the New panel sit on, so they
-    /// never cross the fold: the list's page, or Stand's controls page.
-    private var duoOverlayPage: (width: CGFloat, alignment: Alignment)? {
-        guard let fold, isSpread else { return nil }
-        let pages = DuoPosture.pages(width: rootSize.width, fold: fold)
-        return duoLayout == .stand ? (pages.right, .trailing) : (pages.left, .leading)
-    }
-
-    /// Two pages (or Stand) on a Duo opened up.
-    private var isSpread: Bool { duoLayout != .phone }
 
     /// A tap on a card picks it for a page beside the list (iPad's detail column, the
     /// Duo's right page) instead of pushing it.
@@ -522,8 +505,8 @@ struct ContentView: View {
     }
 
     private var tabBarShowing: Bool {
-        // The Duo's pages keep the bar under the list; Stand has none.
-        !isRegular && (isSpread ? duoLayout != .stand : Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath) == nil)
+        // The Duo's panes keep the bar beside the list.
+        !isRegular && (isSpread || Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath) == nil)
     }
 
     /// A tab root's say over the tab bar: shown at the root, the detail's call under one.
@@ -531,7 +514,7 @@ struct ContentView: View {
 
     @ViewBuilder private func detailDestination(_ timerID: String) -> some View {
         detailScreen(timerID)
-            .toolbarVisibility(isRegular || duoLayout == .spread ? .automatic : .hidden, for: .tabBar)
+            .toolbarVisibility(isRegular || isSpread ? .automatic : .hidden, for: .tabBar)
     }
 
     @ViewBuilder private func detailScreen(_ timerID: String) -> some View {
@@ -908,37 +891,18 @@ struct ContentView: View {
         }
     }
 
-    /// iPhone Duo open flat: the tab's list on the left page, the picked timer on the
-    /// right, nothing on the fold. Standing half open with a running or paused timer
-    /// picked: that timer alone, as its Stand page (time | controls).
+    /// iPhone Duo open: the tab's list beside the picked timer, in Apple's split
+    /// arrangement (meeting at the centre flat, each side clear of the fold bent).
+    /// Each pane is phone-sized, so it gets compact width: a regular one would pick
+    /// iPad layouts inside it.
     @ViewBuilder private func duoPages<Left: View>(@ViewBuilder left: () -> Left) -> some View {
-        if duoLayout == .stand, let timerID = navigationPath.last {
-            NavigationStack {
-                detailDestination(timerID)
-                    .environment(\.duoStand, fold.map { DuoStand(fold: $0) })
-                    .id("stand-" + timerID)
-            }
-            .toolbarVisibility(.hidden, for: .tabBar)
-        } else {
-            let leftPage = left()
-            GeometryReader { geometry in
-            let pages = DuoPosture.pages(in: geometry.frame(in: .global), fold: fold ?? .zero)
-            HStack(spacing: 0) {
-                // Each page is phone-sized: the landscape screen's regular width
-                // squeezed Shared's cards and History's rows into iPad layouts.
-                leftPage
-                    .environment(\.horizontalSizeClass, .compact)
-                    .frame(width: pages.left)
-                // The fold: dark, nothing drawn on it.
-                Color.black
-                    .frame(width: pages.gutter)
-                    .accessibilityHidden(true)
-                NavigationStack { splitDetail }
-                    .environment(\.horizontalSizeClass, .compact)
-                    .frame(width: pages.right)
-            }
-            }
-            .ignoresSafeArea(.container, edges: .horizontal)
+        DuoSplit {
+            left()
+                .environment(\.horizontalSizeClass, .compact)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { duoListFrame = $0 }
+        } secondary: {
+            NavigationStack { splitDetail }
+                .environment(\.horizontalSizeClass, .compact)
         }
     }
 
@@ -1048,9 +1012,7 @@ struct ContentView: View {
             if showingNewMenu && tabBarShowing {
                 glassNewMenu
                     .padding(.bottom, Self.systemTabBarClearance)
-                    .frame(width: duoOverlayPage?.width)
-                    .frame(maxWidth: .infinity, alignment: duoOverlayPage?.alignment ?? .center)
-                    .ignoresSafeArea(.container, edges: duoOverlayPage == nil ? [] : .horizontal)
+                    .modifier(DuoListPane(frame: isSpread ? duoListFrame : nil))
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
                     .accessibilityAction(.escape) { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
             }
@@ -1142,19 +1104,21 @@ struct ContentView: View {
                 withPresentations(timerTabs)
             }
         }
-        // iPhone Duo: the fold and hinge (a clear UIKit view filling the screen, so the
-        // fold's frame is in this space), and the screen's size.
-        .background {
-            HingeReader()
-                .ignoresSafeArea()
-                // The whole screen: a proxy's size leaves out the safe areas, even here.
-                .onGeometryChange(for: CGSize.self) {
-                    CGSize(width: $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing,
-                           height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
-                } action: { rootSize = $0 }
-        }
+        // DEBUG `-DuoReadout`: the screen's size, size classes, hinge and layout.
         .overlay(alignment: .top) {
-            if DuoPosture.showsReadout { DuoReadout(screen: rootSize, layout: duoLayout, fold: fold).padding(.top, 2) }
+            if DuoPosture.showsReadout {
+                DuoReadout(screen: rootSize, spread: isSpread).padding(.top, 2)
+            }
+        }
+        .background {
+            if DuoPosture.showsReadout {
+                // The whole screen: a proxy's size leaves out the safe areas.
+                Color.clear.ignoresSafeArea()
+                    .onGeometryChange(for: CGSize.self) {
+                        CGSize(width: $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing,
+                               height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
+                    } action: { rootSize = $0 }
+            }
         }
         // Shared facts (links, last changes, people) for Mine's cards and the Shared tab.
         .task(id: sharedLoadKey) {
@@ -1232,10 +1196,8 @@ struct ContentView: View {
             // Above the iPhone's tab bar (the overlay sits outside the tabs); a detail
             // screen hides the bar.
             .padding(.bottom, tabBarShowing ? Self.systemTabBarClearance : 0)
-            // iPhone Duo: on one page, never across the fold.
-            .frame(width: duoOverlayPage?.width)
-            .frame(maxWidth: .infinity, alignment: duoOverlayPage?.alignment ?? .center)
-            .ignoresSafeArea(.container, edges: duoOverlayPage == nil ? [] : .horizontal)
+            // iPhone Duo: over the list's pane, never across the fold.
+            .modifier(DuoListPane(frame: isSpread ? duoListFrame : nil))
         }
         .animation(GlassMotion.toast(reduceMotion), value: undoableDeletion?.id)
         .animation(GlassMotion.toast(reduceMotion), value: ownerDeletedLabel)

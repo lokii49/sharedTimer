@@ -34,11 +34,8 @@ struct KeepAwakeButton: View {
 extension View {
     /// Applies `isOn` to the idle timer and switches it off again when this view
     /// disappears, the scene leaves the foreground or `finished` becomes true.
-    /// `quietNext`: the next change isn't confirmed (iPhone Duo's Stand page switches
-    /// it itself and says so on the page); it is set back to false after that change.
-    func keepsScreenAwake(_ isOn: Binding<Bool>, finished: Bool,
-                          quietNext: Binding<Bool> = .constant(false)) -> some View {
-        modifier(KeepAwakeModifier(isOn: isOn, finished: finished, quietNext: quietNext))
+    func keepsScreenAwake(_ isOn: Binding<Bool>, finished: Bool) -> some View {
+        modifier(KeepAwakeModifier(isOn: isOn, finished: finished))
     }
 }
 
@@ -50,7 +47,6 @@ enum KeepAwake {
 private struct KeepAwakeModifier: ViewModifier {
     @Binding var isOn: Bool
     let finished: Bool
-    @Binding var quietNext: Bool
     @Environment(\.scenePhase) private var scenePhase
     /// The short confirmation under the toolbar ("Screen stays on" / "Screen can sleep").
     @State private var confirmation: LocalizedStringKey?
@@ -80,7 +76,6 @@ private struct KeepAwakeModifier: ViewModifier {
                 UIApplication.shared.isIdleTimerDisabled = on
                 // Only the person's own tap is confirmed — not the automatic off at the
                 // finish, in the background or when leaving the screen.
-                if quietNext { quietNext = false; return }
                 guard on || (!finished && !leaving && scenePhase == .active) else { return }
                 UIAccessibility.post(notification: .announcement,
                                      argument: on ? String(localized: "Screen stays on") : String(localized: "Screen can sleep"))
