@@ -1951,6 +1951,57 @@ final class sharedTimerUITests: XCTestCase {
         }
     }
 
+    /// Picture in Picture (1.0.17): Show on Screen offers "Float over other apps" with a
+    /// live preview. The simulator has no PiP, so DEBUG `-ForcePiPRow` shows the row; the
+    /// window itself is a device check.
+    @MainActor
+    func testFloatOverOtherAppsRowShows() throws {
+        #if targetEnvironment(simulator)
+        let app = XCUIApplication()
+        app.launchArguments = ["-ForcePiPRow"]
+        app.launch()
+        let id = UUID().uuidString
+        var share = URLComponents(string: "https://mirrornotes.org/timer")!
+        share.queryItems = [
+            URLQueryItem(name: "id", value: id), URLQueryItem(name: "label", value: "Float test"),
+            URLQueryItem(name: "end", value: String(Date().addingTimeInterval(480).timeIntervalSince1970)),
+            URLQueryItem(name: "dur", value: "480"), URLQueryItem(name: "kind", value: "timer"),
+            URLQueryItem(name: "alarm", value: "0"), URLQueryItem(name: "vib", value: "0")
+        ]
+        app.open(try XCTUnwrap(share.url))
+        let addButton = app.buttons["Add to My Timers"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10))
+        addButton.tap()
+        if app.alerts.buttons["Not Now"].waitForExistence(timeout: 2) { app.alerts.buttons["Not Now"].tap() }
+        app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
+        let shareButton = app.buttons["Share"]
+        XCTAssertTrue(shareButton.waitForExistence(timeout: 10))
+        shareButton.tap()
+        if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
+        closeFirstInvite(app)
+        let show = app.buttons["ShowOnScreen"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        show.tap()
+        let row = app.buttons["PiPChoice"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        if !row.isHittable { app.swipeUp() }
+        XCTAssertTrue(row.label.contains("Float over other apps"), row.label)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Show on Screen · Float over other apps"; attachment.lifetime = .keepAlways; add(attachment)
+        app.buttons["ShowOnScreenClose"].tap()
+        if app.buttons["Done"].firstMatch.waitForExistence(timeout: 2) { app.buttons["Done"].firstMatch.tap() }
+        app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
+        let delete = app.buttons["Delete"]
+        if delete.waitForExistence(timeout: 5), delete.isHittable {
+            delete.tap()
+            let confirm = app.buttons["Delete"].firstMatch
+            if confirm.waitForExistence(timeout: 2), confirm.isHittable { confirm.tap() }
+        }
+        #else
+        throw XCTSkip("Simulator-only")
+        #endif
+    }
+
     @MainActor
     func testShareSheetPeopleAndFallbacks() throws {
         #if targetEnvironment(simulator)

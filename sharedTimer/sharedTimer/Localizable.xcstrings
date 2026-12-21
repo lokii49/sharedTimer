@@ -4,6 +4,296 @@
     "" : {
       "shouldTranslate" : false
     },
+    "A small window on top of other apps. Its pause button does nothing on a shared timer." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نافذة صغيرة فوق التطبيقات الأخرى. زر الإيقاف المؤقت فيها لا يفعل شيئًا في مؤقت مشترك."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অন্য অ্যাপের উপরে একটি ছোট উইন্ডো। শেয়ার করা টাইমারে এর বিরতি বোতাম কিছু করে না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una ventana pequeña encima de otras apps. Su botón de pausa no hace nada en un temporizador compartido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une petite fenêtre au-dessus des autres apps. Son bouton Pause ne fait rien sur un minuteur partagé."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दूसरी ऐप्स के ऊपर एक छोटी विंडो। शेयर किए गए टाइमर पर इसका पॉज़ बटन कुछ नहीं करता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jendela kecil di atas app lain. Tombol jedanya tidak berfungsi pada timer bersama."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma janela pequena sobre outros apps. O botão de pausa dela não faz nada num timer compartilhado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Маленькое окно поверх других приложений. Его кнопка паузы ничего не делает с общим таймером."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他 App 上方的一个小窗口。在共享的计时器上，它的暂停按钮不起作用。"
+          }
+        }
+      }
+    },
+    "A small window that stays on top while you use other apps." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نافذة صغيرة تبقى في الأعلى أثناء استخدامك تطبيقات أخرى."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি ছোট উইন্ডো, অন্য অ্যাপ ব্যবহারের সময় উপরে থাকে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una ventana pequeña que se queda encima mientras usas otras apps."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une petite fenêtre qui reste au-dessus pendant que vous utilisez d’autres apps."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक छोटी विंडो, जो दूसरी ऐप्स इस्तेमाल करते समय ऊपर बनी रहती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jendela kecil yang tetap di atas saat Anda memakai app lain."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma janela pequena que fica por cima enquanto você usa outros apps."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Маленькое окно, которое остаётся поверх, пока вы пользуетесь другими приложениями."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个小窗口，在你使用其他 App 时保持在最上层。"
+          }
+        }
+      }
+    },
+    "A TV is showing a timer. Stop it first to float one." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض تلفزيون مؤقتًا. أوقفه أولًا لعرض مؤقت عائم."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি টিভিতে টাইমার দেখানো হচ্ছে। ভাসাতে আগে সেটি বন্ধ করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un televisor está mostrando un temporizador. Detenlo primero para hacer flotar uno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un téléviseur affiche un minuteur. Arrêtez-le d’abord pour en faire flotter un."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक TV पर टाइमर दिख रहा है। तैराने के लिए पहले उसे बंद करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV sedang menampilkan timer. Hentikan dulu untuk mengambangkan timer."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma TV está mostrando um timer. Pare-a primeiro para flutuar um."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таймер сейчас показывается на телевизоре. Сначала остановите показ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电视正在显示计时器。请先停止，才能浮动显示。"
+          }
+        }
+      }
+    },
+    "Float over other apps" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض عائم فوق التطبيقات الأخرى"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অন্য অ্যাপের উপরে ভাসিয়ে রাখুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotar sobre otras apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flotter au-dessus des autres apps"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दूसरी ऐप्स के ऊपर तैराएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengambang di atas app lain"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flutuar sobre outros apps"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поверх других приложений"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浮动在其他 App 上方"
+          }
+        }
+      }
+    },
+    "Stop Floating" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف العرض العائم"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ভাসানো বন্ধ করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de flotar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus flotter"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तैराना बंद करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berhenti Mengambang"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar de flutuar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать окно"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止浮动"
+          }
+        }
+      }
+    },
     "—" : {
       "shouldTranslate" : false
     },

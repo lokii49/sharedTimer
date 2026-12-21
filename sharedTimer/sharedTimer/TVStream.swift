@@ -446,6 +446,8 @@ final class TVStream: ObservableObject {
 
     /// Read off the main thread (the audio-session queue): set only on the main actor.
     nonisolated(unsafe) private static var isStreaming = false
+    /// For Picture in Picture, which never runs beside the stream (they'd share the session).
+    nonisolated static var streamingNow: Bool { isStreaming }
 
     var isActive: Bool { state != .idle && state != .disconnected && !isFailed }
     private var isFailed: Bool { if case .failed = state { return true } else { return false } }

@@ -16,6 +16,7 @@ struct ShowOnScreenSheet: View {
     let payload: TimerPayload
     @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
     @ObservedObject private var stream = TVStream.shared
+    @ObservedObject private var pip = TimerPiP.shared
     @State private var current: TimerPayload
     @State private var presenting = false
     @State private var browserOpen = false
@@ -56,10 +57,17 @@ struct ShowOnScreenSheet: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in reload() }
         .onReceive(NotificationCenter.default.publisher(for: CloudSyncController.permissionsChanged)) { _ in reload() }
+        .onAppear { if TimerPiP.isSupported { pip.host(timerID: payload.id) } }
         .onDisappear {
+            if TimerPiP.isSupported { pip.unhost() }
             // A dropped TV isn't news the next time the sheet opens.
             if isThisTimer && stream.state == .disconnected { stream.stop() }
         }
+    }
+
+    /// PiP's pause does nothing on a shared or view-only timer (P1): the row says so.
+    private var isShared: Bool {
+        CloudLinkStore.get(timerID: payload.id)?.isShared == true || TimerStore.isReadOnly(id: payload.id)
     }
 
     private func reload() {
@@ -90,6 +98,7 @@ struct ShowOnScreenSheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("StartDisplay")
+                if TimerPiP.isSupported { PiPChoice(timerID: payload.id, isShared: isShared, tvBusy: stream.isActive) }
                 if let tvURL = DisplayQR.tvURL(for: current, showsQR: showsQR) {
                     Button { withAnimation { browserOpen.toggle() } } label: {
                         ChoiceRow(icon: "globe", title: "A browser or billboard",
@@ -230,12 +239,50 @@ struct ShowOnScreenSheet: View {
 
 // MARK: - Pieces
 
+/// "Float over other apps": Picture in Picture (owner's way in 2, 2026-12-18). The live
+/// preview on the right is PiP's own layer, which has to be on screen for PiP to start.
+private struct PiPChoice: View {
+    let timerID: String
+    let isShared: Bool
+    let tvBusy: Bool
+    @ObservedObject private var pip = TimerPiP.shared
+
+    private var floatingThis: Bool { pip.isFloating && pip.timerID == timerID }
+
+    var body: some View {
+        Button { pip.toggle(timerID: timerID) } label: {
+            ChoiceRow(icon: floatingThis ? "pip.exit" : "pip.enter",
+                      title: floatingThis ? "Stop Floating" : "Float over other apps",
+                      detail: detail, reserve: 64)
+                .overlay(alignment: .trailing) {
+                    PiPLayerView(layer: pip.layer)
+                        .frame(width: 64, height: 36)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .padding(.trailing, 14)
+                        .accessibilityHidden(true)
+                }
+        }
+        .buttonStyle(.plain)
+        .disabled(tvBusy)
+        .opacity(tvBusy ? 0.5 : 1)
+        .accessibilityIdentifier("PiPChoice")
+    }
+
+    private var detail: Text {
+        if tvBusy { return Text("A TV is showing a timer. Stop it first to float one.") }
+        if isShared { return Text("A small window on top of other apps. Its pause button does nothing on a shared timer.") }
+        return Text("A small window that stays on top while you use other apps.")
+    }
+}
+
 private struct ChoiceRow: View {
     let icon: String
     let title: LocalizedStringKey
     let detail: Text
     var accent = false
     var open: Bool?
+    /// Room kept clear on the right, for something laid over the row (PiP's preview).
+    var reserve: CGFloat = 0
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -251,6 +298,7 @@ private struct ChoiceRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
+            if reserve > 0 { Color.clear.frame(width: reserve, height: 1) }
             if let open {
                 Image(systemName: "chevron.down")
                     .rotationEffect(.degrees(open ? 180 : 0))
