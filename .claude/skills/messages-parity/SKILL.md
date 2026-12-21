@@ -1,6 +1,6 @@
 ---
 name: messages-parity
-description: Messages extension parity with the app (1.0.10+): compose Repeat, saved sequences, Edit, reminders, Undo, bubble-open peek, owner's calls on the 2026-12-15 Messages audit (accept, peeks, Delete everywhere, Try Again). Read before changing sharedTimerMessages/ or its shared sheets.
+description: "Messages extension parity with the app (1.0.10+): compose Repeat, saved sequences, Edit, reminders, Undo (finishPendingRemoval), bubble-open peek (pullChanges(peek:forMessages:), pulledChanges, shouldStopFinishLoop), owner's calls on the 2026-12-15 Messages audit (keepsChangeMadeDuringAccept, ownerSharingChecked, Delete everywhere, Try Again). Read before changing sharedTimerMessages/ or its shared sheets."
 ---
 
 # Messages parity (moved from CLAUDE.md, 2026-12-21)

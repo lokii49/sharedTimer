@@ -75,10 +75,18 @@ On iOS 26 a payload AlarmKit owns (`AlarmController.ownsAlert`, below) gets Alar
 - Status page → `status/CLAUDE.md`. (The web fallback stays here: a `docs/CLAUDE.md` would be published by GitHub Pages.)
 - Nothing goes in a CLAUDE.md inside an Xcode target folder: the synchronized groups bundle it as a resource (two Watch targets then failed with "Multiple commands produce …/CLAUDE.md").
 
-Rules from those histories that apply everywhere:
+Rules that apply everywhere (some from the moved notes):
 
 - **Never name a View's helper after a SwiftUI modifier** (`tag`, `badge`, `label`, `overlay`, …): inside a View such a call can resolve to the modifier on `self`, nesting the view inside itself until the stack overflows. History's `tag(_:)` did exactly that (1.0.9 F24, renamed `pill`); it crashed every time on the iPhone (1 MB main-thread stack) and almost never on the simulator (8 MB). Unit test `aSequenceRunsRowRenders`.
 - **A presentation's inputs ride in its item** (`.sheet(item:)` with a request struct such as `NewTimerRequest`), never in a `@State` flag set beside the item: on iPad the sheet read the flag stale (Glass Room, `testIPadFromCalendarOpensTheImport`).
+- **Read-only (view-only) timers:** every change path checks `TimerStore.isReadOnly` (list, detail, Messages, Live Activity and widget buttons, intents, Watch relay, notification Repeat, PiP pause/play); a new change path must too. Details: `sharing` skill.
+- **QR codes carry only the snapshot link** (`snapshotURL`, never `ckshare`): a code shown across a room must not let strangers change a shared timer. **Only an explicit Send creates an invite**; opening a sheet never does.
+- **`TimerStore.didPersist` runs under the write lock and only schedules a task**: never read/write the store or await indexing there. `TimerChoice`'s type name and string IDs stay stable (saved widget configurations and Shortcuts resolve by them).
+- **Audio session:** while the TV stream holds it (`AudioSessionLease.heldByStream`), `AlarmPlayer`, the tone preview and `SpokenCues` never change or deactivate it; PiP never runs beside the TV stream. `armTVFinish` runs inside `performReschedule`; the TV backup id (`tvBackupID`) is in the stray sweep's owners, every clear and `dismissedFinishes`. Details: `show-on-screen` skill.
+- **Tab bar:** a detail screen says `.hidden`; a tab root says `.visible` at its root and `.automatic` under a detail, never `.hidden`. **In a SwiftUI `List` row every button carries its own style**, or a tap anywhere in the row fires them all.
+- **Floating celebrations are compared as projected copies** (`projectedCelebration(in:)`): `finishMoved`, `keepingExtraTime` and the pull's "differs".
+- **Tags, notes, photos, recents' carried values and count-ups never go on the wire** (links, CloudKit, Watch, widgets, Live Activities, Spotlight, `TimerChoice`), and their App Group blobs are never overwritten when this build can't decode them.
+- **Messages sheets need `.preferredColorScheme(.dark)`**: Messages forces dark on its controller and a SwiftUI sheet doesn't inherit it.
 
 ### Watch app (`WatchSyncController.swift`, both sides)
 

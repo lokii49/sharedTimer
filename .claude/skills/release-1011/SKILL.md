@@ -1,6 +1,6 @@
 ---
 name: release-1011
-description: 1.0.11: Done button for overtime, photos behind Lock Screen cards (TimerCardPhoto), sync audit pass (account change, refetchOwnRecords), notification service projection, Messages/Clip fixes, items left open. Read before changing those areas.
+description: "1.0.11: Done button for overtime (acknowledgeFinish, dismissRinging), photos behind Lock Screen cards (TimerCardPhoto, CardPhotoBackground), sync audit pass (PullBatch bases/tokens, checkAccount account change, refetchOwnRecords), notification service projection, Messages/Clip fixes, items left open. Read before changing those areas."
 ---
 
 # 1.0.11 release notes (moved from CLAUDE.md, 2026-12-21)

@@ -1,6 +1,6 @@
 ---
 name: whats-new-pages
-description: Per-release What's New tour pages (1.0.13–1.0.16): scenes, owner's picks, canvases, test notes. Read before changing sharedTimer/WhatsNew.swift pages or adding a new tour (the gate rules stay in CLAUDE.md).
+description: "Per-release What's New tour pages (1.0.13–1.0.16): scenes, owner's picks, canvases, test notes. Read before changing sharedTimer/WhatsNew.swift pages or adding a new tour (the gate rules stay in CLAUDE.md)."
 ---
 
 # What's New pages per release (moved from CLAUDE.md, 2026-12-21)

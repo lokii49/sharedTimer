@@ -1,6 +1,6 @@
 ---
 name: features-1010
-description: iOS 27 survey (narrow island, XL widget, AlarmKit additions), Focus filter (TimerFocusFilter), tags and notes (TimerTags, TimerOrganizer), days since and stopwatch (CountUps), photo backgrounds (TimerPhotos), synthesized tones, scheduled Live Activity cards. Read before changing any of these.
+description: "iOS 27 survey (narrow island, XL widget, AlarmKit additions), Focus filter (TimerFocusFilter), tags and notes (TimerTags, TimerOrganizer), days since and stopwatch (CountUps), photo backgrounds (TimerPhotos), synthesized tones, scheduled Live Activity cards. Read before changing any of these."
 ---
 
 # 1.0.10 features and iOS 27 survey (moved from CLAUDE.md, 2026-12-21)

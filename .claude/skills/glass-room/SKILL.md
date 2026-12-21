@@ -1,6 +1,6 @@
 ---
 name: glass-room
-description: Glass Room redesign (1.0.15): tab shell (Mine/Shared/History), SharedRoom, GlassRoom/GlassRoomCore pieces, system tab bar and + / New panel, detail screen pills, People/share sheet look, iPad sidebar and columns, celebrations (Celebration.swift, moment, presets), native pass, motion, UI-test conventions for tabs. Read before changing ContentView's tabs/presentations, any Glass* view, SharedRoom, celebrations or iPad layout.
+description: "Glass Room redesign (1.0.15): tab shell (Mine/Shared/History), SharedRoom, GlassRoom/GlassRoomCore pieces, system tab bar and + / New panel, detail screen pills, People/share sheet look, iPad sidebar and columns, celebrations (Celebration.swift, moment, presets), native pass, motion, UI-test conventions for tabs. Read before changing ContentView's tabs/presentations, any Glass* view, SharedRoom, celebrations or iPad layout."
 ---
 
 # Glass Room redesign (moved from CLAUDE.md, 2026-12-21)

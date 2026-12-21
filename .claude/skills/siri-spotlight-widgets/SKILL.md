@@ -1,6 +1,6 @@
 ---
 name: siri-spotlight-widgets
-description: Siri/Shortcuts (TimerIntents, TimerChoice IndexedEntity, undoable intents, device-test suite split), Spotlight indexing (TimerSpotlightIndex), Lock Screen accessory widgets (LockScreenTimerWidget, TimerWidgetSnapshot, TimerAppLink). Read before changing any of these.
+description: "Siri/Shortcuts (TimerIntents, TimerChoice IndexedEntity, undoable intents, device-test suite split), Spotlight indexing (TimerSpotlightIndex), Lock Screen accessory widgets (LockScreenTimerWidget, TimerWidgetSnapshot, TimerAppLink). Read before changing any of these."
 ---
 
 # Siri, Spotlight and Lock Screen widgets (moved from CLAUDE.md, 2026-12-21)

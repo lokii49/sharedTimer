@@ -1,6 +1,6 @@
 ---
 name: annual-countdowns
-description: Yearly countdowns (AnnualRecurrence: leap day, DST, time zones, pause/extend, alarm slots per year, remote Stop) and Calendar import (CalendarImportSheet, EventKit), plus docs/t.html's .ics export. Read before changing any of these.
+description: "Yearly countdowns (AnnualRecurrence: leap day, DST, time zones, pause/extend, alarm slots per year, remote Stop) and Calendar import (CalendarImportSheet, EventKit), plus docs/t.html's .ics export. Read before changing any of these."
 ---
 
 # Annual countdowns and Calendar import (moved from CLAUDE.md, 2026-12-21)

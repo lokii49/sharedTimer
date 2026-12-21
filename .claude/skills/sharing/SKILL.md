@@ -1,6 +1,6 @@
 ---
 name: sharing
-description: Sharing: 1.0.12 per-person sharing release notes, share text/URL cache, per-person invites (ShareInvites, PeopleSheets, reconcile, ShareInviteMemory), Ask to Join and access requests, QR code, Manage Sharing / stop sharing, display name, link previews Worker, view-only shares (setReadOnly, permission badge, Open button on alarms), remove wording. Read before changing ShareTimerSheet, ShareInvites, People, CloudSharingView, read-only handling or link-preview/.
+description: "Sharing: 1.0.12 per-person sharing release notes, share text/URL cache, per-person invites (ShareInvites, PeopleSheets, reconcile, ShareInviteMemory), Ask to Join and access requests, QR code, Manage Sharing / stop sharing, display name, link previews Worker, view-only shares (setReadOnly, permission badge, Open button on alarms), remove wording. Read before changing ShareTimerSheet, ShareInvites, People, CloudSharingView, read-only handling or link-preview/."
 ---
 
 # Sharing (moved from CLAUDE.md, 2026-12-21)
