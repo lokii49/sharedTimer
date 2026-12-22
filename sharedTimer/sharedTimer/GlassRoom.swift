@@ -84,7 +84,7 @@ struct GlassCard<Below: View>: View {
     var timeIsDigits = true
     var subtitle: String?
     /// Shown instead of `subtitle` when that doesn't fit on one line (CardText).
-    var compactSubtitle: String? = nil
+    var twoLineSubtitle: String? = nil
     var shared = false
     var tags: [String] = []
     /// "View only" / "Can make changes", beside the name (G3).
@@ -205,11 +205,11 @@ struct GlassCard<Below: View>: View {
 
     @ViewBuilder private var subtitleText: some View {
         if let subtitle {
-            if let compactSubtitle {
+            if let twoLineSubtitle {
                 ViewThatFits(in: .horizontal) {
                     subtitleLine(subtitle).lineLimit(1)
-                    subtitleLine(compactSubtitle).lineLimit(1)
-                    subtitleLine(compactSubtitle).lineLimit(2)
+                    subtitleLine(twoLineSubtitle).lineLimit(2)
+                    subtitleLine(twoLineSubtitle).lineLimit(3)
                 }
             } else {
                 subtitleLine(subtitle).lineLimit(2)
@@ -257,9 +257,10 @@ extension GlassRoom {
         var timeIsDigits = true
         var overtime = false
         var subtitle: String?
-        /// A sequence's line without its end time ("Phase 1 of 2 · Loop 2 of 4"), shown
-        /// when the full line doesn't fit on one line (the digits already say what's left).
-        var compactSubtitle: String?
+        /// A sequence's line broken in two at the phase ("Ends 16:12" / "Phase 1 of 2 ·
+        /// Loop 2 of 4"), shown when the full line doesn't fit on one line (owner's pick B,
+        /// 2026-12-22): it never wraps inside "Loop 2 of 4" and keeps the end time.
+        var twoLineSubtitle: String?
     }
 
     static func cardText(for payload: TimerPayload, at date: Date, acknowledged: Bool, change: String? = nil) -> CardText {
@@ -287,7 +288,8 @@ extension GlassRoom {
                 parts.append(sentence(Sky.endText(for: payload, at: date)))
             }
             if let caption = payload.sequenceCaption {
-                text.compactSubtitle = ([caption] + (change.map { [$0] } ?? [])).joined(separator: " · ")
+                let rest = ([caption] + (change.map { [$0] } ?? [])).joined(separator: " · ")
+                text.twoLineSubtitle = parts.isEmpty ? nil : parts.joined(separator: " · ") + "\n" + rest
                 parts.append(caption)
             }
         }
@@ -326,7 +328,7 @@ struct LiveGlassCard<Below: View>: View {
             GlassCard(title: payload.label, symbol: GlassRoom.symbol(for: payload),
                       ringColor: GlassRoom.ringColor(for: payload, at: date), fraction: GlassRoom.fraction(for: payload, at: date),
                       time: text.time, timeColor: text.overtime ? Sky.overtimeInk : .white, timeIsDigits: text.timeIsDigits,
-                      subtitle: captionText ?? text.subtitle, compactSubtitle: captionText == nil ? text.compactSubtitle : nil, shared: shared, tags: tags, badge: badge, people: people,
+                      subtitle: captionText ?? text.subtitle, twoLineSubtitle: captionText == nil ? text.twoLineSubtitle : nil, shared: shared, tags: tags, badge: badge, people: people,
                       photo: TimerPhotos.image(for: payload.id),
                       speech: (SkyCard.accessibilityTitle(for: payload, at: date, tags: tags), spokenValue),
                       below: below)

@@ -109,20 +109,22 @@ struct GlassRoomTests {
         #expect(GlassRoom.sentence("é là") == "É là")
     }
 
-    /// A sequence's card has a shorter line for when the full one doesn't fit on one
-    /// line: the phase and loop, without the end time (store screenshots, 2026-12-21).
-    @Test func aSequenceCardOffersALineWithoutItsEnd() {
+    /// A sequence's card breaks its line in two at the phase when the full one doesn't
+    /// fit on one line, keeping the end time (owner's pick B, 2026-12-22).
+    @Test func aSequenceCardBreaksItsLineAtThePhase() {
         let now = Date()
         let phases = [SequencePhase(label: "Focus", duration: 1500), SequencePhase(label: "Break", duration: 300)]
         let focus = TimerPayload(id: "s", label: "Focus", endDate: now.addingTimeInterval(1134), duration: 1500,
                                  sequence: SequenceInfo(phases: phases, loopCount: 4, phaseIndex: 0, loopIndex: 1))
         let text = GlassRoom.cardText(for: focus, at: now, acknowledged: false)
-        #expect(text.compactSubtitle == focus.sequenceCaption)
-        #expect(text.subtitle?.hasSuffix(focus.sequenceCaption!) == true)
-        #expect(GlassRoom.cardText(for: focus, at: now, acknowledged: false, change: "Maya paused 2 min ago").compactSubtitle
-                == focus.sequenceCaption! + " · Maya paused 2 min ago")
+        let ends = GlassRoom.sentence(Sky.endText(for: focus, at: now))
+        #expect(text.subtitle == ends + " · " + focus.sequenceCaption!)
+        #expect(text.twoLineSubtitle == ends + "\n" + focus.sequenceCaption!)
+        #expect(GlassRoom.cardText(for: focus, at: now, acknowledged: false, change: "Maya paused 2 min ago").twoLineSubtitle
+                == ends + "\n" + focus.sequenceCaption! + " · Maya paused 2 min ago")
+        #expect(GlassRoom.cardText(for: focus.paused(at: now), at: now, acknowledged: false).twoLineSubtitle?.hasPrefix(String(localized: "Paused")) == true)
         let plain = TimerPayload(id: "t", label: "Pasta", endDate: now.addingTimeInterval(402), duration: 1080)
-        #expect(GlassRoom.cardText(for: plain, at: now, acknowledged: false).compactSubtitle == nil)
+        #expect(GlassRoom.cardText(for: plain, at: now, acknowledged: false).twoLineSubtitle == nil)
     }
 
     /// A countdown's row shows its date in the reader's language, never "2026-12-30"
