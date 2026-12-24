@@ -17,9 +17,35 @@ WORK=${WORK:-$TMPDIR/store_c}/$STORE; DD=${DD:-$TMPDIR/store_c/dd}
 LABELS=$HERE/labels/$STORE.json; CAPTIONS=$HERE/captions/$STORE.json
 rm -rf $WORK; mkdir -p $WORK/raw $WORK/shots
 
-prepare() {  # <udid>
+settle() {  # wait for the machine to calm down after a boot (at most 3 minutes)
+  local i=0
+  while (( i < 36 )) && (( $(sysctl -n vm.loadavg | awk '{print int($2)}') > 2 * $(sysctl -n hw.ncpu) )); do
+    sleep 5; i=$((i + 1))
+  done
+}
+restore() {  # put the simulators' own language back, also when a step fails
+  for sim in $IPHONE_SIM $IPAD_SIM; do
+    [[ -f ${WORK:h}/global-$sim.plist ]] || continue
+    xcrun simctl shutdown $sim 2>/dev/null || true
+    mv ${WORK:h}/global-$sim.plist ~/Library/Developer/CoreSimulator/Devices/$sim/data/Library/Preferences/.GlobalPreferences.plist
+  done
+}
+trap restore EXIT
+
+prepare() {  # <udid>. The iPad's status bar shows the date, so the iPad itself runs in the
+             # locale's language (its own settings kept, put back at the end). Not the
+             # iPhone: its bar shows only 9:41, and a language switch makes iOS redraw
+             # every widget and the wallpaper, which can time out a screenshot.
+  local prefs=~/Library/Developer/CoreSimulator/Devices/$1/data/Library/Preferences/.GlobalPreferences.plist
+  if [[ $1 == $IPAD_SIM ]]; then
+    xcrun simctl shutdown $1 2>/dev/null || true
+    [[ -f ${WORK:h}/global-$1.plist ]] || cp $prefs ${WORK:h}/global-$1.plist
+    plutil -replace AppleLanguages -json "[\"$LANG_\"]" $prefs
+    plutil -replace AppleLocale -string $LOC $prefs
+  fi
   xcrun simctl boot $1 2>/dev/null || true
   xcrun simctl bootstatus $1 -b >/dev/null
+  settle
   xcrun simctl status_bar $1 override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 }
@@ -73,6 +99,13 @@ if [[ $WHICH != iphone ]]; then
   upright $WORK/raw/ipad ipad
   xcrun simctl shutdown $IPAD_SIM 2>/dev/null || true   # one simulator at a time: two booted slowed every step
 fi
+
+missing=()  # a failed capture leaves a gap: never compose a slide around it
+[[ $WHICH != ipad ]] && for f in mine focus people show-sheet celebration tv pip; do
+  [[ -f $WORK/raw/iphone/$f.png ]] || missing+=(iphone/$f); done
+[[ $WHICH != iphone ]] && for f in mine focus people show celebration; do
+  [[ -f $WORK/raw/ipad/$f.png ]] || missing+=(ipad/$f); done
+if (( ${#missing} )); then echo "error: missing captures: ${missing[*]}" >&2; exit 1; fi
 
 python3 -I $HERE/compose.py $WORK/shots $PROJ/fastlane/screenshots/$STORE ${CAPTIONS:+$([ -f $CAPTIONS ] && echo $CAPTIONS)}
 echo "captures: $WORK/shots"

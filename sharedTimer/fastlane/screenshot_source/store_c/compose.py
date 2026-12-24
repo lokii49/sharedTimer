@@ -7,7 +7,7 @@ compose.py <shots dir> <out dir> [captions.json]
 slides' HTML next to the captures and renders each at its exact App Store size with
 headless Chrome: iPhone 1320×2868 as 01–06, iPad landscape 2752×2064 as 07–12.
 Captions are English unless a captions file gives "iphone"/"ipad" lists of
-[headline, subline] (iPhone lines break at "\\n").
+[headline, subline] (iPhone lines break at "\\n") and "new", the badge.
 """
 import html, json, os, subprocess, sys
 
@@ -18,7 +18,7 @@ FONT = "-apple-system, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', sans-s
 # The Glass Room's sky (GlassRoomCore SKY.room).
 ROOM = "radial-gradient(120% 55% at 15% 0%, #3A1E6B, transparent 60%), radial-gradient(110% 55% at 100% 100%, #6E2448, transparent 60%), #0A0A0E"
 NEW = ('<div style="display: inline-block; padding: 14px 34px; border-radius: 40px; background: #FF9952; color: #1A1420; '
-       'font-size: 40px; font-weight: 700; letter-spacing: 3px; margin-bottom: 34px">NEW</div><br>')
+       'font-size: 40px; font-weight: 700; letter-spacing: 3px; margin-bottom: 34px">%s</div><br>') % html.escape(CAPS.get("new", "NEW"))
 
 IPHONE = [  # name, headline, subline, picture
     ("Timers", "All your timers,\nat a glance.", "Timers, countdowns, sequences\nand celebrations.", "mine"),

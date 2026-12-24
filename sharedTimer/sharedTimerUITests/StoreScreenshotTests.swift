@@ -39,10 +39,14 @@ final class StoreScreenshotTests: XCTestCase {
         if stamp { try? String(time).write(toFile: out + name + ".time", atomically: true, encoding: .utf8) }
     }
 
+    /// System alerts (notifications, "Open in Timer?") come in the locale's language:
+    /// tap each one's last button, which is Allow / Open.
     private func allowAlerts() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for label in ["Allow", "Allow Notifications", "Open"] where springboard.buttons[label].waitForExistence(timeout: 2) {
-            springboard.buttons[label].tap()
+        for _ in 0..<3 {
+            let alert = springboard.alerts.firstMatch
+            guard alert.waitForExistence(timeout: 2), alert.buttons.count > 0 else { return }
+            alert.buttons.element(boundBy: alert.buttons.count - 1).tap()
         }
     }
 
@@ -57,10 +61,10 @@ final class StoreScreenshotTests: XCTestCase {
 
     private func openShare(_ app: XCUIApplication, timer id: String) -> Bool {
         openTimer(id)
-        let share = app.buttons["Share"].firstMatch
+        // By identifier: the label is translated (seed.py answers the name prompt).
+        let share = app.buttons["ShareTimer"].firstMatch
         guard share.waitForExistence(timeout: 10) else { return false }
         share.tap()
-        if app.alerts.buttons["Skip"].waitForExistence(timeout: 3) { app.alerts.buttons["Skip"].tap() }
         return true
     }
 

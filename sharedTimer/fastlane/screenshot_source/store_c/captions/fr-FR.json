@@ -1,0 +1,55 @@
+{
+ "new": "NOUVEAU",
+ "iphone": [
+  [
+   "Tous vos\nminuteurs,\nd’un coup d’œil.",
+   "Minuteurs, comptes à rebours,\nséquences et célébrations."
+  ],
+  [
+   "Partagez,\npersonne par\npersonne.",
+   "Choisissez qui peut le modifier\net qui peut seulement le voir."
+  ],
+  [
+   "Flottant\nau-dessus\ndes autres apps.",
+   "Image dans l’image garde\nl’heure sous les yeux."
+  ],
+  [
+   "Sur le\ngrand écran.",
+   "AirPlay vers une TV, avec\nun code pour suivre."
+  ],
+  [
+   "Travail, pause,\non recommence.",
+   "Des phases en boucle, chacune\navec sa propre alarme."
+  ],
+  [
+   "Le compte\nà rebours\njusqu’au moment.",
+   "Des confettis à minuit,\noù que soit chacun."
+  ]
+ ],
+ "ipad": [
+  [
+   "Tous vos minuteurs, d’un coup d’œil.",
+   "Minuteurs, comptes à rebours, séquences et célébrations, côte à côte."
+  ],
+  [
+   "Partagez, personne par personne.",
+   "Choisissez qui peut le modifier et qui peut seulement le voir."
+  ],
+  [
+   "Flottant au-dessus des autres apps.",
+   "Image dans l’image garde l’heure sous les yeux."
+  ],
+  [
+   "L’horloge de toute la pièce.",
+   "Afficher à l’écran remplit l’iPad, avec un code pour suivre."
+  ],
+  [
+   "Travail, pause, on recommence.",
+   "Des phases en boucle, chacune avec sa propre alarme."
+  ],
+  [
+   "Le compte à rebours jusqu’au moment.",
+   "Des confettis à minuit, où que soit chacun."
+  ]
+ ]
+}
