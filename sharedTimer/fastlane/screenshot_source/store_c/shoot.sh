@@ -38,6 +38,9 @@ prepare() {  # <udid>. The iPad's status bar shows the date, so the iPad itself 
              # every widget and the wallpaper, which can time out a screenshot.
   local prefs=~/Library/Developer/CoreSimulator/Devices/$1/data/Library/Preferences/.GlobalPreferences.plist
   if [[ $1 == $IPAD_SIM ]]; then
+    if [[ ! -f $prefs ]]; then  # a new simulator writes its settings on its first boot
+      xcrun simctl boot $1 2>/dev/null || true; xcrun simctl bootstatus $1 -b >/dev/null
+    fi
     xcrun simctl shutdown $1 2>/dev/null || true
     [[ -f ${WORK:h}/global-$1.plist ]] || cp $prefs ${WORK:h}/global-$1.plist
     plutil -replace AppleLanguages -json "[\"$LANG_\"]" $prefs
@@ -49,7 +52,9 @@ prepare() {  # <udid>. The iPad's status bar shows the date, so the iPad itself 
   xcrun simctl status_bar $1 override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
     --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 }
-seed() {  # <udid> <dir>
+seed() {  # <udid> <dir>. Installs this build first: the seed goes into its App Group,
+          # which a new simulator doesn't have until the app is on it.
+  xcrun simctl install $1 $DD/Build/Products/Debug-iphonesimulator/sharedTimer.app
   python3 -I $HERE/seed.py $1 $2 ${LABELS:+$([ -f $LABELS ] && echo $LABELS)}
 }
 runtests() {  # <udid> <dir> <test>
