@@ -15,11 +15,17 @@ final class sharedTimerUITests: XCTestCase {
     /// some launches), iPad's sidebar row by identifier.
     @MainActor
     func tab(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-        guard UIDevice.current.userInterfaceIdiom == .phone else {
-            return app.descendants(matching: .any).matching(identifier: "tab-\(id)").firstMatch
-        }
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return sidebarRow(app, "tab-\(id)") }
         let label = ["mine": "Mine", "shared": "Shared", "history": "History"][id] ?? id
         return app.tabBars.buttons[label]
+    }
+
+    /// An iPad sidebar row by identifier. The iOS 27.3 simulator gives the row's symbol
+    /// (an Image, never hittable) the identifier too, and other elements carry it on the
+    /// 13-inch: the row's text is the one a tap selects.
+    @MainActor
+    func sidebarRow(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.staticTexts.matching(identifier: identifier).firstMatch
     }
 
     /// "+": the system bar's detached circle on iPhone ("New", or "Close" while the panel
@@ -380,14 +386,10 @@ final class sharedTimerUITests: XCTestCase {
             app.staticTexts.matching(NSPredicate(format: format, value)).firstMatch
         }
         XCTAssertTrue(text("label ==[c] %@", "You share").waitForExistence(timeout: 10))
-        XCTAssertTrue(text("label ==[c] %@", "Shared with you").exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch.exists)
         // Lee was let in: joined, not an invite waiting (deeper audit O7).
         XCTAssertTrue(text("label == %@", "3 joined · 1 invite not opened").exists)
         XCTAssertTrue(text("label == %@", "Rita asks to join").exists)
-        XCTAssertTrue(text("label BEGINSWITH %@", "From Sam · Maya extended · ").exists)
-        // The card speaks as one element; its rights badge is in the value.
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Can change", "Can change")).firstMatch.exists)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Shared tab"; shot.lifetime = .keepAlways; add(shot)
 
         // Review opens People for that timer.
@@ -395,12 +397,29 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Jordan (you)"].waitForExistence(timeout: 10))
         app.buttons["Done"].tap()
 
-        // A timer opened here: no tab bar on its screen, Back returns to Shared.
+        // Shared with you sits under every timer you share: shared timers other tests
+        // left behind (finished ones stay a day) can push it below the fold.
         let joinedCard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", joinedLabel)).firstMatch
+        let listX = text("label ==[c] %@", "You share").frame.midX  // the list's column (iPad: not the middle)
+        let origin = app.coordinate(withNormalizedOffset: .zero), height = app.frame.height
+        for _ in 0..<5 where !(joinedCard.exists && joinedCard.isHittable) {
+            origin.withOffset(CGVector(dx: listX, dy: height * 0.75))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: listX, dy: height * 0.35)))
+            sleep(1)
+        }
+        XCTAssertTrue(text("label ==[c] %@", "Shared with you").exists)
+        XCTAssertTrue(text("label BEGINSWITH %@", "From Sam · Maya extended · ").exists)
+        // The card speaks as one element; its rights badge is in the value.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Can change", "Can change")).firstMatch.exists)
+
+        // A timer opened here: no tab bar on its screen, Back returns to Shared.
         XCTAssertTrue(joinedCard.waitForExistence(timeout: 5))
         joinedCard.tap()
         XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
-        XCTAssertFalse(sharedTab.exists)
+        // iPad at ContentView.wideSplitWidth and up keeps its sidebar beside the detail.
+        if UIDevice.current.userInterfaceIdiom == .phone || XCUIScreen.main.screenshot().image.size.width < 1000 {
+            XCTAssertFalse(sharedTab.exists)
+        }
         // The people line is a button (owner's pick A, 2026-12-20). Shared with you: Apple's
         // sharing screen, which needs iCloud; the simulator has none, so it says so.
         let pill = app.buttons["peoplePill"]
@@ -418,6 +437,11 @@ final class sharedTimerUITests: XCTestCase {
         if phone { XCTAssertTrue(sharedTab.isSelected) }
         // Your own: the line leads with who's asking, and opens People.
         let ownCard = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ownLabel)).firstMatch
+        for _ in 0..<5 where !(ownCard.exists && ownCard.isHittable) {  // back up past the scroll above
+            origin.withOffset(CGVector(dx: listX, dy: height * 0.35))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: listX, dy: height * 0.75)))
+            sleep(1)
+        }
         ownCard.tap()
         // On iPad the detail column swaps in place: wait for this timer's line, not any.
         let ownPill = app.buttons.matching(NSPredicate(format: "identifier == 'peoplePill' AND label BEGINSWITH 'Rita asks to join'")).firstMatch
@@ -1914,7 +1938,9 @@ final class sharedTimerUITests: XCTestCase {
         let countdown = try importTimer("Riverside Night Market", end: 99 * 86400 + 7 * 3600, dur: "8640000", kind: "countdown")
         try openDisplay(countdown)
         turn(.landscapeLeft, expect: "corner")
-        let window = app.windows.firstMatch.frame
+        // The layout's own frame: on the iPad simulator (iOS 27.3) the first window can
+        // read 0 × 0 while turned.
+        let window = app.otherElements["DisplayLayout-corner"].frame
         XCTAssertGreaterThan(window.width, window.height, "the display turned with the phone")
         shot("Corner · countdown · sideways")
         turn(.portrait, expect: "portrait"); shot("Portrait · countdown · upright")
@@ -2141,9 +2167,9 @@ final class sharedTimerUITests: XCTestCase {
         let delete = app.buttons["Delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 10))
         delete.tap()
-        // The detail button carries the same label: tap the dialog's (the last match).
-        let confirms = app.buttons.matching(NSPredicate(format: "label == %@", "Delete for Everyone"))
-        if confirms.element(boundBy: 1).waitForExistence(timeout: 3) { confirms.element(boundBy: confirms.count - 1).tap() }
+        // The detail button carries the same label (identifier Delete): tap the dialog's.
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Delete for Everyone", "Delete")).firstMatch
+        if confirm.waitForExistence(timeout: 3) { confirm.tap() }
         // Gone, not "absent at one instant": waitForExistence returns at once while the
         // detail is still closing (failed once in a full run, 2026-12-20).
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Share"])
@@ -2221,8 +2247,8 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(delete.waitForExistence(timeout: 10))
         if !delete.isHittable { app.swipeUp() }
         delete.tap()
-        let confirms = app.buttons.matching(NSPredicate(format: "label == %@", "Delete for Everyone"))
-        if confirms.element(boundBy: 1).waitForExistence(timeout: 3) { confirms.element(boundBy: confirms.count - 1).tap() }
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Delete for Everyone", "Delete")).firstMatch
+        if confirm.waitForExistence(timeout: 3) { confirm.tap() }
         app.terminate()
         #endif
     }
@@ -2628,7 +2654,7 @@ final class sharedTimerUITests: XCTestCase {
         // iPad (G13): the tags are in the sidebar.
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         if isPad { revealSidebarIfNeeded(app) }
-        let chip = isPad ? app.descendants(matching: .any).matching(identifier: "sidebarTag-" + tagName).firstMatch : app.scrollViews["tagFilterBar"].buttons[tagName]
+        let chip = isPad ? sidebarRow(app, "sidebarTag-" + tagName) : app.scrollViews["tagFilterBar"].buttons[tagName]
         if !isPad, !chip.waitForExistence(timeout: 2) { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         // In-app header D: the line under Mine's title counts every running timer…
@@ -2703,10 +2729,11 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(addButton.waitForExistence(timeout: 6), "the link was dropped")
         shot("Link offered after New Timer closed")
         app.buttons["Not Now"].firstMatch.tap()
+        XCTAssertTrue(addButton.waitForNonExistence(timeout: 5), "Not Now didn't close the offer")
         sleep(1)
 
         app.buttons["settingsButton"].tap()
-        sleep(1)
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "Settings didn't open")
         XCUIDevice.shared.system.open(try link(id + "-2"))
         XCTAssertFalse(addButton.waitForExistence(timeout: 3), "the link closed Settings")
         let done = app.buttons["Done"].firstMatch
@@ -2819,7 +2846,9 @@ final class sharedTimerUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Pomodoro'")).firstMatch.tap()
         sleep(1)
         shot("History group")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // Back by its identifier: with iPad's three columns the first bar button is the sidebar's.
+        let back = app.buttons["BackButton"].firstMatch
+        if back.exists { back.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
         app.segmentedControls.buttons["Stats"].tap()
         XCTAssertTrue(app.buttons["exportButton"].waitForExistence(timeout: 5))
         shot("Stats week")
