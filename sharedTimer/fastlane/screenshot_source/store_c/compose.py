@@ -108,13 +108,15 @@ def ipad_slide(head, sub, pic):
            f'box-shadow: 0 0 0 4px rgba(255,255,255,0.18), 0 60px 140px rgba(0,0,0,0.55)"><div style="position: relative; width: {w}px; height: {h}px; border-radius: {bezel*1.9:.0f}px; overflow: hidden">{inner}</div></div>')
     return page(2752, 2064, head_html + dev)
 
+# The Watch slide shows an App Card: Messages sends a Link unless App Card is picked,
+# so its subline says how (2026-12-24).
 IMESSAGE_IPHONE = [  # name, headline, subline, picture
     ("Share", "Share it,\nright in the chat.", "Pick a running timer or start\na new one, without leaving Messages.", "imessage-share"),
-    ("Watch", "Watch it tick,\ntogether.", "Tap the card to see it live,\nright in the chat.", "imessage-watch"),
+    ("Watch", "Watch it tick,\ntogether.", "Send it as an App Card to\nwatch it live in the chat.", "imessage-watch"),
 ]
 IMESSAGE_IPAD = [
     ("Share", "Share it, right in the chat.", "Pick a running timer or start a new one, without leaving Messages.", "imessage-share"),
-    ("Watch", "Watch it tick, together.", "Tap the card to see it live, right in the chat.", "imessage-watch"),
+    ("Watch", "Watch it tick, together.", "Send it as an App Card to watch it live, right in the chat.", "imessage-watch"),
 ]
 
 def ipad_portrait_slide(head, sub, pic):
