@@ -33,3 +33,13 @@ translations; `captions/<locale>.json` gives `{"iphone": [[headline, subline], �
 The status bar reads 9:41 (`simctl status_bar override`). Picture in Picture's host app
 is drawn: the simulator has no PiP. Upload with `fastlane update_screenshots`, then check
 App Store Connect for duplicates (see the fastlane notes).
+
+## Product page header
+
+`header.py <shots dir> <out.png> [--guide]` draws the 1.0.17 product page header (the
+owner's pick R2 D: the real app fanned on the room's sky, Mine in the middle) from a
+`shoot.sh` capture folder's iPhone captures, at 3840×1646 RGB. `--guide` outlines the
+safe area (1646×661 at x 1097, y 493), where Mine's title and first two rows sit. The
+en-GB render is `fastlane/product_page/header.png`; fastlane can't upload it: it goes in
+App Store Connect by hand (the version's Product Page Information › Header and Search
+Results).
