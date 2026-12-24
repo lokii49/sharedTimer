@@ -144,4 +144,90 @@ final class StoreScreenshotTests: XCTestCase {
 
         celebration("celebration")
     }
+
+    // MARK: - iMessage (owner's pick B, 2026-12-24)
+
+    /// The Messages extension, in the simulator's own Messages app (its demo chats start
+    /// fresh at every launch): `imessage-share` (the compose sheet listing the seeded
+    /// timers) and `imessage-watch` (Pasta sent as an App Card, then opened). iPhone
+    /// portrait and iPad portrait. Run by `fastlane/screenshot_source/store_c/imessage.sh`,
+    /// which marks Messages' first-run sheet seen. Messages' own buttons are matched by
+    /// their English labels, so this runs in English only.
+    func testIMessageScreens() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let sms = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
+        sms.terminate(); sms.launch()
+        let wide = sms.windows.firstMatch.frame.width > 700
+
+        let chat = sms.staticTexts.matching(NSPredicate(format: "label CONTAINS '564-8583'")).firstMatch
+        XCTAssertTrue(chat.waitForExistence(timeout: 15), "the demo chat isn't there")
+        for _ in 0..<5 where !chat.isHittable {  // a first-run sheet or the keyboard's own
+            let hide = sms.keyboards.buttons["Hide keyboard"].firstMatch
+            let ok = sms.buttons.matching(NSPredicate(format: "label IN {'OK', 'Continue', 'Not Now'}")).allElementsBoundByIndex.first { $0.isHittable }
+            if hide.exists && hide.isHittable { hide.tap() } else { ok?.tap() }
+            sleep(2)
+        }
+        chat.tap(); sleep(2)
+
+        // Timer in the apps drawer: a grid on iPhone, a lazily built popover list on iPad.
+        sms.buttons["add"].firstMatch.tap(); sleep(2)
+        let ours = sms.cells.matching(NSPredicate(format: "identifier CONTAINS 'sharedTimerMessages'")).firstMatch
+        var timer = ours.exists ? ours : any(sms, "Timer")
+        for _ in 0..<6 where !(timer.exists && timer.isHittable) {
+            if wide {  // drag the list by coordinates: a swipe on a cell can open it
+                let cells = sms.cells.matching(NSPredicate(format: "identifier CONTAINS 'MSMessageExtensionBalloonPlugin'")).allElementsBoundByIndex.filter { $0.isHittable }
+                guard let first = cells.first, let last = cells.last, cells.count > 2 else { break }
+                last.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    .press(forDuration: 0.05, thenDragTo: first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .default, thenHoldForDuration: 0.3)
+            } else {
+                let more = any(sms, "More")
+                if more.exists && more.isHittable { more.tap() } else { sms.swipeUp() }
+            }
+            sleep(1)
+            timer = ours.exists ? ours : any(sms, "Timer")
+        }
+        guard timer.exists else { return XCTFail("Timer isn't in the apps drawer") }
+        timer.tap(); sleep(4)
+        let grabber = sms.buttons["Sheet Grabber"].firstMatch
+        func expand() {  // iPhone: the half sheet to full height (the iPad popover has none)
+            guard !wide, grabber.waitForExistence(timeout: 5) else { return }
+            grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.2, thenDragTo: sms.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+            sleep(3)
+        }
+        expand()
+        XCTAssertTrue(any(sms, "Share a running timer").waitForExistence(timeout: 10), "the compose sheet didn't open")
+        save("imessage-share")
+
+        // Pasta as an App Card. Without iCloud the simulator can only send a copy.
+        let pasta = sms.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Pasta'")).firstMatch
+        guard pasta.waitForExistence(timeout: 5) else { return XCTFail("Pasta isn't listed") }
+        pasta.tap(); sleep(3)
+        let card = sms.buttons["App Card"].firstMatch
+        if card.waitForExistence(timeout: 5) { card.tap(); sleep(1) } else { XCTFail("no App Card choice") }
+        sms.buttons["Share"].firstMatch.tap()
+        let copy = sms.buttons["Send a Copy Anyway"]
+        if copy.waitForExistence(timeout: 25) { copy.tap() }
+        let send = sms.buttons.matching(NSPredicate(format: "identifier ==[c] 'sendButton' OR label ==[c] 'Send'")).firstMatch
+        guard send.waitForExistence(timeout: 10) else { return XCTFail("nothing staged to send") }
+        send.tap(); sleep(3)
+        sms.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3)).tap(); sleep(2)
+
+        let bubble = sms.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Pasta'")).allElementsBoundByIndex.last
+        guard let bubble, bubble.exists else { return XCTFail("the card isn't in the chat") }
+        bubble.tap(); sleep(5)
+        // The extension asks for notifications the first time it shows a running timer.
+        for alerts in [XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts, sms.alerts] {
+            let allow = alerts.buttons["Allow"].firstMatch
+            if allow.waitForExistence(timeout: 2) { allow.tap(); sleep(2) }
+        }
+        expand()
+        XCTAssertTrue(any(sms, "Send update").waitForExistence(timeout: 10), "the card didn't open")
+        save("imessage-watch")
+        sms.terminate()
+    }
+
+    private func any(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
+    }
 }

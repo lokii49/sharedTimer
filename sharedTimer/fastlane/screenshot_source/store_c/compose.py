@@ -8,6 +8,11 @@ slides' HTML next to the captures and renders each at its exact App Store size w
 headless Chrome: iPhone 1320×2868 as 01–06, iPad landscape 2752×2064 as 07–12.
 Captions are English unless a captions file gives "iphone"/"ipad" lists of
 [headline, subline] (iPhone lines break at "\\n") and "new", the badge.
+
+An <out dir> inside an "iMessage" folder (fastlane/screenshots/iMessage/<locale>) makes
+the iMessage set instead (owner's pick B, 2026-12-24): from imessage-share/-watch
+captures, iPhone 1320×2868 as 01–02 and iPad portrait 2064×2752 as 03–04; captions from
+the file's "imessage" {"iphone": [...], "ipad": [...]}.
 """
 import html, json, os, subprocess, sys
 
@@ -103,6 +108,26 @@ def ipad_slide(head, sub, pic):
            f'box-shadow: 0 0 0 4px rgba(255,255,255,0.18), 0 60px 140px rgba(0,0,0,0.55)"><div style="position: relative; width: {w}px; height: {h}px; border-radius: {bezel*1.9:.0f}px; overflow: hidden">{inner}</div></div>')
     return page(2752, 2064, head_html + dev)
 
+IMESSAGE_IPHONE = [  # name, headline, subline, picture
+    ("Share", "Share it,\nright in the chat.", "Pick a running timer or start\na new one, without leaving Messages.", "imessage-share"),
+    ("Watch", "Watch it tick,\ntogether.", "Tap the card to see it live,\nright in the chat.", "imessage-watch"),
+]
+IMESSAGE_IPAD = [
+    ("Share", "Share it, right in the chat.", "Pick a running timer or start a new one, without leaving Messages.", "imessage-share"),
+    ("Watch", "Watch it tick, together.", "Tap the card to see it live, right in the chat.", "imessage-watch"),
+]
+
+def ipad_portrait_slide(head, sub, pic):
+    w, bezel = 1560, 25
+    h = round(w * 2752 / 2064)
+    head_html = (f'<div style="position: absolute; left: 0; right: 0; top: 170px; text-align: center">'
+                 f'<div style="font-size: 124px; font-weight: 700; letter-spacing: -1px; line-height: 1.08">{text(head)}</div>'
+                 f'<div style="font-size: 54px; color: rgba(255,255,255,0.72); margin-top: 40px">{text(sub)}</div></div>')
+    dev = (f'<div style="position: absolute; left: {(2064 - w) // 2 - bezel}px; top: 620px; width: {w}px; height: {h}px; padding: {bezel}px; border-radius: {bezel*3:.0f}px; background: #1b1b1f; box-sizing: content-box; '
+           f'box-shadow: 0 0 0 4px rgba(255,255,255,0.18), 0 60px 140px rgba(0,0,0,0.55)"><div style="width: {w}px; height: {h}px; border-radius: {bezel*2:.0f}px; overflow: hidden">'
+           f'<img src="{src("ipad", pic)}" alt="" style="display: block; width: 100%; height: 100%; object-fit: cover"></div></div>')
+    return page(2064, 2752, head_html + dev)
+
 def render(html_text, name, w, h):
     path = os.path.join(SHOTS, name + ".html")
     open(path, "w").write(html_text)
@@ -112,6 +137,16 @@ def render(html_text, name, w, h):
     print(out)
 
 os.makedirs(OUT, exist_ok=True)
+if os.path.basename(os.path.dirname(os.path.normpath(OUT))) == "iMessage":
+    caps = CAPS.get("imessage", {})
+    for device, slides, size, first, draw in (("iphone", IMESSAGE_IPHONE, (1320, 2868), 1, iphone_slide),
+                                              ("ipad", IMESSAGE_IPAD, (2064, 2752), 3, ipad_portrait_slide)):
+        if not os.path.isdir(os.path.join(SHOTS, device)):
+            continue
+        texts = caps.get(device) or [(h, s) for _, h, s, _ in slides]
+        for i, ((name, _, _, pic), (head, sub)) in enumerate(zip(slides, texts)):
+            render(draw(head, sub, pic), "%02d_%siMessage_%s" % (first + i, "iPad_" if device == "ipad" else "", name), *size)
+    sys.exit(0)
 iphone_caps = CAPS.get("iphone") or [(h, s) for _, h, s, _ in IPHONE]
 ipad_caps = CAPS.get("ipad") or [(h, s) for _, h, s, _ in IPAD]
 for i, ((name, _, _, pic), (head, sub)) in enumerate(zip(IPHONE, iphone_caps)):
