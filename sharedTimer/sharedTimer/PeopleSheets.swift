@@ -339,6 +339,13 @@ struct PeopleShareSection: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("\(person.displayName ?? String(localized: "Someone")) asks to join")
                 .font(.headline)
+                // The pills below answer to touches up to ~24 pt outside them (seen on the
+                // iPad simulator): a tap on this line let the person in. The line keeps
+                // its own taps.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {}
+                .accessibilityAddTraits(.isHeader)
             if let rid = person.requesterID {
                 // In a row when they fit; stacked otherwise (they broke mid-word at
                 // large text sizes).

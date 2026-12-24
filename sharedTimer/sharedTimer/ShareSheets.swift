@@ -502,11 +502,20 @@ struct AddSharedTimerSheet: View {
                     .buttonStyle(.glassPill)
                     .padding(.horizontal, 20)
 
-                    Button("Not Now") {
+                    // A full-height target clear of the Add pill: its glass answers to
+                    // touches ~24 pt outside it, and on the 13-inch iPad simulator it
+                    // swallowed every tap on a footnote-sized Not Now 12 pt below.
+                    Button {
                         (onNotNow ?? onDismiss)()
+                    } label: {
+                        Text("Not Now")
+                            .frame(minWidth: 120, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .font(.footnote)
                     .foregroundStyle(Sky.roomInk)
+                    .padding(.top, 4)
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 16)
