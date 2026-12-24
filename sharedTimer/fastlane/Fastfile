@@ -123,6 +123,12 @@ platform :ios do
   desc "Put appclip/header.png on every App Clip card localization of the editable version"
   lane :update_app_clip_header do
     auth
+    sync_app_clip_header
+  end
+
+  # release and resubmit run this right after ensure_app_clip_default_experience, so a
+  # new header.png ships with the version without a separate step.
+  private_lane :sync_app_clip_header do
     experience_id = ensure_app_clip_default_experience
     next UI.message("No editable version or no App Clip: nothing to update.") unless experience_id.is_a?(String)
     require "digest/md5"
@@ -374,6 +380,7 @@ platform :ios do
     )
     ensure_testflight_group
     ensure_app_clip_default_experience
+    sync_app_clip_header
     ensure_age_rating_answers
     attach_processed_build
     set_testflight_notes
@@ -384,6 +391,7 @@ platform :ios do
     auth
     ensure_testflight_group
     ensure_app_clip_default_experience
+    sync_app_clip_header
     ensure_age_rating_answers
     attach_processed_build
     set_testflight_notes
@@ -493,6 +501,7 @@ platform :ios do
     begin
       ensure_testflight_group
       ensure_app_clip_default_experience
+      sync_app_clip_header
       ensure_age_rating_answers
       attach_processed_build
       set_testflight_notes
