@@ -163,8 +163,9 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["QRCodeButton"].exists)
         XCTAssertTrue(app.buttons["ShowOnScreen"].exists)
         shareLink.tap()
-        // The system sheet's Copy action, not our own row's "Copy" label.
-        let copy = app.collectionViews.staticTexts["Copy"].firstMatch
+        // The system sheet's Copy action, not our own row's "Copy" label (People is a
+        // collection view too; on iPad the share popover covers it).
+        let copy = app.collectionViews.matching(NSPredicate(format: "identifier != 'peopleList'")).staticTexts["Copy"].firstMatch
         // Apple's share sheet can take a while to fill in; 10s failed now and then.
         XCTAssertTrue(copy.waitForExistence(timeout: 30))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
