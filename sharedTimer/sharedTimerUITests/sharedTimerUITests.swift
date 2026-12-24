@@ -2631,7 +2631,14 @@ final class sharedTimerUITests: XCTestCase {
         let chip = isPad ? app.descendants(matching: .any).matching(identifier: "sidebarTag-" + tagName).firstMatch : app.scrollViews["tagFilterBar"].buttons[tagName]
         if !isPad, !chip.waitForExistence(timeout: 2) { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        // In-app header D: the line under Mine's title counts every running timer…
+        let status = app.descendants(matching: .any)["mineStatusLine"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "Mine's status line is missing")
+        XCTAssertTrue(status.label.contains("running"), status.label)
         chip.tap()
+        // …and with a tag filter on, only the timers shown (owner's "Go with 1").
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'mineStatusLine' AND label BEGINSWITH '1 running · Tag test A ends'")).firstMatch.waitForExistence(timeout: 5),
+                      app.descendants(matching: .any)["mineStatusLine"].label)
         let otherRow = app.buttons["otherTagsRow"]
         XCTAssertTrue(otherRow.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Tag test B'")).firstMatch.exists)

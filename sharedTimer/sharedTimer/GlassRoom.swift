@@ -300,6 +300,68 @@ extension GlassRoom {
 
 }
 
+// MARK: - Mine's status line
+
+extension GlassRoom {
+    /// The line under Mine's title (in-app header D, owner's pick 2026-12-21):
+    /// "5 running · Pasta ends 3:44 PM". Pure (`GlassRoomTests`).
+    struct StatusLine {
+        /// Running now: not paused, not waiting for a scheduled start, not ended.
+        var running: Int
+        /// The running timer that ends soonest.
+        var next: TimerPayload
+    }
+
+    /// Counts the timers the list shows (with a tag filter on, only those: owner's
+    /// "Go with 1"). Nil when none is running (all paused, scheduled or finished):
+    /// the line is hidden then. Days Since and the stopwatch aren't timers, so they
+    /// never count.
+    static func statusLine(for shown: [TimerPayload], at date: Date) -> StatusLine? {
+        let running = shown.filter { !$0.isPaused && !$0.isPending(at: date) && $0.endDate > date }
+        guard let next = running.min(by: { ($0.endDate, $0.id) < ($1.endDate, $1.id) }) else { return nil }
+        return StatusLine(running: running.count, next: next)
+    }
+
+    /// "Pasta ends 3:44 PM"; a countdown says its day instead ("Trip to Goa · 22 Jan
+    /// 2027"), as its card does.
+    static func statusNext(_ payload: TimerPayload) -> String {
+        if payload.kind == .countdown {
+            return String(localized: "\(payload.label) · \(TimeFormat.dateDisplay(payload.endDate))", comment: "Mine's status line: a countdown's name and day")
+        }
+        return String(localized: "\(payload.label) ends \(payload.endDate.formatted(date: .omitted, time: .shortened))", comment: "Mine's status line: the soonest timer's name and end time")
+    }
+}
+
+extension GlassRoom {
+    /// The status line as one Text (nil when nothing runs).
+    static func statusText(for shown: [TimerPayload], at date: Date) -> Text? {
+        guard let line = statusLine(for: shown, at: date) else { return nil }
+        let lead = String(localized: "\(line.running) running", comment: "Mine's status line: how many timers are running")
+        let next = statusNext(line.next)
+        // One Text, so a right-to-left language keeps the order its catalog gives.
+        return Text("\(Text(lead).foregroundStyle(GlassRoom.sectionInk)) · \(Text(next).foregroundStyle(GlassRoom.ember).fontWeight(.semibold))")
+    }
+}
+
+/// Mine's status line, ticking each second so the count drops as a timer ends.
+struct MineStatusLine: View {
+    let shown: [TimerPayload]
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            if let text = GlassRoom.statusText(for: shown, at: context.date) {
+                text
+                    .font(.subheadline)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("mineStatusLine")
+            }
+        }
+    }
+}
+
 /// A timer's Glass Room card, ticking on its own (each second while it counts, each
 /// minute while paused or done).
 struct LiveGlassCard<Below: View>: View {

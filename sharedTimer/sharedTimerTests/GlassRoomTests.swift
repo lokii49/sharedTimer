@@ -137,4 +137,36 @@ struct GlassRoomTests {
         #expect(line == GlassRoom.sentence(TimeFormat.dateDisplay(end)))
         #expect(!line.contains(TimeFormat.targetDate(end)))
     }
+
+    /// In-app header D: "5 running · Pasta ends 3:44 PM", counting only running timers
+    /// (not paused, scheduled or ended), naming the soonest; hidden when none runs.
+    @Test func mineStatusLineCountsRunningTimersAndNamesTheSoonest() throws {
+        let now = Date()
+        let pasta = TimerPayload(id: "p", label: "Pasta", endDate: now.addingTimeInterval(600), duration: 900)
+        let laundry = TimerPayload(id: "l", label: "Laundry", endDate: now.addingTimeInterval(1800), duration: 2700)
+        let bread = TimerPayload(id: "b", label: "Bread proof", endDate: now.addingTimeInterval(300), duration: 1800).paused(at: now)
+        var later = TimerPayload(id: "s", label: "Warm-up", endDate: now.addingTimeInterval(7200), duration: 600)
+        later.scheduledStartDate = now.addingTimeInterval(6600)
+        let done = TimerPayload(id: "d", label: "Tea", endDate: now.addingTimeInterval(-60), duration: 180)
+        let trip = TimerPayload(id: "t", label: "Trip to Goa", endDate: now.addingTimeInterval(29 * 86_400), duration: 60 * 86_400, kind: .countdown)
+
+        let all = try #require(GlassRoom.statusLine(for: [laundry, pasta, bread, later, done, trip], at: now))
+        #expect(all.running == 3)
+        #expect(all.next.id == "p")  // the paused one ends sooner on paper, but isn't running
+
+        // A tag filter shows fewer: only those count (owner's "Go with 1").
+        let filtered = try #require(GlassRoom.statusLine(for: [laundry], at: now))
+        #expect(filtered.running == 1 && filtered.next.id == "l")
+
+        // Nothing running: no line.
+        #expect(GlassRoom.statusLine(for: [bread, later, done], at: now) == nil)
+        #expect(GlassRoom.statusLine(for: [], at: now) == nil)
+
+        // A timer gives its end time; a countdown its day, never a bare clock time.
+        #expect(GlassRoom.statusNext(pasta).hasPrefix("Pasta"))
+        #expect(GlassRoom.statusNext(pasta).contains(pasta.endDate.formatted(date: .omitted, time: .shortened)))
+        let onlyTrip = try #require(GlassRoom.statusLine(for: [trip, bread], at: now))
+        #expect(onlyTrip.running == 1)
+        #expect(GlassRoom.statusNext(onlyTrip.next).contains(TimeFormat.dateDisplay(trip.endDate)))
+    }
 }

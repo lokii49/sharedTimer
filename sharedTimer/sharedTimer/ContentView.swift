@@ -201,6 +201,16 @@ struct ContentView: View {
                         // sorted by start date, soonest first.
                         let split = organizer.filter(timers, tagID: tagFilter)
                         let listed = split.shown
+                        // In-app header D: "5 running · Pasta ends 3:44 PM" under the
+                        // title, above the tag chips; it counts only what the filter shows.
+                        // (`navigationSubtitle` drops its two colours, so it's a row.)
+                        // Hidden while nothing runs (the list redraws when a timer ends).
+                        if GlassRoom.statusLine(for: listed, at: now) != nil {
+                            MineStatusLine(shown: listed)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 4, trailing: 20))
+                        }
                         // iPad's sidebar lists the tags (G13).
                         if !organizer.tags.isEmpty && !isRegular {
                             TagFilterBar(tags: organizer.tags, selection: $tagFilter, onRename: renameTag, onDelete: deleteTag)

@@ -40,6 +40,8 @@ groups = run("xcrun", "simctl", "get_app_container", udid, "com.lokesh.sharedTim
 group = next(line.split("\t", 1)[1] for line in groups.splitlines() if line.startswith("group.com.lokesh.sharedTimer\t"))
 domain = os.path.join(group, "Library/Preferences/group.com.lokesh.sharedTimer")
 run("xcrun", "simctl", "spawn", udid, "defaults", "write", domain, "sharedTimers", "-data", json.dumps(timers).encode().hex())
+# No tags or notes: a test run's leftovers would show in the iPad sidebar and on cards.
+subprocess.run(["xcrun", "simctl", "spawn", udid, "defaults", "delete", domain, "timerOrganizer.v1"], capture_output=True)
 # The name prompt before a first share, answered as Skip would (its label is translated).
 run("xcrun", "simctl", "spawn", udid, "defaults", "write", domain, "displayNameDeclined", "-bool", "YES")
 os.makedirs(out, exist_ok=True)
