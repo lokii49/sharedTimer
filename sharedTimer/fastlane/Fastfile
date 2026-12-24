@@ -123,12 +123,23 @@ platform :ios do
   desc "Put appclip/header.png on every App Clip card localization of the editable version"
   lane :update_app_clip_header do
     auth
-    sync_app_clip_header
+    sync_app_clip_header(strict: true)
   end
 
   # release and resubmit run this right after ensure_app_clip_default_experience, so a
   # new header.png ships with the version without a separate step.
-  private_lane :sync_app_clip_header do
+  # Not strict (release, resubmit): a failure is reported and the submission goes on;
+  # check the card's header in App Store Connect then.
+  private_lane :sync_app_clip_header do |options|
+    begin
+      sync_app_clip_header_now
+    rescue => e
+      raise if options[:strict]
+      UI.error("Couldn't update the App Clip header (#{e.message}). Check the App Clip card in App Store Connect.")
+    end
+  end
+
+  private_lane :sync_app_clip_header_now do
     experience_id = ensure_app_clip_default_experience
     next UI.message("No editable version or no App Clip: nothing to update.") unless experience_id.is_a?(String)
     require "digest/md5"

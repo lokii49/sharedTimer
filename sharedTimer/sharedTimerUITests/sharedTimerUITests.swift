@@ -2999,9 +2999,9 @@ final class sharedTimerUITests: XCTestCase {
         let zoneName = TimeZone(identifier: "GMT")!.localizedName(for: .generic, locale: .current) ?? "GMT"
         XCTAssertTrue(app.staticTexts["Repeats yearly · \(zoneName)"].waitForExistence(timeout: 10))
         app.buttons["Next Year"].tap()
-        let formatter = DateFormatter(); formatter.calendar = calendar; formatter.dateFormat = "yyyy-MM-dd"
         let next = try XCTUnwrap(calendar.date(byAdding: .year, value: 1, to: target))
-        XCTAssertTrue(app.staticTexts[formatter.string(from: next)].waitForExistence(timeout: 10))
+        // The readable date the countdown shows (TimeFormat.dateDisplay, since 90ffff5).
+        XCTAssertTrue(app.staticTexts[next.formatted(.dateTime.day().month(.abbreviated).year())].waitForExistence(timeout: 10))
         app.buttons["Pause"].tap()
         XCTAssertTrue(app.buttons["Resume"].waitForExistence(timeout: 5))
         app.buttons["+1:00"].tap()

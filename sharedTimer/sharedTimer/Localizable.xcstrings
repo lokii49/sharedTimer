@@ -28,7 +28,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ termina a las %2$@"
+            "value" : "%1$@ termina %2$@"
           }
         },
         "fr" : {
