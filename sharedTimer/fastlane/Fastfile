@@ -88,7 +88,7 @@ platform :ios do
     if existing
       UI.message("#{version.version_string} already has an App Clip Default Experience.")
       add_app_clip_localizations(experience_id: existing[:id])
-      next
+      next existing[:id]
     end
 
     template = experiences
@@ -113,6 +113,36 @@ platform :ios do
       "#{version.version_string} (#{localizations.map(&:locale).join(', ')})."
     )
     add_app_clip_localizations(experience_id: created.id)
+    created.id
+  end
+
+  # The App Clip card is copied from the previous version, header image included, and
+  # appclip/header.png reaches only locales added later. This replaces the header on
+  # every card localization of the editable version whose image differs from the file
+  # (compared by MD5, the checksum App Store Connect keeps). Idempotent.
+  desc "Put appclip/header.png on every App Clip card localization of the editable version"
+  lane :update_app_clip_header do
+    auth
+    experience_id = ensure_app_clip_default_experience
+    next UI.message("No editable version or no App Clip: nothing to update.") unless experience_id.is_a?(String)
+    require "digest/md5"
+    path = File.expand_path("appclip/header.png")
+    checksum = Digest::MD5.file(path).hexdigest
+    Spaceship::ConnectAPI::AppClipDefaultExperienceLocalization
+      .find_all(app_clip_default_experience_id: experience_id, includes: "appClipHeaderImage")
+      .sort_by(&:locale).each do |localization|
+      current = localization.app_clip_header_image
+      if current&.source_file_checksum == checksum
+        UI.message("#{localization.locale}: header already up to date.")
+        next
+      end
+      current&.delete!
+      Spaceship::ConnectAPI::AppClipHeaderImage.create(
+        app_clip_default_experience_localization_id: localization.id,
+        path: path
+      )
+      UI.success("#{localization.locale}: header replaced.")
+    end
   end
 
   # Every App Store localization needs a matching App Clip card localization, or the
