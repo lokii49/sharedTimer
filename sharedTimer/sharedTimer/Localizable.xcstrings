@@ -463,6 +463,64 @@
         }
       }
     },
+    "Float it over other apps" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اجعله عائمًا فوق التطبيقات الأخرى"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অন্য অ্যাপের উপরে ভাসিয়ে রাখুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjalo flotando sobre otras apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites-le flotter au-dessus des autres apps"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसे दूसरी ऐप्स के ऊपर तैराएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengambang di atas app lain"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixe flutuando sobre outros apps"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поверх других приложений"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让它浮在其他 App 上方"
+          }
+        }
+      }
+    },
     "Float over other apps" : {
       "localizations" : {
         "ar" : {
@@ -521,6 +579,122 @@
         }
       }
     },
+    "On iPhone Duo, an open phone shows your timers beside the one you pick. Closed, it's the phone you know." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على iPhone Duo، عند فتح الهاتف تظهر مؤقتاتك بجانب المؤقت الذي تختاره. وعند إغلاقه، يبقى الهاتف الذي تعرفه."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone Duo-তে ফোন খুললে আপনার বেছে নেওয়া টাইমারের পাশে সব টাইমার দেখা যায়। বন্ধ করলে, চেনা সেই ফোন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el iPhone Duo, al abrirlo verás tus temporizadores junto al que elijas. Cerrado, es el teléfono de siempre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur l’iPhone Duo, téléphone ouvert, vos minuteurs s’affichent à côté de celui que vous choisissez. Fermé, c’est le téléphone que vous connaissez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone Duo पर फ़ोन खोलने पर आपके टाइमर आपके चुने टाइमर के बगल में दिखते हैं। बंद करने पर वही फ़ोन, जिसे आप जानते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di iPhone Duo, saat ponsel dibuka, timer-mu tampil di samping timer yang kamu pilih. Saat ditutup, ponselnya seperti biasa."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No iPhone Duo, com o aparelho aberto, seus timers aparecem ao lado do que você escolher. Fechado, é o iPhone de sempre."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На iPhone Duo в раскрытом виде ваши таймеры видны рядом с выбранным. В сложенном — привычный телефон."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iPhone Duo 上，展开手机时，计时器列表会显示在你选中的计时器旁边。合上时，一切照旧。"
+          }
+        }
+      }
+    },
+    "Open it up" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتحه"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "খুলে দেখুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ábrelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez-le"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसे खोलें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka lebar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Раскройте его"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开它"
+          }
+        }
+      }
+    },
     "Stop Floating" : {
       "localizations" : {
         "ar" : {
@@ -575,6 +749,180 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止浮动"
+          }
+        }
+      }
+    },
+    "The timer keeps counting in a small window while you use other apps. Pause or play it from there." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يواصل المؤقت العد في نافذة صغيرة أثناء استخدامك تطبيقات أخرى. أوقفه مؤقتًا أو شغّله من هناك."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অন্য অ্যাপ ব্যবহার করার সময় টাইমার একটি ছোট উইন্ডোতে চলতে থাকে। সেখান থেকেই থামান বা চালান।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El temporizador sigue contando en una ventana pequeña mientras usas otras apps. Páusalo o reanúdalo desde ahí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le minuteur continue de tourner dans une petite fenêtre pendant que vous utilisez d’autres apps. Mettez-le en pause ou relancez-le depuis là."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दूसरी ऐप्स इस्तेमाल करते समय टाइमर एक छोटी विंडो में चलता रहता है। वहीं से उसे रोकें या चलाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer tetap berjalan di jendela kecil saat kamu memakai app lain. Jeda atau lanjutkan dari sana."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O timer continua contando em uma janela pequena enquanto você usa outros apps. Pause ou retome por ali."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таймер продолжает отсчёт в маленьком окне, пока вы пользуетесь другими приложениями. Ставьте его на паузу или запускайте прямо оттуда."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用其他 App 时，计时器会在小窗口中继续计时。你可以在那里暂停或继续。"
+          }
+        }
+      }
+    },
+    "Under Mine: how many timers are running, and which one ends next." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحت «مؤقتاتي»: كم مؤقتًا يعمل، وأيّها ينتهي أولًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“আমার”-এর নিচে: কয়টি টাইমার চলছে, আর কোনটি পরের শেষ হবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajo Míos: cuántos temporizadores están en marcha y cuál termina primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous Les miens : combien de minuteurs tournent, et lequel se termine en premier."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“मेरे” के नीचे: कितने टाइमर चल रहे हैं और अगला कौन-सा ख़त्म होगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di bawah Milikku: berapa timer yang berjalan, dan mana yang berakhir berikutnya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abaixo de Meus: quantos timers estão rodando e qual termina primeiro."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Под «Мои»: сколько таймеров идёт и какой закончится первым."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“我的”下方会显示：有几个计时器正在运行，以及哪个最先结束。"
+          }
+        }
+      }
+    },
+    "What's next, at a glance" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما التالي، بنظرة واحدة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এরপর কী, এক নজরে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo siguiente, de un vistazo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La suite, d’un coup d’œil"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आगे क्या है, एक नज़र में"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apa berikutnya, sekilas"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que vem a seguir, num relance"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что дальше — с первого взгляда"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接下来是什么，一眼可见"
           }
         }
       }
@@ -16985,64 +17333,6 @@
         }
       }
     },
-    "Grandpa" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "جدي"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "দাদু"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abuelo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Papi"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "दादाजी"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kakek"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vovô"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дедушка"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "爷爷"
-          }
-        }
-      }
-    },
     "Halfway" : {
       "localizations" : {
         "ar" : {
@@ -19069,64 +19359,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "邀请…"
-          }
-        }
-      }
-    },
-    "Invites say who and what" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "邀请会说明是谁、能做什么"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "न्योते में दिखता है कि किसने भेजा और आप क्या कर सकते हैं"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las invitaciones dicen quién y qué"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الدعوات تقول مَن وماذا"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les invitations disent qui et quoi"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "আমন্ত্রণে দেখায় কে এবং কী"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convites dizem quem e o quê"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Приглашения говорят, кто и что"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undangan menyebut siapa dan apa"
           }
         }
       }
@@ -21453,64 +21685,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分钟"
-          }
-        }
-      }
-    },
-    "Mom" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أمي"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "মা"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mamá"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maman"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "मम्मी"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ibu"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mãe"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Мама"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "妈妈"
           }
         }
       }
@@ -24243,64 +24417,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开"
-          }
-        }
-      }
-    },
-    "On a shared timer, tap the line under the time: who joined, who asks to join, and what each person can do." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在共享的计时器上，轻点时间下方的那一行：谁已加入、谁请求加入，以及每个人能做什么。"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "साझा टाइमर पर समय के नीचे वाली पंक्ति पर टैप करें: कौन जुड़ा, कौन जुड़ना चाहता है, और हर व्यक्ति क्या कर सकता है।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En un temporizador compartido, toca la línea bajo la hora: quién se unió, quién pide unirse y qué puede hacer cada persona."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "في مؤقت مشترك، اضغط السطر تحت الوقت: مَن انضم، ومَن يطلب الانضمام، وما يمكن لكل شخص فعله."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur un minuteur partagé, touchez la ligne sous l’heure : qui a rejoint, qui demande à rejoindre, et ce que chacun peut faire."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "শেয়ার করা টাইমারে সময়ের নিচের লাইনে ট্যাপ করুন: কে যোগ দিয়েছেন, কে যোগ দিতে চান, আর প্রত্যেকে কী করতে পারেন।"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Em um timer compartilhado, toque na linha abaixo do tempo: quem entrou, quem pede para entrar e o que cada pessoa pode fazer."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На общем таймере нажмите строку под временем: кто присоединился, кто просит присоединиться и что может каждый."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di timer bersama, ketuk baris di bawah waktu: siapa yang bergabung, siapa yang minta bergabung, dan apa yang bisa dilakukan tiap orang."
           }
         }
       }
@@ -31985,64 +32101,6 @@
         }
       }
     },
-    "See who invited you and whether you can change the timer. Not Now takes it off your phone, so its changes stop coming." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看是谁邀请了你，以及你能否更改此计时器。选择“以后”会将它从你的手机上移除，之后不会再收到它的更改。"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "देखें किसने आपको न्योता दिया और क्या आप टाइमर बदल सकते हैं। “अभी नहीं” से यह आपके फ़ोन से हट जाता है, ताकि इसके बदलाव आना बंद हो जाएँ।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mira quién te invitó y si puedes cambiar el temporizador. Ahora no lo quita de tu teléfono, así que dejan de llegar sus cambios."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اعرف مَن دعاك وهل يمكنك تغيير المؤقت. «ليس الآن» يزيله من هاتفك، فتتوقف تغييراته عن الوصول."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voyez qui vous a invité et si vous pouvez modifier le minuteur. Plus tard le retire de votre téléphone : ses changements ne vous parviennent plus."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "দেখুন কে আপনাকে আমন্ত্রণ জানিয়েছে এবং আপনি টাইমারটি বদলাতে পারবেন কি না। “এখন নয়” দিলে এটি আপনার ফোন থেকে সরে যায়, তাই এর পরিবর্তন আর আসে না।"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Veja quem convidou você e se você pode mudar o timer. Agora Não o tira do seu iPhone, então as mudanças param de chegar."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Видно, кто вас пригласил и можете ли вы менять таймер. «Не сейчас» убирает его с вашего телефона, и его изменения больше не приходят."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lihat siapa yang mengundang Anda dan apakah Anda bisa mengubah timer. Jangan Sekarang menghapusnya dari ponsel Anda, jadi perubahannya berhenti datang."
-          }
-        }
-      }
-    },
     "Sees it count down. Can't pause, add time or edit." : {
       "localizations" : {
         "ar" : {
@@ -37845,64 +37903,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再次浏览此版本的介绍"
-          }
-        }
-      }
-    },
-    "Tap to see who's on it" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轻点查看有谁参与"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "टैप करके देखें कि इस पर कौन है"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca para ver quién está"
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اضغط لترى مَن فيه"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touchez pour voir qui y participe"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ট্যাপ করে দেখুন এতে কে আছেন"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toque para ver quem está nele"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нажмите, чтобы увидеть, кто в нём"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ketuk untuk melihat siapa saja di dalamnya"
           }
         }
       }
