@@ -1198,10 +1198,12 @@ final class sharedTimerUITests: XCTestCase {
             XCTAssertTrue(shared.waitForExistence(timeout: 10), "\(name): Shared tab")
             shared.tap()
             let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "joining-joining-seed")).firstMatch
-            if !row.waitForExistence(timeout: 10), app.descendants(matching: .any).matching(identifier: "shareATimer").firstMatch.exists {
+            if !row.waitForExistence(timeout: 10) {
                 // Every other run on an existing install, the process driven had been
                 // started without any arguments (its own log said so), so nothing was
-                // seeded and Shared showed its empty screen. Launch once more.
+                // seeded. Launch once more. (Not only when Shared shows its empty screen:
+                // timers other tests left on the simulator kept that from showing, and
+                // the retry never ran.)
                 app.terminate()
                 app.launch()
                 revealSidebarIfNeeded(app)
@@ -1210,7 +1212,11 @@ final class sharedTimerUITests: XCTestCase {
             }
             XCTAssertTrue(row.waitForExistence(timeout: 10), "\(name): Joining row")
             let another = app.descendants(matching: .any).matching(identifier: "shareAnother").firstMatch
-            for _ in 0..<4 where !another.isHittable { app.swipeUp() }
+            // Swipe the list itself: on iPad the window's middle is the detail column
+            // ("Choose a timer"), and swiping there left the list unscrolled at the
+            // largest text on the 11-inch.
+            let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH %@", "joining-joining-seed")).firstMatch
+            for _ in 0..<4 where !another.isHittable { list.exists ? list.swipeUp() : app.swipeUp() }
             XCTAssertTrue(another.exists, "\(name): Share Another Timer")
             let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "Shared, joining (\(name))"; a.lifetime = .keepAlways; add(a)
             if name == "default" {
