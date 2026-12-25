@@ -58,6 +58,31 @@ import Testing
         #expect(PiPRules.reportsPaused(nil, at: now))
     }
 
+    /// The window's progress: a real run length and the time gone in it, so PiP doesn't
+    /// draw the timer as live video (LIVE, "Stop", skip buttons; 14 Pro, 2026-12-25).
+    @Test func playbackPositionFollowsTheRun() {
+        var finished = running()
+        finished.endDate = now.addingTimeInterval(-5)
+        var extended = running()
+        extended.extraTime = 120
+        let pending = TimerPayload.composeSequence(
+            phases: [SequencePhase(label: "Warm-up", duration: 60, alarmEnabled: false, vibrationEnabled: false)],
+            loopCount: 1, startDate: now.addingTimeInterval(3600))
+        let rows: [(String, TimerPayload?, Double, Double)] = [
+            // name, stored, elapsed, length
+            ("running 8 min, 5 left", running(), 180, 480),
+            ("paused keeps its place", running().paused(at: now), 180, 480),
+            ("extended by 2 min", extended, 300, 600),
+            ("finished at the end", finished, 480, 480),
+            ("scheduled at the start", pending, 0, 60),
+            ("gone", nil, 0, 1),
+        ]
+        for (name, stored, elapsed, length) in rows {
+            let got = PiPRules.playback(stored, at: now)
+            #expect(abs(got.elapsed - elapsed) < 0.001 && abs(got.length - length) < 0.001, "\(name): \(got)")
+        }
+    }
+
     /// PiP closes when its timer leaves the phone (only on a fully read store: a newer
     /// build's entry isn't "gone") or when the TV starts showing (they share the audio
     /// session, so one at a time).

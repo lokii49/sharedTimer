@@ -46,6 +46,22 @@ enum PiPRules {
         return current.isPaused || finished(current, at: now) || current.isPending(at: now)
     }
 
+    /// Where the window's progress stands: the run's length and how much of it has gone,
+    /// in seconds. Telling PiP a real length (not an endless range) keeps it from treating
+    /// the timer as live video: an endless range showed LIVE, a full progress bar, a
+    /// "Stop" square for pause and ±10 s skip buttons that did nothing (14 Pro, iOS 27.2).
+    /// Scheduled is at the start, finished at the end.
+    static func playback(_ stored: TimerPayload?, at now: Date) -> (elapsed: Double, length: Double) {
+        guard let stored else { return (0, 1) }
+        let current = stored.advancedSequence(at: now)
+        if current.isPending(at: now) {
+            return (0, max(1, current.duration + current.extraTime))
+        }
+        let remaining = max(0, current.pausedRemaining ?? current.endDate.timeIntervalSince(now))
+        let length = max(1, current.duration + current.extraTime, remaining)
+        return (length - remaining, length)
+    }
+
     /// `isFinished` on the clock it's given (the model's reads the wall clock).
     private static func finished(_ payload: TimerPayload, at now: Date) -> Bool {
         (payload.pausedRemaining ?? payload.endDate.timeIntervalSince(now)) <= 0
@@ -128,6 +144,11 @@ final class TimerPiP: NSObject, ObservableObject {
     private var storeObserver: NSObjectProtocol?
     /// Read by AVKit, which may ask from any thread.
     private nonisolated let pausedMirror = OSAllocatedUnfairLock(initialState: true)
+    /// The run's length in seconds, read by AVKit from any thread (`timeRangeForPlayback`).
+    private nonisolated let lengthMirror = OSAllocatedUnfairLock(initialState: 1.0)
+    /// The layer's clock: it stands at the time gone in the run and moves only while the
+    /// timer counts, so PiP's progress bar follows the timer.
+    private var timebase: CMTimebase?
 
     /// PiP exists on this device. DEBUG `-ForcePiPRow` shows the row in the simulator
     /// (which has no PiP), for the UI test.
@@ -149,10 +170,17 @@ final class TimerPiP: NSObject, ObservableObject {
         }
         if controller == nil {
             layer.videoGravity = .resizeAspect
+            var clock: CMTimebase?
+            CMTimebaseCreateWithSourceClock(allocator: kCFAllocatorDefault, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &clock)
+            if let clock {
+                timebase = clock
+                layer.controlTimebase = clock
+            }
             let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: layer, playbackDelegate: self)
             let made = AVPictureInPictureController(contentSource: source)
             made.delegate = self
-            // Hides the skip buttons; pause/play can't be hidden (no public API).
+            // No seeking (and with a real length, no skip buttons); pause/play can't be
+            // hidden (no public API).
             made.requiresLinearPlayback = true
             possibleObservation = made.observe(\.isPictureInPicturePossible, options: [.new]) { controller, _ in
                 Task { @MainActor in TimerPiP.shared.startIfWaiting(controller) }
@@ -220,13 +248,26 @@ final class TimerPiP: NSObject, ObservableObject {
         guard let stored = TimerStore.loadAll().first(where: { $0.id == timerID }) else { return }
         let now = Date()
         let paused = PiPRules.reportsPaused(stored, at: now)
+        let playback = PiPRules.playback(stored, at: now)
+        let position = CMTime(seconds: playback.elapsed, preferredTimescale: 600)
+        if let timebase {
+            CMTimebaseSetRate(timebase, rate: 0)
+            CMTimebaseSetTime(timebase, time: position)
+            CMTimebaseSetRate(timebase, rate: paused ? 0 : 1)
+        }
+        var changed = false
         if pausedMirror.withLock({ $0 }) != paused {
             pausedMirror.withLock { $0 = paused }
-            controller?.invalidatePlaybackState()
+            changed = true
         }
+        if abs(lengthMirror.withLock({ $0 }) - playback.length) >= 0.5 {
+            lengthMirror.withLock { $0 = playback.length }
+            changed = true
+        }
+        if changed { controller?.invalidatePlaybackState() }
         let renderer = ImageRenderer(content: PiPFrame(payload: stored, date: now))
         renderer.scale = PiPFrame.scale
-        guard let image = renderer.cgImage, let sample = Self.sample(from: image) else { return }
+        guard let image = renderer.cgImage, let sample = Self.sample(from: image, at: position) else { return }
         // Locked, iOS all but freezes the app and the layer fails ("Operation
         // Interrupted"); it shows frames again only after a flush (spike, 14 Pro).
         if layer.status == .failed { layer.flush() }
@@ -247,7 +288,7 @@ final class TimerPiP: NSObject, ObservableObject {
         controller?.invalidatePlaybackState()
     }
 
-    private static func sample(from image: CGImage) -> CMSampleBuffer? {
+    private static func sample(from image: CGImage, at position: CMTime) -> CMSampleBuffer? {
         let width = image.width, height = image.height
         var buffer: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey as String: [:]] as CFDictionary
@@ -265,7 +306,7 @@ final class TimerPiP: NSObject, ObservableObject {
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: buffer, formatDescriptionOut: &format)
         guard let format else { return nil }
         var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 1),
-                                        presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+                                        presentationTimeStamp: position,
                                         decodeTimeStamp: .invalid)
         var sample: CMSampleBuffer?
         CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: buffer, formatDescription: format,
@@ -285,7 +326,7 @@ extension TimerPiP: AVPictureInPictureSampleBufferPlaybackDelegate {
         Task { @MainActor in await TimerPiP.shared.setPlaying(playing) }
     }
     nonisolated func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange {
-        CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity)
+        CMTimeRange(start: .zero, duration: CMTime(seconds: lengthMirror.withLock { $0 }, preferredTimescale: 600))
     }
     nonisolated func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool {
         pausedMirror.withLock { $0 }
