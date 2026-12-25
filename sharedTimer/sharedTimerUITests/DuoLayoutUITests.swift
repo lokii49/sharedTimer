@@ -5,6 +5,8 @@ import XCTest
 /// without one. Open, each tab is its list beside the picked timer in Apple's split
 /// arrangement. The simulator's open screen is 951 pt wide; its fold, while bent, runs
 /// from 455 to 495.
+/// `XCUIDevice.hinge` is new in Xcode 27: older Xcodes (CI's) build without these tests.
+#if compiler(>=6.4)
 extension sharedTimerUITests {
     private static let foldStart: CGFloat = 455
     private static let foldEnd: CGFloat = 495
@@ -295,3 +297,4 @@ extension sharedTimerUITests {
         if app.buttons["ShowOnScreenClose"].waitForExistence(timeout: 3) { app.buttons["ShowOnScreenClose"].tap() }
     }
 }
+#endif
