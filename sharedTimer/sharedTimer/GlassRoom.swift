@@ -67,6 +67,20 @@ struct GlassAvatars: View {
     }
 }
 
+/// The small text button under a sheet's glass pill (Not Now, Stop Waiting): a 44 pt
+/// target kept clear of the pill. Interactive glass takes touches ~24 pt outside its
+/// edges, and a footnote-sized button 12 pt below one never got a tap (13-inch iPad
+/// simulator, 2026-12-24).
+struct FootnoteTarget<Label: View>: View {
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        label
+            .frame(minWidth: 120, minHeight: 44)
+            .contentShape(Rectangle())
+    }
+}
+
 // MARK: - Card
 
 /// A timer as the boards draw it (`card` / `scard`): ring, name, a line or two about
