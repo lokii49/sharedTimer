@@ -216,7 +216,7 @@ struct ContentView: View {
                             TagFilterBar(tags: organizer.tags, selection: $tagFilter, onRename: renameTag, onDelete: deleteTag)
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+                                .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 4, trailing: 12))
                         }
                         if tagFilter == nil { countUpSections }
                         if listed.isEmpty && tagFilter != nil {
@@ -240,6 +240,9 @@ struct ContentView: View {
                                 ForEach(active) { row(for: $0) }
                             } header: {
                                 Text("Active").glassSectionTitle()
+                                    // Pick C: the first heading sits closer to the
+                                    // status line (34 → 26 pt).
+                                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 20))
                             }
                         }
                         if !pending.isEmpty {
@@ -261,6 +264,9 @@ struct ContentView: View {
                         }
                     }
                     .listStyle(.plain)
+                    // Rows are as tall as their content: the 44 pt default left the
+                    // status line's row 30 pt of empty space (owner's pick C, 2026-12-25).
+                    .environment(\.defaultMinListRowHeight, 0)
                     .scrollContentBackground(.hidden)
                     .background(GlassRoomBackground())
                     // Rows glide between Active, Scheduled and Finished. Keyed on the
@@ -387,8 +393,8 @@ struct ContentView: View {
             Label(String(localized: "In other tags: \(hidden.count)"), systemImage: ringing ? "bell.fill" : "line.3.horizontal.decrease.circle")
                 .font(.subheadline)
                 .foregroundStyle(ringing ? Sky.overtimeInk : Sky.roomInk)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("otherTagsRow")
@@ -3514,4 +3520,3 @@ final class OnceBox: @unchecked Sendable {
     func set() { lock.lock(); value = true; lock.unlock() }
     var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
 }
-
