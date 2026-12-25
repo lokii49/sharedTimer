@@ -1,4 +1,4 @@
-• Undangan menyebut siapa dan apa: lihat siapa yang mengundang Anda dan apakah Anda bisa mengubah timer. Jangan Sekarang menghapusnya dari ponsel Anda, jadi perubahannya berhenti datang. Timer yang masih bergabung tampil di Dibagikan sampai iCloud bisa dihubungi.
-• Ketuk untuk melihat siapa saja di dalamnya: di timer bersama, ketuk baris di bawah waktu untuk melihat siapa yang bergabung, siapa yang minta bergabung, dan apa yang bisa dilakukan tiap orang.
-• Jika undangan sudah menggabungkan Anda ke timer tetapi Timer tertutup sebelum Anda memilih Tambahkan atau Jangan Sekarang, Timer menanyakannya lagi saat Anda membukanya berikutnya.
-• Ditambah banyak perbaikan untuk berbagi, alarm, urutan, perayaan, dan widget.
+• Mengambang di atas app lain: buka timer, ketuk Bagikan, lalu Layar, lalu Mengambang di atas app lain. Timer tetap berjalan di jendela kecil saat kamu memakai app lain, dan kamu bisa menjeda atau melanjutkannya dari sana.
+• Apa berikutnya, sekilas: di bawah Milikku, lihat berapa timer yang berjalan dan mana yang berakhir berikutnya.
+• iPhone Duo: buka ponsel untuk melihat timer-mu di samping timer yang kamu pilih. Saat ditutup, ponselnya seperti biasa.
+• Perbaikan tombol yang sulit diketuk di iPad yang lebih besar dan di beberapa lembar.

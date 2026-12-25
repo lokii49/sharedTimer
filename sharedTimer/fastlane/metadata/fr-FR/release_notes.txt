@@ -1,4 +1,4 @@
-• Les invitations disent qui et quoi : voyez qui vous a invité et si vous pouvez modifier le minuteur. Plus tard le retire de votre téléphone : ses changements ne vous parviennent plus. Un minuteur en cours d’ajout s’affiche dans Partagés jusqu’à ce qu’iCloud soit joignable.
-• Touchez pour voir qui y participe : sur un minuteur partagé, touchez la ligne sous l’heure pour voir qui a rejoint, qui demande à rejoindre et ce que chacun peut faire.
-• Si une invitation vous a ajouté à un minuteur mais que Timer s’est fermé avant que vous choisissiez Ajouter ou Plus tard, la question revient la prochaine fois que vous ouvrez Timer.
-• Et de nombreuses corrections pour le partage, les alarmes, les séquences, les célébrations et les widgets.
+• Faites-le flotter au-dessus des autres apps : ouvrez un minuteur, touchez Partager, puis Écran, puis Flotter au-dessus des autres apps. Le minuteur continue de tourner dans une petite fenêtre pendant que vous utilisez d’autres apps, et vous pouvez le mettre en pause ou le relancer depuis là.
+• La suite, d’un coup d’œil : sous Les miens, voyez combien de minuteurs tournent et lequel se termine en premier.
+• iPhone Duo : ouvrez le téléphone pour voir vos minuteurs à côté de celui que vous choisissez. Fermé, c’est le téléphone que vous connaissez.
+• Corrections de boutons difficiles à toucher sur les grands iPad et dans quelques fenêtres.
