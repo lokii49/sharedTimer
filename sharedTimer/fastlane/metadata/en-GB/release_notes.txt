@@ -1,4 +1,4 @@
-• Invites say who and what: see who invited you and whether you can change the timer. Not Now takes it off your phone, so its changes stop coming. A timer still joining shows in Shared until iCloud can be reached.
-• Tap to see who's on it: on a shared timer, tap the line under the time to see who joined, who asks to join and what each person can do.
-• If an invite joined you to a timer but Timer closed before you chose Add or Not Now, it asks again the next time you open Timer.
-• Plus many fixes for sharing, alarms, sequences, celebrations and widgets.
+• Float it over other apps: open a timer, tap Share, then Screen, then Float over other apps. The timer keeps counting in a small window while you use other apps, and you can pause or play it from there.
+• What's next, at a glance: under Mine, see how many timers are running and which one ends next.
+• iPhone Duo: open the phone to see your timers beside the one you pick. Closed, it's the phone you know.
+• Fixes for buttons that were hard to tap on larger iPads and in a few sheets.

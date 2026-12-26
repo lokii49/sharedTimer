@@ -231,6 +231,11 @@ struct TimerRunningView: View {
                             Label("New Timer", systemImage: "plus.circle")
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(.white.opacity(0.75))
+                                // Send update's glass takes touches ~24 pt outside it:
+                                // a footnote-high target this close got no taps in the
+                                // app (FootnoteTarget there; Messages can't reach it).
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         // Same words and confirmation as the app: the owner of a shared
                         // timer deletes it for everyone, anyone else removes their copy.
@@ -255,6 +260,8 @@ struct TimerRunningView: View {
                                           : String(localized: "Delete"))
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(.white.opacity(0.55))
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .confirmationDialog(String(localized: "Delete for everyone?"), isPresented: $confirmingDeleteForEveryone, titleVisibility: .visible) {
                             Button(String(localized: "Delete for Everyone"), role: .destructive) { onDelete(payload) }

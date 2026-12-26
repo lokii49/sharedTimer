@@ -100,7 +100,15 @@ struct CelebrationMomentView: View {
     }
 
     private var caption: String {
-        let time = payload.endDate.formatted(date: .omitted, time: .shortened)
+        var shown = payload.endDate
+        #if DEBUG
+        // Store screenshots (DEBUG only): the moment reads as midnight, in every language,
+        // though the capture can't run at a real midnight.
+        if ProcessInfo.processInfo.arguments.contains("-CelebrationShowsMidnight") {
+            shown = Calendar.current.startOfDay(for: shown)
+        }
+        #endif
+        let time = shown.formatted(date: .omitted, time: .shortened)
         // A clock set to a zone with no city (GMT, UTC, Etc/GMT+5): "VVV" said
         // "Unknown City" there (cross-check W8). Just the name and time.
         guard let city = Self.cityName(of: .current, at: payload.endDate) else { return "\(payload.label) · \(time)" }

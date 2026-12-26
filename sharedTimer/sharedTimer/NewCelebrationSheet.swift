@@ -27,6 +27,7 @@ struct NewCelebrationSheet: View {
 
     @State private var preset: Preset = .newYear
     @State private var name = ""
+    @FocusState private var nameFocused: Bool
     @State private var target = Date()
     @State private var floating = true
     @State private var yearly = false
@@ -128,11 +129,18 @@ struct NewCelebrationSheet: View {
                         TextField("Name", text: $name)
                             .multilineTextAlignment(.trailing)
                             .foregroundStyle(GlassRoom.sub)
+                            .focused($nameFocused)
                             .accessibilityIdentifier("celebrationName")
                             .onChange(of: name) { _, value in
                                 if value.count > ComposeRules.maxLabelLength { name = String(value.prefix(ComposeRules.maxLabelLength)) }
                             }
                     }
+                    // The preset chips above are interactive glass, which takes touches
+                    // ~24 pt outside its edges: a tap on this row's top half picked a
+                    // preset and replaced the name (iPhone simulator, 2026-12-25). The
+                    // row takes its own taps and goes to the field.
+                    .contentShape(Rectangle())
+                    .onTapGesture { nameFocused = true }
                     divider
                     VStack(alignment: .leading, spacing: 4) {
                         DatePicker("When", selection: $target, in: Date()..., displayedComponents: [.date, .hourAndMinute])

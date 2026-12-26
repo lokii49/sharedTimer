@@ -1,6 +1,6 @@
 ---
 name: release-history
-description: Per-release fix history for 1.0.7, 1.0.8 and 1.0.9 — what broke, why each fix is shaped the way it is, owner decisions, and what was left open on purpose. Read before changing behavior in an area those releases touched (list tick, AlarmKit keep-paths, Messages lifecycle, sync, widgets, History, App Clip, overtime, alert buttons) or when a past decision is questioned.
+description: "Per-release fix history for 1.0.7, 1.0.8 and 1.0.9 — what broke, why each fix is shaped the way it is, owner decisions, and what was left open on purpose. Read before changing behavior in an area those releases touched (list tick, AlarmKit keep-paths, Messages lifecycle, sync, widgets, History, App Clip, overtime, alert buttons) or when a past decision is questioned."
 ---
 
 # Release history (moved from CLAUDE.md, 2026-11-28)

@@ -1,0 +1,55 @@
+{
+ "new": "NUEVO",
+ "iphone": [
+  [
+   "Todos tus\ntemporizadores,\nde un vistazo.",
+   "Temporizadores, cuentas regresivas,\nsecuencias y celebraciones."
+  ],
+  [
+   "Compártelo,\npersona a persona.",
+   "Elige quién puede cambiarlo\ny quién solo puede verlo."
+  ],
+  [
+   "Flota sobre\notras apps.",
+   "Imagen dentro de imagen\nmantiene la hora a la vista."
+  ],
+  [
+   "Llévalo a la\npantalla grande.",
+   "AirPlay a una TV, con un\ncódigo para seguirlo."
+  ],
+  [
+   "Trabaja, descansa,\nrepite.",
+   "Fases en bucle, cada una\ncon su propia alarma."
+  ],
+  [
+   "Cuenta regresiva\nhasta el momento.",
+   "Confeti a medianoche,\nesté donde esté cada uno."
+  ]
+ ],
+ "ipad": [
+  [
+   "Todos tus temporizadores, de un vistazo.",
+   "Temporizadores, cuentas regresivas, secuencias y celebraciones, lado a lado."
+  ],
+  [
+   "Compártelo, persona a persona.",
+   "Elige quién puede cambiarlo y quién solo puede verlo."
+  ],
+  [
+   "Flota sobre otras apps.",
+   "Imagen dentro de imagen mantiene la hora a la vista."
+  ],
+  [
+   "El reloj de toda la sala.",
+   "Mostrar en pantalla llena el iPad, con un código para seguirlo."
+  ],
+  [
+   "Trabaja, descansa, repite.",
+   "Fases en bucle, cada una con su propia alarma."
+  ],
+  [
+   "Cuenta regresiva hasta el momento.",
+   "Confeti a medianoche, esté donde esté cada uno."
+  ]
+ ]
+}

@@ -8,8 +8,10 @@
 //  the layout (owner, 2026-12-11): wider than tall is Corner (QR card in the corner),
 //  taller than wide is Portrait (a vertical sign). It changes as the screen turns. App only.
 //
-//  Read-only: it never saves, arms or pushes. It shows the stored copy, re-derived each
-//  second, and reloads when the store changes elsewhere. The QR is always the snapshot
+//  Read-only: it never saves, arms or pushes, except the open iPhone Duo's controls half
+//  (DisplayStandPane, 1.0.17), which changes the timer through the Lock Screen card's
+//  path. It shows the stored copy, re-derived each second, and reloads when the store
+//  changes elsewhere. The QR is always the snapshot
 //  link (the 2026-10-18 rule): people who scan get their own copy and can't pause yours.
 //
 
@@ -279,18 +281,38 @@ struct DisplayModeView: View {
     @State private var hideTask: Task<Void, Never>?
     @State private var idleTimerWasDisabled = false
     @State private var acknowledgedEnd: Date?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     init(payload: TimerPayload) {
         _payload = State(initialValue: payload)
     }
 
+    /// The open iPhone Duo (regular both ways, an iPhone): the time beside its
+    /// controls, flat or bent (owner's picks A + 2C, 2026-12-21; DisplayStandPane).
+    private var spreads: Bool {
+        DuoPosture.spreads(horizontal: horizontalSizeClass, vertical: verticalSizeClass,
+                           iPadLayout: UIDevice.current.userInterfaceIdiom == .pad)
+    }
+
     var body: some View {
-        DisplayStage(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd)
+        Group {
+            if spreads {
+                DuoSplit {
+                    DisplayStage(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd)
+                } secondary: {
+                    DisplayStandPane(payload: payload, showsQR: $showsQR, acknowledgedEnd: $acknowledgedEnd,
+                                     onDone: { dismiss() })
+                }
+            } else {
+                DisplayStage(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd)
+                .contentShape(Rectangle())
+                .onTapGesture { revealControls() }
+                .overlay(alignment: .top) { if showingControls { controls } }
+                .overlay(alignment: .bottom) { if alarm.isPlaying || vibration.isVibrating { stopBar } }
+            }
+        }
         .foregroundStyle(.white)
-        .contentShape(Rectangle())
-        .onTapGesture { revealControls() }
-        .overlay(alignment: .top) { if showingControls { controls } }
-        .overlay(alignment: .bottom) { if alarm.isPlaying || vibration.isVibrating { stopBar } }
         .animation(.easeOut(duration: 0.25), value: showingControls)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)

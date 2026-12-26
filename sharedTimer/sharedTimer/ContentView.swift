@@ -37,6 +37,10 @@ struct ContentView: View {
     /// again by a pick. Chosen by width, never left to `.automatic`.
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var wideSplit = true
+    /// iPhone Duo (DuoPosture.swift): the whole screen's size for the DEBUG readout,
+    /// and the list pane's frame, which toasts, the banner and the New panel keep to.
+    @State private var rootSize: CGSize = .zero
+    @State private var duoListFrame: CGRect = .zero
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
     /// A link or Quick Action that would present a sheet while another is open waits for
@@ -197,12 +201,22 @@ struct ContentView: View {
                         // sorted by start date, soonest first.
                         let split = organizer.filter(timers, tagID: tagFilter)
                         let listed = split.shown
+                        // In-app header D: "5 running · Pasta ends 3:44 PM" under the
+                        // title, above the tag chips; it counts only what the filter shows.
+                        // (`navigationSubtitle` drops its two colours, so it's a row.)
+                        // Hidden while nothing runs (the list redraws when a timer ends).
+                        if GlassRoom.statusLine(for: listed, at: now) != nil {
+                            MineStatusLine(shown: listed)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 4, trailing: 20))
+                        }
                         // iPad's sidebar lists the tags (G13).
                         if !organizer.tags.isEmpty && !isRegular {
                             TagFilterBar(tags: organizer.tags, selection: $tagFilter, onRename: renameTag, onDelete: deleteTag)
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+                                .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 4, trailing: 12))
                         }
                         if tagFilter == nil { countUpSections }
                         if listed.isEmpty && tagFilter != nil {
@@ -226,6 +240,9 @@ struct ContentView: View {
                                 ForEach(active) { row(for: $0) }
                             } header: {
                                 Text("Active").glassSectionTitle()
+                                    // Pick C: the first heading sits closer to the
+                                    // status line (34 → 26 pt).
+                                    .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 20))
                             }
                         }
                         if !pending.isEmpty {
@@ -247,6 +264,9 @@ struct ContentView: View {
                         }
                     }
                     .listStyle(.plain)
+                    // Rows are as tall as their content: the 44 pt default left the
+                    // status line's row 30 pt of empty space (owner's pick C, 2026-12-25).
+                    .environment(\.defaultMinListRowHeight, 0)
                     .scrollContentBackground(.hidden)
                     .background(GlassRoomBackground())
                     // Rows glide between Active, Scheduled and Finished. Keyed on the
@@ -373,8 +393,8 @@ struct ContentView: View {
             Label(String(localized: "In other tags: \(hidden.count)"), systemImage: ringing ? "bell.fill" : "line.3.horizontal.decrease.circle")
                 .font(.subheadline)
                 .foregroundStyle(ringing ? Sky.overtimeInk : Sky.roomInk)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("otherTagsRow")
@@ -420,7 +440,18 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// iPad in a regular-width window. Not size class alone: a Pro Max iPhone in
     /// landscape is regular width too, and keeps the iPhone layout.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     private var isRegular: Bool { UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular }
+
+    /// iPhone Duo open (regular × regular): every tab is its list beside the picked
+    /// timer, in Apple's split arrangement.
+    private var isSpread: Bool {
+        DuoPosture.spreads(horizontal: horizontalSizeClass, vertical: verticalSizeClass, iPadLayout: isRegular)
+    }
+
+    /// A tap on a card picks it for a page beside the list (iPad's detail column, the
+    /// Duo's right page) instead of pushing it.
+    private var selectsInPlace: Bool { isRegular || isSpread }
 
     /// Wide enough for G13's three columns (an 11-inch iPad in landscape is 1180).
     static let wideSplitWidth: CGFloat = 1000
@@ -484,13 +515,14 @@ struct ContentView: View {
 
     /// The iPhone's tab bar is on screen: not on iPad, not under a pushed detail.
     private var detailHasItsOwnStop: Bool {
-        let shown = Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: isRegular)
+        let shown = Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath, regular: selectsInPlace)
         return Self.detailShowsItsOwnStop(shownID: shown, ringingIDs: Set(ringing.rings.keys),
                                           shownFinished: Self.detailIsOnItsFinish(shown, in: timers))
     }
 
     private var tabBarShowing: Bool {
-        !isRegular && Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath) == nil
+        // The Duo's panes keep the bar beside the list.
+        !isRegular && (isSpread || Self.shownDetailID(tab: selectedTab, path: navigationPath, sharedPath: sharedPath) == nil)
     }
 
     /// A tab root's say over the tab bar: shown at the root, the detail's call under one.
@@ -498,7 +530,7 @@ struct ContentView: View {
 
     @ViewBuilder private func detailDestination(_ timerID: String) -> some View {
         detailScreen(timerID)
-            .toolbarVisibility(isRegular ? .automatic : .hidden, for: .tabBar)
+            .toolbarVisibility(isRegular || isSpread ? .automatic : .hidden, for: .tabBar)
     }
 
     @ViewBuilder private func detailScreen(_ timerID: String) -> some View {
@@ -875,9 +907,33 @@ struct ContentView: View {
         }
     }
 
+    /// iPhone Duo open: the tab's list beside the picked timer, in Apple's split
+    /// arrangement (meeting at the centre flat, each side clear of the fold bent).
+    /// Each pane is phone-sized, so it gets compact width: a regular one would pick
+    /// iPad layouts inside it.
+    @ViewBuilder private func duoPages<Left: View>(@ViewBuilder left: () -> Left) -> some View {
+        DuoSplit {
+            left()
+                .environment(\.horizontalSizeClass, .compact)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { duoListFrame = $0 }
+        } secondary: {
+            NavigationStack { splitDetail }
+                .environment(\.horizontalSizeClass, .compact)
+        }
+    }
+
     private var timerTabs: some View {
         TabView(selection: tabSelection) {
             Tab("Mine", systemImage: "timer", value: AppTab.mine) {
+                if isSpread {
+                    duoPages {
+                        NavigationStack {
+                            columnContent
+                                .toolbarVisibility(.visible, for: .tabBar)
+                        }
+                    }
+                    .overlay { newPanelBackdrop }
+                } else {
                 NavigationStack(path: $navigationPath) {
                     columnContent
                         // Shown outright at the root: the bar was seen gone on the 14 Pro
@@ -889,9 +945,32 @@ struct ContentView: View {
                         .toolbarVisibility(Self.rootTabBar(pathEmpty: navigationPath.isEmpty), for: .tabBar)
                 }
                 .overlay { newPanelBackdrop }
+                }
             }
             .accessibilityIdentifier("tab-mine")
             Tab("Shared", systemImage: "person.2", value: AppTab.shared) {
+                if isSpread {
+                    // As on iPad: a pick opens on the right page, not in Mine.
+                    duoPages {
+                        NavigationStack {
+                            SharedRoomView(timers: timers, snapshot: sharedSnapshot, loaded: sharedLoaded,
+                                           onReview: { openPeople($0.id) },
+                                           onShareATimer: { showingPickToShare = true },
+                                           onHowInvitesWork: { showingHowInvites = true },
+                                           onOpen: { navigationPath = [$0] }, selectedID: navigationPath.last,
+                                           waiting: waitingRequests, onStopWaiting: stopWaiting)
+                                .navigationTitle(Text("Shared"))
+                                .toolbar {
+                                    ToolbarItem(placement: .topBarLeading) {
+                                        Button { showingSettings = true } label: { Image(systemName: "gearshape") }
+                                            .accessibilityLabel("Settings")
+                                    }
+                                }
+                                .toolbarVisibility(.visible, for: .tabBar)
+                        }
+                    }
+                    .overlay { newPanelBackdrop }
+                } else {
                 NavigationStack(path: $sharedPath) {
                     SharedRoomView(timers: timers, snapshot: sharedSnapshot, loaded: sharedLoaded,
                                    onReview: { openPeople($0.id) },
@@ -914,13 +993,23 @@ struct ContentView: View {
                         .toolbarVisibility(Self.rootTabBar(pathEmpty: sharedPath.isEmpty), for: .tabBar)
                 }
                 .overlay { newPanelBackdrop }
+                }
             }
             .accessibilityIdentifier("tab-shared")
             Tab("History", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
+                if isSpread {
+                    duoPages {
+                        TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) }, onOpen: { openTimerDetails($0) },
+                                         onSettings: { showingSettings = true })
+                            .toolbarVisibility(.visible, for: .tabBar)
+                    }
+                    .overlay { newPanelBackdrop }
+                } else {
                 TimerHistoryView(showsDone: false, onRunAgain: { selectedTab = .mine; startNew($0) }, onOpen: { openTimerDetails($0) },
                                  onSettings: { showingSettings = true })
                     .toolbarVisibility(.visible, for: .tabBar)
                     .overlay { newPanelBackdrop }
+                }
             }
             .accessibilityIdentifier("tab-history")
             // The system's detached trailing slot (Apple's own apps put Search there).
@@ -939,6 +1028,7 @@ struct ContentView: View {
             if showingNewMenu && tabBarShowing {
                 glassNewMenu
                     .padding(.bottom, Self.systemTabBarClearance)
+                    .modifier(DuoListPane(frame: isSpread ? duoListFrame : nil))
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
                     .accessibilityAction(.escape) { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
             }
@@ -951,11 +1041,27 @@ struct ContentView: View {
             // One detail screen per timer: the other tab's is popped. iPad shows it in
             // the detail column whatever the sidebar picked, so it stays where it is
             // (a Shared row tap sets the path too).
-            if !path.isEmpty, !isRegular { selectedTab = .mine; sharedPath = [] }
+            if !path.isEmpty, !selectsInPlace { selectedTab = .mine; sharedPath = [] }
         }
         .onChange(of: sharedPath) { _, path in
             if !path.isEmpty { navigationPath = [] }
         }
+        // iPhone Duo: folding or unfolding keeps the picked timer in front. Opened, a
+        // timer pushed on Shared moves to the right page; shut, a pick made on Shared
+        // or History opens in Mine, where the phone's details live.
+        .onChange(of: isSpread) { _, spread in
+            showingNewMenu = false
+            if spread {
+                if selectedTab == .shared, let picked = sharedPath.last {
+                    navigationPath = [picked]
+                    sharedPath = []
+                }
+            } else if !navigationPath.isEmpty, selectedTab != .mine {
+                selectedTab = .mine
+                sharedPath = []
+            }
+        }
+
     }
 
     private var sharedLoadKey: String {
@@ -1012,6 +1118,22 @@ struct ContentView: View {
                 )
             } else {
                 withPresentations(timerTabs)
+            }
+        }
+        // DEBUG `-DuoReadout`: the screen's size, size classes, hinge and layout.
+        .overlay(alignment: .top) {
+            if DuoPosture.showsReadout {
+                DuoReadout(screen: rootSize, spread: isSpread).padding(.top, 2)
+            }
+        }
+        .background {
+            if DuoPosture.showsReadout {
+                // The whole screen: a proxy's size leaves out the safe areas.
+                Color.clear.ignoresSafeArea()
+                    .onGeometryChange(for: CGSize.self) {
+                        CGSize(width: $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing,
+                               height: $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom)
+                    } action: { rootSize = $0 }
             }
         }
         // Shared facts (links, last changes, people) for Mine's cards and the Shared tab.
@@ -1090,6 +1212,8 @@ struct ContentView: View {
             // Above the iPhone's tab bar (the overlay sits outside the tabs); a detail
             // screen hides the bar.
             .padding(.bottom, tabBarShowing ? Self.systemTabBarClearance : 0)
+            // iPhone Duo: over the list's pane, never across the fold.
+            .modifier(DuoListPane(frame: isSpread ? duoListFrame : nil))
         }
         .animation(GlassMotion.toast(reduceMotion), value: undoableDeletion?.id)
         .animation(GlassMotion.toast(reduceMotion), value: ownerDeletedLabel)
@@ -1408,7 +1532,7 @@ struct ContentView: View {
         navigationPath = [timerID]
         // iPad shows it in the detail column beside whatever the sidebar has (History's
         // Open keeps History, owner's pick A8 B); iPhone's detail lives in Mine.
-        if !isRegular { selectedTab = .mine }
+        if !selectsInPlace { selectedTab = .mine }
         TimerSpotlightIndex.shared.requestRefresh()
     }
 
@@ -1805,7 +1929,7 @@ struct ContentView: View {
             // C9 · A: landscape (and iPad) cards stop at 560 pt, centered.
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
-        if isRegular {
+        if selectsInPlace {
             card
                 .contentShape(Rectangle())
                 .onTapGesture { navigationPath = [payload.id] }
@@ -3396,4 +3520,3 @@ final class OnceBox: @unchecked Sendable {
     func set() { lock.lock(); value = true; lock.unlock() }
     var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
 }
-

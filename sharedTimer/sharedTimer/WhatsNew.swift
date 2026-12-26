@@ -12,7 +12,7 @@ import SwiftUI
 enum WhatsNew {
     /// The version whose features the pages below describe. Bump it (and the pages)
     /// when a later release gets its own tour; a release without one shows nothing.
-    static let contentVersion = "1.0.16"
+    static let contentVersion = "1.0.17"
     static let seenVersionKey = "whatsNewSeenVersion"
     /// UI tests and screenshots: present regardless of the stored version.
     static let forceShowArgument = "-ShowWhatsNew"
@@ -64,13 +64,13 @@ enum WhatsNew {
     /// What each page draws. One case per page, so a new page can't fall through to
     /// another page's picture (UI audit B20 crashed on a per-page array).
     enum Art {
-        case invites, whoIsOn
+        case floatOver, statusLine, duo
 
         /// A celebration page would sit on the moment's own sky (1.0.15's did); these
         /// sit on the room.
         var isCelebration: Bool {
             switch self {
-            case .invites, .whoIsOn: false
+            case .floatOver, .statusLine, .duo: false
             }
         }
     }
@@ -80,28 +80,49 @@ enum WhatsNew {
         let title: String
         let body: String
         let art: Art
+        /// Where to find it, as chips under the words ("Share › Screen › …").
+        var path: [String] = []
     }
 
-    /// 1.0.16: sharing made easier, two pages (owner's pick B, 2026-12-20, canvas
-    /// https://claude.ai/artifact/BgijkLwtw18moBqCX23hmf): joining, then who's on a timer.
-    /// Write the 1.0.16 release notes to match. 1.0.15's celebration, new-look and Shared
-    /// tab scenes are in git history.
-    static let features: [Feature] = [
-        Feature(id: 0, title: String(localized: "Invites say who and what"),
-                body: String(localized: "See who invited you and whether you can change the timer. Not Now takes it off your phone, so its changes stop coming."),
-                art: .invites),
-        Feature(id: 1, title: String(localized: "Tap to see who's on it"),
-                body: String(localized: "On a shared timer, tap the line under the time: who joined, who asks to join, and what each person can do."),
-                art: .whoIsOn)
-    ]
+    /// 1.0.17 (owner's pick B, and C on an iPhone Duo, 2026-12-25, canvas
+    /// https://claude.ai/artifact/8MF4tEfWqAmQUWk7xY3cxq): Picture in Picture, then
+    /// Mine's status line; an iPhone Duo adds a third page on opening it up. 1.0.16's
+    /// invite and people scenes are in git history.
+    static func features(onDuo: Bool) -> [Feature] {
+        var pages = [
+            Feature(id: 0, title: String(localized: "Float it over other apps"),
+                    body: String(localized: "The timer keeps counting in a small window while you use other apps. Pause or play it from there."),
+                    art: .floatOver,
+                    path: [String(localized: "Share"), String(localized: "Screen"), String(localized: "Float over other apps")]),
+            Feature(id: 1, title: String(localized: "What's next, at a glance"),
+                    body: String(localized: "Under Mine: how many timers are running, and which one ends next."),
+                    art: .statusLine)
+        ]
+        if onDuo {
+            pages.append(Feature(id: 2, title: String(localized: "Open it up"),
+                                 body: String(localized: "On iPhone Duo, an open phone shows your timers beside the one you pick. Closed, it's the phone you know."),
+                                 art: .duo))
+        }
+        return pages
+    }
+
+    #if DEBUG
+    /// `-WhatsNewOnDuo`: the Duo page on any phone, for screenshots and tests.
+    static var forcesDuoPage: Bool { ProcessInfo.processInfo.arguments.contains("-WhatsNewOnDuo") }
+    #else
+    static var forcesDuoPage: Bool { false }
+    #endif
 }
 
 struct WhatsNewView: View {
     let onDone: () -> Void
     @State private var page = 0
+    /// An iPhone Duo (the phone has a hinge) gets a third page. The hinge answers
+    /// after the tour is on screen; its page goes last, so the page shown stays put.
+    @State private var hasHinge = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var features: [WhatsNew.Feature] { WhatsNew.features }
+    private var features: [WhatsNew.Feature] { WhatsNew.features(onDuo: hasHinge || WhatsNew.forcesDuoPage) }
     private var isLast: Bool { page == features.count - 1 }
 
     var body: some View {
@@ -171,6 +192,27 @@ struct WhatsNewView: View {
         }
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
+        .modifier(HingePresence(present: $hasHinge))
+    }
+}
+
+/// Whether this phone has a hinge (iPhone Duo, iOS 27.1+). Never used for layout:
+/// only to add the Duo page to the tour.
+private struct HingePresence: ViewModifier {
+    @Binding var present: Bool
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            content.onHingeChange { _, new in
+                if new.hinge != nil { present = true }
+            }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }
 
@@ -202,12 +244,48 @@ private struct WhatsNewPage: View {
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.92))
                 .fixedSize(horizontal: false, vertical: true)
+            if !feature.path.isEmpty { WhatsNewPath(steps: feature.path).padding(.top, 2) }
             Spacer(minLength: 12)
             ScaledIllustration(art: feature.art, isActive: isActive)
                 .accessibilityHidden(true)
             Spacer(minLength: 12)
         }
         .padding(.horizontal, 26)
+    }
+}
+
+/// "Share › Screen › Float over other apps": the taps that reach a feature, the last
+/// one lit. Wraps onto a second row when it doesn't fit.
+private struct WhatsNewPath: View {
+    let steps: [String]
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 5) { chips }
+            VStack(alignment: .leading, spacing: 6) { chips }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(steps.formatted(.list(type: .and, width: .narrow)))
+    }
+
+    @ViewBuilder private var chips: some View {
+        ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+            let last = index == steps.count - 1
+            HStack(spacing: 5) {
+                Text(step)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .foregroundStyle(last ? GlassRoom.ink : .white)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 28)
+                    .background(Capsule().fill(last ? Color.white.opacity(0.92) : Color.white.opacity(0.14)))
+                if !last {
+                    Image(systemName: "chevron.forward")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+            }
+        }
     }
 }
 
@@ -235,10 +313,12 @@ private struct WhatsNewIllustration: View {
             let t = reduceMotion ? restingT : (seconds.truncatingRemainder(dividingBy: period)) / period
             Group {
                 switch art {
-                case .invites:
-                    InvitesScene(t: t)
-                case .whoIsOn:
-                    WhoIsOnScene(t: t)
+                case .floatOver:
+                    FloatOverScene(t: t)
+                case .statusLine:
+                    StatusLineScene(t: t)
+                case .duo:
+                    DuoScene(t: t)
                 }
             }
             .frame(width: 260, height: 210)
@@ -271,134 +351,150 @@ private func ramp(_ t: Double, _ start: Double, _ end: Double) -> Double {
     min(1, max(0, (t - start) / (end - start)))
 }
 
-/// An invite: who sent it, the rights, Add or Not Now; then a timer still joining,
-/// waiting in Shared for iCloud.
-private struct InvitesScene: View {
+/// A sample timer for the pictures: "Pasta", ending at 4:45 PM today in this
+/// phone's own clock format, and its time left counting down as the loop runs.
+private enum SampleTimer {
+    static var label: String { String(localized: "Pasta") }
+    static var end: String {
+        let date = Calendar.current.date(bySettingHour: 16, minute: 45, second: 0, of: Date()) ?? Date()
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+    static func digits(_ t: Double, from start: Int = 648) -> String {
+        let left = start - Int(t * 8)
+        return String(format: "%02d:%02d", left / 60, left % 60)
+    }
+    static var sky: LinearGradient { Sky.gradient(endDate: Date().addingTimeInterval(648), pausedRemaining: nil) }
+}
+
+/// Another app open, and the timer lifting into a small window over its corner.
+private struct FloatOverScene: View {
     let t: Double
 
     var body: some View {
-        let card = ramp(t, 0.02, 0.12)
-        let joining = ramp(t, 0.4, 0.5)
-        let mom = String(localized: "Mom")
-        VStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    GlassAvatars(initials: SharedRoom.initials([mom]), size: 26)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(String(localized: "\(mom) invited you"))
-                            .font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                        Text(String(localized: "Pasta")).font(.system(size: 10)).foregroundStyle(GlassRoom.sub).lineLimit(1)
-                    }
-                    Spacer(minLength: 4)
-                    Text("View only")
-                        .font(.system(size: 9, weight: .semibold)).lineLimit(1)
-                        .padding(.horizontal, 8).frame(height: 20)
-                        .background(Capsule().fill(.white.opacity(0.16)))
-                }
-                HStack(spacing: 6) {
-                    Text("Add to My Timers")
-                        .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                        .foregroundStyle(GlassRoom.ink)
-                        .frame(maxWidth: .infinity).frame(height: 28)
-                        .background(Capsule().fill(.white))
-                    Text("Not Now")
-                        .font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(width: 72, height: 28)
-                        .background(Capsule().fill(.white.opacity(0.14)))
-                }
+        let lift = ramp(t, 0.06, 0.2)
+        ZStack {
+            VStack(alignment: .leading, spacing: 9) {
+                bar(0.5, 0.3)
+                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.08)).frame(height: 52)
+                bar(0.92); bar(0.78); bar(0.86)
+                bar(0.42, 0.26).padding(.top, 4)
+                bar(0.88)
             }
-            .padding(11)
-            .glassPane(radius: 18)
-            .opacity(card)
-            .offset(y: 6 * (1 - card))
-            HStack(spacing: 8) {
-                Image(systemName: "arrow.triangle.2.circlepath.icloud")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(GlassRoom.peach)
-                Text(String(localized: "Joining “\(String(localized: "Focus"))”…"))
-                    .font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 4)
-                Text("Shared").font(.system(size: 9, weight: .semibold)).foregroundStyle(GlassRoom.peach)
+            .padding(.horizontal, 14).padding(.top, 28)
+            .frame(width: 150, height: 196, alignment: .top)
+            .clipped()
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.12)))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.white.opacity(0.1), lineWidth: 1))
+            .offset(x: -26, y: 8)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(SampleTimer.label).font(.system(size: 8, weight: .semibold)).lineLimit(1)
+                Text(verbatim: SampleTimer.digits(t))
+                    .font(.system(size: 28, weight: .semibold)).monospacedDigit()
+                Text(String(localized: "Ends \(SampleTimer.end)"))
+                    .font(.system(size: 7)).opacity(0.9).lineLimit(1)
             }
-            .padding(.horizontal, 11).frame(height: 40)
-            .glassPane(radius: 16)
-            .opacity(joining)
-            .offset(y: 6 * (1 - joining))
+            .padding(.horizontal, 10)
+            .frame(width: 132, height: 74, alignment: .leading)
+            .background(SampleTimer.sky, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.white.opacity(0.16), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.5), radius: 12, y: 8)
+            .scaleEffect(0.7 + 0.3 * lift, anchor: .bottomLeading)
+            .opacity(lift)
+            .offset(x: 52 - 20 * (1 - lift), y: -66 + 20 * (1 - lift))
         }
-        .frame(width: 236)
         .frame(width: 260, height: 210)
+    }
+
+    private func bar(_ width: Double, _ opacity: Double = 0.16) -> some View {
+        Capsule().fill(.white.opacity(opacity)).frame(width: 122 * width, height: 6)
     }
 }
 
-/// A shared timer's screen: the people line under the time is tapped, and People opens
-/// with who's on it and someone asking to join.
-private struct WhoIsOnScene: View {
+/// Mine's title, the status line lighting up under it, then the timers it counts.
+private struct StatusLineScene: View {
     let t: Double
 
     var body: some View {
-        let tap = ramp(t, 0.28, 0.34) * (1 - ramp(t, 0.36, 0.42))
-        let people = ramp(t, 0.36, 0.48)
-        let mom = String(localized: "Mom"), grandpa = String(localized: "Grandpa")
-        let left = 462 - Int(t * 8)
-        VStack(spacing: 7) {
-            VStack(spacing: 4) {
-                Text(String(localized: "Pasta")).skyLabel(8).opacity(0.85).lineLimit(1)
-                Text(verbatim: String(format: "%02d:%02d", left / 60, left % 60))
-                    .font(.system(size: 30, weight: .light)).monospacedDigit()
-                HStack(spacing: 6) {
-                    GlassAvatars(initials: SharedRoom.initials([String(localized: "You"), mom]), size: 18)
-                    // Built as the detail screen builds it (SharedRoom.detailLine).
-                    Text([String(localized: "\(grandpa) asks to join"),
-                          [String(localized: "You"), mom].formatted(.list(type: .and, width: .narrow))].joined(separator: " · "))
-                        .font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
-                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).opacity(0.75)
-                }
-                .padding(.leading, 4).padding(.trailing, 10).frame(height: 28)
-                .glassPane(radius: 14, light: true)
-                .scaleEffect(1 - 0.05 * tap)
-            }
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(LinearGradient(colors: [Color(red: 0.14, green: 0.19, blue: 0.37), Color(red: 0.35, green: 0.15, blue: 0.28)],
-                                     startPoint: .top, endPoint: .bottom)))
-            VStack(alignment: .leading, spacing: 5) {
-                Text(String(localized: "People · \(String(localized: "Pasta"))"))
-                    .font(.system(size: 9, weight: .semibold)).frame(maxWidth: .infinity)
-                let rows: [(String, String?, String?)] = [(String(localized: "You"), String(localized: "Owner"), nil),
-                                                          (mom, nil, String(localized: "Can change"))]
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    HStack(spacing: 7) {
-                        GlassAvatars(initials: SharedRoom.initials([row.0]), size: 18)
-                        Text(row.0).font(.system(size: 10, weight: .semibold)).lineLimit(1)
-                        if let role = row.1 { Text(role).font(.system(size: 9)).foregroundStyle(GlassRoom.sub).lineLimit(1) }
-                        Spacer(minLength: 4)
-                        if let rights = row.2 {
-                            Text(rights).font(.system(size: 8, weight: .semibold)).lineLimit(1)
-                                .padding(.horizontal, 6).frame(height: 16)
-                                .background(Capsule().fill(.white.opacity(0.16)))
-                        }
-                    }
-                }
-                HStack {
-                    Text(String(localized: "\(grandpa) asks to join"))
-                        .font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                    Spacer(minLength: 4)
-                    Text("Let Them View").font(.system(size: 8, weight: .semibold)).lineLimit(1)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 7).frame(height: 18)
-                        .background(Capsule().fill(Color(red: 0.23, green: 0.11, blue: 0.06)))
-                }
-                .foregroundStyle(Color(red: 0.23, green: 0.11, blue: 0.06))
-                .padding(.horizontal, 8).frame(height: 26)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(red: 0.99, green: 0.89, blue: 0.81)))
+        let glow = ramp(t, 0.12, 0.3)
+        // Built as Mine builds it (GlassRoom.statusText), with the same catalog keys.
+        let lead = String(localized: "\(2) running", comment: "Mine's status line: how many timers are running")
+        let next = String(localized: "\(SampleTimer.label) ends \(SampleTimer.end)", comment: "Mine's status line: the soonest timer's name and end time")
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Mine").font(.system(size: 26, weight: .bold))
+            Text("\(Text(lead).foregroundStyle(GlassRoom.sectionInk)) · \(Text(next).foregroundStyle(GlassRoom.ember).fontWeight(.semibold))")
+                .font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 8).frame(height: 24)
+                .background(Capsule().stroke(GlassRoom.ember.opacity(glow), lineWidth: 1.5))
+                .shadow(color: GlassRoom.ember.opacity(0.4 * glow), radius: 8)
+                .padding(.leading, -8)
+            row(SampleTimer.label, SampleTimer.digits(t), fraction: 0.72, color: GlassRoom.ember)
+            row(String(localized: "Focus"), SampleTimer.digits(t, from: 2412), fraction: 0.4, color: Color(red: 0.48, green: 0.65, blue: 1))
+        }
+        .frame(width: 236, alignment: .leading)
+        .frame(width: 260, height: 210)
+    }
+
+    private func row(_ name: String, _ time: String, fraction: Double, color: Color) -> some View {
+        HStack(spacing: 9) {
+            GlassRing(color: color, fraction: fraction, symbol: "timer", size: 30)
+            Text(name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+            Spacer(minLength: 4)
+            Text(verbatim: time).font(.system(size: 20, weight: .light)).monospacedDigit()
+        }
+        .padding(.horizontal, 10).frame(height: 46)
+        .glassPane(radius: 14)
+    }
+}
+
+/// An iPhone Duo opening: the closed phone's list, then the timer it picked beside it.
+private struct DuoScene: View {
+    let t: Double
+
+    var body: some View {
+        let open = ramp(t, 0.1, 0.3)
+        let half: CGFloat = 122
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Mine").font(.system(size: 14, weight: .bold))
+                card(SampleTimer.label, SampleTimer.digits(t), lit: open > 0.5)
+                card(String(localized: "Focus"), SampleTimer.digits(t, from: 2412), lit: false)
+                Spacer(minLength: 0)
             }
             .padding(9)
-            .glassPane(radius: 16)
-            .opacity(people)
-            .offset(y: 10 * (1 - people))
+            .frame(width: half, height: 150, alignment: .topLeading)
+            .background(Sky.room)
+            VStack(spacing: 3) {
+                Text(SampleTimer.label).skyLabel(7).lineLimit(1)
+                Text(verbatim: SampleTimer.digits(t)).font(.system(size: 30, weight: .light)).monospacedDigit()
+                HStack(spacing: 4) {
+                    Text("Pause").foregroundStyle(GlassRoom.ink)
+                        .padding(.horizontal, 9).frame(height: 18).background(Capsule().fill(.white.opacity(0.92)))
+                    Text(verbatim: "+1:00")
+                        .padding(.horizontal, 8).frame(height: 18).background(Capsule().fill(.white.opacity(0.2)))
+                }
+                .font(.system(size: 8, weight: .semibold))
+                .padding(.top, 4)
+            }
+            .frame(width: half, height: 150)
+            .background(SampleTimer.sky)
+            .opacity(open)
+            .frame(width: half * open, alignment: .leading)
+            .clipped()
         }
-        .frame(width: 236)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1))
+        .shadow(color: .black.opacity(0.45), radius: 14, y: 8)
         .frame(width: 260, height: 210)
+    }
+
+    private func card(_ name: String, _ time: String, lit: Bool) -> some View {
+        HStack(spacing: 4) {
+            Text(name).font(.system(size: 8, weight: .semibold)).lineLimit(1)
+            Spacer(minLength: 2)
+            Text(verbatim: time).font(.system(size: 11, weight: .light)).monospacedDigit()
+        }
+        .padding(.horizontal, 7).frame(height: 28)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(lit ? 0.18 : 0.07)))
     }
 }

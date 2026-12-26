@@ -1,4 +1,4 @@
-• Las invitaciones dicen quién y qué: mira quién te invitó y si puedes cambiar el temporizador. Ahora no lo quita de tu teléfono, así que dejan de llegar sus cambios. Un temporizador que aún se está uniendo aparece en Compartidos hasta que se pueda conectar con iCloud.
-• Toca para ver quién está: en un temporizador compartido, toca la línea bajo la hora para ver quién se unió, quién pide unirse y qué puede hacer cada persona.
-• Si una invitación te unió a un temporizador pero Timer se cerró antes de que eligieras Añadir o Ahora no, te lo vuelve a preguntar la próxima vez que abras Timer.
-• Además, muchas correcciones en compartir, alarmas, secuencias, celebraciones y widgets.
+• Déjalo flotando sobre otras apps: abre un temporizador, toca Compartir, luego Pantalla y luego Flotar sobre otras apps. El temporizador sigue contando en una ventana pequeña mientras usas otras apps, y puedes pausarlo o reanudarlo desde ahí.
+• Lo siguiente, de un vistazo: bajo Míos, ves cuántos temporizadores están en marcha y cuál termina primero.
+• iPhone Duo: abre el teléfono para ver tus temporizadores junto al que elijas. Cerrado, es el teléfono de siempre.
+• Correcciones en botones difíciles de tocar en los iPad más grandes y en algunas hojas.

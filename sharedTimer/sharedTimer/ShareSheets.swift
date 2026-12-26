@@ -502,11 +502,15 @@ struct AddSharedTimerSheet: View {
                     .buttonStyle(.glassPill)
                     .padding(.horizontal, 20)
 
-                    Button("Not Now") {
+                    Button {
                         (onNotNow ?? onDismiss)()
+                    } label: {
+                        FootnoteTarget { Text("Not Now") }
                     }
+                    .buttonStyle(.plain)
                     .font(.footnote)
                     .foregroundStyle(Sky.roomInk)
+                    .padding(.top, 4)
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 16)

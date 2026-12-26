@@ -108,4 +108,65 @@ struct GlassRoomTests {
         #expect(GlassRoom.sentence("") == "")
         #expect(GlassRoom.sentence("é là") == "É là")
     }
+
+    /// A sequence's card breaks its line in two at the phase when the full one doesn't
+    /// fit on one line, keeping the end time (owner's pick B, 2026-12-22).
+    @Test func aSequenceCardBreaksItsLineAtThePhase() {
+        let now = Date()
+        let phases = [SequencePhase(label: "Focus", duration: 1500), SequencePhase(label: "Break", duration: 300)]
+        let focus = TimerPayload(id: "s", label: "Focus", endDate: now.addingTimeInterval(1134), duration: 1500,
+                                 sequence: SequenceInfo(phases: phases, loopCount: 4, phaseIndex: 0, loopIndex: 1))
+        let text = GlassRoom.cardText(for: focus, at: now, acknowledged: false)
+        let ends = GlassRoom.sentence(Sky.endText(for: focus, at: now))
+        #expect(text.subtitle == ends + " · " + focus.sequenceCaption!)
+        #expect(text.twoLineSubtitle == ends + "\n" + focus.sequenceCaption!)
+        #expect(GlassRoom.cardText(for: focus, at: now, acknowledged: false, change: "Maya paused 2 min ago").twoLineSubtitle
+                == ends + "\n" + focus.sequenceCaption! + " · Maya paused 2 min ago")
+        #expect(GlassRoom.cardText(for: focus.paused(at: now), at: now, acknowledged: false).twoLineSubtitle?.hasPrefix(String(localized: "Paused")) == true)
+        let plain = TimerPayload(id: "t", label: "Pasta", endDate: now.addingTimeInterval(402), duration: 1080)
+        #expect(GlassRoom.cardText(for: plain, at: now, acknowledged: false).twoLineSubtitle == nil)
+    }
+
+    /// A countdown's row shows its date in the reader's language, never "2026-12-30"
+    /// (that fixed form stays for text sent to other people).
+    @Test func aCountdownRowShowsAReadableDate() {
+        let now = Date()
+        let end = now.addingTimeInterval(9 * 86_400)
+        let countdown = TimerPayload(id: "c", label: "Mom's birthday", endDate: end, duration: 30 * 86_400, kind: .countdown)
+        let line = GlassRoom.cardText(for: countdown, at: now, acknowledged: false).subtitle ?? ""
+        #expect(line == GlassRoom.sentence(TimeFormat.dateDisplay(end)))
+        #expect(!line.contains(TimeFormat.targetDate(end)))
+    }
+
+    /// In-app header D: "5 running · Pasta ends 3:44 PM", counting only running timers
+    /// (not paused, scheduled or ended), naming the soonest; hidden when none runs.
+    @Test func mineStatusLineCountsRunningTimersAndNamesTheSoonest() throws {
+        let now = Date()
+        let pasta = TimerPayload(id: "p", label: "Pasta", endDate: now.addingTimeInterval(600), duration: 900)
+        let laundry = TimerPayload(id: "l", label: "Laundry", endDate: now.addingTimeInterval(1800), duration: 2700)
+        let bread = TimerPayload(id: "b", label: "Bread proof", endDate: now.addingTimeInterval(300), duration: 1800).paused(at: now)
+        var later = TimerPayload(id: "s", label: "Warm-up", endDate: now.addingTimeInterval(7200), duration: 600)
+        later.scheduledStartDate = now.addingTimeInterval(6600)
+        let done = TimerPayload(id: "d", label: "Tea", endDate: now.addingTimeInterval(-60), duration: 180)
+        let trip = TimerPayload(id: "t", label: "Trip to Goa", endDate: now.addingTimeInterval(29 * 86_400), duration: 60 * 86_400, kind: .countdown)
+
+        let all = try #require(GlassRoom.statusLine(for: [laundry, pasta, bread, later, done, trip], at: now))
+        #expect(all.running == 3)
+        #expect(all.next.id == "p")  // the paused one ends sooner on paper, but isn't running
+
+        // A tag filter shows fewer: only those count (owner's "Go with 1").
+        let filtered = try #require(GlassRoom.statusLine(for: [laundry], at: now))
+        #expect(filtered.running == 1 && filtered.next.id == "l")
+
+        // Nothing running: no line.
+        #expect(GlassRoom.statusLine(for: [bread, later, done], at: now) == nil)
+        #expect(GlassRoom.statusLine(for: [], at: now) == nil)
+
+        // A timer gives its end time; a countdown its day, never a bare clock time.
+        #expect(GlassRoom.statusNext(pasta).hasPrefix("Pasta"))
+        #expect(GlassRoom.statusNext(pasta).contains(pasta.endDate.formatted(date: .omitted, time: .shortened)))
+        let onlyTrip = try #require(GlassRoom.statusLine(for: [trip, bread], at: now))
+        #expect(onlyTrip.running == 1)
+        #expect(GlassRoom.statusNext(onlyTrip.next).contains(TimeFormat.dateDisplay(trip.endDate)))
+    }
 }

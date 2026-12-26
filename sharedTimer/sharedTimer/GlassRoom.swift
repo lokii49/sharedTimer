@@ -67,6 +67,20 @@ struct GlassAvatars: View {
     }
 }
 
+/// The small text button under a sheet's glass pill (Not Now, Stop Waiting): a 44 pt
+/// target kept clear of the pill. Interactive glass takes touches ~24 pt outside its
+/// edges, and a footnote-sized button 12 pt below one never got a tap (13-inch iPad
+/// simulator, 2026-12-24).
+struct FootnoteTarget<Label: View>: View {
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        label
+            .frame(minWidth: 120, minHeight: 44)
+            .contentShape(Rectangle())
+    }
+}
+
 // MARK: - Card
 
 /// A timer as the boards draw it (`card` / `scard`): ring, name, a line or two about
@@ -83,6 +97,8 @@ struct GlassCard<Below: View>: View {
     /// Smaller for words and dates (the boards use 18–20 pt there, 28 for digits).
     var timeIsDigits = true
     var subtitle: String?
+    /// Shown instead of `subtitle` when that doesn't fit on one line (CardText).
+    var twoLineSubtitle: String? = nil
     var shared = false
     var tags: [String] = []
     /// "View only" / "Can make changes", beside the name (G3).
@@ -132,7 +148,7 @@ struct GlassCard<Below: View>: View {
                         VStack(alignment: .leading, spacing: 3) {
                             titleText.font(.body.weight(.semibold)).lineLimit(1)
                             if !people.isEmpty { GlassAvatars(initials: people).padding(.vertical, 2) }
-                            subtitleText.lineLimit(2)
+                            subtitleText
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         Text(time)
@@ -203,11 +219,23 @@ struct GlassCard<Below: View>: View {
 
     @ViewBuilder private var subtitleText: some View {
         if let subtitle {
-            Text(subtitle)
-                .font(.footnote)
-                .foregroundStyle(GlassRoom.sub)
-                .fixedSize(horizontal: false, vertical: true)
+            if let twoLineSubtitle {
+                ViewThatFits(in: .horizontal) {
+                    subtitleLine(subtitle).lineLimit(1)
+                    subtitleLine(twoLineSubtitle).lineLimit(2)
+                    subtitleLine(twoLineSubtitle).lineLimit(3)
+                }
+            } else {
+                subtitleLine(subtitle).lineLimit(2)
+            }
         }
+    }
+
+    private func subtitleLine(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(GlassRoom.sub)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Owner's pick (2026-12-17): the photo fills the card, darkened, under the glass.
@@ -243,6 +271,10 @@ extension GlassRoom {
         var timeIsDigits = true
         var overtime = false
         var subtitle: String?
+        /// A sequence's line broken in two at the phase ("Ends 16:12" / "Phase 1 of 2 ·
+        /// Loop 2 of 4"), shown when the full line doesn't fit on one line (owner's pick B,
+        /// 2026-12-22): it never wraps inside "Loop 2 of 4" and keeps the end time.
+        var twoLineSubtitle: String?
     }
 
     static func cardText(for payload: TimerPayload, at date: Date, acknowledged: Bool, change: String? = nil) -> CardText {
@@ -269,13 +301,79 @@ extension GlassRoom {
             } else {
                 parts.append(sentence(Sky.endText(for: payload, at: date)))
             }
-            if let caption = payload.sequenceCaption { parts.append(caption) }
+            if let caption = payload.sequenceCaption {
+                let rest = ([caption] + (change.map { [$0] } ?? [])).joined(separator: " · ")
+                text.twoLineSubtitle = parts.isEmpty ? nil : parts.joined(separator: " · ") + "\n" + rest
+                parts.append(caption)
+            }
         }
         if let change { parts.append(change) }
         text.subtitle = parts.joined(separator: " · ")
         return text
     }
 
+}
+
+// MARK: - Mine's status line
+
+extension GlassRoom {
+    /// The line under Mine's title (in-app header D, owner's pick 2026-12-21):
+    /// "5 running · Pasta ends 3:44 PM". Pure (`GlassRoomTests`).
+    struct StatusLine {
+        /// Running now: not paused, not waiting for a scheduled start, not ended.
+        var running: Int
+        /// The running timer that ends soonest.
+        var next: TimerPayload
+    }
+
+    /// Counts the timers the list shows (with a tag filter on, only those: owner's
+    /// "Go with 1"). Nil when none is running (all paused, scheduled or finished):
+    /// the line is hidden then. Days Since and the stopwatch aren't timers, so they
+    /// never count.
+    static func statusLine(for shown: [TimerPayload], at date: Date) -> StatusLine? {
+        let running = shown.filter { !$0.isPaused && !$0.isPending(at: date) && $0.endDate > date }
+        guard let next = running.min(by: { ($0.endDate, $0.id) < ($1.endDate, $1.id) }) else { return nil }
+        return StatusLine(running: running.count, next: next)
+    }
+
+    /// "Pasta ends 3:44 PM"; a countdown says its day instead ("Trip to Goa · 22 Jan
+    /// 2027"), as its card does.
+    static func statusNext(_ payload: TimerPayload) -> String {
+        if payload.kind == .countdown {
+            return String(localized: "\(payload.label) · \(TimeFormat.dateDisplay(payload.endDate))", comment: "Mine's status line: a countdown's name and day")
+        }
+        return String(localized: "\(payload.label) ends \(payload.endDate.formatted(date: .omitted, time: .shortened))", comment: "Mine's status line: the soonest timer's name and end time")
+    }
+}
+
+extension GlassRoom {
+    /// The status line as one Text (nil when nothing runs).
+    static func statusText(for shown: [TimerPayload], at date: Date) -> Text? {
+        guard let line = statusLine(for: shown, at: date) else { return nil }
+        let lead = String(localized: "\(line.running) running", comment: "Mine's status line: how many timers are running")
+        let next = statusNext(line.next)
+        // One Text, so a right-to-left language keeps the order its catalog gives.
+        return Text("\(Text(lead).foregroundStyle(GlassRoom.sectionInk)) · \(Text(next).foregroundStyle(GlassRoom.ember).fontWeight(.semibold))")
+    }
+}
+
+/// Mine's status line, ticking each second so the count drops as a timer ends.
+struct MineStatusLine: View {
+    let shown: [TimerPayload]
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            if let text = GlassRoom.statusText(for: shown, at: context.date) {
+                text
+                    .font(.subheadline)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("mineStatusLine")
+            }
+        }
+    }
 }
 
 /// A timer's Glass Room card, ticking on its own (each second while it counts, each
@@ -306,7 +404,7 @@ struct LiveGlassCard<Below: View>: View {
             GlassCard(title: payload.label, symbol: GlassRoom.symbol(for: payload),
                       ringColor: GlassRoom.ringColor(for: payload, at: date), fraction: GlassRoom.fraction(for: payload, at: date),
                       time: text.time, timeColor: text.overtime ? Sky.overtimeInk : .white, timeIsDigits: text.timeIsDigits,
-                      subtitle: captionText ?? text.subtitle, shared: shared, tags: tags, badge: badge, people: people,
+                      subtitle: captionText ?? text.subtitle, twoLineSubtitle: captionText == nil ? text.twoLineSubtitle : nil, shared: shared, tags: tags, badge: badge, people: people,
                       photo: TimerPhotos.image(for: payload.id),
                       speech: (SkyCard.accessibilityTitle(for: payload, at: date, tags: tags), spokenValue),
                       below: below)

@@ -39,6 +39,14 @@ Upload metadata only (release notes etc.), no binary/screenshots/submission chan
 
 Upload screenshots only, no binary/metadata/submission changes
 
+### ios update_app_clip_header
+
+```sh
+[bundle exec] fastlane ios update_app_clip_header
+```
+
+Put appclip/header.png on every App Clip card localization of the editable version
+
 ### ios testflight_setup
 
 ```sh

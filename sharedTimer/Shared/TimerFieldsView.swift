@@ -255,7 +255,7 @@ struct TimerFieldsView: View {
                 VStack(alignment: .leading, spacing: 8) { datePresetButtons }
             }
         } footer: {
-            Text(targetDateDisabled ? "Resume to change the date." : "Counting down to \(TimeFormat.targetDate(targetDate))")
+            Text(targetDateDisabled ? "Resume to change the date." : "Counting down to \(TimeFormat.dateDisplay(targetDate))")
         }
         .disabled(targetDateDisabled)
     }
@@ -352,6 +352,9 @@ struct ExtendTimeMenu: View {
     /// menu, each disabled when that much isn't left (`TimerPayload.canShorten`).
     var canRemove: (TimeInterval) -> Bool = { _ in false }
     var onRemove: ((TimeInterval) -> Void)? = nil
+    /// Fills the width it's given (Show on Screen's controls half on the open iPhone
+    /// Duo, under a full-width Pause); elsewhere the pill hugs its text.
+    var wide = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -376,9 +379,11 @@ struct ExtendTimeMenu: View {
 
     private var splitPill: some View {
         HStack(spacing: 0) {
-            Button("+1:00") { onExtend(60) }
+            Button { onExtend(60) } label: {
+                Text("+1:00").frame(maxWidth: wide ? .infinity : nil)
+            }
                 .lineLimit(1)
-                .fixedSize()   // never "+1:\n00"; the caller moves Pause instead
+                .fixedSize(horizontal: !wide, vertical: true)   // never "+1:\n00"; the caller moves Pause instead
                 .buttonStyle(SplitPillSegmentStyle(leading: 22, trailing: 14))
                 .accessibilityLabel(String(localized: "Add 1 minute"))
                 // Stable hook for UI tests/automation, whatever the spoken label says.

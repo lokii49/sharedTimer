@@ -1,4 +1,4 @@
-• Convites dizem quem e o quê: veja quem convidou você e se você pode mudar o timer. Agora Não o tira do seu iPhone, então as mudanças param de chegar. Um timer que ainda está entrando aparece em Compartilhados até o iCloud poder ser alcançado.
-• Toque para ver quem está nele: em um timer compartilhado, toque na linha abaixo do tempo para ver quem entrou, quem pede para entrar e o que cada pessoa pode fazer.
-• Se um convite colocou você em um timer, mas o Timer fechou antes de você escolher Adicionar ou Agora Não, ele pergunta de novo na próxima vez que você abrir o Timer.
-• Além de muitas correções em compartilhamento, alarmes, sequências, celebrações e widgets.
+• Deixe flutuando sobre outros apps: abra um timer, toque em Compartilhar, depois em Tela e em Flutuar sobre outros apps. O timer continua contando em uma janela pequena enquanto você usa outros apps, e dá para pausar ou retomar por ali.
+• O que vem a seguir, num relance: abaixo de Meus, veja quantos timers estão rodando e qual termina primeiro.
+• iPhone Duo: abra o aparelho para ver seus timers ao lado do que você escolher. Fechado, é o iPhone de sempre.
+• Correções em botões difíceis de tocar nos iPads maiores e em algumas telas.

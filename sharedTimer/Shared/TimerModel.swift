@@ -958,8 +958,16 @@ enum TimeFormat {
     /// Always Gregorian + POSIX (same as docs/t.html's `formatTargetDate`): a fixed
     /// "yyyy-MM-dd" format on the user's own calendar printed e.g. 2569 under the
     /// Buddhist calendar or a Japanese era year.
+    /// "2026-12-30": fixed, for text that goes to other people (share messages, the
+    /// Messages bubble caption) and must read the same in every language.
     static func targetDate(_ date: Date) -> String {
         targetDateFormatter.string(from: date)
+    }
+
+    /// "30 Dec 2026" in the reader's language: a countdown's date on this phone's own
+    /// screens (rows, cards, the Lock Screen card, the compose footer).
+    static func dateDisplay(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated).year())
     }
 
     private static let targetDateFormatter: DateFormatter = {

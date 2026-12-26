@@ -41,7 +41,7 @@ enum TimerSubtitle {
             return String(localized: "Paused")
         }
         if payload.kind == .countdown {
-            return TimeFormat.targetDate(payload.endDate)
+            return TimeFormat.dateDisplay(payload.endDate)
         }
         return String(localized: "ends at \(payload.endDate.formatted(date: .omitted, time: .shortened))")
     }

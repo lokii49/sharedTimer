@@ -45,6 +45,15 @@ enum LiveActivityActions {
         await commit(updated, action: paused ? "paused" : "resumed")
     }
 
+    /// "+1:00" and its menu on Show on Screen's controls half (iPhone Duo): the detail
+    /// screen's extend, through this path. Plain timers and countdowns only; never a
+    /// finished, pending or paused-at-zero one.
+    static func extend(timerID: String, by interval: TimeInterval) async {
+        guard interval > 0, let payload = await stored(timerID), payload.sequence == nil,
+              !payload.isFinished, !payload.isPending() else { return await refreshUI() }
+        await commit(payload.extended(by: interval), action: "extended")
+    }
+
     /// Ends a plain timer/countdown right now, without alerting — it reads Finished
     /// in the app (Repeat available), it isn't deleted. On a sequence (only reachable
     /// from the custom Live Activity, where there's no Next/Cancel pair) it ends the

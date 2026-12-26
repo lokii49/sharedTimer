@@ -448,6 +448,7 @@ struct TimerDetailView: View {
                         Image(systemName: "square.and.arrow.up")
                     }
                     .accessibilityLabel("Share")
+                    .accessibilityIdentifier("ShareTimer")
                 }
             }
         }

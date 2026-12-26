@@ -339,6 +339,13 @@ struct PeopleShareSection: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("\(person.displayName ?? String(localized: "Someone")) asks to join")
                 .font(.headline)
+                // The pills below answer to touches up to ~24 pt outside them (seen on the
+                // iPad simulator): a tap on this line let the person in. The line keeps
+                // its own taps.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {}
+                .accessibilityAddTraits(.isHeader)
             if let rid = person.requesterID {
                 // In a row when they fit; stacked otherwise (they broke mid-word at
                 // large text sizes).
@@ -1043,18 +1050,23 @@ struct AskToJoinSheet: View {
                         Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }
                             .buttonStyle(.glassPill)
                             .padding(.horizontal, 20)
-                        HStack(spacing: 24) {
+                        HStack(spacing: 8) {
                             Button { Task { await ask() } } label: {
-                                if sending { ProgressView() } else { Text("Ask Again") }
+                                FootnoteTarget { if sending { ProgressView() } else { Text("Ask Again") } }
                             }
+                            .buttonStyle(.plain)
                             .disabled(sending)
-                            Button("Stop Waiting") {
+                            Button {
                                 ShareInvites.PendingRequests.stopWaiting(timerID: request.timerID)
                                 dismiss()
+                            } label: {
+                                FootnoteTarget { Text("Stop Waiting") }
                             }
+                            .buttonStyle(.plain)
                         }
                         .font(.footnote)
                         .foregroundStyle(Sky.roomInk)
+                        .padding(.top, 4)
                     } else {
                         Button {
                             Task { await ask() }
@@ -1065,9 +1077,11 @@ struct AskToJoinSheet: View {
                         .buttonStyle(.glassPill)
                         .disabled(sending)
                         .padding(.horizontal, 20)
-                        Button("Not Now") { dismiss() }
+                        Button { dismiss() } label: { FootnoteTarget { Text("Not Now") } }
+                            .buttonStyle(.plain)
                             .font(.footnote)
                             .foregroundStyle(Sky.roomInk)
+                            .padding(.top, 4)
                     }
                 }
                 .padding(.top, 8)
