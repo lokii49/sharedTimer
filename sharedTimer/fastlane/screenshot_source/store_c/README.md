@@ -11,8 +11,8 @@ IPHONE_SIM=<6.9" iPhone UDID> IPAD_SIM=<13" iPad UDID> \
 
 What it does, per locale:
 
-1. `seed.py` writes six timers (Pasta, Laundry, Focus, Bread proof, Trip to Goa,
-   Mom's birthday) into the simulator's App Group through its preferences daemon, and
+1. `seed.py` writes seven timers (Pasta, Laundry, Focus, Bread proof, Trip to Goa,
+   Mom's birthday, Roast) and a Ready at plan (Dinner) into the simulator's App Group through its preferences daemon, and
    `seed.json` with Pasta's end. The app must already be installed on the simulator.
 2. `StoreScreenshotTests` (UI tests, skipped unless this script runs them) captures the
    real screens: Mine, People, the Focus sequence, the Show on Screen sheet (iPhone) or

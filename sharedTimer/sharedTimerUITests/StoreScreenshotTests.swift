@@ -89,7 +89,15 @@ final class StoreScreenshotTests: XCTestCase {
         party.terminate()
     }
 
-    /// iPhone 6.9" (1320×2868): mine, people, focus, show-sheet (+ time), celebration.
+    /// Opens the seeded Ready at plan from its row at the top of Mine (1.0.18).
+    private func openPlan(_ app: XCUIApplication) -> Bool {
+        let row = element(app, "planRow-Dinner")
+        guard row.waitForExistence(timeout: 10) else { return false }
+        row.tap()
+        return element(app, "planStartNow").waitForExistence(timeout: 8)
+    }
+
+    /// iPhone 6.9" (1320×2868): mine, plan, people, focus, show-sheet (+ time), celebration.
     func testIPhoneStoreScreens() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPhone set")
         XCUIDevice.shared.orientation = .portrait
@@ -97,9 +105,14 @@ final class StoreScreenshotTests: XCTestCase {
         list.launch(); allowAlerts(); allowAlerts()
         XCTAssertTrue(list.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
         save("mine")
+        if openPlan(list) { save("plan") } else { XCTFail("the plan didn't open") }
+        list.terminate()
+        let again = app()
+        again.launch()
+        XCTAssertTrue(again.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
         openTimer(ids.focus)
         save("focus")
-        list.terminate()
+        again.terminate()
 
         let people = app(["-SeedPeople", ids.laundry, "people"])
         people.launch()
@@ -122,11 +135,16 @@ final class StoreScreenshotTests: XCTestCase {
         let list = app(["-SeedJoined", ids.laundry])
         list.launch(); allowAlerts(); allowAlerts()
         XCTAssertTrue(list.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
+        if openPlan(list) { save("plan") } else { XCTFail("the plan didn't open") }
+        list.terminate()
+        let again = app(["-SeedJoined", ids.laundry])
+        again.launch()
+        XCTAssertTrue(again.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
         openTimer(ids.pasta)
         save("mine")
         openTimer(ids.focus)
         save("focus")
-        list.terminate()
+        again.terminate()
 
         let people = app(["-SeedPeople", ids.laundry, "people"])
         people.launch()

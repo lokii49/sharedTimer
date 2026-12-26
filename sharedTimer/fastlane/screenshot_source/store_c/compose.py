@@ -28,7 +28,7 @@ NEW = ('<div style="display: inline-block; padding: 14px 34px; border-radius: 40
 IPHONE = [  # name, headline, subline, picture
     ("Timers", "All your timers,\nat a glance.", "Timers, countdowns, sequences\nand celebrations.", "mine"),
     ("Sharing", "Share it,\nperson by person.", "Choose who can change it\nand who can only view.", "people"),
-    ("PiP", "Float it over\nother apps.", "Picture in Picture keeps\nthe time in view.", "@pip"),
+    ("Ready", "Everything\nready at once.", "It tells you when to start\neach thing, with an alarm.", "plan"),
     ("TV", "Put it on the\nbig screen.", "AirPlay to a TV, with a code\nto follow along.", "@tv"),
     ("Sequence", "Work, break,\nrepeat.", "Phases in a loop, each with\nits own alarm.", "focus"),
     ("Celebrate", "Count down\nto the moment.", "Confetti at midnight, wherever\neach person is.", "celebration"),
@@ -36,7 +36,7 @@ IPHONE = [  # name, headline, subline, picture
 IPAD = [
     ("Timers", "All your timers, at a glance.", "Timers, countdowns, sequences and celebrations, side by side.", "mine"),
     ("Sharing", "Share it, person by person.", "Choose who can change it and who can only view.", "people"),
-    ("PiP", "Float it over other apps.", "Picture in Picture keeps the time in view.", "@pip"),
+    ("Ready", "Everything ready at once.", "Pick when dinner is ready: it tells you when to start each thing, with an alarm.", "plan"),
     ("Room", "Make it the room's clock.", "Show on Screen fills the iPad, with a code to follow along.", "show"),
     ("Sequence", "Work, break, repeat.", "Phases in a loop, each with its own alarm.", "focus"),
     ("Celebrate", "Count down to the moment.", "Confetti at midnight, wherever each person is.", "celebration"),
@@ -70,7 +70,7 @@ def drawn_host(lines, blocks, pip, pip_style):
     return (f'{bars}{boxes}<img src="{pip}" alt="" style="position: absolute; {pip_style}; border-radius: 40px; box-shadow: 0 40px 90px rgba(0,0,0,0.45)">')
 
 def iphone_slide(head, sub, pic):
-    new = NEW if pic == "@pip" else ""
+    new = NEW if pic in ("@pip", "plan") else ""
     top = (f'<div style="position: absolute; left: 0; right: 0; top: 150px; text-align: center">{new}'
            f'<div style="font-size: 116px; font-weight: 700; line-height: 1.08; letter-spacing: -1px">{text(head)}</div>'
            f'<div style="font-size: 50px; line-height: 1.35; color: rgba(255,255,255,0.72); margin-top: 40px">{text(sub)}</div></div>')
@@ -93,9 +93,9 @@ def iphone_slide(head, sub, pic):
     return page(1320, 2868, top + dev)
 
 def ipad_slide(head, sub, pic):
-    new = pic == "@pip"
+    new = pic in ("@pip", "plan")
     w, h, bezel, left, top_ = 1840, 1380, 26, 430, 560
-    if new:
+    if pic == "@pip":
         inner = ('<div style="position: absolute; inset: 0; background: #E8E4DC">'
                  + drawn_host([(160, y, w_) for y, w_ in [(200, 700), (270, 1100), (340, 980), (410, 860), (900, 1200), (970, 1040), (1040, 1150), (1110, 780)]],
                               [(160, 500, 1000, 340)], frame("pip"), "right: 60px; top: 760px; width: 620px") + '</div>')

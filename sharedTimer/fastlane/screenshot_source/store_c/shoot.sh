@@ -106,9 +106,9 @@ if [[ $WHICH != iphone ]]; then
 fi
 
 missing=()  # a failed capture leaves a gap: never compose a slide around it
-[[ $WHICH != ipad ]] && for f in mine focus people show-sheet celebration tv pip; do
+[[ $WHICH != ipad ]] && for f in mine plan focus people show-sheet celebration tv pip; do
   [[ -f $WORK/raw/iphone/$f.png ]] || missing+=(iphone/$f); done
-[[ $WHICH != iphone ]] && for f in mine focus people show celebration; do
+[[ $WHICH != iphone ]] && for f in mine plan focus people show celebration; do
   [[ -f $WORK/raw/ipad/$f.png ]] || missing+=(ipad/$f); done
 if (( ${#missing} )); then echo "error: missing captures: ${missing[*]}" >&2; exit 1; fi
 
