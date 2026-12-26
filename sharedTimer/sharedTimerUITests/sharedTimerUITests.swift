@@ -1547,6 +1547,18 @@ final class sharedTimerUITests: XCTestCase {
             }
             XCTFail("the seeded plan never showed")
         }
+        // -ClearReadyPlanSeeds removes the seeds and their timers. Before the test too: a
+        // plan an earlier failed run left showed as "the seeded plan" while no seed ran
+        // (iPad Air 13, 2026-12-26), and its start had passed, so nothing arrived.
+        func clearSeeds() {
+            app.terminate()
+            app.launchArguments = ["-ClearReadyPlanSeeds"]
+            app.launch()
+            XCTAssertTrue(app.descendants(matching: .any)["planRow-Dinner test"].waitForNonExistence(timeout: 10), "the seeds were cleared")
+            app.terminate()
+        }
+        clearSeeds()
+        addTeardownBlock { @MainActor in clearSeeds() }
 
         // 1. Start from the notification.
         launchSeeded(20)
@@ -1558,6 +1570,13 @@ final class sharedTimerUITests: XCTestCase {
         let shown = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shown.name = "Start notification"; shown.lifetime = .keepAlways; add(shown)
         banner().press(forDuration: 1.2)
         let start = springboard.buttons["Start"]
+        if !start.waitForExistence(timeout: 5) {
+            // The banner left before the press (iPad Air 13: found, then gone from the
+            // screenshot): the notification waits in Notification Center.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.001))
+                .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.6)))
+            if banner().waitForExistence(timeout: 5) { banner().press(forDuration: 1.2) }
+        }
         XCTAssertTrue(start.waitForExistence(timeout: 5), "the notification offers Start")
         let actions = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); actions.name = "Its actions"; actions.lifetime = .keepAlways; add(actions)
         start.tap()
@@ -1577,12 +1596,7 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["planStartNow"].waitForExistence(timeout: 10), "the tap opened the plan")
         let opened = XCTAttachment(screenshot: app.screenshot()); opened.name = "Plan opened from the notification"; opened.lifetime = .keepAlways; add(opened)
 
-        // Clean up: -ClearReadyPlanSeeds removes the seeds and their timers.
-        app.terminate()
-        app.launchArguments = ["-ClearReadyPlanSeeds"]
-        app.launch()
-        XCTAssertTrue(card.waitForNonExistence(timeout: 10))
-        app.terminate()
+        // Clean up: the teardown block clears the seeds (and the timer Start made).
         #endif
     }
 
