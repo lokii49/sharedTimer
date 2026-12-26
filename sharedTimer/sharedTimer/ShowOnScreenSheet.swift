@@ -15,6 +15,9 @@ import SwiftUI
 struct ShowOnScreenSheet: View {
     let payload: TimerPayload
     @AppStorage(DisplayLayout.showsQRKey) private var showsQR = true
+    @AppStorage(RoomWarning.enabledKey) private var warnsRoom = false
+    @AppStorage(RoomWarning.amberKey) private var amberAt = RoomWarning.standard.amberAt
+    @AppStorage(RoomWarning.redKey) private var redAt = RoomWarning.standard.redAt
     @ObservedObject private var stream = TVStream.shared
     @ObservedObject private var pip = TimerPiP.shared
     @State private var current: TimerPayload
@@ -70,13 +73,17 @@ struct ShowOnScreenSheet: View {
         CloudLinkStore.get(timerID: payload.id)?.isShared == true || TimerStore.isReadOnly(id: payload.id)
     }
 
+    private var roomWarning: RoomWarning? {
+        warnsRoom ? (RoomWarning.valid(amberAt: amberAt, redAt: redAt) ?? .standard) : nil
+    }
+
     private func reload() {
         if let stored = TimerStore.loadAll().first(where: { $0.id == payload.id }) { current = stored }
     }
 
     /// What the screen will show, drawn by the same stage.
     private var preview: some View {
-        DisplayStage(payload: current, showsQR: showsQR, acknowledgedEnd: nil)
+        DisplayStage(payload: current, showsQR: showsQR, acknowledgedEnd: nil, warning: roomWarning)
             .foregroundStyle(.white)
             .aspectRatio(16 / 9, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -99,7 +106,7 @@ struct ShowOnScreenSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("StartDisplay")
                 if TimerPiP.isSupported { PiPChoice(timerID: payload.id, isShared: isShared, tvBusy: stream.isActive) }
-                if let tvURL = DisplayQR.tvURL(for: current, showsQR: showsQR) {
+                if let tvURL = DisplayQR.tvURL(for: current, showsQR: showsQR, warning: roomWarning) {
                     Button { withAnimation { browserOpen.toggle() } } label: {
                         ChoiceRow(icon: "globe", title: "A browser or billboard",
                                   detail: Text("A link for any screen with a browser. Fixed: later changes don't reach it."),
@@ -119,6 +126,7 @@ struct ShowOnScreenSheet: View {
                     .font(.subheadline)
                     .tint(.green)
             }
+            roomWarningSettings
             NavigationLink {
                 BigScreenGuide()
             } label: {
@@ -133,6 +141,78 @@ struct ShowOnScreenSheet: View {
                     .foregroundStyle(Sky.roomInk)
             }
         }
+    }
+
+    // MARK: Warn the room
+
+    /// Owner's pick A (2026-12-26, canvas https://claude.ai/artifact/FnfWx7XL2Fr8315PAxujTb):
+    /// the switch, the two thresholds and a preview of each colour. Kept on this phone;
+    /// the TV link carries it too.
+    private var roomWarningSettings: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: $warnsRoom.animation()) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Warn the room")
+                    Text("Colors as time runs out")
+                        .font(.footnote)
+                        .foregroundStyle(Sky.roomInk)
+                }
+            }
+            .font(.subheadline)
+            .tint(.green)
+            .accessibilityIdentifier("RoomWarningToggle")
+            if warnsRoom {
+                thresholdRow("Amber at", selection: $amberAt, choices: RoomWarning.amberChoices, id: "RoomWarningAmber")
+                thresholdRow("Red at", selection: $redAt, choices: RoomWarning.redChoices(below: amberAt), id: "RoomWarningRed")
+                HStack(spacing: 10) {
+                    warningPreview(.amber)
+                    warningPreview(.red)
+                }
+                .accessibilityHidden(true)
+                Text("The screen turns amber, then red, with the time left in words, so color isn't the only sign. The browser link carries it too.")
+                    .font(.footnote)
+                    .foregroundStyle(Sky.roomInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onChange(of: amberAt) { _, amber in
+            if redAt >= amber { redAt = RoomWarning.redChoices(below: amber).last ?? RoomWarning.redChoices[0] }
+        }
+    }
+
+    private func thresholdRow(_ title: LocalizedStringKey, selection: Binding<Double>, choices: [Double], id: String) -> some View {
+        HStack {
+            Text(title).font(.subheadline)
+            Spacer()
+            Picker(title, selection: selection) {
+                ForEach(choices, id: \.self) { Text(Self.choiceText($0)).tag($0) }
+            }
+            .pickerStyle(.menu)
+            .tint(Color(red: 1, green: 0.78, blue: 0.62))
+            .accessibilityIdentifier(id)
+        }
+    }
+
+    static func choiceText(_ seconds: Double) -> String {
+        let whole = Int(seconds)
+        if whole < 60 { return String(localized: "\(whole) sec", comment: "Warn the room threshold") }
+        return String(localized: "\(whole / 60) min", comment: "Warn the room threshold")
+    }
+
+    /// A small frame just past the threshold, drawn by the same stage.
+    private func warningPreview(_ stage: RoomWarning.Stage) -> some View {
+        let warning = roomWarning ?? .standard
+        let left = (stage == .red ? warning.redAt : warning.amberAt) - 2
+        let now = Date()
+        // A fresh plain timer with this one's name: no sequence, recurrence or photo.
+        let sample = TimerPayload(id: "room-warning-preview", label: current.label, endDate: now.addingTimeInterval(left),
+                                  duration: max(warning.amberAt * 2, 600), kind: current.kind)
+        return GeometryReader { proxy in
+            DisplayFrame(payload: sample, showsQR: false, acknowledgedEnd: nil, date: now, size: proxy.size, warning: warning)
+        }
+        .foregroundStyle(.white)
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
     /// The AirPlay row: the system picker lies over it, since only a tap on it can

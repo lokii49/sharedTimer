@@ -2144,6 +2144,15 @@ final class sharedTimerUITests: XCTestCase {
                 let back = app.buttons["BackButton"].firstMatch
                 if back.exists { back.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
                 if !start.waitForExistence(timeout: 3) || !start.isHittable { app.swipeDown() }
+                // Warn the room (1.0.18): off by default; on shows its two thresholds.
+                let warn = app.switches["RoomWarningToggle"]
+                if !warn.exists || !warn.isHittable { app.swipeUp() }
+                XCTAssertTrue(warn.waitForExistence(timeout: 3))
+                XCTAssertEqual(warn.value as? String, "0", "Warn the room starts off")
+                warn.switches.firstMatch.tap()
+                XCTAssertTrue(app.buttons["RoomWarningAmber"].waitForExistence(timeout: 3) || app.otherElements["RoomWarningAmber"].exists)
+                shot("Show on Screen · warn the room")
+                if !start.isHittable { app.swipeDown() }
                 sheetShot = true
             }
             start.tap()
@@ -2192,12 +2201,29 @@ final class sharedTimerUITests: XCTestCase {
         turn(.portrait, expect: "portrait"); shot("Portrait · paused")
         close()
 
+        // Warned: 4 minutes left is amber, with the words under the time.
+        let pasta = try importTimer("Pasta", end: 240, dur: "600", kind: "timer")
+        try openDisplay(pasta)
+        turn(.landscapeLeft, expect: "corner")
+        XCTAssertTrue(app.staticTexts["5 min left"].waitForExistence(timeout: 3), "the warning's words under the time")
+        shot("Corner · warn the room, amber")
+        reveal(app.buttons["DisplayDone"])
+        app.buttons["DisplayDone"].tap()
+        XCUIDevice.shared.orientation = .portrait
+        // Back to off, so other runs start from the default.
+        let warn = app.switches["RoomWarningToggle"]
+        if !warn.waitForExistence(timeout: 3) || !warn.isHittable { app.swipeUp() }
+        warn.switches.firstMatch.tap()
+        XCTAssertEqual(warn.value as? String, "0")
+        if app.buttons["ShowOnScreenClose"].waitForExistence(timeout: 3) { app.buttons["ShowOnScreenClose"].tap() }
+        if app.buttons["Done"].firstMatch.waitForExistence(timeout: 3) { app.buttons["Done"].firstMatch.tap() }
+
         let over = try importTimer("Doors open", end: -95, dur: "600", kind: "timer")
         try openDisplay(over)
         turn(.landscapeLeft, expect: "corner"); shot("Corner · finished, overtime")
         close()
 
-        for id in [countdown, short, paused, over] {
+        for id in [countdown, short, paused, pasta, over] {
             app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
             let delete = app.buttons["Delete"]
             // Cleanup only: under load the confirmation's button was found, then gone

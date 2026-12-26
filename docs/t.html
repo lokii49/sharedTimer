@@ -162,6 +162,29 @@
     return a.map((v, i) => Math.round(v + (b[i] - v) * t));
   }
 
+  // Warn the room (display=1 only, the app's RoomWarning, 1.0.18): `warn=<amber>,<red>`
+  // in whole seconds, amber > red >= 1, amber <= a day; anything else is ignored. The
+  // stops are the app's (DisplayMode.swift), top to bottom.
+  const WARN_SKIES = { amber: [[58,34,8],[138,75,12],[242,163,58]], red: [[58,8,16],[138,20,36],[255,74,74]] };
+  function parseWarn(raw) {
+    if (raw === null) return null;
+    const m = /^(\d{1,5}),(\d{1,5})$/.exec(raw);
+    if (!m) return null;
+    const amber = Number(m[1]), red = Number(m[2]);
+    return red >= 1 && amber > red && amber <= 86400 ? { amber, red } : null;
+  }
+  function warnStage(warn, remaining) {
+    if (!warn) return null;
+    return remaining <= warn.red ? "red" : remaining <= warn.amber ? "amber" : null;
+  }
+  function warnWords(seconds) {
+    return seconds < 60 ? `${seconds} sec left` : `${Math.floor(seconds / 60)} min left`;
+  }
+  function paintWarning(stage) {
+    const s = WARN_SKIES[stage].map((c) => `rgb(${c[0]},${c[1]},${c[2]})`);
+    document.body.style.background = `linear-gradient(180deg, ${s[0]}, ${s[1]} 55%, ${s[2]} 100%)`;
+  }
+
   function paintSky(family, drain) {
     const fam = SKIES[family];
     const t = Math.min(1, Math.max(0, drain)) ** 2; // eased, like Sky.swift
@@ -549,6 +572,7 @@
   const clockEl = document.getElementById("clock");
   // Show on Screen (display=1): see showOnScreen() below.
   const displayMode = rawParam("display") === "1";
+  const roomWarning = displayMode ? parseWarn(rawParam("warn")) : null;
   // Shrinks the digits so the whole text fits on one line: a thin digit is about 0.6 em
   // wide, and the body has 24px of padding each side. Only rewritten when the length
   // changes (once a minute at most), not every tick.
@@ -736,7 +760,13 @@
     const onLinkPhase = !rolled && (!projected || projected.index === sequence.loopIndex * sequence.phases.length + sequence.phaseIndex);
     const span = currentDuration + (onLinkPhase && Number.isFinite(extraSeconds) && extraSeconds > 0 ? extraSeconds : 0);
     const drained = done || pending || Number.isFinite(pausedSeconds) ? 0 : Math.min(1, Math.max(0, 1 - remaining / Math.max(1, span)));
-    paintSky(family, drained);
+    // Only while running, like the app: paused, scheduled and finished keep their sky.
+    const stage = displayMode && !done && !pending && !Number.isFinite(pausedSeconds) ? warnStage(roomWarning, remaining) : null;
+    if (stage) {
+      paintWarning(stage);
+      const words = warnWords(stage === "red" ? roomWarning.red : roomWarning.amber);
+      statusEl.textContent = words;
+    } else paintSky(family, drained);
     if (displayMode) showDisplayState(done ? "Time's up" : pending ? "Scheduled" : Number.isFinite(pausedSeconds) ? "Paused"
       : kind === "countdown" ? "Countdown" : "Timer",
       done || pending ? null : Number.isFinite(pausedSeconds) ? Math.min(1, Math.max(0, 1 - pausedSeconds / Math.max(1, span))) : drained);
@@ -781,7 +811,7 @@
       const eq = piece.indexOf("=");
       let name;
       try { name = decodeURIComponent(eq < 0 ? piece : piece.slice(0, eq)); } catch (_) { return true; }
-      return name !== "display" && name !== "ckshare" && name !== "qr";
+      return name !== "display" && name !== "ckshare" && name !== "qr" && name !== "warn";
     });
     const url = (location.origin || "") + (location.pathname || "") + (kept.length ? "?" + kept.join("&") : "");
     return new TextEncoder().encode(url).length <= 1200 ? url : null;

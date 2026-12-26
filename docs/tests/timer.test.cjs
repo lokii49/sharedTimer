@@ -554,6 +554,35 @@ test('the display QR link drops display and ckshare and keeps every other byte',
   assert.equal(long.appended.length, 0);
 });
 
+// Warn the room (1.0.18, the app's RoomWarning): `warn=<amber>,<red>` under display=1.
+test('warn turns the display sky amber, then red, with the words, only while running', () => {
+  const p = page({ display: '1', warn: '300,60', end: String(epoch + 600), dur: '600' });
+  assert(!p.document.body.style.background.includes('rgb(242,163,58)'), 'not yet: 10 min left');
+  p.advance(301);
+  assert(p.document.body.style.background.includes('rgb(242,163,58)'), 'amber at 4:59');
+  assert.equal(p.elements.status.textContent, '5 min left');
+  p.advance(541);
+  assert(p.document.body.style.background.includes('rgb(255,74,74)'), 'red at 0:59');
+  assert.equal(p.elements.status.textContent, '1 min left');
+  p.advance(700);
+  assert(!p.document.body.style.background.includes('rgb(255,74,74)'), 'finished keeps the overcast sky');
+  // Paused, the normal page, and malformed pairs: no warning.
+  const paused = page({ display: '1', warn: '300,60', paused: '30' });
+  assert(!paused.document.body.style.background.includes('rgb(255,74,74)'));
+  assert.equal(paused.elements.status.textContent, 'Paused');
+  const normal = page({ warn: '300,60', end: String(epoch + 30) });
+  assert(!normal.document.body.style.background.includes('rgb(255,74,74)'));
+  for (const bad of ['60,300', '60,60', '300,0', '300', '300,60,1', '1e3,60', '-300,60', '99999,60'])
+    assert(!page({ display: '1', warn: bad, end: String(epoch + 30) }).document.body.style.background.includes('rgb(255,74,74)'), bad);
+  // A short run is red from its start; 30 s reads in seconds.
+  const plank = page({ display: '1', warn: '120,30', end: String(epoch + 25), dur: '45' });
+  assert.equal(plank.elements.status.textContent, '30 sec left');
+});
+test('the display QR link drops warn too', () => {
+  const p = page({}, { search: '?id=a&label=T&end=1800000060&display=1&qr=1&warn=300,60' });
+  assert.equal(p.context.displayQRURL(p.context.window.location), 'https://mirrornotes.org/timer?id=a&label=T&end=1800000060');
+});
+
 // Celebrations (Glass Room stage 9): `cel`, Celebration.swift's envelope.
 function cel(c) { return JSON.stringify({ version: 1, celebration: { message: 'Happy New Year 2027!', emoji: ['🎆', '🥂', '✨'], effect: 'confetti', floating: true, zone: 'Europe/London', from: 'Sam', ...c } }); }
 function inZone(zone, fn) {
