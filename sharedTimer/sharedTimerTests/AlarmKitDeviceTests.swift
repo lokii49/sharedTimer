@@ -60,6 +60,73 @@ final class AlarmKitDeviceTests {
         return TimerPayload(id: UUID().uuidString, label: phase.label, endDate: end, duration: phase.duration, kind: .timer, sequence: seq)
     }
 
+    private func runOutWarningDate(_ id: String) async -> Date? {
+        let warning = NotificationScheduler.runOutWarningID(id: id)
+        let pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
+        return pending.first { $0.identifier == warning }.flatMap { ($0.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate() }
+    }
+
+    /// 1.0.18 A6: a sequence longer than the 8-alarm window gets one "going quiet"
+    /// notification at the end of its 7th armed occurrence; a re-arm moves it, a pause
+    /// or the end of the run removes it, and a run the window covers gets none. Starts
+    /// an hour out, so nothing rings.
+    @MainActor
+    @Test func runOutWarningFollowsTheAlarmWindow() async {
+        let long = sequence(loops: 6, end: Date().addingTimeInterval(3600))   // 12 occurrences
+        created.append(long)
+        TimerStore.save(long)
+        await AlarmController.rescheduleAwaiting(for: long)
+        let window = long.upcomingSequencePhases(limit: AlarmController.sequenceWindow)
+        let armed = window.filter { alarmsByID()[AlarmController.phaseAlarmID(timerID: long.id, globalIndex: $0.globalIndex)] != nil }
+        #expect(armed.count == 8, "all 8 of the window armed")
+        guard let first = await runOutWarningDate(long.id) else {
+            Issue.record("the warning is pending")
+            await tearDown()
+            return
+        }
+        #expect(abs(first.timeIntervalSince(window[6].endDate)) < 3, "at the 7th occurrence's end: \(first) vs \(window[6].endDate)")
+
+        // A re-arm after +5 min moves it with the window.
+        let extended = long.extended(by: 300)
+        TimerStore.save(extended)
+        await AlarmController.rescheduleAwaiting(for: extended)
+        let moved = await runOutWarningDate(long.id)
+        #expect(moved.map { abs($0.timeIntervalSince(first) - 300) < 3 } == true, "moved by the extension: \(String(describing: moved))")
+
+        // Paused: gone; resumed: back.
+        let paused = extended.paused()
+        TimerStore.save(paused)
+        await AlarmController.rescheduleAwaiting(for: paused)
+        #expect(await runOutWarningDate(long.id) == nil, "a paused sequence has no warning")
+        let resumed = paused.resumed()
+        TimerStore.save(resumed)
+        await AlarmController.rescheduleAwaiting(for: resumed)
+        #expect(await runOutWarningDate(long.id) != nil, "resuming plans it again")
+
+        // The run ended (Cancel's exhausted snapshot): gone.
+        var ended = resumed
+        ended.sequence?.loopIndex = 6
+        ended.sequence?.phaseIndex = 0
+        TimerStore.save(ended)
+        await AlarmController.rescheduleAwaiting(for: ended)
+        #expect(await runOutWarningDate(long.id) == nil, "an ended sequence has no warning")
+
+        // Deleted: gone (cancel covers it with the timer's other notifications).
+        TimerStore.save(resumed)
+        await AlarmController.rescheduleAwaiting(for: resumed)
+        #expect(await runOutWarningDate(long.id) != nil)
+        NotificationScheduler.cancel(id: resumed.id)
+        #expect(await runOutWarningDate(long.id) == nil, "cancelling the timer's notifications removes it")
+
+        // A run the window holds whole (4 loops = 8 occurrences): none.
+        let short = sequence(loops: 4, end: Date().addingTimeInterval(3600))
+        created.append(short)
+        TimerStore.save(short)
+        await AlarmController.rescheduleAwaiting(for: short)
+        #expect(await runOutWarningDate(short.id) == nil, "a sequence the window covers gets no warning")
+        await tearDown()
+    }
+
     /// AL3: the tick advances a sequence the moment its phase ends and re-arms. AlarmKit
     /// can still list the ending phase's alarm as counting down then; cancelling it lost
     /// the alert. Vibrate-only (silent tone), so nothing sounds.
