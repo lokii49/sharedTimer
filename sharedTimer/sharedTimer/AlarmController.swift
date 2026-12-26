@@ -658,6 +658,9 @@ enum AlarmController {
         // empty window, and every alarm from it on, a ringing one too, was cancelled
         // (alarms audit #3). Idempotent for a copy already current.
         let payload = handed.advancedSequence()
+        // The run-out warning (A6) is re-planned below; gone with the run otherwise.
+        let warningID = NotificationScheduler.runOutWarningID(id: payload.id)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [warningID])
         guard let sequence = payload.sequence, let current = payload.sequenceGlobalIndex else { return }
         let total = sequence.phases.count * sequence.loopCount
         let existing = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -755,8 +758,6 @@ enum AlarmController {
             if result != .scheduled && entry.id != currentID { break }
         }
         TimerStore.setAlarmKitArmed(id: payload.id, currentArmed || !covered.isEmpty)
-        let warningID = NotificationScheduler.runOutWarningID(id: payload.id)
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [warningID])
         if !window.isEmpty {
             // Pre-arm notifications only for phases AlarmKit did not cover. This
             // includes quiet phases and scheduling failures, without double alerts.
@@ -794,7 +795,8 @@ enum AlarmController {
         content.title = name.isEmpty ? String(localized: "Your sequence will go quiet") : String(localized: "“\(name)” will go quiet")
         content.body = String(localized: "Its alarms are set for one more phase. Open Timer to keep it ringing.")
         content.sound = .default
-        content.userInfo = ["timerID": payload.id]
+        // Not "timerID": finish handling reads that key; this is no finish.
+        content.userInfo = ["runOutTimerID": payload.id]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
         let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
