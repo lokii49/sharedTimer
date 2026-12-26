@@ -63,13 +63,16 @@
      layout). Only this mode loads timer-qr.js; the normal page is unchanged. */
   body.display { justify-content: flex-start; align-items: flex-start; gap: 1.4vh; padding: 16vh 6vw 6vh; cursor: none; }
   body.display.pointer { cursor: auto; }
+  @media (orientation: landscape) { body.display.bigqr { --qrspace: calc(var(--qrside) + 2.8vw + 3vw); } }
   body.display .label { font-size: clamp(22px, 3.4vw, 72px); font-weight: 400; letter-spacing: 0; text-transform: none; opacity: 1; text-align: left; }
   body.display .clock { font-weight: 200; letter-spacing: -0.03em; line-height: 1; text-align: left; }
   body.display .sub { font-size: clamp(14px, 1.7vw, 36px); font-weight: 300; text-align: left; }
   body.display .calendar, body.display .open, body.display .hint { display: none; }
   /* --qrmin (set from the code's size): a long link's code grows to 3 px a module, the
      app's QRCode.displaySide, so it stays readable across a room. */
-  .qrcard { position: fixed; right: 4.4vw; bottom: 7vh; width: max(clamp(150px, 18.4vw, 380px), calc(var(--qrmin, 0px) + 2.8vw)); padding: 1.4vw;
+  /* Growth is for big screens: on a phone-sized window the cap keeps today's size. */
+  body.display { --qrside: min(var(--qrmin, 0px), 40vh, 26vw); }
+  .qrcard { position: fixed; right: 4.4vw; bottom: 7vh; width: max(clamp(150px, 18.4vw, 380px), calc(var(--qrside) + 2.8vw)); padding: 1.4vw;
             display: flex; flex-direction: column; align-items: center; gap: 0.9vw;
             background: #fff; color: #0a0a0e; border-radius: 1.7vw; }
   .qrcard img { display: block; width: 100%; height: auto; }
@@ -80,7 +83,7 @@
   .dcaption { margin: 0; font-size: clamp(11px, 1.2vw, 24px); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.72; }
   body.done.overtime .dcaption { opacity: 1; color: rgb(255, 153, 82); }
   /* Corner's progress line, from the left margin to the QR card. */
-  .dbar { position: fixed; left: 6vw; right: calc(4.4vw + max(clamp(150px, 18.4vw, 380px), calc(var(--qrmin, 0px) + 2.8vw)) + 3vw); bottom: 9vh; height: max(3px, 0.32vw);
+  .dbar { position: fixed; left: 6vw; right: calc(4.4vw + max(clamp(150px, 18.4vw, 380px), calc(var(--qrside) + 2.8vw)) + 3vw); bottom: 9vh; height: max(3px, 0.32vw);
           border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
   .dbar span { display: block; height: 100%; width: 0; background: rgba(255, 255, 255, 0.85); }
   body.noqr .dbar { right: 6vw; }
@@ -104,8 +107,12 @@
     body.display .sub { font-size: clamp(14px, 2.8vw, 36px); }
     .qrcard { left: 50%; right: auto; transform: translateX(-50%); bottom: 5.6vh; width: auto; max-width: 88vw;
               flex-direction: row; gap: 3vw; padding: 2.2vw 4vw 2.2vw 2.2vw; border-radius: 3.4vw; }
-    .qrcard img { width: max(min(24vw, 14vh), var(--qrmin, 0px)); }
-    /* A grown code puts the words under it, like the app's Portrait. */
+    body.display { --qrside: min(var(--qrmin, 0px), 40vw, 24vh); }
+    .qrcard img { width: max(min(24vw, 14vh), var(--qrside)); }
+  }
+  /* A grown code puts the words under it, like the app's Portrait: only on a screen
+     big enough to grow it past the row (a phone keeps the row). */
+  @media (orientation: portrait) and (min-width: 700px) {
     .qrcard.big { flex-direction: column; padding: 2.2vw; }
     .qrcard.big p { text-align: center; }
     .qrcard p { font-size: clamp(14px, 3.4vw, 40px); text-align: left; white-space: nowrap; }
@@ -587,8 +594,9 @@
     if (length === fittedLength) return;
     fittedLength = length;
     const fit = (length * 0.62).toFixed(2);
+    // Beside a grown QR card (landscape), the digits keep clear of it.
     clockEl.style.fontSize = displayMode
-      ? `min(16vw, 30vh, calc(88vw / ${fit}))`
+      ? `min(16vw, 30vh, calc((88vw - var(--qrspace, 0px)) / ${fit}))`
       : `min(clamp(56px, 17vw, 96px), calc((100vw - 48px) / ${fit}))`;
   }
   const statusEl = document.getElementById("status");
@@ -912,8 +920,11 @@
         const modules = code.getModuleCount();
         document.getElementById("qr").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(qrSVG(code));
         const side = qrMinPx(modules);
-        if (card.style.setProperty) card.style.setProperty("--qrmin", side + "px");
-        card.classList.toggle("big", side > 200);
+        if (document.body.style.setProperty) document.body.style.setProperty("--qrmin", side + "px");
+        // Past today's size the clock makes room (landscape); past the row's width
+        // (240, the app's portraitRowLimit) the words go under the code (portrait).
+        document.body.classList.toggle("bigqr", side > 200);
+        card.classList.toggle("big", side > 240);
         card.hidden = false;
       };
       document.head.appendChild(loader);

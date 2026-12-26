@@ -530,9 +530,11 @@ private struct DisplayCanvas: View {
 
     /// Corner's code: 200 as before, bigger for a long link (QRCode.displaySide).
     private var cornerSide: CGFloat { qr.map { QRCode.displaySide(base: 200, modules: $0.size) } ?? 0 }
-    /// Portrait's code: 176 as before, bigger for a long link, then with the words under it.
+    /// Portrait's code: 176 as before, bigger for a long link. The words stay beside it
+    /// while the row still fits (up to 240) and go under it beyond.
     private var portraitSide: CGFloat { qr.map { QRCode.displaySide(base: 176, modules: $0.size) } ?? 0 }
-    private var portraitStacks: Bool { portraitSide > 176 }
+    private var portraitStacks: Bool { portraitSide > Self.portraitRowLimit }
+    static let portraitRowLimit: CGFloat = 240
 
     private var corner: some View {
         ZStack(alignment: .topLeading) {

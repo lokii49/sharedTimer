@@ -88,4 +88,38 @@ import Testing
             }
         }
     }
+
+    /// The tallest Portrait: days line, a long title, the largest code, "Alarm sounding";
+    /// and how long the TV stream takes to draw a frame with that code (attached, logged).
+    @Test func worstCasePortraitAndFrameTime() throws {
+        let labels = ["Riverside night market opening and fair", "उद्घाटन समारोह", "Long break and a walk", "Work"]
+        let phases = (0..<4).map { SequencePhase(label: labels[$0], duration: 86_400 * 2) }
+        let now = Date()
+        var payload = TimerPayload(id: UUID().uuidString, label: phases[0].label, endDate: now.addingTimeInterval(86_400 * 2 - 60),
+                                   duration: 86_400 * 2, sequence: SequenceInfo(phases: phases, loopCount: 9, phaseIndex: 0, loopIndex: 0))
+        payload.label = phases[0].label
+        let bytes = payload.url().absoluteString.utf8.count
+        let matrix = try #require(QRCode.matrix(for: payload.url()), "\(bytes) bytes")
+        #expect(matrix.size >= 101, "a long code: \(matrix.size) modules, \(bytes) bytes")
+        let portrait = DisplayFrame(payload: payload, showsQR: true, acknowledgedEnd: nil, date: now,
+                                    size: CGSize(width: 720, height: 1280), sounding: true)
+            .foregroundStyle(.white).environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: portrait)
+        renderer.scale = 1
+        Attachment.record(try #require(renderer.uiImage?.pngData()), named: "qr-worst-portrait.png")
+
+        let frame = DisplayFrame(payload: payload, showsQR: true, acknowledgedEnd: nil, date: now, size: TVStreamEncoder.size)
+            .foregroundStyle(.white).environment(\.colorScheme, .dark)
+        let clock = ContinuousClock()
+        let elapsed = try clock.measure {
+            for _ in 0..<10 {
+                let tv = ImageRenderer(content: frame)
+                tv.scale = 1
+                _ = try #require(tv.cgImage)
+            }
+        }
+        let perFrame = elapsed / 10
+        print("QR frame time: \(perFrame) per 1280x720 frame, \(matrix.size) modules")
+        #expect(perFrame < .milliseconds(200), "a TV frame with the largest code: \(perFrame)")
+    }
 }

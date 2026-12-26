@@ -500,7 +500,7 @@ test('display=1 shows the timer for a room and loads the QR library; the normal 
   assert(shown.classes.has('display'));
   assert.equal(shown.elements.dhint.hidden, false);
   assert.deepEqual(shown.appended.map(node => node.src), ['timer-qr.js']);
-  assert.equal(shown.elements.clock.style.fontSize, 'min(16vw, 30vh, calc(88vw / 3.10))');
+  assert.equal(shown.elements.clock.style.fontSize, 'min(16vw, 30vh, calc((88vw - var(--qrspace, 0px)) / 3.10))');
   assert.equal(shown.elements.clock.textContent, '01:00');
 
   // Upright, the day count gets its own line: marked here, stacked by the portrait CSS.
