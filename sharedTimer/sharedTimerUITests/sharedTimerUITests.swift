@@ -1427,6 +1427,10 @@ final class sharedTimerUITests: XCTestCase {
         }
         itemField.typeText(item)
         let made = XCTAttachment(screenshot: app.screenshot()); made.name = "Ready at A"; made.lifetime = .keepAlways; add(made)
+        // An upright iPhone and the iPad keep the picked layout while typing: the big
+        // Start at the foot, never the top bar (that's the open Duo's and a turned
+        // phone's).
+        XCTAssertFalse(app.navigationBars.buttons["planStart"].exists, "the big Start stays while typing")
         let start = app.buttons["planStart"]
         XCTAssertTrue(start.isEnabled)
         start.tap()
@@ -1498,12 +1502,76 @@ final class sharedTimerUITests: XCTestCase {
         let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Potatoes test")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 10), "Start made the item's timer")
         let mine = XCTAttachment(screenshot: app.screenshot()); mine.name = "Mine after Start"; mine.lifetime = .keepAlways; add(mine)
-        // Clean up: a launch without the flag removes the seed, its timer and alarms.
+        // Clean up: -ClearReadyPlanSeeds removes the seed, its timer and alarms.
         app.terminate()
-        app.launchArguments = []
+        app.launchArguments = ["-ClearReadyPlanSeeds"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Potatoes test")).firstMatch
             .waitForNonExistence(timeout: 10))
+        app.terminate()
+        #endif
+    }
+
+    /// Ready at without AlarmKit (the simulator): each start is a notification whose
+    /// Start action makes the item's timer, and a tap on one opens the plan, even on a
+    /// cold launch.
+    @MainActor
+    func testReadyAtNotificationStartsAndOpens() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("A device with AlarmKit gets the start alarm instead")
+        #else
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let app = XCUIApplication()
+        func banner() -> XCUIElement {
+            springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Start Potatoes test")).firstMatch
+        }
+
+        // A process the simulator started in the background (no arguments) was once
+        // taken over by launch(), so the seed never ran: relaunch until it shows.
+        func launchSeeded(_ seconds: Int) {
+            for _ in 0..<3 {
+                app.launchArguments = ["-SeedReadyPlan", "\(seconds)"]
+                app.launch()
+                if app.descendants(matching: .any)["planRow-Dinner test"].waitForExistence(timeout: 6) { return }
+                app.terminate()
+            }
+            XCTFail("the seeded plan never showed")
+        }
+
+        // 1. Start from the notification.
+        launchSeeded(20)
+        // A first run asks for notification permission.
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(banner().waitForExistence(timeout: 40), "the start notification arrived")
+        let shown = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shown.name = "Start notification"; shown.lifetime = .keepAlways; add(shown)
+        banner().press(forDuration: 1.2)
+        let start = springboard.buttons["Start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "the notification offers Start")
+        let actions = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); actions.name = "Its actions"; actions.lifetime = .keepAlways; add(actions)
+        start.tap()
+        sleep(3)
+        app.activate()
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Potatoes test")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "Start made the item's timer")
+        let mine = XCTAttachment(screenshot: app.screenshot()); mine.name = "Mine after Start"; mine.lifetime = .keepAlways; add(mine)
+
+        // 2. A tap with Timer not running opens the plan.
+        app.terminate()
+        launchSeeded(15)
+        app.terminate()
+        XCTAssertTrue(banner().waitForExistence(timeout: 40), "the second start notification arrived")
+        banner().tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(app.buttons["planStartNow"].waitForExistence(timeout: 10), "the tap opened the plan")
+        let opened = XCTAttachment(screenshot: app.screenshot()); opened.name = "Plan opened from the notification"; opened.lifetime = .keepAlways; add(opened)
+
+        // Clean up: -ClearReadyPlanSeeds removes the seeds and their timers.
+        app.terminate()
+        app.launchArguments = ["-ClearReadyPlanSeeds"]
+        app.launch()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 10))
         app.terminate()
         #endif
     }

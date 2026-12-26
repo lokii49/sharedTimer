@@ -29,6 +29,7 @@ enum ReadyPlanColors {
 struct ReadyPlanRow: View {
     let plan: ReadyPlan
     let now: Date
+    var timers: [String: TimerPayload] = [:]
 
     var body: some View {
         let next = plan.next
@@ -44,7 +45,7 @@ struct ReadyPlanRow: View {
                 Text(verbatim: plan.name.isEmpty ? String(localized: "Ready at") : plan.name)
                     .font(.body.weight(.semibold))
                     .lineLimit(1)
-                Text(verbatim: Self.detail(plan, at: now))
+                Text(verbatim: Self.detail(plan, at: now, timers: timers))
                     .font(.footnote)
                     .foregroundStyle(GlassRoom.sub)
                     .lineLimit(2)
@@ -68,16 +69,16 @@ struct ReadyPlanRow: View {
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(GlassRoom.peach.opacity(0.45), lineWidth: 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: plan.name.isEmpty ? String(localized: "Ready at") : plan.name))
-        .accessibilityValue(Text(verbatim: Self.detail(plan, at: now)))
+        .accessibilityValue(Text(verbatim: Self.detail(plan, at: now, timers: timers)))
         .accessibilityAddTraits(.isButton)
     }
 
     /// "Next: Potatoes at 6:50 PM · 2 of 3 to start", "Start Potatoes now", "All
     /// started · ready 7:35 PM".
-    static func detail(_ plan: ReadyPlan, at now: Date) -> String {
+    static func detail(_ plan: ReadyPlan, at now: Date, timers: [String: TimerPayload] = [:]) -> String {
         let waiting = plan.waiting
         guard let next = waiting.first else {
-            let ready = plan.expectedReady(at: now).formatted(date: .omitted, time: .shortened)
+            let ready = plan.expectedReady(at: now, timers: timers).formatted(date: .omitted, time: .shortened)
             return String(localized: "All started · ready \(ready)")
         }
         let start = plan.plannedStart(of: next)
@@ -94,6 +95,13 @@ struct ReadyPlanView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var plan: ReadyPlan?
     @State private var confirmingDelete = false
+    /// The items' timers as stored: a pause, +1:00 or Stop on one moves the plan.
+    @State private var stored: [String: TimerPayload] = [:]
+
+    private func reload() {
+        plan = ReadyPlanStore.plan(id: planID)
+        stored = Dictionary(TimerStore.loadAll().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
 
     var body: some View {
         NavigationStack {
@@ -131,9 +139,9 @@ struct ReadyPlanView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .onAppear { plan = ReadyPlanStore.plan(id: planID) }
-        .onReceive(NotificationCenter.default.publisher(for: ReadyPlanStore.changed)) { _ in plan = ReadyPlanStore.plan(id: planID) }
-        .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in plan = ReadyPlanStore.plan(id: planID) }
+        .onAppear { reload() }
+        .onReceive(NotificationCenter.default.publisher(for: ReadyPlanStore.changed)) { _ in reload() }
+        .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in reload() }
     }
 
     @ViewBuilder private func content(_ plan: ReadyPlan, now: Date) -> some View {
@@ -141,9 +149,9 @@ struct ReadyPlanView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Ready at \(plan.readyAt.formatted(date: .omitted, time: .shortened))")
                     .font(.title3.weight(.semibold))
-                let slip = plan.slip(at: now)
+                let slip = plan.slip(at: now, timers: stored)
                 if slip >= 60 {
-                    Text("Running \(TimeFormat.remaining(slip)) late: ready \(plan.expectedReady(at: now).formatted(date: .omitted, time: .shortened))")
+                    Text("Running \(TimeFormat.remaining(slip)) late: ready \(plan.expectedReady(at: now, timers: stored).formatted(date: .omitted, time: .shortened))")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GlassRoom.peach)
                 }
@@ -191,7 +199,7 @@ struct ReadyPlanView: View {
                         in: RoundedRectangle(cornerRadius: 28, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(GlassRoom.peach.opacity(0.45), lineWidth: 1))
         } else {
-            let ready = plan.expectedReady(at: now)
+            let ready = plan.expectedReady(at: now, timers: stored)
             VStack(alignment: .leading, spacing: 6) {
                 Text(ready > now ? "Everything's started" : "Ready").glassSectionTitle()
                 if ready > now {
@@ -214,14 +222,14 @@ struct ReadyPlanView: View {
         return VStack(spacing: 0) {
             ForEach(ordered, id: \.element.id) { index, item in
                 ReadyChecklistRow(item: item, color: ReadyPlanColors.color(index), plannedStart: plan.plannedStart(of: item),
-                                  isNext: item.id == nextID, now: now)
+                                  isNext: item.id == nextID, now: now, timers: stored)
                 Divider().overlay(.white.opacity(0.1))
             }
             HStack(spacing: 14) {
                 Circle().fill(.white).frame(width: 26, height: 26).accessibilityHidden(true)
                 Text("Everything ready").font(.body.weight(.semibold))
                 Spacer()
-                Text(plan.expectedReady(at: now).formatted(date: .omitted, time: .shortened))
+                Text(plan.expectedReady(at: now, timers: stored).formatted(date: .omitted, time: .shortened))
                     .font(.body.monospacedDigit())
             }
             .frame(minHeight: 58)
@@ -237,7 +245,7 @@ struct ReadyPlanView: View {
         Task {
             await LiveActivityActions.startPlanItem(planID: plan.id, itemID: item.id)
             await MainActor.run {
-                self.plan = ReadyPlanStore.plan(id: planID)
+                reload()
                 NotificationCenter.default.post(name: ReadyPlanStore.changed, object: nil)
             }
         }
@@ -259,6 +267,7 @@ private struct ReadyChecklistRow: View {
     let plannedStart: Date
     let isNext: Bool
     let now: Date
+    let timers: [String: TimerPayload]
 
     var body: some View {
         HStack(spacing: 14) {
@@ -287,13 +296,14 @@ private struct ReadyChecklistRow: View {
     private var note: String {
         let length = RecentTimer.lengthText(item.duration)
         guard let started = item.startedAt else { return length }
-        if item.isDone(at: now) { return String(localized: "Done · \(length)") }
+        if item.isDone(at: now, timers: timers) { return String(localized: "Done · \(length)") }
+        if item.isPaused(timers: timers) { return String(localized: "Paused") }
         return String(localized: "Running · started \(started.formatted(date: .omitted, time: .shortened))")
     }
 
     private var trailing: String {
-        if let started = item.startedAt, !item.isDone(at: now) {
-            return TimeFormat.remaining(started.addingTimeInterval(item.duration).timeIntervalSince(now))
+        if let end = item.end(at: now, timers: timers), !item.isDone(at: now, timers: timers) {
+            return TimeFormat.remaining(end.timeIntervalSince(now))
         }
         if item.startedAt != nil { return "" }
         return plannedStart.formatted(date: .omitted, time: .shortened)
@@ -316,9 +326,24 @@ struct NewReadyPlanSheet: View {
     @State private var readyAt = NewReadyPlanSheet.defaultReadyAt()
     @State private var drafts: [Draft] = [Draft()]
     @FocusState private var focusedDraft: UUID?
-    /// While typing, Start moves to the top bar: riding the keyboard, the big button
-    /// covered the rows on short screens (the open iPhone Duo, 2026-12-26).
-    @State private var keyboardUp = false
+    /// While typing on a short iPhone screen, Start moves to the top bar: riding the
+    /// keyboard, the big button covered the rows and lost its tap (the open iPhone Duo,
+    /// 669 pt tall, 2026-12-26). Short = an iPhone window under `shortWindow` tall: the
+    /// open Duo, or a phone turned sideways. Read from the window, since a sheet on the
+    /// Duo inherits its list pane's compact size class. An upright iPhone (844 pt and
+    /// up) and every iPad keep the big button (owner's pick, A).
+    @State private var startInTopBar = false
+    static let shortWindow: CGFloat = 700
+
+    /// Pure: whether Start goes to the top bar while typing.
+    static func startsInTopBar(phone: Bool, windowHeight: CGFloat) -> Bool {
+        phone && windowHeight < shortWindow
+    }
+
+    private static var windowIsShort: Bool {
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        return startsInTopBar(phone: UIDevice.current.userInterfaceIdiom == .phone, windowHeight: window?.bounds.height ?? .infinity)
+    }
     let onCreate: (ReadyPlan) -> Void
 
     static func defaultReadyAt(now: Date = Date()) -> Date {
@@ -359,6 +384,7 @@ struct NewReadyPlanSheet: View {
                             drafts.append(draft)
                             focusedDraft = draft.id
                         } label: { Label("Add Something", systemImage: "plus") }
+                        .disabled(drafts.count >= ReadyPlan.maxItems)
                         .accessibilityIdentifier("planAddItem")
                     } header: {
                         Text("What needs to be ready")
@@ -372,7 +398,7 @@ struct NewReadyPlanSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                    if keyboardUp {
+                    if startInTopBar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Start") { create() }
                                 .fontWeight(.semibold)
@@ -382,7 +408,7 @@ struct NewReadyPlanSheet: View {
                     }
                 }
                 .safeAreaInset(edge: .bottom) {
-                    if !keyboardUp {
+                    if !startInTopBar {
                         Button { create() } label: {
                             Text("Start the plan").frame(maxWidth: .infinity)
                         }
@@ -397,8 +423,8 @@ struct NewReadyPlanSheet: View {
         }
         .preferredColorScheme(.dark)
         .tint(GlassRoom.peach)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in startInTopBar = Self.windowIsShort }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in startInTopBar = false }
     }
 
     private func footer(at now: Date) -> String {
