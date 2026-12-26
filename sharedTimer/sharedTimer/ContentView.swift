@@ -715,10 +715,12 @@ struct ContentView: View {
         ]
     }
 
-    /// Every sheet, alert and notification the list answered, attached above the tabs:
-    /// inside a tab they'd only work while that tab is showing.
-    private func withPresentations<V: View>(_ content: V) -> some View {
-        content
+    /// The first half of the presentations, behind `AnyView`: one modifier chain this long
+    /// is a generic type nested ~60 deep, and building its metadata overflowed the
+    /// iPhone's 1 MB main stack at launch (2026-12-26, two Ready at sheets added; the
+    /// simulator's 8 MB stack never showed it). Keep each half well short of that.
+    private func withSheets<V: View>(_ content: V) -> AnyView {
+        AnyView(content
             // On the tabs, not the Mine list: + opens these from any tab, and a moment
             // can come while History or Shared is in front.
             // Every presentation carries the in-app Stop: a timer ringing without AlarmKit
@@ -805,7 +807,13 @@ struct ContentView: View {
                     apply(payload)
                 }
                 .inAppAlarmStop()
-            }
+            })
+    }
+
+    /// Every sheet, alert and notification the list answered, attached above the tabs:
+    /// inside a tab they'd only work while that tab is showing.
+    private func withPresentations<V: View>(_ content: V) -> some View {
+        withSheets(content)
             .onReceive(NotificationCenter.default.publisher(for: .quickActionTriggered)) { notification in
                 // Home Screen Quick Action (long-press the app icon), warm-launch case —
                 // app already running, so this subscriber exists when SceneDelegate posts.

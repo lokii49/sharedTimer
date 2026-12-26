@@ -66,28 +66,6 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                 ShareInvites.PendingRequests.set(nil, timerID: id)
             }
         }
-        #if DEBUG
-        // Ready at device test: `-SeedReadyPlan <seconds>` stores a one-item plan whose
-        // start alarm rings that many seconds after launch. Without the flag, a seed
-        // left behind goes, with the timer its Start made and every alarm of both.
-        let seededPlans = ReadyPlanStore.all().filter { $0.id.hasPrefix("plan-seed") }
-        for plan in seededPlans {
-            ReadyPlanStore.delete(id: plan.id)
-            Task { await AlarmController.cancelPlanStarts(planID: plan.id, itemIDs: plan.items.map(\.id)) }
-            for item in plan.items {
-                AlarmController.clear(id: item.timerID)
-                TimerStore.delete(id: item.timerID)
-            }
-        }
-        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedReadyPlan"), i + 1 < ProcessInfo.processInfo.arguments.count,
-           let seconds = Double(ProcessInfo.processInfo.arguments[i + 1]) {
-            let item = ReadyPlan.Item(label: "Potatoes test", duration: 120)
-            let plan = ReadyPlan(id: "plan-seed-" + UUID().uuidString, name: "Dinner test",
-                                 readyAt: Date().addingTimeInterval(seconds + item.duration), items: [item])
-            ReadyPlanStore.save(plan)
-            Task { print("ReadyPlan seed:", await AlarmController.armPlanStarts(plan)) }
-        }
-        #endif
         // Pick 5 UI test: `-SeedJoining <label>` stores a copy whose live link waits for
         // iCloud (an accept retry, no link). Without the flag a seed left behind is removed.
         for payload in TimerStore.loadAll() where payload.id.hasPrefix("joining-seed") {
@@ -170,6 +148,28 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             let summary: PeopleSummary
             if case .invites(let people)? = ShareInvites.seeded[id] { summary = ShareInvites.summary(of: people) } else { summary = PeopleSummary(joined: 3) }
             ShareInviteMemoryStore.update(id) { $0.summary = summary }
+        }
+        #endif
+        #if DEBUG
+        // Ready at device test: `-SeedReadyPlan <seconds>` stores a one-item plan whose
+        // start alarm rings that many seconds after launch. Without the flag, a seed
+        // left behind goes, with the timer its Start made and every alarm of both.
+        let seededPlans = ReadyPlanStore.all().filter { $0.id.hasPrefix("plan-seed") }
+        for plan in seededPlans {
+            ReadyPlanStore.delete(id: plan.id)
+            Task { await AlarmController.cancelPlanStarts(planID: plan.id, itemIDs: plan.items.map(\.id)) }
+            for item in plan.items {
+                AlarmController.clear(id: item.timerID)
+                TimerStore.delete(id: item.timerID)
+            }
+        }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedReadyPlan"), i + 1 < ProcessInfo.processInfo.arguments.count,
+           let seconds = Double(ProcessInfo.processInfo.arguments[i + 1]) {
+            let item = ReadyPlan.Item(label: "Potatoes test", duration: 120)
+            let plan = ReadyPlan(id: "plan-seed-" + UUID().uuidString, name: "Dinner test",
+                                 readyAt: Date().addingTimeInterval(seconds + item.duration), items: [item])
+            ReadyPlanStore.save(plan)
+            Task { print("ReadyPlan seed:", await AlarmController.armPlanStarts(plan)) }
         }
         #endif
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in
