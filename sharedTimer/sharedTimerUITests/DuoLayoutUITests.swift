@@ -296,5 +296,118 @@ extension sharedTimerUITests {
         XCTAssertTrue(pane.waitForNonExistence(timeout: 5), "Done closes Show on Screen")
         if app.buttons["ShowOnScreenClose"].waitForExistence(timeout: 3) { app.buttons["ShowOnScreenClose"].tap() }
     }
+
+    /// 1.0.18: the typing bar and Ready at on the open Duo. Flat and bent the New panel
+    /// (typing bar, Ready at choice) keeps to the list's pane; the plan's sheets and its
+    /// row are screenshotted flat, bent and closed; Start Now makes the item's timer.
+    @MainActor
+    func testDuoRealHingeTypingBarAndReadyAt() throws {
+        guard let hinge = XCUIDevice.shared.hinge else { throw XCTSkip("no hinge: only the iPhone Duo has one") }
+        continueAfterFailure = true
+        defer { hinge.angle = 0 }
+        hinge.angle = .pi
+        let app = XCUIApplication()
+        app.launchArguments = ["-DuoReadout", "YES"]
+        app.launch()
+        sleep(2)
+        XCTAssertTrue(duoReadout(app).hasSuffix("spread"), "open flat splits: " + duoReadout(app))
+
+        for (name, angle, edge) in [("flat", CGFloat.pi, Self.openWidth / 2), ("bent", CGFloat.pi / 2, Self.foldStart)] {
+            hinge.angle = angle
+            sleep(2)
+            duoTab(app, "Mine")
+            duoPlus(app).tap()
+            duoShot("Duo · New panel opened · " + name)
+            let field = app.textFields["quickEntryField"]
+            XCTAssertTrue(field.waitForExistence(timeout: 5), "the typing bar is in the panel " + name)
+            XCTAssertLessThanOrEqual(field.frame.maxX, edge + 1, "the typing bar stays on the list's pane \(name): \(field.frame)")
+            let readyAt = app.buttons["New Ready At"]
+            XCTAssertTrue(readyAt.waitForExistence(timeout: 3), "Ready at is offered " + name)
+            XCTAssertLessThanOrEqual(readyAt.frame.maxX, edge + 1, "Ready at stays on the list's pane \(name): \(readyAt.frame)")
+            field.tap()
+            field.typeText("tea 4 min")
+            let preview = app.buttons["quickEntryPreview"]
+            XCTAssertTrue(preview.waitForExistence(timeout: 5), "the preview shows " + name)
+            XCTAssertLessThanOrEqual(preview.frame.maxX, edge + 1, "the preview stays on the list's pane \(name): \(preview.frame)")
+            duoShot("Duo · typing bar · " + name)
+            // The keyboard covers the rail's ×: a tap on the other pane puts it away,
+            // then × closes the panel.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.4)).tap()
+            sleep(1)
+            duoPlus(app).tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 3), "× closes the panel " + name)
+        }
+
+        // Make a plan, flat.
+        hinge.angle = .pi
+        sleep(2)
+        let planName = "Duo plan \(Int.random(in: 1000...9999))"
+        let item = "Duo pasta \(Int.random(in: 1000...9999))"
+        duoPlus(app).tap()
+        app.buttons["New Ready At"].tap()
+        let nameField = app.textFields["planName"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText(planName)
+        let itemField = app.textFields["Name, like Potatoes"]
+        for _ in 0..<4 where !(itemField.value(forKey: "hasKeyboardFocus") as? Bool ?? false) {
+            itemField.tap()
+            sleep(1)
+        }
+        itemField.typeText(item)
+        duoShot("Duo · Ready at A · flat, typing")
+        // With the on-screen keyboard up Start is in the top bar, else at the foot;
+        // Return puts the keyboard away and the big button back.
+        XCTAssertTrue(app.buttons["planStart"].exists, "Start is offered while typing")
+        itemField.typeText("\n")
+        XCTAssertTrue(app.buttons["planStart"].waitForExistence(timeout: 3))
+        duoShot("Duo · Ready at A · flat")
+        app.buttons["planStart"].tap()
+        sleep(2)
+        duoShot("Duo · after Start the plan")
+
+        let row = app.descendants(matching: .any)["planRow-\(planName)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "the plan's row is on Mine")
+        XCTAssertLessThanOrEqual(row.frame.maxX, Self.openWidth / 2 + 1, "the row is in the list's pane: \(row.frame)")
+        duoShot("Duo · Ready at row · flat")
+        hinge.angle = 0
+        sleep(2)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "closed, the row is still there")
+        duoShot("Duo · Ready at row · closed")
+
+        hinge.angle = .pi
+        sleep(2)
+        row.tap()
+        let startNow = app.buttons["planStartNow"]
+        XCTAssertTrue(startNow.waitForExistence(timeout: 5))
+        duoShot("Duo · Ready at B · flat")
+        hinge.angle = .pi / 2
+        sleep(2)
+        XCTAssertTrue(startNow.exists, "bent, the plan screen stays")
+        duoShot("Duo · Ready at B · bent")
+        hinge.angle = 0
+        sleep(2)
+        XCTAssertTrue(startNow.exists, "closed, the plan screen stays")
+        duoShot("Duo · Ready at B · closed")
+        startNow.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Everything's started")).firstMatch
+            .waitForExistence(timeout: 8), "Start Now started the item")
+
+        // Clean up: the plan, then its timer.
+        app.buttons["More"].tap()
+        app.buttons["Delete Plan"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label == %@", "Delete Plan")).element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 8))
+        let card = duoCard(app, item)
+        if card.waitForExistence(timeout: 5) {
+            card.tap()
+            let delete = app.buttons["Delete"]
+            if delete.waitForExistence(timeout: 5) {
+                if !delete.isHittable { app.swipeUp() }
+                delete.tap()
+            }
+        }
+        app.terminate()
+    }
 }
 #endif

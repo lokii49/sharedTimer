@@ -316,6 +316,9 @@ struct NewReadyPlanSheet: View {
     @State private var readyAt = NewReadyPlanSheet.defaultReadyAt()
     @State private var drafts: [Draft] = [Draft()]
     @FocusState private var focusedDraft: UUID?
+    /// While typing, Start moves to the top bar: riding the keyboard, the big button
+    /// covered the rows on short screens (the open iPhone Duo, 2026-12-26).
+    @State private var keyboardUp = false
     let onCreate: (ReadyPlan) -> Void
 
     static func defaultReadyAt(now: Date = Date()) -> Date {
@@ -369,21 +372,33 @@ struct NewReadyPlanSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    if keyboardUp {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Start") { create() }
+                                .fontWeight(.semibold)
+                                .disabled(ReadyPlan.problem(readyAt: readyAt, durations: items.map(\.duration), at: context.date) != nil)
+                                .accessibilityIdentifier("planStart")
+                        }
+                    }
                 }
                 .safeAreaInset(edge: .bottom) {
-                    Button { create() } label: {
-                        Text("Start the plan").frame(maxWidth: .infinity)
+                    if !keyboardUp {
+                        Button { create() } label: {
+                            Text("Start the plan").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(GlassPrimaryPill())
+                        .disabled(ReadyPlan.problem(readyAt: readyAt, durations: items.map(\.duration), at: context.date) != nil)
+                        .accessibilityIdentifier("planStart")
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 8)
                     }
-                    .buttonStyle(GlassPrimaryPill())
-                    .disabled(ReadyPlan.problem(readyAt: readyAt, durations: items.map(\.duration), at: context.date) != nil)
-                    .accessibilityIdentifier("planStart")
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 8)
                 }
             }
         }
         .preferredColorScheme(.dark)
         .tint(GlassRoom.peach)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
     }
 
     private func footer(at now: Date) -> String {
