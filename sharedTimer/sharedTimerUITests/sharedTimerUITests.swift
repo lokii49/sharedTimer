@@ -162,6 +162,16 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(shareLink.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["QRCodeButton"].exists)
         XCTAssertTrue(app.buttons["ShowOnScreen"].exists)
+        // The QR (1.0.18: dots + the hourglass) shows as one labelled image.
+        app.buttons["QRCodeButton"].tap()
+        let code = app.images["QR code for Share Sheet Test"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        let qrShot = XCTAttachment(screenshot: app.screenshot())
+        qrShot.name = "People · QR code"
+        qrShot.lifetime = .keepAlways
+        add(qrShot)
+        app.buttons["QRCodeButton"].tap()
+        XCTAssertTrue(code.waitForNonExistence(timeout: 5))
         shareLink.tap()
         // The system sheet's Copy action, not our own row's "Copy" label (People is a
         // collection view too; on iPad the share popover covers it).

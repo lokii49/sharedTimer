@@ -67,10 +67,12 @@
   body.display .clock { font-weight: 200; letter-spacing: -0.03em; line-height: 1; text-align: left; }
   body.display .sub { font-size: clamp(14px, 1.7vw, 36px); font-weight: 300; text-align: left; }
   body.display .calendar, body.display .open, body.display .hint { display: none; }
-  .qrcard { position: fixed; right: 4.4vw; bottom: 7vh; width: clamp(150px, 18.4vw, 380px); padding: 1.4vw;
+  /* --qrmin (set from the code's size): a long link's code grows to 3 px a module, the
+     app's QRCode.displaySide, so it stays readable across a room. */
+  .qrcard { position: fixed; right: 4.4vw; bottom: 7vh; width: max(clamp(150px, 18.4vw, 380px), calc(var(--qrmin, 0px) + 2.8vw)); padding: 1.4vw;
             display: flex; flex-direction: column; align-items: center; gap: 0.9vw;
             background: #fff; color: #0a0a0e; border-radius: 1.7vw; }
-  .qrcard img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  .qrcard img { display: block; width: 100%; height: auto; }
   .qrcard p { margin: 0; font-size: clamp(12px, 1.25vw, 26px); font-weight: 600; line-height: 1.25; text-align: center; }
   .qrcard .qrtext { display: flex; flex-direction: column; gap: 0.4vw; }
   .qrcard p.small { font-size: clamp(10px, 0.95vw, 20px); font-weight: 400; color: #55556a; }
@@ -78,7 +80,7 @@
   .dcaption { margin: 0; font-size: clamp(11px, 1.2vw, 24px); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.72; }
   body.done.overtime .dcaption { opacity: 1; color: rgb(255, 153, 82); }
   /* Corner's progress line, from the left margin to the QR card. */
-  .dbar { position: fixed; left: 6vw; right: calc(4.4vw + clamp(150px, 18.4vw, 380px) + 3vw); bottom: 9vh; height: max(3px, 0.32vw);
+  .dbar { position: fixed; left: 6vw; right: calc(4.4vw + max(clamp(150px, 18.4vw, 380px), calc(var(--qrmin, 0px) + 2.8vw)) + 3vw); bottom: 9vh; height: max(3px, 0.32vw);
           border-radius: 2px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
   .dbar span { display: block; height: 100%; width: 0; background: rgba(255, 255, 255, 0.85); }
   body.noqr .dbar { right: 6vw; }
@@ -102,7 +104,10 @@
     body.display .sub { font-size: clamp(14px, 2.8vw, 36px); }
     .qrcard { left: 50%; right: auto; transform: translateX(-50%); bottom: 5.6vh; width: auto; max-width: 88vw;
               flex-direction: row; gap: 3vw; padding: 2.2vw 4vw 2.2vw 2.2vw; border-radius: 3.4vw; }
-    .qrcard img { width: min(24vw, 14vh); }
+    .qrcard img { width: max(min(24vw, 14vh), var(--qrmin, 0px)); }
+    /* A grown code puts the words under it, like the app's Portrait. */
+    .qrcard.big { flex-direction: column; padding: 2.2vw; }
+    .qrcard.big p { text-align: center; }
     .qrcard p { font-size: clamp(14px, 3.4vw, 40px); text-align: left; white-space: nowrap; }
     .qrcard p.small { font-size: clamp(11px, 2.2vw, 26px); }
     body.display .dcaption { text-align: center; font-size: clamp(11px, 2.2vw, 28px); }
@@ -817,6 +822,38 @@
     return new TextEncoder().encode(url).length <= 1200 ? url : null;
   }
 
+  // Timer's QR style (the app's StyledQRCode, owner's pick 2026-12-26): round dots, round
+  // finder squares and the hourglass on an ember tile over about a fifth of the side
+  // (odd, centred), black on white with one module of white around it. Error correction
+  // stays M: a logo this size read like the plain code at every length.
+  function qrSVG(code) {
+    const n = code.getModuleCount(), q = 1, T = n + 2 * q;
+    const finder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+    let hole = Math.floor(n * 0.22); if (hole % 2 === 0) hole += 1;
+    const h0 = (n - hole) >> 1;
+    const inLogo = (r, c) => r >= h0 && r < h0 + hole && c >= h0 && c < h0 + hole;
+    let dots = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      if (code.isDark(r, c) && !finder(r, c) && !inLogo(r, c)) dots += `<circle cx="${c + q + 0.5}" cy="${r + q + 0.5}" r=".48"/>`;
+    }
+    let eyes = "";
+    for (const [r0, c0] of [[0, 0], [0, n - 7], [n - 7, 0]]) {
+      const x = c0 + q, y = r0 + q;
+      eyes += `<path fill-rule="evenodd" d="${roundRect(x, y, 7, 1.6)}${roundRect(x + 1, y + 1, 5, 1)}"/><path d="${roundRect(x + 2, y + 2, 3, 0.8)}"/>`;
+    }
+    const x = h0 + q + 0.6, w = hole - 1.2;
+    const glass = `M${x + w * 0.3} ${x + w * 0.25}H${x + w * 0.7}L${x + w / 2} ${x + w / 2}L${x + w * 0.7} ${x + w * 0.75}H${x + w * 0.3}L${x + w / 2} ${x + w / 2}Z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${T} ${T}" shape-rendering="geometricPrecision">` +
+      `<rect width="${T}" height="${T}" fill="#fff"/><g fill="#000">${dots}${eyes}</g>` +
+      `<path d="${roundRect(x, x, w, w * 0.24)}" fill="#E8743A"/><path d="${glass}" fill="#fff"/></svg>`;
+  }
+  function roundRect(x, y, s, r) {
+    return `M${x + r} ${y}H${x + s - r}A${r} ${r} 0 0 1 ${x + s} ${y + r}V${y + s - r}A${r} ${r} 0 0 1 ${x + s - r} ${y + s}` +
+      `H${x + r}A${r} ${r} 0 0 1 ${x} ${y + s - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+  }
+  // The code's drawn size floor: 3 px a module (quiet zone included), at most 420.
+  function qrMinPx(modules) { return Math.min(420, 3 * (modules + 2)); }
+
   // Show on Screen's line under the digits, like the app's: a room needs the day and
   // time ("Saturday, 20 March 2027, 6:00 PM"), not the normal page's bare date. A
   // timer says when it ends, with the day only when that isn't today.
@@ -872,7 +909,11 @@
         const code = qrcode(0, "M");
         code.addData(qrURL, "Byte");
         code.make();
-        document.getElementById("qr").src = code.createDataURL(8, 4);
+        const modules = code.getModuleCount();
+        document.getElementById("qr").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(qrSVG(code));
+        const side = qrMinPx(modules);
+        if (card.style.setProperty) card.style.setProperty("--qrmin", side + "px");
+        card.classList.toggle("big", side > 200);
         card.hidden = false;
       };
       document.head.appendChild(loader);

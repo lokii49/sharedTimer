@@ -342,7 +342,7 @@ struct DisplayFrame: View {
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             DisplayCanvas(layout: layout, size: canvas, content: content,
-                          qr: showsQR ? DisplayQR.url(for: current).flatMap(QRCode.image(for:)) : nil,
+                          qr: showsQR ? DisplayQR.url(for: current).flatMap(QRCode.matrix(for:)) : nil,
                           u: scale, sounding: sounding)
                 .frame(width: canvas.width * scale, height: canvas.height * scale)
                 .accessibilityElement(children: .contain)
@@ -515,7 +515,7 @@ private struct DisplayCanvas: View {
     /// The canvas in points: 720 on the short side, the long side following the screen.
     let size: CGSize
     let content: DisplayContent
-    let qr: UIImage?
+    let qr: QRMatrix?
     let u: CGFloat
     var sounding = false
 
@@ -527,6 +527,12 @@ private struct DisplayCanvas: View {
     }
 
     // MARK: Corner
+
+    /// Corner's code: 200 as before, bigger for a long link (QRCode.displaySide).
+    private var cornerSide: CGFloat { qr.map { QRCode.displaySide(base: 200, modules: $0.size) } ?? 0 }
+    /// Portrait's code: 176 as before, bigger for a long link, then with the words under it.
+    private var portraitSide: CGFloat { qr.map { QRCode.displaySide(base: 176, modules: $0.size) } ?? 0 }
+    private var portraitStacks: Bool { portraitSide > 176 }
 
     private var corner: some View {
         ZStack(alignment: .topLeading) {
@@ -547,7 +553,8 @@ private struct DisplayCanvas: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 64 * u)
             .padding(.top, 52 * u)
-            .padding(.trailing, 64 * u)
+            // A grown code reaches up beside the time: the text keeps clear of its card.
+            .padding(.trailing, (cornerSide > 200 ? cornerSide + 36 + 56 + 24 : 64) * u)
 
             if sounding {
                 soundingLabel
@@ -558,14 +565,14 @@ private struct DisplayCanvas: View {
 
             if let elapsed = content.elapsed {
                 // Runs from the left margin to the QR card (or the right margin).
-                progressBar(elapsed, width: size.width - 128 - (qr == nil ? 0 : 392))
+                progressBar(elapsed, width: size.width - 128 - (qr == nil ? 0 : cornerSide + 36 + 156))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(.leading, 64 * u)
                     .padding(.bottom, 64 * u)
             }
 
             if let qr {
-                qrCard(qr, side: 200)
+                qrCard(qr, side: cornerSide)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(56 * u)
             }
@@ -588,30 +595,47 @@ private struct DisplayCanvas: View {
             title(56, lines: 3)
                 .multilineTextAlignment(.center)
                 .padding(.top, 18 * u)
-            bigNumbers(days: 280, clock: 64, alignment: .center)
-                .padding(.top, 64 * u)
+            // A big code steps the time down a size (the board, 2026-12-26).
+            bigNumbers(days: portraitStacks ? 224 : 280, clock: portraitStacks ? 52 : 64, alignment: .center)
+                .padding(.top, (portraitStacks ? 36 : 64) * u)
             detailText(20)
                 .multilineTextAlignment(.center)
                 .padding(.top, 14 * u)
             if sounding { soundingLabel.padding(.top, 28 * u) }
             Spacer(minLength: 0)
             if let qr {
-                HStack(spacing: 22 * u) {
-                    qrImage(qr, side: 176)
-                    VStack(alignment: .leading, spacing: 6 * u) {
+                if portraitStacks {
+                    VStack(spacing: 12 * u) {
+                        qrImage(qr, side: portraitSide)
                         Text("Scan to follow along")
                             .font(.system(size: 24 * u, weight: .semibold))
                         Text("Opens on your phone. No app needed.")
                             .font(.system(size: 15 * u))
                             .opacity(0.7)
                     }
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Sky.room)
+                    .padding(16 * u)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 24 * u))
+                } else {
+                    HStack(spacing: 22 * u) {
+                        qrImage(qr, side: portraitSide)
+                        VStack(alignment: .leading, spacing: 6 * u) {
+                            Text("Scan to follow along")
+                                .font(.system(size: 24 * u, weight: .semibold))
+                            Text("Opens on your phone. No app needed.")
+                                .font(.system(size: 15 * u))
+                                .opacity(0.7)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(Sky.room)
+                    .padding(.leading, 16 * u)
+                    .padding(.trailing, 28 * u)
+                    .padding(.vertical, 16 * u)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 24 * u))
                 }
-                .foregroundStyle(Sky.room)
-                .padding(.leading, 16 * u)
-                .padding(.trailing, 28 * u)
-                .padding(.vertical, 16 * u)
-                .background(.white, in: RoundedRectangle(cornerRadius: 24 * u))
             }
         }
         .padding(.horizontal, 64 * u)
@@ -681,18 +705,15 @@ private struct DisplayCanvas: View {
         .accessibilityHidden(true)
     }
 
-    private func qrImage(_ image: UIImage, side: CGFloat) -> some View {
-        Image(uiImage: image)
-            .interpolation(.none)
-            .resizable()
-            .scaledToFit()
+    private func qrImage(_ matrix: QRMatrix, side: CGFloat) -> some View {
+        StyledQRCode(matrix: matrix)
             .frame(width: side * u, height: side * u)
             .accessibilityLabel("QR code for \(content.title)")
     }
 
-    private func qrCard(_ image: UIImage, side: CGFloat) -> some View {
+    private func qrCard(_ matrix: QRMatrix, side: CGFloat) -> some View {
         VStack(spacing: 12 * u) {
-            qrImage(image, side: side)
+            qrImage(matrix, side: side)
             Text("Scan to count down on your phone")
                 .font(.system(size: 16 * u, weight: .semibold))
                 .multilineTextAlignment(.center)
@@ -703,7 +724,7 @@ private struct DisplayCanvas: View {
         }
         .foregroundStyle(Sky.room)
         .padding(18 * u)
-        .frame(width: 236 * u)
+        .frame(width: (side + 36) * u)
         .background(.white, in: RoundedRectangle(cornerRadius: 22 * u))
     }
 }

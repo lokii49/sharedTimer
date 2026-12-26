@@ -213,12 +213,9 @@ struct ShareTimerSheet: View {
             }
             .padding(.horizontal, 20)
 
-            if showingQR, fits, let snapshotURL, let image = QRCode.image(for: snapshotURL) {
+            if showingQR, fits, let snapshotURL, let matrix = QRCode.matrix(for: snapshotURL) {
                 VStack(spacing: 8) {
-                    Image(uiImage: image)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
+                    StyledQRCode(matrix: matrix)
                         .frame(width: 220, height: 220)
                         .padding(12)
                         .background(.white, in: RoundedRectangle(cornerRadius: 16))
@@ -299,29 +296,140 @@ struct TooLongToShareNote: View {
 /// QR codes for in-person sharing (CoreImage, no package). Always the snapshot link,
 /// never the iCloud share — see `ShareTimerSheet.snapshotURL`. Long links (a big
 /// sequence) don't fit a scannable code, so the button hides.
+/// A QR code's modules, read from Core Image's generator (error correction M).
+struct QRMatrix: Equatable {
+    /// Modules per side, without a quiet zone.
+    let size: Int
+    let dark: [Bool]
+
+    func isDark(_ row: Int, _ column: Int) -> Bool { dark[row * size + column] }
+
+    /// The three finder patterns, drawn as rounded squares instead of modules.
+    func isFinder(_ row: Int, _ column: Int) -> Bool {
+        (row < 7 && column < 7) || (row < 7 && column >= size - 7) || (row >= size - 7 && column < 7)
+    }
+
+    /// The square of modules the logo covers: about a fifth of the side, odd so it sits
+    /// on the centre module. A logo this size decoded like the plain code at every link
+    /// length in the 2026-12-26 check (8 links per length); a third of the side didn't.
+    var logoRange: Range<Int> {
+        var side = Int(Double(size) * QRCode.logoFraction)
+        if side % 2 == 0 { side += 1 }
+        let start = (size - side) / 2
+        return start..<(start + side)
+    }
+}
+
 enum QRCode {
     private static let maxBytes = 1_200
+    static let logoFraction = 0.22
 
     static func fits(_ url: URL) -> Bool {
         url.absoluteString.utf8.count <= maxBytes
     }
 
-    /// One context for the app (they're expensive), and the last image: `image(for:)`
-    /// is called from `body`, which re-evaluates while the sheet is open.
+    /// One context for the app (they're expensive), and the last matrix: `matrix(for:)`
+    /// is called from `body`, which re-evaluates while a sheet or the screen is up.
     private static let context = CIContext()
-    private static var lastImage: (url: URL, image: UIImage)?
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var last: (url: URL, matrix: QRMatrix)?
 
-    static func image(for url: URL) -> UIImage? {
+    static func matrix(for url: URL) -> QRMatrix? {
         guard fits(url) else { return nil }
-        if let lastImage, lastImage.url == url { return lastImage.image }
+        if let cached = lock.withLock({ last }), cached.url == url { return cached.matrix }
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data(url.absoluteString.utf8)
         filter.correctionLevel = "M"
-        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
-              let cgImage = context.createCGImage(output, from: output.extent) else { return nil }
-        let image = UIImage(cgImage: cgImage)
-        lastImage = (url, image)
-        return image
+        guard let output = filter.outputImage,
+              let cgImage = context.createCGImage(output, from: output.extent),
+              let matrix = matrix(from: cgImage) else { return nil }
+        lock.withLock { last = (url, matrix) }
+        return matrix
+    }
+
+    /// The generator draws one pixel per module inside a white border: the border is
+    /// where the top-left finder's first dark pixel sits.
+    static func matrix(from image: CGImage) -> QRMatrix? {
+        let width = image.width, height = image.height
+        guard width == height, width > 0 else { return nil }
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        guard let gray = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                   space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+        gray.interpolationQuality = .none
+        gray.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let border = (0..<width).first(where: { pixels[$0 * width + $0] < 128 }) else { return nil }
+        let size = width - 2 * border
+        guard size >= 21, (size - 17) % 4 == 0 else { return nil }
+        var dark = [Bool](repeating: false, count: size * size)
+        for row in 0..<size {
+            for column in 0..<size {
+                dark[row * size + column] = pixels[(row + border) * width + column + border] < 128
+            }
+        }
+        return QRMatrix(size: size, dark: dark)
+    }
+
+    /// How big a code is drawn on a big screen (Show on Screen, the TV, owner's pick
+    /// 2026-12-26): never under the layout's own size, and at least 3 points per module
+    /// (quiet zone of one module each side included), so a long link stays readable
+    /// from across a room; at most 420. In the TV stream's 1280 × 720 frame a point is
+    /// a pixel.
+    static func displaySide(base: CGFloat, modules: Int) -> CGFloat {
+        min(maxDisplaySide, max(base, 3 * CGFloat(modules + 2)))
+    }
+
+    static let maxDisplaySide: CGFloat = 420
+}
+
+/// Timer's QR style (owner's pick, 2026-12-26: dots + the hourglass): round dots, round
+/// finder squares and the logo in the middle, black on white, drawn as shapes so it's
+/// sharp at any size. One module of white around it; callers add their own card.
+struct StyledQRCode: View {
+    let matrix: QRMatrix
+
+    var body: some View {
+        Canvas { context, size in
+            let total = CGFloat(matrix.size + 2)
+            let m = min(size.width, size.height) / total
+            let origin = CGPoint(x: (size.width - m * total) / 2 + m, y: (size.height - m * total) / 2 + m)
+            func box(_ row: Int, _ column: Int, _ span: Int = 1) -> CGRect {
+                CGRect(x: origin.x + CGFloat(column) * m, y: origin.y + CGFloat(row) * m,
+                       width: CGFloat(span) * m, height: CGFloat(span) * m)
+            }
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
+            let logo = matrix.logoRange
+            var dots = Path()
+            for row in 0..<matrix.size {
+                for column in 0..<matrix.size where matrix.isDark(row, column) && !matrix.isFinder(row, column)
+                    && !(logo.contains(row) && logo.contains(column)) {
+                    dots.addEllipse(in: box(row, column).insetBy(dx: m * 0.02, dy: m * 0.02))
+                }
+            }
+            context.fill(dots, with: .color(.black))
+            for (row, column) in [(0, 0), (0, matrix.size - 7), (matrix.size - 7, 0)] {
+                var eye = Path(roundedRect: box(row, column, 7), cornerRadius: m * 1.6)
+                eye.addPath(Path(roundedRect: box(row + 1, column + 1, 5), cornerRadius: m))
+                context.fill(eye, with: .color(.black), style: FillStyle(eoFill: true))
+                context.fill(Path(roundedRect: box(row + 2, column + 2, 3), cornerRadius: m * 0.8), with: .color(.black))
+            }
+            let tile = box(logo.lowerBound, logo.lowerBound, logo.count).insetBy(dx: m * 0.6, dy: m * 0.6)
+            context.fill(Path(roundedRect: tile, cornerRadius: tile.width * 0.24),
+                         with: .color(Color(red: 0xE8 / 255, green: 0x74 / 255, blue: 0x3A / 255)))
+            let w = tile.width
+            var glass = Path()
+            glass.move(to: CGPoint(x: tile.minX + w * 0.3, y: tile.minY + w * 0.25))
+            glass.addLine(to: CGPoint(x: tile.maxX - w * 0.3, y: tile.minY + w * 0.25))
+            glass.addLine(to: CGPoint(x: tile.midX, y: tile.midY))
+            glass.addLine(to: CGPoint(x: tile.maxX - w * 0.3, y: tile.maxY - w * 0.25))
+            glass.addLine(to: CGPoint(x: tile.minX + w * 0.3, y: tile.maxY - w * 0.25))
+            glass.addLine(to: CGPoint(x: tile.midX, y: tile.midY))
+            glass.closeSubpath()
+            context.fill(glass, with: .color(.white))
+        }
+        .aspectRatio(1, contentMode: .fit)
+        // One image for VoiceOver; callers give it its label.
+        .accessibilityElement()
+        .accessibilityAddTraits(.isImage)
     }
 }
 

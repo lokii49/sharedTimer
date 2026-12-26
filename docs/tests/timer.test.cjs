@@ -583,6 +583,35 @@ test('the display QR link drops warn too', () => {
   assert.equal(p.context.displayQRURL(p.context.window.location), 'https://mirrornotes.org/timer?id=a&label=T&end=1800000060');
 });
 
+test('the display QR is drawn in Timer\'s style and grows for long links', () => {
+  const p = page({});
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../timer-qr.js'), 'utf8') + ';this.qrcode = qrcode;', p.context);
+  const qr = p.context.qrcode;
+  qr.stringToBytes = qr.stringToBytesFuncs['UTF-8'];
+  const make = url => { const c = qr(0, 'M'); c.addData(url, 'Byte'); c.make(); return c; };
+  const short = make('https://mirrornotes.org/timer?id=a&label=Pasta&end=1800000060&dur=600&kind=timer');
+  const svg = p.context.qrSVG(short);
+  const n = short.getModuleCount();
+  assert(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (n + 2) + ' ' + (n + 2) + '"'));
+  assert(svg.includes('fill="#E8743A"'), 'the hourglass tile');
+  assert.equal((svg.match(/fill-rule="evenodd"/g) || []).length, 3, 'three finder squares');
+  // Every dark module outside the finders and the logo is one dot.
+  let hole = Math.floor(n * 0.22); if (hole % 2 === 0) hole += 1;
+  const h0 = (n - hole) >> 1;
+  let expected = 0;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const finder = (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+    const logo = r >= h0 && r < h0 + hole && c >= h0 && c < h0 + hole;
+    if (short.isDark(r, c) && !finder && !logo) expected++;
+  }
+  assert.equal((svg.match(/<circle /g) || []).length, expected);
+  // Size: an ordinary link keeps the card's own size; a long one gets 3 px a module.
+  assert(p.context.qrMinPx(n) <= 200);
+  const long = make('https://mirrornotes.org/timer?id=a&end=1800000060&label=' + 'x'.repeat(1100));
+  assert(p.context.qrMinPx(long.getModuleCount()) > 380);
+  assert.equal(p.context.qrMinPx(200), 420);
+});
+
 // Celebrations (Glass Room stage 9): `cel`, Celebration.swift's envelope.
 function cel(c) { return JSON.stringify({ version: 1, celebration: { message: 'Happy New Year 2027!', emoji: ['🎆', '🥂', '✨'], effect: 'confetti', floating: true, zone: 'Europe/London', from: 'Sam', ...c } }); }
 function inZone(zone, fn) {
