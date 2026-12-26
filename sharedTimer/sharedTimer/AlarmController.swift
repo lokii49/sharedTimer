@@ -755,10 +755,57 @@ enum AlarmController {
             if result != .scheduled && entry.id != currentID { break }
         }
         TimerStore.setAlarmKitArmed(id: payload.id, currentArmed || !covered.isEmpty)
+        let warningID = NotificationScheduler.runOutWarningID(id: payload.id)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [warningID])
         if !window.isEmpty {
             // Pre-arm notifications only for phases AlarmKit did not cover. This
             // includes quiet phases and scheduling failures, without double alerts.
             await NotificationScheduler.scheduleAlertAwaiting(for: payload, excludingSequenceIndices: covered)
+            // Added after: that call cancels the timer's notifications first.
+            await scheduleRunOutWarning(for: payload, window: window, covered: covered, id: warningID)
+        }
+    }
+
+    /// When to warn that a sequence is about to go quiet (1.0.18 A6): at the end of
+    /// the second-to-last occurrence AlarmKit holds, when only one armed alarm is left,
+    /// and only when a ringing phase lies past them (the window couldn't hold the
+    /// rest of the run). Background refresh tops the window up when iOS runs it; this
+    /// covers the times it doesn't. Nil otherwise. Pure.
+    static func runOutWarningDate(window: [ScheduledPhase], covered: Set<Int>,
+                                  sequence: SequenceInfo, now: Date = Date()) -> Date? {
+        let total = sequence.phases.count * sequence.loopCount
+        guard let last = window.last, last.globalIndex < total - 1 else { return nil }
+        let rings: (SequencePhase) -> Bool = { $0.alarmEnabled || $0.vibrationEnabled }
+        // A ringing occurrence past the window, within one loop of it (phases repeat).
+        let later = (last.globalIndex + 1..<min(total, last.globalIndex + 1 + sequence.phases.count))
+        guard later.contains(where: { rings(sequence.phases[$0 % sequence.phases.count]) }) else { return nil }
+        let armed = window.filter { covered.contains($0.globalIndex) }
+        guard armed.count >= 2 else { return nil }
+        let date = armed[armed.count - 2].endDate
+        return date > now ? date : nil
+    }
+
+    private static func scheduleRunOutWarning(for payload: TimerPayload, window: [ScheduledPhase],
+                                              covered: Set<Int>, id: String) async {
+        guard let sequence = payload.sequence,
+              let date = runOutWarningDate(window: window, covered: covered, sequence: sequence) else { return }
+        let content = UNMutableNotificationContent()
+        let name = sequence.phases.first?.label.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        content.title = name.isEmpty ? String(localized: "Your sequence will go quiet") : String(localized: "“\(name)” will go quiet")
+        content.body = String(localized: "Its alarms are set for one more phase. Open Timer to keep it ringing.")
+        content.sound = .default
+        content.userInfo = ["timerID": payload.id]
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
+        let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            NotificationScheduler.addReminders([request], timerID: id, add: { picked, added in
+                let group = DispatchGroup()
+                for request in picked {
+                    group.enter()
+                    UNUserNotificationCenter.current().add(request) { _ in group.leave() }
+                }
+                group.notify(queue: .global(), execute: added)
+            }, completion: { done.resume() })
         }
     }
 

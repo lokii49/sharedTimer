@@ -46939,6 +46939,180 @@
           }
         }
       }
+    },
+    "“%@” will go quiet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”即将不再响铃"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” जल्द ही चुप हो जाएगा"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” va a dejar de sonar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتوقف “%@” عن الرنين"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » va bientôt se taire"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” শীঘ্রই আর বাজবে না"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” vai parar de tocar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» скоро перестанет звонить"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” akan berhenti berbunyi"
+          }
+        }
+      }
+    },
+    "Its alarms are set for one more phase. Open Timer to keep it ringing." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的闹钟只设到下一个阶段。打开“计时器”让它继续响铃。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसके अलार्म बस एक और चरण तक सेट हैं। इसे बजते रहने देने के लिए Timer खोलें।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus alarmas cubren solo una fase más. Abre Timer para que siga sonando."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "منبهاته مضبوطة لمرحلة واحدة أخرى فقط. افتح Timer ليواصل الرنين."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses alarmes ne couvrent plus qu’une phase. Ouvrez Timer pour qu’elle continue de sonner."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এর অ্যালার্ম আর মাত্র একটি ধাপের জন্য সেট আছে। বাজতে থাকার জন্য Timer খুলুন।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os alarmes cobrem só mais uma fase. Abra o Timer para continuar tocando."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Будильники заданы ещё только на одну фазу. Откройте Timer, чтобы она продолжала звонить."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarmnya hanya disetel untuk satu fase lagi. Buka Timer agar tetap berbunyi."
+          }
+        }
+      }
+    },
+    "Your sequence will go quiet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的序列即将不再响铃"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका क्रम जल्द ही चुप हो जाएगा"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu secuencia va a dejar de sonar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتوقف تسلسلك عن الرنين"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre séquence va bientôt se taire"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনার সিকোয়েন্স শীঘ্রই আর বাজবে না"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua sequência vai parar de tocar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваша последовательность скоро перестанет звонить"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Urutan Anda akan berhenti berbunyi"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

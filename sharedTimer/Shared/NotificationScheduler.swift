@@ -123,8 +123,12 @@ enum NotificationScheduler {
     }
 
     static func requestIDs(id: String) -> [String] {
-        [id] + (0..<sequenceWindow).map { "\(id).phase.\($0)" }
+        [id] + (0..<sequenceWindow).map { "\(id).phase.\($0)" } + [runOutWarningID(id: id)]
     }
+
+    /// A long sequence's "only one alarm left" warning (`AlarmController`): one per
+    /// timer, cancelled with its other notifications.
+    static func runOutWarningID(id: String) -> String { "\(id).runout" }
 
     static func cancel(id: String) {
         schedulingLock.lock()
