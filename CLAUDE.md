@@ -83,6 +83,7 @@ On iOS 26 a payload AlarmKit owns (`AlarmController.ownsAlert`, below) gets Alar
   - `release-1011`: 1.0.11 (Done, card photos, sync audit).
   - `siri-spotlight-widgets`: Siri/Shortcuts, Spotlight, Lock Screen accessory widgets.
   - `annual-countdowns`: yearly countdowns and Calendar import.
+  - `ready-at` (1.0.18): Ready at plans and their start alarms, the typing bar's parser, the sequence run-out warning.
 - Status page → `status/CLAUDE.md`. (The web fallback stays here: a `docs/CLAUDE.md` would be published by GitHub Pages.)
 - Nothing goes in a CLAUDE.md inside an Xcode target folder: the synchronized groups bundle it as a resource (two Watch targets then failed with "Multiple commands produce …/CLAUDE.md").
 
