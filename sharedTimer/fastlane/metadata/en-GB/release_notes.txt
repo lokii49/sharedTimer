@@ -1,4 +1,4 @@
-• Float it over other apps: open a timer, tap Share, then Screen, then Float over other apps. The timer keeps counting in a small window while you use other apps, and you can pause or play it from there.
-• What's next, at a glance: under Mine, see how many timers are running and which one ends next.
-• iPhone Duo: open the phone to see your timers beside the one you pick. Closed, it's the phone you know.
-• Fixes for buttons that were hard to tap on larger iPads and in a few sheets.
+• Type it, start it: tap + and type "tea 4 min" or "Mom's birthday 3 May". A preview shows what it will make, and nothing starts until you tap Start.
+• Everything ready at once: tap + then Ready at, pick when dinner should be ready and add what needs cooking. Timer rings a full alarm when it's time to start each one.
+• Warn the room: Show on Screen can turn amber, then red, as time runs out, with the time left in words.
+• QR codes in Timer's style, and on big screens they grow for long sequences so they still scan across a room.

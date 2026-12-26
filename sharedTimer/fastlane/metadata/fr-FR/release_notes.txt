@@ -1,4 +1,4 @@
-• Faites-le flotter au-dessus des autres apps : ouvrez un minuteur, touchez Partager, puis Écran, puis Flotter au-dessus des autres apps. Le minuteur continue de tourner dans une petite fenêtre pendant que vous utilisez d’autres apps, et vous pouvez le mettre en pause ou le relancer depuis là.
-• La suite, d’un coup d’œil : sous Les miens, voyez combien de minuteurs tournent et lequel se termine en premier.
-• iPhone Duo : ouvrez le téléphone pour voir vos minuteurs à côté de celui que vous choisissez. Fermé, c’est le téléphone que vous connaissez.
-• Corrections de boutons difficiles à toucher sur les grands iPad et dans quelques fenêtres.
+• Tapez, lancez : touchez + et tapez « thé 4 min » ou « anniversaire de maman 3 mai ». Un aperçu montre ce qui sera créé, et rien ne démarre avant que vous touchiez Démarrer.
+• Tout prêt en même temps : touchez + puis Prêt à, choisissez l’heure du dîner et ajoutez ce qu’il faut cuire. Timer sonne une vraie alarme au moment de lancer chaque plat.
+• Prévenir la salle : Afficher à l’écran peut passer à l’ambre puis au rouge quand le temps se termine, avec le temps restant en toutes lettres.
+• Des codes QR au style de Timer ; sur grand écran, ils grandissent pour les longues séquences et restent lisibles de loin.

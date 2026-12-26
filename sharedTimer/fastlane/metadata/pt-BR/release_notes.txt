@@ -1,4 +1,4 @@
-• Deixe flutuando sobre outros apps: abra um timer, toque em Compartilhar, depois em Tela e em Flutuar sobre outros apps. O timer continua contando em uma janela pequena enquanto você usa outros apps, e dá para pausar ou retomar por ali.
-• O que vem a seguir, num relance: abaixo de Meus, veja quantos timers estão rodando e qual termina primeiro.
-• iPhone Duo: abra o aparelho para ver seus timers ao lado do que você escolher. Fechado, é o iPhone de sempre.
-• Correções em botões difíceis de tocar nos iPads maiores e em algumas telas.
+• Digite e comece: toque em + e digite “chá 4 min” ou “aniversário da mamãe 3 de maio”. Uma prévia mostra o que será criado, e nada começa até você tocar em Iniciar.
+• Tudo pronto ao mesmo tempo: toque em + e depois em Pronto às, escolha quando o jantar deve ficar pronto e adicione o que precisa cozinhar. O Timer toca um alarme completo na hora de começar cada um.
+• Avisar a sala: Mostrar na tela pode ficar âmbar e depois vermelho quando o tempo acaba, com o tempo restante por extenso.
+• Códigos QR no estilo do Timer; em telas grandes eles crescem em sequências longas para continuar legíveis de longe.

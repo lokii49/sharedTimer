@@ -1,4 +1,4 @@
-• Mengambang di atas app lain: buka timer, ketuk Bagikan, lalu Layar, lalu Mengambang di atas app lain. Timer tetap berjalan di jendela kecil saat kamu memakai app lain, dan kamu bisa menjeda atau melanjutkannya dari sana.
-• Apa berikutnya, sekilas: di bawah Milikku, lihat berapa timer yang berjalan dan mana yang berakhir berikutnya.
-• iPhone Duo: buka ponsel untuk melihat timer-mu di samping timer yang kamu pilih. Saat ditutup, ponselnya seperti biasa.
-• Perbaikan tombol yang sulit diketuk di iPad yang lebih besar dan di beberapa lembar.
+• Ketik, lalu mulai: ketuk + dan ketik “teh 4 menit” atau “ulang tahun ibu 3 Mei”. Pratinjau menunjukkan hasilnya, dan tidak ada yang mulai sebelum kamu mengetuk Mulai.
+• Semua siap bersamaan: ketuk + lalu Siap pada, pilih kapan makan malam harus siap dan tambahkan yang perlu dimasak. Timer membunyikan alarm penuh saat waktunya memulai masing-masing.
+• Peringatkan ruangan: Tampilkan di Layar bisa berubah kuning lalu merah saat waktu hampir habis, dengan sisa waktu dalam kata-kata.
+• Kode QR bergaya Timer; di layar besar kode membesar untuk urutan panjang agar tetap bisa dipindai dari jauh.
