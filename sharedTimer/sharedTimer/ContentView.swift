@@ -383,7 +383,7 @@ struct ContentView: View {
         selectedTab = .mine
         Task {
             let result = await AlarmController.armPlanStarts(plan)
-            if result == .notAuthorized { await ReadyPlanNotifications.schedule(plan) }
+            await ReadyPlanNotifications.schedule(plan, skipping: result.covered)
         }
     }
 
@@ -396,7 +396,7 @@ struct ContentView: View {
         Task {
             for plan in plans where !plan.waiting.isEmpty {
                 let result = await AlarmController.armPlanStarts(plan)
-                if result == .notAuthorized { await ReadyPlanNotifications.schedule(plan) } else { ReadyPlanNotifications.cancel(plan) }
+                await ReadyPlanNotifications.schedule(plan, skipping: result.covered)
             }
         }
     }

@@ -1634,15 +1634,22 @@ enum AlarmController {
     /// One alarm per waiting item, ringing at its planned start.
     static func planStartID(planID: String, itemID: String) -> UUID { derivedUUID("\(planID)#start#\(itemID)") }
 
-    /// What arming a plan did, for the plan screen and tests.
-    enum PlanArmResult: Equatable { case armed(Int), notAuthorized, limitReached(armed: Int) }
+    /// What arming a plan did: the items whose start has an alarm. Every other waiting
+    /// item gets the notification with Start (`ReadyPlanNotifications`), whether alarms
+    /// aren't allowed, AlarmKit's limit was reached or one alarm failed.
+    struct PlanArmResult: Equatable, CustomStringConvertible {
+        var authorized = true
+        var limitReached = false
+        var covered: Set<String> = []
+        var description: String { "authorized \(authorized), limit \(limitReached), armed \(covered.count)" }
+    }
 
     /// Arms a full alarm at each waiting item's planned start still ahead (owner's
     /// pick: a full alarm, whose Start begins that item's timer). Alarms for items
     /// started, removed or already past are cancelled. Runs on the plan's serializer.
     @discardableResult
     static func armPlanStarts(_ plan: ReadyPlan, now: Date = Date()) async -> PlanArmResult {
-        let result = OSAllocatedUnfairLock<PlanArmResult>(initialState: .armed(0))
+        let result = OSAllocatedUnfairLock<PlanArmResult>(initialState: PlanArmResult())
         await Serializer.shared.runAndWait("plan:" + plan.id) {
             let armed = await performPlanStarts(plan, now: now)
             result.withLock { $0 = armed }
@@ -1659,9 +1666,9 @@ enum AlarmController {
             let id = planStartID(planID: plan.id, itemID: item.id)
             if !wantedIDs.contains(id), let alarm = listed[id], alarm.state != .alerting { try? AlarmManager.shared.cancel(id: id) }
         }
-        guard !wanted.isEmpty else { return .armed(0) }
-        guard await ensureAuthorized() else { return .notAuthorized }
-        var armed = 0
+        var result = PlanArmResult()
+        guard !wanted.isEmpty else { return result }
+        guard await ensureAuthorized() else { result.authorized = false; return result }
         for item in wanted {
             let id = planStartID(planID: plan.id, itemID: item.id)
             let start = plan.plannedStart(of: item)
@@ -1670,17 +1677,17 @@ enum AlarmController {
             let recorded: String? = record(signatureKey, for: id)
             if let alarm = listed[id], case .fixed(let fixed)? = alarm.schedule, abs(fixed.timeIntervalSince(start)) < 1,
                recorded == signature {
-                armed += 1
+                result.covered.insert(item.id)
                 continue
             }
             if listed[id] != nil { try? AlarmManager.shared.cancel(id: id) }
             switch await schedulePlanStart(plan: plan, item: item, id: id, at: start, signature: signature) {
-            case .scheduled: armed += 1
-            case .limitReached: return .limitReached(armed: armed)
+            case .scheduled: result.covered.insert(item.id)
+            case .limitReached: result.limitReached = true; return result
             case .failed: continue
             }
         }
-        return .armed(armed)
+        return result
     }
 
     /// An alert-only alarm at the item's start (the yearly countdown's proven shape):

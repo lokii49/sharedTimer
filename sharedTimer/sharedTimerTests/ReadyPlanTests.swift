@@ -57,6 +57,18 @@ struct ReadyPlanTests {
         #expect(plan.slip(at: Self.now) == 0)
     }
 
+    @Test func notificationsCoverEveryStartWithoutAnAlarm() {
+        var plan = Self.dinner()
+        // Alarms not allowed: every waiting start ahead (the roast's is now: too late).
+        #expect(ReadyPlanNotifications.uncovered(plan, skipping: [], now: Self.now).map(\.id) == ["potatoes", "greens"])
+        // The alarm limit stopped after the potatoes: the greens get a notification.
+        #expect(ReadyPlanNotifications.uncovered(plan, skipping: ["potatoes"], now: Self.now).map(\.id) == ["greens"])
+        // Every start has its alarm, or has started: none.
+        #expect(ReadyPlanNotifications.uncovered(plan, skipping: ["potatoes", "greens"], now: Self.now).isEmpty)
+        plan = plan.starting(itemID: "greens", at: Self.now)!.plan
+        #expect(ReadyPlanNotifications.uncovered(plan, skipping: ["potatoes"], now: Self.now).isEmpty)
+    }
+
     @Test func aSecondStartMakesNothing() {
         let plan = Self.dinner()
         let once = plan.starting(itemID: "greens", at: Self.now)!.plan

@@ -239,12 +239,18 @@ enum ReadyPlanNotifications {
                                intentIdentifiers: [], options: [])
     }
 
-    static func schedule(_ plan: ReadyPlan, now: Date = Date()) async {
+    /// The waiting items whose start is still ahead and has no alarm (pure).
+    static func uncovered(_ plan: ReadyPlan, skipping covered: Set<String>, now: Date) -> [ReadyPlan.Item] {
+        plan.waiting.filter { !covered.contains($0.id) && plan.plannedStart(of: $0) > now.addingTimeInterval(1) }
+    }
+
+    /// Replaces the plan's notifications with one per item `covered` leaves out (all of
+    /// them when alarms aren't allowed; none when every start has its alarm).
+    static func schedule(_ plan: ReadyPlan, skipping covered: Set<String> = [], now: Date = Date()) async {
         let center = UNUserNotificationCenter.current()
         cancel(plan)
-        for item in plan.waiting {
+        for item in uncovered(plan, skipping: covered, now: now) {
             let start = plan.plannedStart(of: item)
-            guard start > now.addingTimeInterval(1) else { continue }
             let content = UNMutableNotificationContent()
             let name = item.label.isEmpty ? String(localized: "Timer") : item.label
             content.title = String(localized: "Start \(name)")
