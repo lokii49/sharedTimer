@@ -187,6 +187,14 @@ struct Input {
 
     /// The name: the text without what was read, without a word like "at" or "in" left
     /// beside it, its first letter in capitals.
+    /// Whether a typed word is `filler`. An accent left out is forgiven ("a" for "à"),
+    /// but an accent typed must be the filler's: French "thé" (tea) is not English "the".
+    static func isFiller(_ typed: String, _ filler: String) -> Bool {
+        guard typed.compare(filler, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame else { return false }
+        let bare = typed.folding(options: .diacriticInsensitive, locale: nil)
+        return bare == typed || typed.compare(filler, options: .caseInsensitive) == .orderedSame
+    }
+
     func label(removing spans: [Range<Int>], tables: [QuickWords]) -> String {
         var removed = Array(repeating: false, count: count)
         let fillers = tables.flatMap(\.fillers)
@@ -197,7 +205,7 @@ struct Input {
             while j >= 0, chars[j].isWhitespace { j -= 1 }
             for filler in fillers.sorted(by: { $0.count > $1.count }) {
                 let start = j - filler.count + 1
-                if start >= 0, match(filler, at: start) == j + 1 {
+                if start >= 0, match(filler, at: start) == j + 1, Self.isFiller(String(original[start...j]), filler) {
                     for k in start..<span.lowerBound { removed[k] = true }
                     break
                 }
@@ -207,8 +215,8 @@ struct Input {
         for i in 0..<count where !removed[i] { kept.append(original[i]) }
         var words = kept.split(whereSeparator: \.isWhitespace).map(String.init)
         // A filler left at either end ("Call mom in", "at 7:30 standup").
-        while let last = words.last, fillers.contains(where: { $0.compare(last, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) { words.removeLast() }
-        while let first = words.first, fillers.contains(where: { $0.compare(first, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) { words.removeFirst() }
+        while let last = words.last, fillers.contains(where: { Self.isFiller(last, $0) }) { words.removeLast() }
+        while let first = words.first, fillers.contains(where: { Self.isFiller(first, $0) }) { words.removeFirst() }
         var label = words.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",.;:-–—·|/ ").union(.whitespaces))
         if let first = label.first, first.isLowercase {
             label = first.uppercased() + label.dropFirst()

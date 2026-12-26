@@ -3133,7 +3133,7 @@ final class sharedTimerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShowWhatsNew"]
         app.launch()
-        let titles = ["Float it over other apps", "What's next, at a glance"]
+        let titles = ["Type it, start it", "Everything ready at once"]
         for (index, title) in titles.enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: index == 0 ? 10 : 5), title)
             // The label is drawn in capitals; match it case-insensitively.
@@ -3155,18 +3155,12 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["New"].waitForExistence(timeout: 5) || app.navigationBars["Mine"].waitForExistence(timeout: 5))
         for title in titles { XCTAssertFalse(app.staticTexts[title].exists, title) }
         // The same pages at the largest text size and in Arabic (screenshots only).
-        // An iPhone Duo adds "Open it up" (forced here: no hinge in this simulator).
-        var looks = [("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], titles.count),
-                     ("iPhone Duo page", ["-WhatsNewOnDuo"], titles.count + 1)]
+        var looks = [("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], titles.count)]
         if UIDevice.current.userInterfaceIdiom == .phone { looks.append(("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"], titles.count)) }
         for (name, args, count) in looks {
             app.terminate()
             app.launchArguments = ["-ShowWhatsNew"] + args
             app.launch()
-            if count > titles.count {
-                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@",
-                    "New in \(WhatsNewVersion.current) · 1 of \(count)")).firstMatch.waitForExistence(timeout: 10), name)
-            }
             for index in 0..<count {
                 XCTAssertTrue(app.buttons["whatsNewNext"].waitForExistence(timeout: 10), name)
                 sleep(4)
@@ -3417,7 +3411,7 @@ private extension XCUIElement {
 
 /// The tour's version, kept beside the UI test so a new tour updates both.
 enum WhatsNewVersion {
-    static let current = "1.0.17"
+    static let current = "1.0.18"
 }
 
 extension XCUIElement {

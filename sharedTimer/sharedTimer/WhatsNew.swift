@@ -12,7 +12,7 @@ import SwiftUI
 enum WhatsNew {
     /// The version whose features the pages below describe. Bump it (and the pages)
     /// when a later release gets its own tour; a release without one shows nothing.
-    static let contentVersion = "1.0.17"
+    static let contentVersion = "1.0.18"
     static let seenVersionKey = "whatsNewSeenVersion"
     /// UI tests and screenshots: present regardless of the stored version.
     static let forceShowArgument = "-ShowWhatsNew"
@@ -64,13 +64,13 @@ enum WhatsNew {
     /// What each page draws. One case per page, so a new page can't fall through to
     /// another page's picture (UI audit B20 crashed on a per-page array).
     enum Art {
-        case floatOver, statusLine, duo
+        case typing, readyAt
 
         /// A celebration page would sit on the moment's own sky (1.0.15's did); these
         /// sit on the room.
         var isCelebration: Bool {
             switch self {
-            case .floatOver, .statusLine, .duo: false
+            case .typing, .readyAt: false
             }
         }
     }
@@ -84,45 +84,40 @@ enum WhatsNew {
         var path: [String] = []
     }
 
-    /// 1.0.17 (owner's pick B, and C on an iPhone Duo, 2026-12-25, canvas
-    /// https://claude.ai/artifact/8MF4tEfWqAmQUWk7xY3cxq): Picture in Picture, then
-    /// Mine's status line; an iPhone Duo adds a third page on opening it up. 1.0.16's
-    /// invite and people scenes are in git history.
-    static func features(onDuo: Bool) -> [Feature] {
-        var pages = [
-            Feature(id: 0, title: String(localized: "Float it over other apps"),
-                    body: String(localized: "The timer keeps counting in a small window while you use other apps. Pause or play it from there."),
-                    art: .floatOver,
-                    path: [String(localized: "Share"), String(localized: "Screen"), String(localized: "Float over other apps")]),
-            Feature(id: 1, title: String(localized: "What's next, at a glance"),
-                    body: String(localized: "Under Mine: how many timers are running, and which one ends next."),
-                    art: .statusLine)
+    /// 1.0.18 (owner's pick A, 2026-12-26, canvas
+    /// https://claude.ai/artifact/FnfWx7XL2Fr8315PAxujTb): the features as they look.
+    /// The typing bar, then Ready at. 1.0.17's float-over, status line and Duo pages
+    /// are in git history.
+    static func features() -> [Feature] {
+        [
+            Feature(id: 0, title: String(localized: "Type it, start it"),
+                    body: String(localized: "Tap +, type “\(TourSample.typed)” or “\(TourSample.birthday)”, and Start. Nothing starts until you tap it.",
+                                 comment: "What's New: the typing bar. Both examples are typed text the bar reads in this language."),
+                    art: .typing),
+            Feature(id: 1, title: String(localized: "Everything ready at once"),
+                    body: String(localized: "Pick when dinner should be ready and add what needs cooking. Timer tells you when to start each one, with a full alarm."),
+                    art: .readyAt)
         ]
-        if onDuo {
-            pages.append(Feature(id: 2, title: String(localized: "Open it up"),
-                                 body: String(localized: "On iPhone Duo, an open phone shows your timers beside the one you pick. Closed, it's the phone you know."),
-                                 art: .duo))
-        }
-        return pages
     }
+}
 
-    #if DEBUG
-    /// `-WhatsNewOnDuo`: the Duo page on any phone, for screenshots and tests.
-    static var forcesDuoPage: Bool { ProcessInfo.processInfo.arguments.contains("-WhatsNewOnDuo") }
-    #else
-    static var forcesDuoPage: Bool { false }
-    #endif
+/// The examples the tour types, each one the typing bar reads in this language
+/// (`WhatsNewTests.everyTypedExampleReads`). Translations must stay readable by
+/// `QuickEntry.parse` in their own language.
+enum TourSample {
+    static var typed: String { String(localized: "tea 4 min", comment: "What's New: typed into the typing bar; must read as a 4-minute timer in this language") }
+    static var birthday: String { String(localized: "Mom’s birthday 3 May", comment: "What's New: typed into the typing bar; must read as a yearly countdown to 3 May in this language") }
+    static var pasta: String { String(localized: "pasta 8 min", comment: "What's New: a typing-bar example; must read as an 8-minute timer in this language") }
+    static var run: String { String(localized: "run 30 min", comment: "What's New: a typing-bar example; must read as a 30-minute timer in this language") }
+    static var all: [String] { [typed, birthday, pasta, run] }
 }
 
 struct WhatsNewView: View {
     let onDone: () -> Void
     @State private var page = 0
-    /// An iPhone Duo (the phone has a hinge) gets a third page. The hinge answers
-    /// after the tour is on screen; its page goes last, so the page shown stays put.
-    @State private var hasHinge = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var features: [WhatsNew.Feature] { WhatsNew.features(onDuo: hasHinge || WhatsNew.forcesDuoPage) }
+    private var features: [WhatsNew.Feature] { WhatsNew.features() }
     private var isLast: Bool { page == features.count - 1 }
 
     var body: some View {
@@ -192,27 +187,6 @@ struct WhatsNewView: View {
         }
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
-        .modifier(HingePresence(present: $hasHinge))
-    }
-}
-
-/// Whether this phone has a hinge (iPhone Duo, iOS 27.1+). Never used for layout:
-/// only to add the Duo page to the tour.
-private struct HingePresence: ViewModifier {
-    @Binding var present: Bool
-
-    func body(content: Content) -> some View {
-        #if compiler(>=6.4)
-        if #available(iOS 27.1, *) {
-            content.onHingeChange { _, new in
-                if new.hinge != nil { present = true }
-            }
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
     }
 }
 
@@ -313,12 +287,10 @@ private struct WhatsNewIllustration: View {
             let t = reduceMotion ? restingT : (seconds.truncatingRemainder(dividingBy: period)) / period
             Group {
                 switch art {
-                case .floatOver:
-                    FloatOverScene(t: t)
-                case .statusLine:
-                    StatusLineScene(t: t)
-                case .duo:
-                    DuoScene(t: t)
+                case .typing:
+                    TypingScene(t: t)
+                case .readyAt:
+                    ReadyAtScene(t: t)
                 }
             }
             .frame(width: 260, height: 210)
@@ -351,150 +323,130 @@ private func ramp(_ t: Double, _ start: Double, _ end: Double) -> Double {
     min(1, max(0, (t - start) / (end - start)))
 }
 
-/// A sample timer for the pictures: "Pasta", ending at 4:45 PM today in this
-/// phone's own clock format, and its time left counting down as the loop runs.
-private enum SampleTimer {
-    static var label: String { String(localized: "Pasta") }
-    static var end: String {
-        let date = Calendar.current.date(bySettingHour: 16, minute: 45, second: 0, of: Date()) ?? Date()
-        return date.formatted(date: .omitted, time: .shortened)
-    }
-    static func digits(_ t: Double, from start: Int = 648) -> String {
-        let left = start - Int(t * 8)
-        return String(format: "%02d:%02d", left / 60, left % 60)
-    }
-    static var sky: LinearGradient { Sky.gradient(endDate: Date().addingTimeInterval(648), pausedRemaining: nil) }
-}
-
-/// Another app open, and the timer lifting into a small window over its corner.
-private struct FloatOverScene: View {
+/// The typing bar as it looks: the example typed a letter at a time, the preview
+/// the bar shows for it (read by the bar's own parser, in the bar's words), then Start
+/// pressed and the timer running. Other examples wait under it as chips.
+private struct TypingScene: View {
     let t: Double
 
     var body: some View {
-        let lift = ramp(t, 0.06, 0.2)
-        ZStack {
-            VStack(alignment: .leading, spacing: 9) {
-                bar(0.5, 0.3)
-                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.08)).frame(height: 52)
-                bar(0.92); bar(0.78); bar(0.86)
-                bar(0.42, 0.26).padding(.top, 4)
-                bar(0.88)
+        let typed = Array(TourSample.typed)
+        let shown = Int((ramp(t, 0.06, 0.34) * Double(typed.count)).rounded(.down))
+        let entry = QuickEntry.parse(TourSample.typed)
+        let reveal = ramp(t, 0.38, 0.46)
+        let press = t > 0.58 && t < 0.64
+        let started = ramp(t, 0.64, 1)
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                Image(systemName: "sparkles").font(.system(size: 11)).foregroundStyle(GlassRoom.peach)
+                Text(verbatim: String(typed.prefix(shown)))
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+                Capsule().fill(GlassRoom.peach).frame(width: 1.5, height: 15)
+                    .opacity(started > 0 ? 0 : (Int(t * 16) % 2 == 0 ? 1 : 0.2))
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 14).padding(.top, 28)
-            .frame(width: 150, height: 196, alignment: .top)
-            .clipped()
-            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(white: 0.12)))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.white.opacity(0.1), lineWidth: 1))
-            .offset(x: -26, y: 8)
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(GlassRoom.peach.opacity(started > 0 ? 0.3 : 1), lineWidth: 1.2))
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(SampleTimer.label).font(.system(size: 8, weight: .semibold)).lineLimit(1)
-                Text(verbatim: SampleTimer.digits(t))
-                    .font(.system(size: 28, weight: .semibold)).monospacedDigit()
-                Text(String(localized: "Ends \(SampleTimer.end)"))
-                    .font(.system(size: 7)).opacity(0.9).lineLimit(1)
+            if let entry {
+                HStack(spacing: 8) {
+                    GlassRing(color: GlassRoom.ember, fraction: 1 - 0.25 * started, symbol: "timer", size: 28)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: entry.payload().label).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                        Text(verbatim: QuickEntryPreview.detail(entry)).font(.system(size: 9)).foregroundStyle(GlassRoom.sub).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Text("Start")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(GlassRoom.ink)
+                        .padding(.horizontal, 12).frame(height: 26)
+                        .background(.white.opacity(press ? 0.7 : 1), in: Capsule())
+                        .scaleEffect(press ? 0.92 : 1)
+                }
+                .padding(.horizontal, 10).frame(height: 48)
+                .background(GlassRoom.ember.opacity(0.16), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(GlassRoom.ember.opacity(0.45), lineWidth: 1))
+                .opacity(reveal)
+                .offset(y: 6 * (1 - reveal))
             }
-            .padding(.horizontal, 10)
-            .frame(width: 132, height: 74, alignment: .leading)
-            .background(SampleTimer.sky, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.white.opacity(0.16), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.5), radius: 12, y: 8)
-            .scaleEffect(0.7 + 0.3 * lift, anchor: .bottomLeading)
-            .opacity(lift)
-            .offset(x: 52 - 20 * (1 - lift), y: -66 + 20 * (1 - lift))
-        }
-        .frame(width: 260, height: 210)
-    }
 
-    private func bar(_ width: Double, _ opacity: Double = 0.16) -> some View {
-        Capsule().fill(.white.opacity(opacity)).frame(width: 122 * width, height: 6)
-    }
-}
-
-/// Mine's title, the status line lighting up under it, then the timers it counts.
-private struct StatusLineScene: View {
-    let t: Double
-
-    var body: some View {
-        let glow = ramp(t, 0.12, 0.3)
-        // Built as Mine builds it (GlassRoom.statusText), with the same catalog keys.
-        let lead = String(localized: "\(2) running", comment: "Mine's status line: how many timers are running")
-        let next = String(localized: "\(SampleTimer.label) ends \(SampleTimer.end)", comment: "Mine's status line: the soonest timer's name and end time")
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Mine").font(.system(size: 26, weight: .bold))
-            Text("\(Text(lead).foregroundStyle(GlassRoom.sectionInk)) · \(Text(next).foregroundStyle(GlassRoom.ember).fontWeight(.semibold))")
-                .font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.7)
-                .padding(.horizontal, 8).frame(height: 24)
-                .background(Capsule().stroke(GlassRoom.ember.opacity(glow), lineWidth: 1.5))
-                .shadow(color: GlassRoom.ember.opacity(0.4 * glow), radius: 8)
-                .padding(.leading, -8)
-            row(SampleTimer.label, SampleTimer.digits(t), fraction: 0.72, color: GlassRoom.ember)
-            row(String(localized: "Focus"), SampleTimer.digits(t, from: 2412), fraction: 0.4, color: Color(red: 0.48, green: 0.65, blue: 1))
+            HStack(spacing: 5) {
+                chip(TourSample.pasta)
+                chip(TourSample.birthday)
+            }
+            chip(TourSample.run)
         }
         .frame(width: 236, alignment: .leading)
         .frame(width: 260, height: 210)
     }
 
-    private func row(_ name: String, _ time: String, fraction: Double, color: Color) -> some View {
-        HStack(spacing: 9) {
-            GlassRing(color: color, fraction: fraction, symbol: "timer", size: 30)
-            Text(name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-            Spacer(minLength: 4)
-            Text(verbatim: time).font(.system(size: 20, weight: .light)).monospacedDigit()
-        }
-        .padding(.horizontal, 10).frame(height: 46)
-        .glassPane(radius: 14)
+    private func chip(_ words: String) -> some View {
+        Text(verbatim: words)
+            .font(.system(size: 9, weight: .medium))
+            .lineLimit(1)
+            .padding(.horizontal, 8).frame(height: 20)
+            .background(Capsule().fill(.white.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
     }
 }
 
-/// An iPhone Duo opening: the closed phone's list, then the timer it picked beside it.
-private struct DuoScene: View {
+/// Ready at as the plan looks: each thing's bar ends at the ready line (its start is
+/// its left edge), in the plan's own colours and words, then the start alert for the
+/// first one. Mirrors in right-to-left languages like the plan.
+private struct ReadyAtScene: View {
     let t: Double
 
-    var body: some View {
-        let open = ramp(t, 0.1, 0.3)
-        let half: CGFloat = 122
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Mine").font(.system(size: 14, weight: .bold))
-                card(SampleTimer.label, SampleTimer.digits(t), lit: open > 0.5)
-                card(String(localized: "Focus"), SampleTimer.digits(t, from: 2412), lit: false)
-                Spacer(minLength: 0)
-            }
-            .padding(9)
-            .frame(width: half, height: 150, alignment: .topLeading)
-            .background(Sky.room)
-            VStack(spacing: 3) {
-                Text(SampleTimer.label).skyLabel(7).lineLimit(1)
-                Text(verbatim: SampleTimer.digits(t)).font(.system(size: 30, weight: .light)).monospacedDigit()
-                HStack(spacing: 4) {
-                    Text("Pause").foregroundStyle(GlassRoom.ink)
-                        .padding(.horizontal, 9).frame(height: 18).background(Capsule().fill(.white.opacity(0.92)))
-                    Text(verbatim: "+1:00")
-                        .padding(.horizontal, 8).frame(height: 18).background(Capsule().fill(.white.opacity(0.2)))
-                }
-                .font(.system(size: 8, weight: .semibold))
-                .padding(.top, 4)
-            }
-            .frame(width: half, height: 150)
-            .background(SampleTimer.sky)
-            .opacity(open)
-            .frame(width: half * open, alignment: .leading)
-            .clipped()
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1))
-        .shadow(color: .black.opacity(0.45), radius: 14, y: 8)
-        .frame(width: 260, height: 210)
-    }
+    private static let items: [(String, TimeInterval)] = [
+        (String(localized: "Roast"), 5400), (String(localized: "Potatoes"), 2700), (String(localized: "Greens"), 600)
+    ]
 
-    private func card(_ name: String, _ time: String, lit: Bool) -> some View {
-        HStack(spacing: 4) {
-            Text(name).font(.system(size: 8, weight: .semibold)).lineLimit(1)
-            Spacer(minLength: 2)
-            Text(verbatim: time).font(.system(size: 11, weight: .light)).monospacedDigit()
+    /// 7:30 PM today, in this phone's own clock format.
+    private static var readyAt: Date { Calendar.current.date(bySettingHour: 19, minute: 30, second: 0, of: Date()) ?? Date() }
+
+    var body: some View {
+        let longest = Self.items.map(\.1).max() ?? 1
+        let alert = ramp(t, 0.5, 0.6)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "alarm.fill").font(.system(size: 10)).foregroundStyle(GlassRoom.ember)
+                Text("Start \(Self.items[0].0) now").font(.system(size: 10, weight: .semibold)).lineLimit(1)
+            }
+            .padding(.horizontal, 10).frame(height: 24)
+            .background(Capsule().fill(.white.opacity(0.14)))
+            .opacity(alert)
+            .scaleEffect(0.9 + 0.1 * alert)
+            .frame(maxWidth: .infinity)
+
+            Text("Ready at \(Self.readyAt.formatted(date: .omitted, time: .shortened))")
+                .font(.system(size: 13, weight: .bold))
+                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 7) {
+            ForEach(Array(Self.items.enumerated()), id: \.offset) { index, item in
+                let grow = ramp(t, 0.06 + 0.07 * Double(index), 0.3 + 0.07 * Double(index))
+                let start = Self.readyAt.addingTimeInterval(-item.1)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 0) {
+                        Spacer(minLength: 0)
+                        Capsule()
+                            .fill(ReadyPlanColors.color(index))
+                            .frame(width: max(8, 214 * item.1 / longest * grow), height: 14)
+                    }
+                    Text("\(item.0) · \(RecentTimer.lengthText(item.1)) · \(start.formatted(date: .omitted, time: .shortened))")
+                        .font(.system(size: 8))
+                        .foregroundStyle(GlassRoom.sub)
+                        .lineLimit(1)
+                }
+            }
+            }
+            // The ready line: every bar ends on it.
+            .overlay(alignment: .trailing) {
+                Rectangle().fill(.white).frame(width: 2).padding(.vertical, -4)
+            }
         }
-        .padding(.horizontal, 7).frame(height: 28)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.white.opacity(lit ? 0.18 : 0.07)))
+        .frame(width: 236)
+        .frame(width: 260, height: 210)
     }
 }

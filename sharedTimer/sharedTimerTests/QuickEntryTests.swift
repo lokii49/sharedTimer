@@ -79,6 +79,7 @@ struct QuickEntryTests {
         timer("pain 1h30", "fr", "Pain", 5400),
         countdown("anniversaire de maman 3 mai", "fr", "Anniversaire de maman", date(2027, 5, 3), yearly: true),
         countdown("rendez-vous demain à 15h", "fr", "Rendez-vous", date(2026, 12, 27, 15)),
+        countdown("rendez-vous demain a 15h", "fr", "Rendez-vous", date(2026, 12, 27, 15)),
         countdown("dîner à 19h30", "fr", "Dîner", date(2026, 12, 26, 19, 30)),
         // Portuguese.
         timer("chá 4 minutos", "pt-BR", "Chá", 240),
@@ -117,6 +118,9 @@ struct QuickEntryTests {
         countdown("طبيب غدا الساعة 3 مساء", "ar", "طبيب", date(2026, 12, 27, 15)),
         // English still reads on a phone in another language.
         timer("tea 4 min", "fr", "Tea", 240),
+        // An accent typed is kept: "thé" (tea) isn't English "the" (the bar's own hint).
+        timer("thé 4 min", "fr", "Thé", 240),
+        timer("pâtes 8 min", "fr", "Pâtes", 480),
     ]
 
     @Test(arguments: cases)

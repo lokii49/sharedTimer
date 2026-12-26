@@ -5,6 +5,7 @@
       "shouldTranslate" : false
     },
     "%lld min left" : {
+      "comment" : "Show on Screen warning, under the time",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -63,6 +64,7 @@
       }
     },
     "%lld sec" : {
+      "comment" : "Warn the room threshold",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -121,6 +123,7 @@
       }
     },
     "%lld sec left" : {
+      "comment" : "Show on Screen warning, under the time",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -294,6 +297,356 @@
         }
       }
     },
+    "Everything ready at once" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل شيء جاهز معًا"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সব একসাথে তৈরি"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo listo a la vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout prêt en même temps"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब कुछ एक साथ तैयार"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua siap bersamaan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo pronto ao mesmo tempo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё готово одновременно"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一切同时就绪"
+          }
+        }
+      }
+    },
+    "Greens" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الخضار"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শাকসবজি"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verduras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Légumes verts"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हरी सब्ज़ियाँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayuran"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verduras"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зелень"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "青菜"
+          }
+        }
+      }
+    },
+    "Mom’s birthday 3 May" : {
+      "comment" : "What's New: typed into the typing bar; must read as a yearly countdown to 3 May in this language",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عيد ميلاد أمي 3 مايو"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "মায়ের জন্মদিন ৩ মে"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cumpleaños de mamá 3 de mayo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "anniversaire de maman 3 mai"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "माँ का जन्मदिन 3 मई"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ulang tahun ibu 3 Mei"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aniversário da mamãe 3 de maio"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "день рождения мамы 3 мая"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "妈妈生日 5月3日"
+          }
+        }
+      }
+    },
+    "pasta 8 min" : {
+      "comment" : "What's New: a typing-bar example; must read as an 8-minute timer in this language",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "معكرونة 8 دقائق"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পাস্তা ৮ মিনিট"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pasta 8 min"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pâtes 8 min"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पास्ता 8 मिनट"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pasta 8 menit"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macarrão 8 min"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "паста 8 мин"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "意面 8 分钟"
+          }
+        }
+      }
+    },
+    "Pick when dinner should be ready and add what needs cooking. Timer tells you when to start each one, with a full alarm." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر متى يجب أن يجهز العشاء وأضف ما يلزم طهيه. يخبرك Timer متى تبدأ كل طبق، بمنبه كامل."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "রাতের খাবার কখন তৈরি হবে বেছে নিন এবং যা রান্না করতে হবে যোগ করুন। Timer পুরো অ্যালার্ম দিয়ে জানায় কখন কোনটা শুরু করতে হবে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige cuándo debe estar lista la cena y añade lo que hay que cocinar. Timer te avisa cuándo empezar cada cosa, con una alarma completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez l’heure du dîner et ajoutez ce qu’il faut cuire. Timer vous dit quand lancer chaque plat, avec une vraie alarme."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चुनें कि खाना कब तैयार होना चाहिए और जो पकाना है उसे जोड़ें। Timer पूरे अलार्म के साथ बताता है कि हर चीज़ कब शुरू करनी है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih kapan makan malam harus siap dan tambahkan yang perlu dimasak. Timer memberi tahu kapan memulai masing-masing, dengan alarm penuh."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha quando o jantar deve ficar pronto e adicione o que precisa cozinhar. O Timer avisa quando começar cada um, com um alarme completo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите, когда ужин должен быть готов, и добавьте, что нужно приготовить. Timer скажет, когда начинать каждое блюдо, полноценным будильником."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择晚饭何时上桌，再添加要做的菜。Timer 会用完整的闹钟提醒你每道菜何时开始。"
+          }
+        }
+      }
+    },
+    "Potatoes" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البطاطس"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আলু"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patatas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pommes de terre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आलू"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kentang"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batatas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Картофель"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "土豆"
+          }
+        }
+      }
+    },
     "Red at" : {
       "localizations" : {
         "ar" : {
@@ -352,6 +705,241 @@
         }
       }
     },
+    "Roast" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللحم المشوي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "রোস্ট"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rôti"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रोस्ट"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daging panggang"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Жаркое"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "烤肉"
+          }
+        }
+      }
+    },
+    "run 30 min" : {
+      "comment" : "What's New: a typing-bar example; must read as a 30-minute timer in this language",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جري 30 دقيقة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "দৌড় ৩০ মিনিট"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "correr 30 min"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "course 30 min"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दौड़ 30 मिनट"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lari 30 menit"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "corrida 30 min"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "бег 30 мин"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跑步 30 分钟"
+          }
+        }
+      }
+    },
+    "Tap +, type “%@” or “%@”, and Start. Nothing starts until you tap it." : {
+      "comment" : "What's New: the typing bar. Both examples are typed text the bar reads in this language.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط +، واكتب “%1$@” أو “%2$@”، ثم ابدأ. لا يبدأ شيء حتى تضغط."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ এ ট্যাপ করুন, “%1$@” বা “%2$@” লিখুন, তারপর শুরু করুন। আপনি ট্যাপ না করা পর্যন্ত কিছু শুরু হয় না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca +, escribe “%1$@” o “%2$@” y toca Iniciar. Nada empieza hasta que lo tocas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez +, tapez « %1$@ » ou « %2$@ », puis Démarrer. Rien ne démarre avant que vous touchiez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ पर टैप करें, “%1$@” या “%2$@” लिखें, और शुरू करें पर टैप करें। आपके टैप किए बिना कुछ शुरू नहीं होता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ketuk +, ketik “%1$@” atau “%2$@”, lalu Mulai. Tidak ada yang mulai sebelum Anda mengetuk."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em +, digite “%1$@” ou “%2$@” e toque em Iniciar. Nada começa até você tocar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коснитесь +, напишите «%1$@» или «%2$@» и нажмите «Старт». Без нажатия ничего не запустится."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点 +，输入“%1$@”或“%2$@”，然后轻点“开始”。不轻点就不会开始。"
+          }
+        }
+      }
+    },
+    "tea 4 min" : {
+      "comment" : "What's New: typed into the typing bar; must read as a 4-minute timer in this language",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شاي 4 دقائق"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "চা ৪ মিনিট"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "té 4 min"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "thé 4 min"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चाय 4 मिनट"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "teh 4 menit"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "chá 4 min"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "чай 4 мин"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "茶 4 分钟"
+          }
+        }
+      }
+    },
     "The screen turns amber, then red, with the time left in words, so color isn't the only sign. The browser link carries it too." : {
       "localizations" : {
         "ar" : {
@@ -406,6 +994,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "屏幕先变成琥珀色，再变成红色，并用文字显示剩余时间，因此颜色不是唯一的提示。浏览器链接也会带上这一设置。"
+          }
+        }
+      }
+    },
+    "Type it, start it" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتبه وابدأ"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লিখুন, শুরু করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escríbelo y empieza"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez, lancez"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लिखें और शुरू करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ketik, lalu mulai"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite e comece"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Напишите и запустите"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入即开始"
           }
         }
       }
@@ -4015,6 +4661,7 @@
       }
     },
     "%lld min" : {
+      "comment" : "Warn the room threshold",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -17224,64 +17871,6 @@
         }
       }
     },
-    "Float it over other apps" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اجعله عائمًا فوق التطبيقات الأخرى"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "অন্য অ্যাপের উপরে ভাসিয়ে রাখুন"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Déjalo flotando sobre otras apps"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faites-le flotter au-dessus des autres apps"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "इसे दूसरी ऐप्स के ऊपर तैराएँ"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mengambang di atas app lain"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deixe flutuando sobre outros apps"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поверх других приложений"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "让它浮在其他 App 上方"
-          }
-        }
-      }
-    },
     "Float over other apps" : {
       "localizations" : {
         "ar" : {
@@ -17336,64 +17925,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "浮动在其他 App 上方"
-          }
-        }
-      }
-    },
-    "Focus" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تركيز"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ফোকাস"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Concentración"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Concentration"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "फ़ोकस"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fokus"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foco"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Фокус"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "专注"
           }
         }
       }
@@ -25652,64 +26183,6 @@
         }
       }
     },
-    "On iPhone Duo, an open phone shows your timers beside the one you pick. Closed, it's the phone you know." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "على iPhone Duo، عند فتح الهاتف تظهر مؤقتاتك بجانب المؤقت الذي تختاره. وعند إغلاقه، يبقى الهاتف الذي تعرفه."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPhone Duo-তে ফোন খুললে আপনার বেছে নেওয়া টাইমারের পাশে সব টাইমার দেখা যায়। বন্ধ করলে, চেনা সেই ফোন।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En el iPhone Duo, al abrirlo verás tus temporizadores junto al que elijas. Cerrado, es el teléfono de siempre."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur l’iPhone Duo, téléphone ouvert, vos minuteurs s’affichent à côté de celui que vous choisissez. Fermé, c’est le téléphone que vous connaissez."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPhone Duo पर फ़ोन खोलने पर आपके टाइमर आपके चुने टाइमर के बगल में दिखते हैं। बंद करने पर वही फ़ोन, जिसे आप जानते हैं।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di iPhone Duo, saat ponsel dibuka, timer-mu tampil di samping timer yang kamu pilih. Saat ditutup, ponselnya seperti biasa."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No iPhone Duo, com o aparelho aberto, seus timers aparecem ao lado do que você escolher. Fechado, é o iPhone de sempre."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На iPhone Duo в раскрытом виде ваши таймеры видны рядом с выбранным. В сложенном — привычный телефон."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 iPhone Duo 上，展开手机时，计时器列表会显示在你选中的计时器旁边。合上时，一切照旧。"
-          }
-        }
-      }
-    },
     "One minute left. Next: %@." : {
       "localizations" : {
         "ar" : {
@@ -26286,64 +26759,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开"
-          }
-        }
-      }
-    },
-    "Open it up" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "افتحه"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "খুলে দেখুন"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ábrelo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrez-le"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "इसे खोलें"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buka lebar"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abra"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Раскройте его"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开它"
           }
         }
       }
@@ -27336,64 +27751,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "绘制"
-          }
-        }
-      }
-    },
-    "Pasta" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "معكرونة"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "পাস্তা"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pasta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pâtes"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "पास्ता"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pasta"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macarrão"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Паста"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "意面"
           }
         }
       }
@@ -41122,64 +41479,6 @@
         }
       }
     },
-    "The timer keeps counting in a small window while you use other apps. Pause or play it from there." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يواصل المؤقت العد في نافذة صغيرة أثناء استخدامك تطبيقات أخرى. أوقفه مؤقتًا أو شغّله من هناك."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "অন্য অ্যাপ ব্যবহার করার সময় টাইমার একটি ছোট উইন্ডোতে চলতে থাকে। সেখান থেকেই থামান বা চালান।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El temporizador sigue contando en una ventana pequeña mientras usas otras apps. Páusalo o reanúdalo desde ahí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le minuteur continue de tourner dans une petite fenêtre pendant que vous utilisez d’autres apps. Mettez-le en pause ou relancez-le depuis là."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "दूसरी ऐप्स इस्तेमाल करते समय टाइमर एक छोटी विंडो में चलता रहता है। वहीं से उसे रोकें या चलाएँ।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Timer tetap berjalan di jendela kecil saat kamu memakai app lain. Jeda atau lanjutkan dari sana."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O timer continua contando em uma janela pequena enquanto você usa outros apps. Pause ou retome por ali."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Таймер продолжает отсчёт в маленьком окне, пока вы пользуетесь другими приложениями. Ставьте его на паузу или запускайте прямо оттуда."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用其他 App 时，计时器会在小窗口中继续计时。你可以在那里暂停或继续。"
-          }
-        }
-      }
-    },
     "the TV" : {
       "localizations" : {
         "ar" : {
@@ -44550,64 +44849,6 @@
         }
       }
     },
-    "Under Mine: how many timers are running, and which one ends next." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تحت «مؤقتاتي»: كم مؤقتًا يعمل، وأيّها ينتهي أولًا."
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“আমার”-এর নিচে: কয়টি টাইমার চলছে, আর কোনটি পরের শেষ হবে।"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bajo Míos: cuántos temporizadores están en marcha y cuál termina primero."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sous Les miens : combien de minuteurs tournent, et lequel se termine en premier."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“मेरे” के नीचे: कितने टाइमर चल रहे हैं और अगला कौन-सा ख़त्म होगा।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di bawah Milikku: berapa timer yang berjalan, dan mana yang berakhir berikutnya."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abaixo de Meus: quantos timers estão rodando e qual termina primeiro."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Под «Мои»: сколько таймеров идёт и какой закончится первым."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“我的”下方会显示：有几个计时器正在运行，以及哪个最先结束。"
-          }
-        }
-      }
-    },
     "Undo" : {
       "localizations" : {
         "ar" : {
@@ -45822,64 +46063,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新功能"
-          }
-        }
-      }
-    },
-    "What's next, at a glance" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ما التالي، بنظرة واحدة"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "এরপর কী, এক নজরে"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo siguiente, de un vistazo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La suite, d’un coup d’œil"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आगे क्या है, एक नज़र में"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apa berikutnya, sekilas"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que vem a seguir, num relance"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Что дальше — с первого взгляда"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "接下来是什么，一眼可见"
           }
         }
       }
