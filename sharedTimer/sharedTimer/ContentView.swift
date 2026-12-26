@@ -37,6 +37,9 @@ struct ContentView: View {
     @State private var keyboardUp = false
     /// iPad's + (owner's pick 2, 2026-12-26): the iPhone's panel, in a popover.
     @State private var showingNewPopover = false
+    /// The narrow iPad's toolbar + (sidebar folded). Its own flag: two popovers on one
+    /// binding both tried to present and neither showed (11-inch, 2026-12-26).
+    @State private var showingNewToolbarPopover = false
     /// iPhone: a Mine card zooms into its timer screen, as Photos and the App Store do.
     @Namespace private var cardZoom
     /// iPad: all three columns when the window is wide (G13); list + detail when it's
@@ -657,6 +660,7 @@ struct ContentView: View {
     private var newPopoverPanel: some View {
         let close: (@escaping () -> Void) -> Void = { then in
             showingNewPopover = false
+            showingNewToolbarPopover = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: then)
         }
         func pick(_ action: @escaping () -> Void) -> () -> Void { { close(action) } }
@@ -1200,11 +1204,11 @@ struct ContentView: View {
                                             .accessibilityIdentifier("settingsButton")
                                     }
                                     ToolbarItem(placement: .topBarTrailing) {
-                                        Button { showingNewPopover = true } label: {
+                                        Button { showingNewToolbarPopover = true } label: {
                                             Image(systemName: "plus").accessibilityLabel("New")
                                         }
                                         .accessibilityIdentifier("newButton")
-                                        .popover(isPresented: $showingNewPopover) { newPopoverPanel }
+                                        .popover(isPresented: $showingNewToolbarPopover) { newPopoverPanel }
                                     }
                                 }
                             }

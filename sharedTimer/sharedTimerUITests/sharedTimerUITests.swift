@@ -1410,7 +1410,6 @@ final class sharedTimerUITests: XCTestCase {
         let item = "Pasta \(Int.random(in: 1000...9999))"
         let plus = plusButton(app)
         XCTAssertTrue(plus.waitForExistence(timeout: 10))
-        revealSidebarIfNeeded(app)
         plus.tap()
         let choice = app.buttons["New Ready At"]
         XCTAssertTrue(choice.waitForExistence(timeout: 5), "Ready at is a choice in the New panel")
@@ -1421,7 +1420,11 @@ final class sharedTimerUITests: XCTestCase {
         planName.typeText(name)
         let itemField = app.textFields["Name, like Potatoes"]
         XCTAssertTrue(itemField.waitForExistence(timeout: 3))
-        itemField.tap()
+        // On iPad the sheet slides while the keyboard comes up: a tap mid-slide misses.
+        for _ in 0..<4 where !(itemField.value(forKey: "hasKeyboardFocus") as? Bool ?? false) {
+            itemField.tap()
+            sleep(1)
+        }
         itemField.typeText(item)
         let made = XCTAttachment(screenshot: app.screenshot()); made.name = "Ready at A"; made.lifetime = .keepAlways; add(made)
         let start = app.buttons["planStart"]
@@ -1514,7 +1517,6 @@ final class sharedTimerUITests: XCTestCase {
         let name = "Typed tea \(Int.random(in: 1000...9999))"
         let plus = plusButton(app)
         XCTAssertTrue(plus.waitForExistence(timeout: 10))
-        revealSidebarIfNeeded(app)
         plus.tap()
         let field = app.textFields["quickEntryField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the field is in the panel")
