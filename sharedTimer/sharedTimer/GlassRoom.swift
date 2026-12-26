@@ -554,19 +554,38 @@ struct GlassNewMenu: View {
 
     let big: [Item]
     let small: [Item]
+    /// 1.0.18's typing bar, above the choices (nil: the choices alone).
+    var header: AnyView? = nil
     @Environment(\.dynamicTypeSize) private var typeSize
     @AccessibilityFocusState private var focused: String?
 
     var body: some View {
-        // At its ideal height, or the glass container reports a flexible one and always
-        // "fits": at accessibility sizes and in landscape the tiles went under the tab bar.
-        ViewThatFits(in: .vertical) {
-            panel.fixedSize(horizontal: false, vertical: true)
-            ScrollView { panel.padding(.vertical, 8) }
-                .scrollBounceBehavior(.basedOnSize)
-                .accessibilityIdentifier("newPanelScroll")
+        VStack(spacing: 10) {
+            // Outside ViewThatFits: the keyboard shrinks the room, and a field rebuilt in
+            // the other branch would lose focus and close the keyboard again.
+            if let header {
+                header.padding(.horizontal, 16)
+                Text("Or pick")
+                    .glassSectionTitle()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 2)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            // At its ideal height, or the glass container reports a flexible one and always
+            // "fits": at accessibility sizes and in landscape the tiles went under the tab bar.
+            ViewThatFits(in: .vertical) {
+                panel.fixedSize(horizontal: false, vertical: true)
+                ScrollView { panel.padding(.vertical, 8) }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .accessibilityIdentifier("newPanelScroll")
+            }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        // Modal for VoiceOver as a whole, the typing bar included (on the choices alone it
+        // left the field out of reach).
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
         .onAppear { focused = big.first?.id }
     }
 
@@ -602,8 +621,6 @@ struct GlassNewMenu: View {
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 16)
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
     }
 }
 

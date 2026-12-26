@@ -1399,6 +1399,57 @@ final class sharedTimerUITests: XCTestCase {
 
     /// Glass Room G2: "+" opens the glass New panel and turns into ×; a tap outside or ×
     /// closes it; From Calendar opens New Countdown straight into Import from Calendar.
+    /// 1.0.18 typing bar (pick B; iPad pick 2, a popover): what's typed shows as a
+    /// preview, which opens New Timer filled in; Start makes it as typed.
+    @MainActor
+    func testTypingBarStartsWhatWasTyped() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let name = "Typed tea \(Int.random(in: 1000...9999))"
+        let plus = plusButton(app)
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        revealSidebarIfNeeded(app)
+        plus.tap()
+        let field = app.textFields["quickEntryField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the field is in the panel")
+        field.tap()
+        field.typeText(name + " 4 min")
+        let preview = app.buttons["quickEntryPreview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertTrue(preview.label.contains(name), preview.label)
+        XCTAssertTrue(preview.label.contains("4:00"), preview.label)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Typing bar"; shot.lifetime = .keepAlways; add(shot)
+
+        // The preview opens New Timer filled in.
+        preview.tap()
+        XCTAssertTrue(app.navigationBars["New Timer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value == %@", name)).firstMatch.waitForExistence(timeout: 3), "the name came along")
+        let sheet = XCTAttachment(screenshot: app.screenshot()); sheet.name = "Typing bar: Change"; sheet.lifetime = .keepAlways; add(sheet)
+        app.navigationBars["New Timer"].buttons["Cancel"].tap()
+
+        // Start makes it as typed.
+        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+        plus.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String ?? "", field.placeholderValue ?? "", "a closed panel forgets what was typed")
+        field.tap()
+        field.typeText(name + " 4 min")
+        let start = app.buttons["quickEntryStart"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "the timer is on Mine")
+
+        // Remove it.
+        card.tap()
+        let delete = app.buttons["Delete"]
+        if delete.waitForExistence(timeout: 5) {
+            if !delete.isHittable { app.swipeUp() }
+            delete.tap()
+        }
+        app.terminate()
+    }
+
     @MainActor
     func testPlusMenuOffersEveryNewThing() throws {
         let app = XCUIApplication()
@@ -1409,7 +1460,7 @@ final class sharedTimerUITests: XCTestCase {
         for id in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar", "New Celebration"] {
             XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 3), id)
         }
-        // iPad's + is a plain menu (no panel, no ×): its seven choices, then From Calendar.
+        // iPad's + is a popover with the same panel (no ×): its seven choices, then From Calendar.
         if UIDevice.current.userInterfaceIdiom != .phone {
             app.buttons["From Calendar"].tap()
             XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 8))

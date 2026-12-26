@@ -33,8 +33,21 @@ struct NewTimerSheet: View {
     private let startsWithCalendarImport: Bool
 
     init(initialKind: TimerKind = .timer, initialTagID: String? = nil, startsWithCalendarImport: Bool = false,
-         onCreate: @escaping (TimerPayload) -> Void) {
+         prefill: QuickEntry? = nil, onCreate: @escaping (TimerPayload) -> Void) {
         self._kind = State(initialValue: initialKind)
+        // The typing bar's reading, opened to change before starting.
+        if let prefill {
+            self._label = State(initialValue: prefill.label)
+            switch prefill.kind {
+            case .timer(let seconds):
+                self._kind = State(initialValue: .timer)
+                self._minutes = State(initialValue: seconds / 60)
+            case .countdown(let date, let yearly):
+                self._kind = State(initialValue: .countdown)
+                self._targetDate = State(initialValue: date)
+                self._repeatFrequency = State(initialValue: yearly ? .yearly : nil)
+            }
+        }
         self.startsWithCalendarImport = startsWithCalendarImport
         self._tagIDs = State(initialValue: initialTagID.map { [$0] } ?? [])
         self.onCreate = onCreate

@@ -30,6 +30,13 @@ struct ContentView: View {
     @State private var pendingNew: NewTimerRequest?
     /// G2: the glass New panel above the tab bar (iPhone).
     @State private var showingNewMenu = false
+    /// 1.0.18 typing bar: what's typed in the New panel, and whether its keyboard is up.
+    @State private var quickText = ""
+    @FocusState private var quickFocused: Bool
+    /// The on-screen keyboard is up (none with a hardware keyboard, focused or not).
+    @State private var keyboardUp = false
+    /// iPad's + (owner's pick 2, 2026-12-26): the iPhone's panel, in a popover.
+    @State private var showingNewPopover = false
     /// iPhone: a Mine card zooms into its timer screen, as Photos and the App Store do.
     @Namespace private var cardZoom
     /// iPad: all three columns when the window is wide (G13); list + detail when it's
@@ -572,45 +579,6 @@ struct ContentView: View {
             }
     }
 
-    @ViewBuilder private var newMenuItems: some View {
-        Button {
-            openNew(.timer)
-        } label: {
-            Label("New Timer", systemImage: "timer")
-        }
-        Button {
-            openNew(.countdown)
-        } label: {
-            Label("New Countdown", systemImage: "calendar")
-        }
-        Button {
-            showingNewSequence = true
-        } label: {
-            Label("New Sequence", systemImage: "arrow.triangle.2.circlepath")
-        }
-        Button {
-            showingNewDaysSince = true
-        } label: {
-            Label("Days Since…", systemImage: "calendar.badge.clock")
-        }
-        Button {
-            showingStopwatch = true
-        } label: {
-            Label("Stopwatch", systemImage: "stopwatch")
-        }
-        Button {
-            openNew(.countdown, fromCalendar: true)
-        } label: {
-            Label("From Calendar", systemImage: "calendar.badge.plus")
-        }
-        Button {
-            showingNewCelebration = true
-        } label: {
-            Label("Celebration", systemImage: "sparkles")
-        }
-        .accessibilityIdentifier("New Celebration")
-    }
-
     /// G2's panel: what "+" offers on iPhone. Each choice closes the panel first.
     private var glassNewMenu: some View {
         func pick(_ action: @escaping () -> Void) -> () -> Void {
@@ -623,7 +591,54 @@ struct ContentView: View {
                 .init(id: "Stopwatch", title: "Stopwatch", symbol: "stopwatch", action: pick { showingStopwatch = true }),
                 .init(id: "From Calendar", title: "From Calendar", symbol: "calendar",
                       action: pick { openNew(.countdown, fromCalendar: true) })
-            ])
+            ], header: AnyView(quickEntryBar(close: { showingNewMenu = false; $0() })))
+    }
+
+    /// iPad's + popover: the same panel. A pick waits for the popover to go first: a
+    /// sheet presented while another presentation closes is dropped.
+    private var newPopoverPanel: some View {
+        let close: (@escaping () -> Void) -> Void = { then in
+            showingNewPopover = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: then)
+        }
+        func pick(_ action: @escaping () -> Void) -> () -> Void { { close(action) } }
+        return GlassNewMenu(big: newChoices(pick), small: [
+                .init(id: "Days Since…", title: "Days Since", symbol: "flag", action: pick { showingNewDaysSince = true }),
+                .init(id: "Stopwatch", title: "Stopwatch", symbol: "stopwatch", action: pick { showingStopwatch = true }),
+                .init(id: "From Calendar", title: "From Calendar", symbol: "calendar",
+                      action: pick { openNew(.countdown, fromCalendar: true) })
+            ], header: AnyView(quickEntryBar(close: close)))
+            .padding(.vertical, 16)
+            .frame(width: 420)
+            .background(GlassRoomBackground())
+            .environment(\.colorScheme, .dark)
+            .presentationCompactAdaptation(.popover)
+            .onDisappear { quickFocused = false; quickText = "" }
+    }
+
+    /// The typing bar (1.0.18, pick B): Start makes it as typed; the preview opens New
+    /// Timer filled in. `close` closes whichever panel or popover holds it, then runs
+    /// what comes next.
+    private func quickEntryBar(close: @escaping (@escaping () -> Void) -> Void) -> some View {
+        QuickEntryBar(text: $quickText, focused: $quickFocused, onStart: { entry in
+            quickFocused = false
+            quickText = ""
+            close { startQuick(entry) }
+        }, onChange: { entry in
+            quickFocused = false
+            quickText = ""
+            close { pendingNew = NewTimerRequest(kind: entry.isCountdown ? .countdown : .timer, fromCalendar: false, prefill: entry) }
+        })
+    }
+
+    /// What the typing bar's Start makes: the sheet's Start with nothing changed (the
+    /// list's tag filter applied, like the sheet's preselection).
+    private func startQuick(_ entry: QuickEntry) {
+        let payload = entry.payload()
+        if let tagFilter {
+            TimerTagStore.update { $0.setTags([tagFilter], for: payload.id) }
+        }
+        startNew(payload)
     }
 
     /// The four big things to make: the New panel's rows and the empty Mine tab's.
@@ -678,7 +693,7 @@ struct ContentView: View {
             }
             .sheet(item: $pendingNew) { request in
                 NewTimerSheet(initialKind: request.kind, initialTagID: tagFilter,
-                              startsWithCalendarImport: request.fromCalendar) { payload in
+                              startsWithCalendarImport: request.fromCalendar, prefill: request.prefill) { payload in
                     startNew(payload)
                 }
                 .inAppAlarmStop()
@@ -1027,7 +1042,8 @@ struct ContentView: View {
         .overlay(alignment: .bottom) {
             if showingNewMenu && tabBarShowing {
                 glassNewMenu
-                    .padding(.bottom, Self.systemTabBarClearance)
+                    // Typing: just above the keyboard, which covers the tab bar.
+                    .padding(.bottom, keyboardUp ? 8 : Self.systemTabBarClearance)
                     .modifier(DuoListPane(frame: isSpread ? duoListFrame : nil))
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
                     .accessibilityAction(.escape) { withAnimation(GlassMotion.panel(reduceMotion)) { showingNewMenu = false } }
@@ -1036,6 +1052,10 @@ struct ContentView: View {
         // On opening only: a pick or a detail opening closes it too, without a tap here.
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: showingNewMenu) { _, open in open }
         .onChange(of: tabBarShowing) { _, showing in if !showing { showingNewMenu = false } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+        // A closed panel forgets what was typed.
+        .onChange(of: showingNewMenu) { _, open in if !open { quickFocused = false; quickText = "" } }
         // Every deep link and Open sets the path: show it on Mine.
         .onChange(of: navigationPath) { _, path in
             // One detail screen per timer: the other tab's is popped. iPad shows it in
@@ -1085,7 +1105,8 @@ struct ContentView: View {
                                      tagCount: { id in timers.filter { organizer.tags(for: $0.id).contains { $0.id == id } }.count },
                                      onSettings: { showingSettings = true },
                                      onPicked: { if !wideSplit { columnVisibility = .doubleColumn } },
-                                     onRename: renameTag, onDelete: deleteTag) { newMenuItems }
+                                     onRename: renameTag, onDelete: deleteTag,
+                                     showingNew: $showingNewPopover) { newPopoverPanel }
                             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 300)
                     } content: {
                         regularContent
@@ -1099,10 +1120,11 @@ struct ContentView: View {
                                             .accessibilityIdentifier("settingsButton")
                                     }
                                     ToolbarItem(placement: .topBarTrailing) {
-                                        Menu { newMenuItems } label: {
+                                        Button { showingNewPopover = true } label: {
                                             Image(systemName: "plus").accessibilityLabel("New")
                                         }
                                         .accessibilityIdentifier("newButton")
+                                        .popover(isPresented: $showingNewPopover) { newPopoverPanel }
                                     }
                                 }
                             }
@@ -3391,6 +3413,7 @@ private struct GlassSidebar<NewMenu: View>: View {
     let onPicked: () -> Void
     let onRename: (TimerTag, String) -> Void
     let onDelete: (TimerTag) -> Void
+    @Binding var showingNew: Bool
     @ViewBuilder var newMenu: () -> NewMenu
     @State private var renaming: TimerTag?
     @State private var renameText = ""
@@ -3440,12 +3463,13 @@ private struct GlassSidebar<NewMenu: View>: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 // G13's filled ember circle.
-                Menu { newMenu() } label: { Image(systemName: "plus").fontWeight(.semibold) }
+                Button { showingNew = true } label: { Image(systemName: "plus").fontWeight(.semibold) }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.circle)
                     .tint(GlassRoom.ember)
                     .accessibilityLabel("New")
                     .accessibilityIdentifier("newButton")
+                    .popover(isPresented: $showingNew) { newMenu() }
             }
             ToolbarItem(placement: .bottomBar) {
                 // G13 names it: a bar shows a Label's icon alone, so both are drawn.
@@ -3504,6 +3528,8 @@ struct NewTimerRequest: Identifiable {
     let id = UUID()
     let kind: TimerKind
     let fromCalendar: Bool
+    /// The typing bar's reading, to change before starting (1.0.18).
+    var prefill: QuickEntry? = nil
 }
 
 /// The Ask to Join sheet's item: the request and the timer it's for.
