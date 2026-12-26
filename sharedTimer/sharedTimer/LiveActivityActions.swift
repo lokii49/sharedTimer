@@ -223,6 +223,27 @@ enum LiveActivityActions {
         await reindex()
     }
 
+    /// Ready at (1.0.18): Start on an item's start alarm, or in the plan screen. Makes
+    /// the item's timer (its fixed id) and arms it like any new timer; nothing when the
+    /// item already started or the plan is gone.
+    static func startPlanItem(planID: String, itemID: String) async {
+        guard let payload = ReadyPlanStore.start(planID: planID, itemID: itemID) else {
+            await showChange()
+            return
+        }
+        // Started before its alarm rang (the app's Start now): that alarm goes.
+        await AlarmController.cancelPlanStarts(planID: planID, itemIDs: [itemID])
+        ReadyPlanNotifications.cancel(planID: planID, itemID: itemID)
+        TimerStore.setWidgetFocus(id: payload.id)
+        TimerStore.save(payload)
+        await showChange()
+        await TimerArming.armAwaiting(payload)
+        WatchSyncController.pushCurrentState()
+        // Uploaded only with "Sync with iCloud" on, like a timer started in the app.
+        await CloudSyncController.pushUpAwaiting(payload, action: "started")
+        await reindex()
+    }
+
     /// A Control Center / Action button tap has no visible result of its own — the
     /// app never opens. Confirm with a brief, silent banner ("Pasta started · ends
     /// 1:05 PM"), replaced (same identifier) if the control is tapped again.

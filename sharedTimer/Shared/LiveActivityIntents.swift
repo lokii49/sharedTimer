@@ -113,6 +113,27 @@ struct StartRecentTimerIntent: LiveActivityIntent {
     }
 }
 
+/// AlarmKit `secondaryIntent` for a Ready at start alarm (1.0.18): Start begins that
+/// item's timer without opening the app. Idempotent: the item's timer id is fixed and
+/// the plan marks it started under a lock, so a second tap (or the app's Start) makes
+/// nothing more. Like every intent here, it runs in the app's process and awaits its
+/// arming (LiveActivityActions).
+struct StartPlanItemIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Start Plan Item"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Plan") var planID: String
+    @Parameter(title: "Item") var itemID: String
+
+    init() { self.planID = ""; self.itemID = "" }
+    init(planID: String, itemID: String) { self.planID = planID; self.itemID = itemID }
+
+    func perform() async throws -> some IntentResult {
+        await LiveActivityActions.startPlanItem(planID: planID, itemID: itemID)
+        return .result()
+    }
+}
+
 /// AlarmKit `secondaryIntent` for a sequence phase's alarm — paired with
 /// `secondaryButtonBehavior: .custom` on its `AlarmPresentation.Alert` (see
 /// `AlarmController.scheduleAlarm`), not `stopIntent`: those are distinct parameters

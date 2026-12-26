@@ -1182,8 +1182,11 @@ enum AlarmController {
         // which would make every alarm look ownerless.
         guard TimerStore.hasStoredData,
               let alarms = try? AlarmManager.shared.alarms, !alarms.isEmpty,
-              let stored = TimerStore.loadAllIfComplete() else { return [] }
-        let owners = AlarmOwners(stored)
+              let stored = TimerStore.loadAllIfComplete(),
+              // Ready at's start alarms belong to plans: an unreadable plan would leave
+              // its alarms looking ownerless.
+              ReadyPlanStore.readsWhole() else { return [] }
+        let owners = AlarmOwners(stored, plans: ReadyPlanStore.all())
         var cancelled: [UUID] = []
         for alarm in alarms where alarm.state != .alerting {
             let strayID = alarm.id
@@ -1206,7 +1209,7 @@ enum AlarmController {
             } else {
                 // Re-read: the paused branch above awaits, and an orphan may have started
                 // ringing meanwhile — ringing alarms are the person's to dismiss.
-                guard let fresh = TimerStore.loadAllIfComplete(), AlarmOwners(fresh).owner(of: strayID) == nil,
+                guard let fresh = TimerStore.loadAllIfComplete(), AlarmOwners(fresh, plans: ReadyPlanStore.all()).owner(of: strayID) == nil,
                       let state = (try? AlarmManager.shared.alarms)?.first(where: { $0.id == strayID })?.state,
                       state != .alerting else { continue }
                 // Counting down although it already fired: someone tapped Repeat on its
@@ -1228,9 +1231,16 @@ enum AlarmController {
         private var direct: [UUID: String] = [:]
         private var annualTimerIDs: [String] = []
 
-        init(_ stored: [TimerPayload]) {
+        init(_ stored: [TimerPayload], plans: [ReadyPlan] = []) {
             // Settings' test alarm belongs to no stored timer but must still ring.
             direct[AlarmController.alarmID(for: AlarmController.testAlarmTimerID)] = AlarmController.testAlarmTimerID
+            // Ready at: each item's start alarm belongs to its plan (never paused, so
+            // the sweep's paused branch, which reads the timer store, never sees one).
+            for plan in plans {
+                for item in plan.items {
+                    direct[AlarmController.planStartID(planID: plan.id, itemID: item.id)] = plan.id
+                }
+            }
             for payload in stored {
                 direct[AlarmController.alarmID(for: payload.id)] = payload.id
                 direct[AlarmController.tvBackupID(for: payload.id)] = payload.id
@@ -1619,6 +1629,98 @@ enum AlarmController {
     }
 
     /// Name-based (SHA-256, version 5 layout) UUID from arbitrary text.
+    // MARK: - Ready at start alarms (1.0.18)
+
+    /// One alarm per waiting item, ringing at its planned start.
+    static func planStartID(planID: String, itemID: String) -> UUID { derivedUUID("\(planID)#start#\(itemID)") }
+
+    /// What arming a plan did, for the plan screen and tests.
+    enum PlanArmResult: Equatable { case armed(Int), notAuthorized, limitReached(armed: Int) }
+
+    /// Arms a full alarm at each waiting item's planned start still ahead (owner's
+    /// pick: a full alarm, whose Start begins that item's timer). Alarms for items
+    /// started, removed or already past are cancelled. Runs on the plan's serializer.
+    @discardableResult
+    static func armPlanStarts(_ plan: ReadyPlan, now: Date = Date()) async -> PlanArmResult {
+        let result = OSAllocatedUnfairLock<PlanArmResult>(initialState: .armed(0))
+        await Serializer.shared.runAndWait("plan:" + plan.id) {
+            let armed = await performPlanStarts(plan, now: now)
+            result.withLock { $0 = armed }
+        }
+        return result.withLock { $0 }
+    }
+
+    private static func performPlanStarts(_ plan: ReadyPlan, now: Date) async -> PlanArmResult {
+        let listed = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let wanted = plan.waiting.filter { plan.plannedStart(of: $0) > now.addingTimeInterval(1) }
+        let wantedIDs = Set(wanted.map { planStartID(planID: plan.id, itemID: $0.id) })
+        // Started, removed or late: their alarms go (a ringing one is the person's).
+        for item in plan.items {
+            let id = planStartID(planID: plan.id, itemID: item.id)
+            if !wantedIDs.contains(id), let alarm = listed[id], alarm.state != .alerting { try? AlarmManager.shared.cancel(id: id) }
+        }
+        guard !wanted.isEmpty else { return .armed(0) }
+        guard await ensureAuthorized() else { return .notAuthorized }
+        var armed = 0
+        for item in wanted {
+            let id = planStartID(planID: plan.id, itemID: item.id)
+            let start = plan.plannedStart(of: item)
+            let signature = "start|\(item.label)|\(AlarmTone.selected.fileName)"
+            // Kept when unchanged: same time and wording.
+            let recorded: String? = record(signatureKey, for: id)
+            if let alarm = listed[id], case .fixed(let fixed)? = alarm.schedule, abs(fixed.timeIntervalSince(start)) < 1,
+               recorded == signature {
+                armed += 1
+                continue
+            }
+            if listed[id] != nil { try? AlarmManager.shared.cancel(id: id) }
+            switch await schedulePlanStart(plan: plan, item: item, id: id, at: start, signature: signature) {
+            case .scheduled: armed += 1
+            case .limitReached: return .limitReached(armed: armed)
+            case .failed: continue
+            }
+        }
+        return .armed(armed)
+    }
+
+    /// An alert-only alarm at the item's start (the yearly countdown's proven shape):
+    /// its secondary button is Start (`.custom` + `StartPlanItemIntent`); `stopIntent`
+    /// stays nil, or AlarmKit resolves it without showing anything (see scheduleAlarm).
+    private static func schedulePlanStart(plan: ReadyPlan, item: ReadyPlan.Item, id: UUID, at start: Date, signature: String) async -> ScheduleResult {
+        let name = TimerPayload.clampedLabel(item.label.isEmpty ? String(localized: "Timer") : item.label, maxBytes: 200)
+        let title = TimerPayload.clampedLabel(String(localized: "Start \(name)"), maxBytes: 256)
+        let alert = AlarmPresentation.Alert(title: LocalizedStringResource("\(title)"),
+            secondaryButton: AlarmButton(text: "Start", textColor: .white, systemImageName: "play.fill"),
+            secondaryButtonBehavior: .custom)
+        let attributes = AlarmAttributes<TimerAlarmMetadata>(
+            presentation: AlarmPresentation(alert: alert),
+            metadata: TimerAlarmMetadata(timerID: item.timerID, label: title, kind: .timer, span: item.duration),
+            tintColor: TimerKind.timer.accentColor)
+        let config: AlarmManager.AlarmConfiguration<TimerAlarmMetadata> = .alarm(
+            schedule: .fixed(start), attributes: attributes, stopIntent: nil,
+            secondaryIntent: StartPlanItemIntent(planID: plan.id, itemID: item.id),
+            sound: .named(AlarmTone.selected.fileName))
+        do {
+            _ = try await AlarmManager.shared.schedule(id: id, configuration: config)
+            recordScheduled(signature: signature, end: start, for: id)
+            return .scheduled
+        } catch AlarmManager.AlarmError.maximumLimitReached {
+            print("AlarmController: AlarmKit alarm limit reached for plan \(plan.id)")
+            return .limitReached
+        } catch {
+            print("AlarmController: plan start failed for \(plan.id): \(error)")
+            return .failed
+        }
+    }
+
+    /// Cancels every start alarm of a plan (deleted), or of one item (started in the
+    /// app before its alarm rang). A ringing one too: the plan or item is gone.
+    static func cancelPlanStarts(planID: String, itemIDs: [String]) async {
+        await Serializer.shared.runAndWait("plan:" + planID) {
+            for itemID in itemIDs { try? AlarmManager.shared.cancel(id: planStartID(planID: planID, itemID: itemID)) }
+        }
+    }
+
     private static func derivedUUID(_ text: String) -> UUID {
         let d = Array(SHA256.hash(data: Data(text.utf8)))  // 32 bytes
         let bytes: uuid_t = (d[0], d[1], d[2], d[3], d[4], d[5],

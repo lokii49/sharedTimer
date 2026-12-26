@@ -143,6 +143,10 @@ struct ContentView: View {
     @State private var countUps = CountUpStore.load()
     @State private var showingNewDaysSince = false
     @State private var showingNewCelebration = false
+    /// 1.0.18 Ready at: plans on this phone (ReadyPlan.swift — not timers).
+    @State private var readyPlans = ReadyPlanStore.all()
+    @State private var showingNewPlan = false
+    @State private var openPlan: ReadyPlanRequest?
     /// A celebration that just reached zero (or did while away, within the hour): its
     /// moment covers the app until Done or Back.
     @State private var celebrating: TimerPayload?
@@ -197,7 +201,7 @@ struct ContentView: View {
     private var timerList: some View {
         let now = Date()
         return Group {
-                if timers.isEmpty && countUps.daysSince.isEmpty && countUps.stopwatch == nil {
+                if timers.isEmpty && countUps.daysSince.isEmpty && countUps.stopwatch == nil && currentPlans(at: now).isEmpty {
                     emptyState
                 } else {
                     List {
@@ -225,6 +229,7 @@ struct ContentView: View {
                                 .listRowSeparator(.hidden)
                                 .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 4, trailing: 12))
                         }
+                        if tagFilter == nil { readyPlanSection(at: now) }
                         if tagFilter == nil { countUpSections }
                         if listed.isEmpty && tagFilter != nil {
                             // A filter that matches nothing: its own small note, not the
@@ -338,6 +343,59 @@ struct ContentView: View {
 
     static func pruneKeeps(stored: [String], undoable: String?, undoPending: Set<String>) -> Set<String> {
         Set(stored).union(undoPending).union(undoable.map { [$0] } ?? [])
+    }
+
+    /// Plans still worth showing, soonest ready first.
+    private func currentPlans(at now: Date) -> [ReadyPlan] {
+        readyPlans.filter { $0.isCurrent(at: now) }.sorted { $0.readyAt < $1.readyAt }
+    }
+
+    /// Way in 1 (owner's pick, 2026-12-26): each running plan is a row at the top of Mine.
+    @ViewBuilder private func readyPlanSection(at now: Date) -> some View {
+        let plans = currentPlans(at: now)
+        if !plans.isEmpty {
+            Section {
+                ForEach(plans) { plan in
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        ReadyPlanRow(plan: plan, now: context.date)
+                    }
+                    .frame(maxWidth: 560).frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture { openPlan = ReadyPlanRequest(id: plan.id) }
+                    .accessibilityIdentifier("planRow-\(plan.name)")
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                }
+            } header: {
+                Text("Ready at").glassSectionTitle()
+            }
+        }
+    }
+
+    /// A new plan: stored, then its start alarms armed.
+    private func makePlan(_ plan: ReadyPlan) {
+        ReadyPlanStore.save(plan)
+        readyPlans = ReadyPlanStore.all()
+        selectedTab = .mine
+        Task {
+            let result = await AlarmController.armPlanStarts(plan)
+            if result == .notAuthorized { await ReadyPlanNotifications.schedule(plan) }
+        }
+    }
+
+    /// Plans re-read and re-armed (foreground): alarms AlarmKit dropped come back, and
+    /// a plan made while alarms were off moves onto them once they're allowed.
+    private func refreshPlans() {
+        ReadyPlanStore.prune()
+        readyPlans = ReadyPlanStore.all()
+        let plans = readyPlans
+        Task {
+            for plan in plans where !plan.waiting.isEmpty {
+                let result = await AlarmController.armPlanStarts(plan)
+                if result == .notAuthorized { await ReadyPlanNotifications.schedule(plan) } else { ReadyPlanNotifications.cancel(plan) }
+            }
+        }
     }
 
     /// N6 / N7 at the top of the list (not under a tag filter — they have no tags): the
@@ -651,7 +709,9 @@ struct ContentView: View {
                 .init(id: "New Sequence", title: "Sequence", detail: "Phases in a loop: work, break", symbol: "arrow.triangle.2.circlepath",
                       tint: GlassRoom.night, action: pick { showingNewSequence = true }),
                 .init(id: "New Celebration", title: "Celebration", detail: "Counts to a moment, then celebrates", symbol: "sparkles",
-                      tint: Color(red: 1, green: 0.78, blue: 0.42), action: pick { showingNewCelebration = true })
+                      tint: Color(red: 1, green: 0.78, blue: 0.42), action: pick { showingNewCelebration = true }),
+                .init(id: "New Ready At", title: "Ready at", detail: "Things done by one time: dinner at 7:30", symbol: "flag.checkered",
+                      tint: GlassRoom.mist, action: pick { showingNewPlan = true })
         ]
     }
 
@@ -664,6 +724,15 @@ struct ContentView: View {
             // Every presentation carries the in-app Stop: a timer ringing without AlarmKit
             // is silenced only by it, and a sheet covered the list's banner (A6).
             .sheet(isPresented: $showingNewDaysSince) { NewDaysSinceSheet().inAppAlarmStop() }
+            .sheet(isPresented: $showingNewPlan) { NewReadyPlanSheet(onCreate: makePlan).inAppAlarmStop() }
+            .sheet(item: $openPlan) { request in ReadyPlanView(planID: request.id).inAppAlarmStop() }
+            .onReceive(NotificationCenter.default.publisher(for: ReadyPlanStore.changed)) { _ in readyPlans = ReadyPlanStore.all() }
+            .onReceive(NotificationCenter.default.publisher(for: ReadyPlanStore.openRequested)) { note in
+                guard let id = note.object as? String, ReadyPlanStore.plan(id: id) != nil else { return }
+                readyPlans = ReadyPlanStore.all()
+                selectedTab = .mine
+                openPlan = ReadyPlanRequest(id: id)
+            }
             // Here, not on the iPhone tabs only: iPad's Shared column never mounts those,
             // so its Share a Timer and How invites work did nothing (audit 2026-12-19, A1).
             .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet().inAppAlarmStop() }
@@ -768,6 +837,8 @@ struct ContentView: View {
                 TimerSpotlightIndex.shared.requestRefresh()
             }
             .onReceive(NotificationCenter.default.publisher(for: .externalTimerStoreChange)) { _ in
+                // A start alarm's Start marks its plan item, then posts this.
+                readyPlans = ReadyPlanStore.all()
                 // Watch-relayed mutation or CloudKit silent push landed while this view
                 // is already foregrounded — scenePhase alone won't fire here since we
                 // never left .active. Re-read TimerStore directly.
@@ -894,6 +965,7 @@ struct ContentView: View {
         pendingNew != nil || incomingPayload != nil || accessRequest != nil || sharingPayload != nil
             || showingSettings || showingWhatsNew || celebrating != nil || showingNewSequence || showingNewCelebration
             || showingStopwatch || showingNewDaysSince || openDaysSinceID != nil || editingPayload != nil
+            || showingNewPlan || openPlan != nil
     }
 
     private var tabSelection: Binding<AppTab> {
@@ -1265,6 +1337,7 @@ struct ContentView: View {
             guard newPhase == .active else { return }
             TimerSpotlightIndex.shared.requestRefresh()
             pruneTagsAndNotes()
+            refreshPlans()
             // Re-read TimerStore first — a timer created while backgrounded (e.g. via
             // TimerIntents.swift's Siri intents) writes straight to the App Group and has
             // no CloudLink, so pullCloudChanges alone would never surface it here.
@@ -3524,6 +3597,9 @@ private struct CardZoomDestination: ViewModifier {
 }
 
 /// What "+" asked the New Timer sheet for.
+/// Which plan's screen is open (a presentation's input rides in its item).
+struct ReadyPlanRequest: Identifiable { let id: String }
+
 struct NewTimerRequest: Identifiable {
     let id = UUID()
     let kind: TimerKind
