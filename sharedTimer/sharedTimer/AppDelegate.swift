@@ -152,11 +152,17 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         #endif
         #if DEBUG
         // Ready at device test: `-SeedReadyPlan <seconds>` stores a one-item plan whose
-        // start alarm rings that many seconds after launch. Without the flag, a seed
-        // left behind goes, with the timer its Start made and every alarm of both.
-        let seededPlans = ReadyPlanStore.all().filter { $0.id.hasPrefix("plan-seed") }
+        // start alarm rings that many seconds after launch. A seed left behind goes, with
+        // the timer its Start made and every alarm of both, on a launch with this flag or
+        // `-ClearReadyPlanSeeds` (never on a plain launch: a tap on a seed's notification
+        // launches without arguments, and must find its plan).
+        let arguments = ProcessInfo.processInfo.arguments
+        let clearsSeeds = arguments.contains("-SeedReadyPlan") || arguments.contains("-ClearReadyPlanSeeds")
+        let seededPlans = clearsSeeds ? ReadyPlanStore.all().filter { $0.id.hasPrefix("plan-seed") } : []
+        if clearsSeeds { NSLog("ReadyPlan seed: clearing %ld", seededPlans.count) }
         for plan in seededPlans {
             ReadyPlanStore.delete(id: plan.id)
+            ReadyPlanNotifications.cancel(plan)
             Task { await AlarmController.cancelPlanStarts(planID: plan.id, itemIDs: plan.items.map(\.id)) }
             for item in plan.items {
                 AlarmController.clear(id: item.timerID)
@@ -169,7 +175,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             let plan = ReadyPlan(id: "plan-seed-" + UUID().uuidString, name: "Dinner test",
                                  readyAt: Date().addingTimeInterval(seconds + item.duration), items: [item])
             ReadyPlanStore.save(plan)
-            Task { print("ReadyPlan seed:", await AlarmController.armPlanStarts(plan)) }
+            // As making a plan does: an alarm where AlarmKit takes one, else the
+            // notification with Start (the simulator's path).
+            Task {
+                let result = await AlarmController.armPlanStarts(plan)
+                await ReadyPlanNotifications.schedule(plan, skipping: result.covered)
+                NSLog("ReadyPlan seed: %@ · stored %ld", result.description, ReadyPlanStore.all().count)
+            }
         }
         #endif
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in
@@ -370,6 +382,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                     completionHandler()
                 }
             } else {
+                // Kept until the list opens it: on a cold launch the post comes before
+                // anything listens.
+                ReadyPlanStore.pendingOpenID = planID
                 DispatchQueue.main.async { NotificationCenter.default.post(name: ReadyPlanStore.openRequested, object: planID) }
                 completionHandler()
             }

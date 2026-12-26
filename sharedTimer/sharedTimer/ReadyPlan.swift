@@ -59,10 +59,29 @@ struct ReadyPlan: Codable, Identifiable, Equatable {
             startedAt = try c.decodeIfPresent(Date.self, forKey: .startedAt)
         }
 
-        /// Whether its timer has run its whole length.
-        func isDone(at date: Date) -> Bool {
-            guard let startedAt else { return false }
-            return startedAt.addingTimeInterval(duration) <= date
+        /// When its timer ends, read from the stored timer when there is one: a pause,
+        /// +1:00 or Stop on it moves the plan too. A paused timer ends its time left
+        /// after `date`. Gone (deleted, pruned): its planned length from Start. Nil
+        /// while waiting.
+        func end(at date: Date, timers: [String: TimerPayload] = [:]) -> Date? {
+            guard let startedAt else { return nil }
+            if let timer = timers[timerID] {
+                if let left = timer.pausedRemaining { return date.addingTimeInterval(max(0, left)) }
+                return timer.endDate
+            }
+            return startedAt.addingTimeInterval(duration)
+        }
+
+        /// Whether its timer has run out (a paused one hasn't).
+        func isDone(at date: Date, timers: [String: TimerPayload] = [:]) -> Bool {
+            guard let end = end(at: date, timers: timers) else { return false }
+            if timers[timerID]?.pausedRemaining.map({ $0 > 0 }) == true { return false }
+            return end <= date
+        }
+
+        /// Whether its timer is paused now.
+        func isPaused(timers: [String: TimerPayload]) -> Bool {
+            startedAt != nil && timers[timerID]?.pausedRemaining.map { $0 > 0 } == true
         }
     }
 
@@ -99,30 +118,43 @@ struct ReadyPlan: Codable, Identifiable, Equatable {
 
     /// When everything will really be ready: the latest item's end. A late Start runs
     /// its full length from the tap, so the plan slips; an early one ends early; a
-    /// waiting item counts as starting at its planned start, or now if that has passed.
-    func expectedReady(at date: Date) -> Date {
+    /// pause or +1:00 on an item's timer moves it; a waiting item counts as starting
+    /// at its planned start, or now if that has passed.
+    func expectedReady(at date: Date, timers: [String: TimerPayload] = [:]) -> Date {
         guard !items.isEmpty else { return readyAt }
         return items.reduce(Date.distantPast) { latest, item in
-            let end = item.startedAt.map { $0.addingTimeInterval(item.duration) }
+            let end = item.end(at: date, timers: timers)
                 ?? max(plannedStart(of: item), date).addingTimeInterval(item.duration)
             return max(latest, end)
         }
     }
 
     /// How late the plan now runs (0 when on time), to the second.
-    func slip(at date: Date) -> TimeInterval {
-        max(0, (expectedReady(at: date).timeIntervalSince(readyAt)).rounded())
+    func slip(at date: Date, timers: [String: TimerPayload] = [:]) -> TimeInterval {
+        max(0, (expectedReady(at: date, timers: timers).timeIntervalSince(readyAt)).rounded())
     }
 
     /// Everything started and every timer has run out.
-    func isFinished(at date: Date) -> Bool {
-        !items.isEmpty && items.allSatisfy { $0.isDone(at: date) }
+    func isFinished(at date: Date, timers: [String: TimerPayload] = [:]) -> Bool {
+        !items.isEmpty && items.allSatisfy { $0.isDone(at: date, timers: timers) }
     }
 
-    /// A plan worth keeping on Mine: not finished more than an hour ago.
-    func isCurrent(at date: Date) -> Bool {
-        !isFinished(at: date.addingTimeInterval(-3600))
+    /// How long a plan stays on Mine past its end: finished, an hour; never finished
+    /// (items left waiting or a timer left paused), 12 hours past the later of its ready
+    /// time and its last timer's end, so an abandoned plan doesn't stay for good.
+    static let keptAfterFinish: TimeInterval = 3600
+    static let keptWhenAbandoned: TimeInterval = 12 * 3600
+
+    /// A plan worth keeping on Mine.
+    func isCurrent(at date: Date, timers: [String: TimerPayload] = [:]) -> Bool {
+        if isFinished(at: date.addingTimeInterval(-Self.keptAfterFinish), timers: timers) { return false }
+        let lastEnd = items.compactMap { item in item.startedAt.map { $0.addingTimeInterval(item.duration) } }.max() ?? readyAt
+        return date < max(readyAt, lastEnd).addingTimeInterval(Self.keptWhenAbandoned)
     }
+
+    /// Items one plan may hold: each start is an alarm from the pool sequences and
+    /// finish alarms share.
+    static let maxItems = 12
 
     /// Why a plan can't be made yet (nil: it can). Every start must still lie ahead, or
     /// the plan is too short for its longest item.
@@ -215,10 +247,14 @@ enum ReadyPlanStore {
         }
     }
 
-    /// Drops plans finished more than a day ago.
+    /// Drops plans that left Mine more than a day ago.
     static func prune(at date: Date = Date()) {
-        update { plans in plans.removeAll { $0.isFinished(at: date.addingTimeInterval(-86_400)) } }
+        update { plans in plans.removeAll { !$0.isCurrent(at: date.addingTimeInterval(-86_400)) } }
     }
+
+    /// A start notification tapped before the list was there (a cold launch): opened
+    /// when it appears.
+    nonisolated(unsafe) static var pendingOpenID: String?
 }
 
 // MARK: - Fallback: a notification with Start (AlarmKit not allowed)
@@ -245,11 +281,35 @@ enum ReadyPlanNotifications {
     }
 
     /// Replaces the plan's notifications with one per item `covered` leaves out (all of
-    /// them when alarms aren't allowed; none when every start has its alarm).
+    /// them when alarms aren't allowed; none when every start has its alarm). Asks for
+    /// permission like a timer's alerts, and adds through their budget turn (iOS keeps
+    /// 64 pending and drops the oldest added). Not time-sensitive: the app has no such
+    /// entitlement (owner's choice, Show on Screen notes).
     static func schedule(_ plan: ReadyPlan, skipping covered: Set<String> = [], now: Date = Date()) async {
         let center = UNUserNotificationCenter.current()
         cancel(plan)
-        for item in uncovered(plan, skipping: covered, now: now) {
+        guard !uncovered(plan, skipping: covered, now: now).isEmpty else { return }
+        let settings = await center.notificationSettings()
+        if settings.authorizationStatus == .denied { return }
+        if settings.authorizationStatus == .notDetermined {
+            guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return }
+        }
+        let built = Date()
+        let requests = uncovered(plan, skipping: covered, now: built).map { request(plan, $0, now: built) }
+        guard !requests.isEmpty else { return }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            NotificationScheduler.addReminders(requests, timerID: "plan.\(plan.id)", add: { picked, added in
+                let group = DispatchGroup()
+                for request in picked {
+                    group.enter()
+                    center.add(request) { _ in group.leave() }
+                }
+                group.notify(queue: .global(), execute: added)
+            }, completion: { done.resume() })
+        }
+    }
+
+    private static func request(_ plan: ReadyPlan, _ item: ReadyPlan.Item, now: Date) -> UNNotificationRequest {
             let start = plan.plannedStart(of: item)
             let content = UNMutableNotificationContent()
             let name = item.label.isEmpty ? String(localized: "Timer") : item.label
@@ -258,12 +318,10 @@ enum ReadyPlanNotifications {
                 ? String(localized: "Start it now to be ready at \(plan.readyAt.formatted(date: .omitted, time: .shortened)).")
                 : String(localized: "Start it now for \(plan.name) at \(plan.readyAt.formatted(date: .omitted, time: .shortened)).")
             content.sound = UNNotificationSound(named: UNNotificationSoundName(AlarmTone.selected.fileName))
-            content.interruptionLevel = .timeSensitive
             content.categoryIdentifier = categoryID
             content.userInfo = ["planID": plan.id, "itemID": item.id]
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: start.timeIntervalSince(now), repeats: false)
-            try? await center.add(UNNotificationRequest(identifier: id(planID: plan.id, itemID: item.id), content: content, trigger: trigger))
-        }
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, start.timeIntervalSince(now)), repeats: false)
+            return UNNotificationRequest(identifier: id(planID: plan.id, itemID: item.id), content: content, trigger: trigger)
     }
 
     static func cancel(_ plan: ReadyPlan) {

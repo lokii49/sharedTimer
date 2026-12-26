@@ -231,11 +231,13 @@ enum LiveActivityActions {
             await showChange()
             return
         }
-        // Started before its alarm rang (the app's Start now): that alarm goes.
-        await AlarmController.cancelPlanStarts(planID: planID, itemIDs: [itemID])
-        ReadyPlanNotifications.cancel(planID: planID, itemID: itemID)
+        // Saved before any await: the item is marked started, and an intent can be torn
+        // down at an await, which would leave it started with no timer.
         TimerStore.setWidgetFocus(id: payload.id)
         TimerStore.save(payload)
+        // Started before its alarm rang (the app's Start now): that alarm goes.
+        ReadyPlanNotifications.cancel(planID: planID, itemID: itemID)
+        await AlarmController.cancelPlanStarts(planID: planID, itemIDs: [itemID])
         await showChange()
         await TimerArming.armAwaiting(payload)
         WatchSyncController.pushCurrentState()

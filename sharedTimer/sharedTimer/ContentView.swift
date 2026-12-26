@@ -350,7 +350,23 @@ struct ContentView: View {
 
     /// Plans still worth showing, soonest ready first.
     private func currentPlans(at now: Date) -> [ReadyPlan] {
-        readyPlans.filter { $0.isCurrent(at: now) }.sorted { $0.readyAt < $1.readyAt }
+        let stored = storedByID
+        return readyPlans.filter { $0.isCurrent(at: now, timers: stored) }.sorted { $0.readyAt < $1.readyAt }
+    }
+
+    /// The list's timers by id, for the plans' rules (a paused or extended item).
+    private var storedByID: [String: TimerPayload] {
+        Dictionary(timers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Opens the plan a start notification's tap asked for, once nothing is in the way.
+    private func openPendingPlan() {
+        guard let id = ReadyPlanStore.pendingOpenID else { return }
+        ReadyPlanStore.pendingOpenID = nil
+        guard ReadyPlanStore.plan(id: id) != nil else { return }
+        readyPlans = ReadyPlanStore.all()
+        selectedTab = .mine
+        if openPlan?.id != id { openPlan = ReadyPlanRequest(id: id) }
     }
 
     /// Way in 1 (owner's pick, 2026-12-26): each running plan is a row at the top of Mine.
@@ -360,7 +376,7 @@ struct ContentView: View {
             Section {
                 ForEach(plans) { plan in
                     TimelineView(.periodic(from: .now, by: 1)) { context in
-                        ReadyPlanRow(plan: plan, now: context.date)
+                        ReadyPlanRow(plan: plan, now: context.date, timers: storedByID)
                     }
                     .frame(maxWidth: 560).frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
@@ -733,12 +749,7 @@ struct ContentView: View {
             .sheet(isPresented: $showingNewPlan) { NewReadyPlanSheet(onCreate: makePlan).inAppAlarmStop() }
             .sheet(item: $openPlan) { request in ReadyPlanView(planID: request.id).inAppAlarmStop() }
             .onReceive(NotificationCenter.default.publisher(for: ReadyPlanStore.changed)) { _ in readyPlans = ReadyPlanStore.all() }
-            .onReceive(NotificationCenter.default.publisher(for: ReadyPlanStore.openRequested)) { note in
-                guard let id = note.object as? String, ReadyPlanStore.plan(id: id) != nil else { return }
-                readyPlans = ReadyPlanStore.all()
-                selectedTab = .mine
-                openPlan = ReadyPlanRequest(id: id)
-            }
+            .onReceive(NotificationCenter.default.publisher(for: ReadyPlanStore.openRequested)) { _ in openPendingPlan() }
             // Here, not on the iPhone tabs only: iPad's Shared column never mounts those,
             // so its Share a Timer and How invites work did nothing (audit 2026-12-19, A1).
             .sheet(isPresented: $showingHowInvites) { HowInvitesWorkSheet().inAppAlarmStop() }
@@ -1484,6 +1495,7 @@ struct ContentView: View {
         checkPendingAccessRequests()
         tellGoneShares()
         if let id = ShareInvites.openPeopleFor { openPeople(id) }
+        openPendingPlan()
         TimerShortcuts.updateAppShortcutParameters()
         TimerSpotlightIndex.shared.requestRefresh()
         timers = TimerStore.loadAll()

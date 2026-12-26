@@ -69,7 +69,47 @@ struct ReadyPlanTests {
         #expect(ReadyPlanNotifications.uncovered(plan, skipping: ["potatoes"], now: Self.now).isEmpty)
     }
 
-    @Test func aSecondStartMakesNothing() {
+    @Test func theItemsTimerMovesThePlan() {
+        // The roast starts on time; then its timer is paused, extended, or deleted.
+        let (plan, roast) = Self.dinner().starting(itemID: "roast", at: Self.now)!
+        let later = Self.now.addingTimeInterval(30 * 60)
+        // Extended by 10 minutes: ready 10 minutes late.
+        var extended = roast
+        extended.endDate = roast.endDate.addingTimeInterval(600)
+        #expect(plan.slip(at: later, timers: [roast.id: extended]) == 600)
+        // Paused with 60 minutes left at 30 minutes in: ready at later + 60, not done.
+        let paused = roast.paused(at: later)
+        #expect(plan.expectedReady(at: later, timers: [roast.id: paused]) == later.addingTimeInterval(60 * 60))
+        #expect(plan.items[1].isPaused(timers: [roast.id: paused]))
+        #expect(!plan.items[1].isDone(at: Self.now.addingTimeInterval(100 * 60), timers: [roast.id: paused]))
+        // Deleted: its planned length from Start.
+        #expect(plan.items[1].end(at: later, timers: [:]) == Self.now.addingTimeInterval(90 * 60))
+        // Stopped early (the card's ✕ ends it now): done.
+        var stopped = roast
+        stopped.endDate = later
+        #expect(plan.items[1].isDone(at: later, timers: [roast.id: stopped]))
+    }
+
+    @Test func anAbandonedPlanLeavesMine() {
+        let plan = Self.dinner()
+        let ready = plan.readyAt
+        // Never started: kept until 12 hours past its ready time.
+        #expect(plan.isCurrent(at: ready.addingTimeInterval(11 * 3600)))
+        #expect(!plan.isCurrent(at: ready.addingTimeInterval(13 * 3600)))
+    }
+
+    @Test func startMovesToTheTopBarOnlyOnShortPhoneWindows() {
+        // iPhone 13/14 Pro upright (844, 852): the picked big button stays.
+        #expect(!NewReadyPlanSheet.startsInTopBar(phone: true, windowHeight: 844))
+        #expect(!NewReadyPlanSheet.startsInTopBar(phone: true, windowHeight: 852))
+        // The open iPhone Duo (669) and a phone turned sideways (390): the top bar.
+        #expect(NewReadyPlanSheet.startsInTopBar(phone: true, windowHeight: 669))
+        #expect(NewReadyPlanSheet.startsInTopBar(phone: true, windowHeight: 390))
+        // An iPad never, whatever its window.
+        #expect(!NewReadyPlanSheet.startsInTopBar(phone: false, windowHeight: 600))
+    }
+
+        @Test func aSecondStartMakesNothing() {
         let plan = Self.dinner()
         let once = plan.starting(itemID: "greens", at: Self.now)!.plan
         #expect(once.starting(itemID: "greens", at: Self.now) == nil)
