@@ -329,10 +329,14 @@ private func ramp(_ t: Double, _ start: Double, _ end: Double) -> Double {
 private struct TypingScene: View {
     let t: Double
 
+    /// Read once: the scene redraws up to 30 times a second.
+    private static let typed = Array(TourSample.typed)
+    private static let preview: (label: String, detail: String)? = QuickEntry.parse(TourSample.typed)
+        .map { ($0.payload().label, QuickEntryPreview.detail($0)) }
+
     var body: some View {
-        let typed = Array(TourSample.typed)
+        let typed = Self.typed
         let shown = Int((ramp(t, 0.06, 0.34) * Double(typed.count)).rounded(.down))
-        let entry = QuickEntry.parse(TourSample.typed)
         let reveal = ramp(t, 0.38, 0.46)
         let press = t > 0.58 && t < 0.64
         let started = ramp(t, 0.64, 1)
@@ -351,12 +355,12 @@ private struct TypingScene: View {
             .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(GlassRoom.peach.opacity(started > 0 ? 0.3 : 1), lineWidth: 1.2))
 
-            if let entry {
+            if let preview = Self.preview {
                 HStack(spacing: 8) {
                     GlassRing(color: GlassRoom.ember, fraction: 1 - 0.25 * started, symbol: "timer", size: 28)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: entry.payload().label).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                        Text(verbatim: QuickEntryPreview.detail(entry)).font(.system(size: 9)).foregroundStyle(GlassRoom.sub).lineLimit(1)
+                        Text(verbatim: preview.label).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                        Text(verbatim: preview.detail).font(.system(size: 9)).foregroundStyle(GlassRoom.sub).lineLimit(1)
                     }
                     Spacer(minLength: 4)
                     Text("Start")
@@ -373,11 +377,12 @@ private struct TypingScene: View {
                 .offset(y: 6 * (1 - reveal))
             }
 
+            // The short ones share a row; the birthday (long in some languages) has its own.
             HStack(spacing: 5) {
                 chip(TourSample.pasta)
-                chip(TourSample.birthday)
+                chip(TourSample.run)
             }
-            chip(TourSample.run)
+            chip(TourSample.birthday)
         }
         .frame(width: 236, alignment: .leading)
         .frame(width: 260, height: 210)
