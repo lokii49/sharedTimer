@@ -57,4 +57,6 @@ python3 -I search_results.py fastlane/screenshots/<store> fastlane/product_page/
 
 Both go into App Store Connect by hand, per language. Check every set by eye: the
 iPad People sheet once didn't open in time (zh-Hans), and the celebration's confetti can
-have fallen by the capture (iPad). A slide unchanged since the last release can be kept.
+have fallen by the capture (iPad): reshoot that device's set rather than keep an older
+slide, since an older celebration slide can carry a year already past. Nothing on a slide
+should date it: the celebration seed's message has no year.
