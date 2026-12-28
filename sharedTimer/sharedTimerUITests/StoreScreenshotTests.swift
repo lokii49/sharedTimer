@@ -93,8 +93,14 @@ final class StoreScreenshotTests: XCTestCase {
     private func openPlan(_ app: XCUIApplication) -> Bool {
         let row = element(app, "planRow-Dinner")
         guard row.waitForExistence(timeout: 10) else { return false }
-        row.tap()
-        return element(app, "planStartNow").waitForExistence(timeout: 8)
+        // A tap while the list still settled opened nothing (Arabic iPhone, Bengali iPad,
+        // 2026-12-28): tap again, and keep the screen when it never opens.
+        for _ in 0..<3 {
+            if row.exists, row.isHittable { row.tap() }
+            if element(app, "planStartNow").waitForExistence(timeout: 6) { return true }
+        }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "plan didn't open"; shot.lifetime = .keepAlways; add(shot)
+        return false
     }
 
     /// iPhone 6.9" (1320×2868): mine, plan, people, focus, show-sheet (+ time), celebration.

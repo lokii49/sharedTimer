@@ -43,3 +43,18 @@ safe area (1646×661 at x 1097, y 493), where Mine's title, its status line and 
 en-GB render is `fastlane/product_page/header.png`; fastlane can't upload it: it goes in
 App Store Connect by hand (the version's Product Page Information › Header and Search
 Results).
+
+## Per-language header and Search Results image (1.0.18)
+
+Each language has its own header and Search Results image: English in
+`fastlane/product_page/header.png` and `search_results.png`, the other ten in
+`fastlane/product_page/<store locale>/`. After a language's `shoot.sh` run:
+
+```
+python3 -I header.py <WORK>/<store>/shots fastlane/product_page/<store>/header.png
+python3 -I search_results.py fastlane/screenshots/<store> fastlane/product_page/<store>/search_results.png
+```
+
+Both go into App Store Connect by hand, per language. Check every set by eye: the
+iPad People sheet once didn't open in time (zh-Hans), and the celebration's confetti can
+have fallen by the capture (iPad). A slide unchanged since the last release can be kept.
