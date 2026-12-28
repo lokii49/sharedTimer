@@ -2172,6 +2172,13 @@ final class sharedTimerUITests: XCTestCase {
                 let warn = app.switches["RoomWarningToggle"]
                 if !warn.exists || !warn.isHittable { app.swipeUp() }
                 XCTAssertTrue(warn.waitForExistence(timeout: 3))
+                // The setting outlives the app: a run stopped between here and the
+                // switch-off below left it on (iPad Air 11, 2026-12-28). Start from off.
+                if warn.value as? String == "1" {
+                    let note = XCTAttachment(string: "Warn the room was left on by an earlier run; switched off first")
+                    note.lifetime = .keepAlways; add(note)
+                    warn.switches.firstMatch.tap()
+                }
                 XCTAssertEqual(warn.value as? String, "0", "Warn the room starts off")
                 warn.switches.firstMatch.tap()
                 XCTAssertTrue(app.buttons["RoomWarningAmber"].waitForExistence(timeout: 3) || app.otherElements["RoomWarningAmber"].exists)
