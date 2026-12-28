@@ -84,7 +84,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             CloudLinkStore.noteGoneShares(["seeded-gone": ProcessInfo.processInfo.arguments[i + 1]])
         }
         // Celebration UI test: `-SeedCelebration <seconds>` stores a New Year celebration
-        // (made by "Sam") that reaches zero that many seconds after launch.
+        // (made by "Sam") that reaches zero that many seconds after launch. No year in its
+        // message: the store slides are shot from it and stay up for months.
         // Without the flag, a seed a failed test left behind is removed: unacknowledged,
         // it would open every later test under its moment.
         if !ProcessInfo.processInfo.arguments.contains("-SeedCelebration") {
@@ -95,7 +96,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedCelebration"), i + 1 < ProcessInfo.processInfo.arguments.count {
             let seconds = Double(ProcessInfo.processInfo.arguments[i + 1]) ?? 8
             var seeded = TimerPayload.composeCelebration(label: "New Year", target: Date().addingTimeInterval(seconds),
-                                                         message: "Happy New Year 2027!", emoji: ["🎆", "🥂", "✨"], effect: .confetti,
+                                                         message: "Happy New Year!", emoji: ["🎆", "🥂", "✨"], effect: .confetti,
                                                          floating: false, yearly: false, alarmEnabled: false, from: "Sam")
             // A fresh id each launch: the previous test's process, still dying, can
             // save its copy of an old seed id after this one is written.

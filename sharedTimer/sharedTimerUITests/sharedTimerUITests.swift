@@ -1758,7 +1758,7 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Every year"].exists)
         app.navigationBars["New Celebration"].buttons["Cancel"].tap()
 
-        XCTAssertTrue(app.staticTexts["Happy New Year 2027!"].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.staticTexts["Happy New Year!"].waitForExistence(timeout: 40))
         sleep(1)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Celebration moment"; shot.lifetime = .keepAlways; add(shot)
         XCTAssertTrue(app.buttons["celebrationDone"].exists)
