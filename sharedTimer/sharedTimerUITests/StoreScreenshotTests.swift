@@ -68,6 +68,21 @@ final class StoreScreenshotTests: XCTestCase {
         return true
     }
 
+    /// Laundry's People sheet. Share's tap sometimes opened nothing and the detail screen
+    /// was saved as the People slide (zh-Hans and pt-BR iPad, 2026-12-28): wait for the
+    /// sheet's list, tap again, and keep the screen when it never opens.
+    private func openPeople(_ app: XCUIApplication) -> Bool {
+        guard openShare(app, timer: ids.laundry) else { return false }
+        let list = element(app, "peopleList")
+        for _ in 0..<3 {
+            if list.waitForExistence(timeout: 6) { return true }
+            let share = app.buttons["ShareTimer"].firstMatch
+            if share.exists, share.isHittable { share.tap() }
+        }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "People didn't open"; shot.lifetime = .keepAlways; add(shot)
+        return false
+    }
+
     private func openShowOnScreen(_ app: XCUIApplication) -> Bool {
         guard openShare(app, timer: ids.pasta) else { return false }
         if app.buttons["SendInvite"].waitForExistence(timeout: 8) {
@@ -85,6 +100,10 @@ final class StoreScreenshotTests: XCTestCase {
         let party = app(["-SeedCelebration", "6", "-CelebrationShowsMidnight"])
         party.launch()
         XCTAssertTrue(party.buttons["celebrationDone"].waitForExistence(timeout: 30), "the celebration didn't show")
+        // Play the confetti again from the top: on a loaded Mac the first play had fallen
+        // by the capture (pt-BR and es-MX iPad, 2026-12-28).
+        let again = party.buttons["celebrationPlayAgain"]
+        if again.exists, again.isHittable { again.tap() }
         save(name, settle: 2)
         party.terminate()
     }
@@ -122,7 +141,7 @@ final class StoreScreenshotTests: XCTestCase {
 
         let people = app(["-SeedPeople", ids.laundry, "people"])
         people.launch()
-        if openShare(people, timer: ids.laundry) { save("people") } else { XCTFail("People didn't open") }
+        if openPeople(people) { save("people") } else { XCTFail("People didn't open") }
         people.terminate()
 
         let show = app(["-ForcePiPRow"])
@@ -154,7 +173,7 @@ final class StoreScreenshotTests: XCTestCase {
 
         let people = app(["-SeedPeople", ids.laundry, "people"])
         people.launch()
-        if openShare(people, timer: ids.laundry) { save("people") } else { XCTFail("People didn't open") }
+        if openPeople(people) { save("people") } else { XCTFail("People didn't open") }
         people.terminate()
 
         let show = app(["-ForcePiPRow"])
