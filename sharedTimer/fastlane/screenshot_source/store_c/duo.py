@@ -15,7 +15,7 @@ Words: the iPad slides' captions (one-line headlines for a wide screen), except 
 Show on Screen slide's subline, which on the iPad names the iPad: the file's
 "duo_show" (English below). The <out dir>'s name is the store locale.
 """
-import html, json, os, subprocess, sys, tempfile
+import html, json, os, shutil, subprocess, sys, tempfile
 
 SHOTS, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 CAPS = json.load(open(sys.argv[3])) if len(sys.argv) > 3 else {}
@@ -77,4 +77,7 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "100", png, "--out", jpg], check=True, capture_output=True)
         out = os.path.join(OUT, f"{i:02d}_Duo_{name}.png")
         subprocess.run(["sips", "-s", "format", "png", jpg, "--out", out], check=True, capture_output=True)
+        # Lossless: about a third smaller in git, the same pixels (brew install oxipng).
+        if shutil.which("oxipng"):
+            subprocess.run(["oxipng", "-o", "4", "--strip", "safe", "-q", out], check=True)
         print(out)
