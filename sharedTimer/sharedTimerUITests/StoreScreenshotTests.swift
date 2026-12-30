@@ -28,7 +28,9 @@ final class StoreScreenshotTests: XCTestCase {
         if let lang = env["STORE_SHOTS_LANG"] { args += ["-AppleLanguages", "(\(lang))"] }
         if let locale = env["STORE_SHOTS_LOCALE"] { args += ["-AppleLocale", locale] }
         app.launchArguments = args
-        if let zone = env["STORE_SHOTS_TZ"] { app.launchEnvironment["TZ"] = zone }
+        // STORE_SHOTS_CLOCK_TZ (the Duo run): one afternoon clock for every language's
+        // screens; the celebration keeps the language's own city (`celebration`).
+        if let zone = [env["STORE_SHOTS_CLOCK_TZ"], env["STORE_SHOTS_TZ"]].compactMap({ $0 }).first(where: { !$0.isEmpty }) { app.launchEnvironment["TZ"] = zone }
         return app
     }
 
@@ -98,6 +100,7 @@ final class StoreScreenshotTests: XCTestCase {
 
     private func celebration(_ name: String) {
         let party = app(["-SeedCelebration", "6", "-CelebrationShowsMidnight"])
+        if let zone = env["STORE_SHOTS_TZ"] { party.launchEnvironment["TZ"] = zone }
         party.launch()
         XCTAssertTrue(party.buttons["celebrationDone"].waitForExistence(timeout: 30), "the celebration didn't show")
         // Play the confetti again from the top: on a loaded Mac the first play had fallen
@@ -273,4 +276,59 @@ final class StoreScreenshotTests: XCTestCase {
     private func any(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
     }
+
+    #if compiler(>=6.4)
+    /// iPhone Duo (1.0.18), through the Duo simulator's real hinge: open flat (951×669 pt,
+    /// 2853×2007; the capture is the portrait framebuffer) mine (Pasta picked), plan, focus,
+    /// people, show (Show on Screen's two halves), celebration; then show-bent (the hinge
+    /// half open) and closed-mine (the cover). `XCUIDevice.hinge` is new in Xcode 27.
+    func testDuoStoreScreens() throws {
+        guard let hinge = XCUIDevice.shared.hinge else { throw XCTSkip("no hinge: only the iPhone Duo has one") }
+        hinge.angle = .pi
+        defer { hinge.angle = .pi }
+        sleep(2)
+        let list = app(["-SeedJoined", ids.laundry])
+        list.launch(); allowAlerts(); allowAlerts()
+        XCTAssertTrue(list.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
+        openTimer(ids.pasta)
+        save("open-mine")
+        if openPlan(list) { save("open-plan") } else { XCTFail("the plan didn't open") }
+        list.terminate()
+        let again = app()
+        again.launch()
+        XCTAssertTrue(again.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
+        openTimer(ids.focus)
+        save("open-focus")
+        again.terminate()
+
+        let people = app(["-SeedPeople", ids.laundry, "people"])
+        people.launch()
+        if openPeople(people) { save("open-people") } else { XCTFail("People didn't open") }
+        people.terminate()
+
+        let show = app()
+        show.launch(); allowAlerts()
+        if openShowOnScreen(show) {
+            show.buttons["StartDisplay"].tap()
+            if show.descendants(matching: .any)["DisplayStandPane"].waitForExistence(timeout: 10) {
+                save("open-show", settle: 3)
+                hinge.angle = .pi * 0.62
+                save("show-bent", settle: 3)
+                hinge.angle = .pi
+                sleep(2)
+            } else { XCTFail("Show on Screen's halves didn't show") }
+        } else { XCTFail("Show on Screen didn't open") }
+        show.terminate()
+
+        celebration("open-celebration")
+
+        hinge.angle = 0
+        sleep(3)
+        let cover = app()
+        cover.launch()
+        XCTAssertTrue(cover.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
+        save("closed-mine")
+        cover.terminate()
+    }
+    #endif
 }

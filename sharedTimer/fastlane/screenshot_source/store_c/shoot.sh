@@ -1,8 +1,14 @@
 #!/bin/zsh
 # Store screenshots, style C (1.0.17): capture, draw and compose one locale's set.
 #
-#   shoot.sh <store locale> <language> <locale> <time zone> [iphone|ipad|both]
+#   shoot.sh <store locale> <language> <locale> <time zone> [iphone|ipad|both|duo]
 #   shoot.sh en-GB en-GB en_GB Europe/London
+#
+# duo (1.0.18): the iPhone Duo set on DUO_SIM (the Duo simulator, its real hinge), six
+# open slides at 2853×2007 into fastlane/duo_screenshots/<store locale>/ (deliver can't
+# upload that size: place_duo.rb does). CLOCK_TZ, if set, runs every screen but the
+# celebration on that zone, for afternoon times in every language; the celebration keeps
+# <time zone>, whose city it names.
 #
 # Simulators: IPHONE_SIM (6.9", 1320×2868) and IPAD_SIM (13", 2752×2064 landscape),
 # UDIDs, booted here. WORK (default $TMPDIR/store_c) holds captures and slide HTML.
@@ -12,7 +18,8 @@
 set -e
 HERE=${0:A:h}; PROJ=${HERE:h:h:h}
 STORE=$1; LANG_=$2; LOC=$3; TZ_=$4; WHICH=${5:-both}
-IPHONE_SIM=${IPHONE_SIM:?set IPHONE_SIM}; IPAD_SIM=${IPAD_SIM:?set IPAD_SIM}
+if [[ $WHICH == duo ]]; then DUO_SIM=${DUO_SIM:?set DUO_SIM}
+else IPHONE_SIM=${IPHONE_SIM:?set IPHONE_SIM}; IPAD_SIM=${IPAD_SIM:?set IPAD_SIM}; fi
 WORK=${WORK:-$TMPDIR/store_c}/$STORE; DD=${DD:-$TMPDIR/store_c/dd}
 LABELS=$HERE/labels/$STORE.json; CAPTIONS=$HERE/captions/$STORE.json
 rm -rf $WORK; mkdir -p $WORK/raw $WORK/shots
@@ -24,7 +31,8 @@ settle() {  # wait for the machine to calm down after a boot (at most 3 minutes)
   done
 }
 restore() {  # put the simulators' own language back, also when a step fails
-  for sim in $IPHONE_SIM $IPAD_SIM; do
+  for sim in ${IPHONE_SIM:-} ${IPAD_SIM:-}; do
+    [[ -n $sim ]] || continue
     [[ -f ${WORK:h}/global-$sim.plist ]] || continue
     xcrun simctl shutdown $sim 2>/dev/null || true
     mv ${WORK:h}/global-$sim.plist ~/Library/Developer/CoreSimulator/Devices/$sim/data/Library/Preferences/.GlobalPreferences.plist
@@ -59,7 +67,7 @@ seed() {  # <udid> <dir>. Installs this build first: the seed goes into its App 
 }
 runtests() {  # <udid> <dir> <test>
   env TEST_RUNNER_STORE_SHOTS_DIR=$2 TEST_RUNNER_TZ=$TZ_ TEST_RUNNER_STORE_SHOTS_LANG=$LANG_ TEST_RUNNER_STORE_SHOTS_LOCALE=$LOC \
-      TEST_RUNNER_STORE_SHOTS_TZ=$TZ_ \
+      TEST_RUNNER_STORE_SHOTS_TZ=$TZ_ TEST_RUNNER_STORE_SHOTS_CLOCK_TZ=${CLOCK_TZ:-} \
     xcodebuild test-without-building -project $PROJ/sharedTimer.xcodeproj -scheme sharedTimer \
       -destination "id=$1" -derivedDataPath $DD -only-testing:$3 2>&1 | grep -E "Test run with|error:|failed|passed" || true
 }
@@ -86,6 +94,22 @@ frames() {  # the TV and PiP pictures, drawn by the app at the phone sheet's mom
 
 xcodebuild build-for-testing -project $PROJ/sharedTimer.xcodeproj -scheme sharedTimer \
   -destination "generic/platform=iOS Simulator" -derivedDataPath $DD -quiet
+
+if [[ $WHICH == duo ]]; then
+  prepare $DUO_SIM; seed $DUO_SIM $WORK/raw/duo
+  for attempt in 1 2; do  # the Duo simulator's first launch often fails ("No such process")
+    runtests $DUO_SIM $WORK/raw/duo sharedTimerUITests/StoreScreenshotTests/testDuoStoreScreens
+    [[ -f $WORK/raw/duo/open-celebration.png ]] && break
+  done
+  upright $WORK/raw/duo duo
+  missing=()
+  for f in open-mine open-people open-plan open-show open-focus open-celebration; do
+    [[ -f $WORK/raw/duo/$f.png ]] || missing+=(duo/$f); done
+  if (( ${#missing} )); then echo "error: missing captures: ${missing[*]}" >&2; exit 1; fi
+  python3 -I $HERE/duo.py $WORK/shots $PROJ/fastlane/duo_screenshots/$STORE ${CAPTIONS:+$([ -f $CAPTIONS ] && echo $CAPTIONS)}
+  echo "captures: $WORK/shots"
+  exit 0
+fi
 
 if [[ $WHICH != ipad ]]; then
   prepare $IPHONE_SIM; seed $IPHONE_SIM $WORK/raw/iphone
