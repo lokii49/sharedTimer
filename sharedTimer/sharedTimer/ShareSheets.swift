@@ -381,9 +381,10 @@ enum QRCode {
     static let maxDisplaySide: CGFloat = 420
 }
 
-/// Timer's QR style (owner's pick, 2026-12-26: dots + the hourglass): round dots, round
-/// finder squares and the logo in the middle, black on white, drawn as shapes so it's
-/// sharp at any size. One module of white around it; callers add their own card.
+/// Timer's QR style (owner's pick, 2026-12-26: dots + the hourglass): round dots and round
+/// finder squares, black on white, drawn as shapes so they're sharp at any size, with the
+/// real app icon in the middle (owner, 2026-12-30; `QRAppIcon`, a 512 px copy, sharp on a
+/// TV). One module of white around it; callers add their own card.
 struct StyledQRCode: View {
     let matrix: QRMatrix
 
@@ -412,19 +413,13 @@ struct StyledQRCode: View {
                 context.fill(eye, with: .color(.black), style: FillStyle(eoFill: true))
                 context.fill(Path(roundedRect: box(row + 2, column + 2, 3), cornerRadius: m * 0.8), with: .color(.black))
             }
+            // The real app icon (owner, 2026-12-30), clipped to the icon's own shape.
             let tile = box(logo.lowerBound, logo.lowerBound, logo.count).insetBy(dx: m * 0.6, dy: m * 0.6)
-            context.fill(Path(roundedRect: tile, cornerRadius: tile.width * 0.24),
-                         with: .color(Color(red: 0xE8 / 255, green: 0x74 / 255, blue: 0x3A / 255)))
-            let w = tile.width
-            var glass = Path()
-            glass.move(to: CGPoint(x: tile.minX + w * 0.3, y: tile.minY + w * 0.25))
-            glass.addLine(to: CGPoint(x: tile.maxX - w * 0.3, y: tile.minY + w * 0.25))
-            glass.addLine(to: CGPoint(x: tile.midX, y: tile.midY))
-            glass.addLine(to: CGPoint(x: tile.maxX - w * 0.3, y: tile.maxY - w * 0.25))
-            glass.addLine(to: CGPoint(x: tile.minX + w * 0.3, y: tile.maxY - w * 0.25))
-            glass.addLine(to: CGPoint(x: tile.midX, y: tile.midY))
-            glass.closeSubpath()
-            context.fill(glass, with: .color(.white))
+            let iconShape = RoundedRectangle(cornerRadius: tile.width * 0.2237, style: .continuous).path(in: tile)
+            context.drawLayer { layer in
+                layer.clip(to: iconShape)
+                layer.draw(Image("QRAppIcon").resizable(), in: tile)
+            }
         }
         .aspectRatio(1, contentMode: .fit)
         // One image for VoiceOver; callers give it its label.
