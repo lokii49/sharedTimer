@@ -52,6 +52,20 @@
   @keyframes fall { from { transform: translateY(-40px) rotate(0); opacity: 1; } to { transform: translateY(110vh) rotate(720deg); opacity: 0.2; } }
   @keyframes rise { from { transform: translateY(24px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .celebrate { animation: none; } }
+  /* The moment leads (2026-12-30): from zero a celebration keeps a bright sky and its own
+     words fill the screen; "Time's up", the overtime digits and the calendar pill step
+     back. `next`: a repeating one already counts to its next date, small, underneath.
+     fitMoment() sets --msize to the largest size that fits. */
+  body.moment { justify-content: center; align-items: center; }
+  body.moment .label { order: -2; position: relative; z-index: 1; opacity: 0.9; }
+  body.moment .celebrate { order: -1; position: relative; z-index: 1; width: 100%; max-width: none; margin: 0; }
+  body.moment .celebrate .cmsg { font-size: var(--msize, clamp(34px, 11vw, 96px)); font-weight: 600; line-height: 1.14;
+                                 text-wrap: balance; text-shadow: 0 0.03em 0.35em rgba(20, 15, 53, 0.45); }
+  body.moment .celebrate .cemoji { margin-top: 0.3em; font-size: calc(var(--msize, 60px) * 0.62); line-height: 1.15; }
+  body.moment .dcaption, body.moment #phase, body.moment:not(.next) .clock, body.moment:not(.next) .sub,
+  body.moment:not(.next) .calendar { display: none; }
+  body.moment.next .clock { margin-top: 14px; font-size: 26px !important; font-weight: 300; }
+  .confetti canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   .calendar { color: #fff; font-size: 14px; padding: 12px 18px; border: 1px solid #ffffff40; border-radius: 24px; text-decoration: none; margin-top: 18px; }
   .hint { position: fixed; bottom: 22px; font-size: 11px; opacity: 0.45; }
   /* "Open in Timer" (1.0.7, D6 · B): frosted like the app's glass pills. */
@@ -120,6 +134,14 @@
     body.display .dcaption { text-align: center; font-size: clamp(11px, 2.2vw, 28px); }
     .dbar { display: none; }
   }
+  /* A celebration's moment on a big screen: centred in the room the QR card leaves
+     (fitMoment() measures the card), whichever way the screen is turned. */
+  body.display.moment { align-items: center; justify-content: center; gap: 2.4vmin; padding: 6vh var(--mright, 6vw) var(--mbottom, 6vh) 6vw; }
+  body.display.moment .label { text-align: center; font-size: clamp(18px, 4.4vmin, 80px); font-weight: 500; }
+  body.display.moment .celebrate .cfrom { font-size: clamp(15px, 3vmin, 48px); }
+  body.display.moment.next .clock { margin-top: 1vh; font-size: clamp(22px, 6vmin, 96px) !important; font-weight: 300; text-align: center; }
+  body.display.moment.next .clock .d { display: inline; font-size: 1em; line-height: 1; letter-spacing: inherit; }
+  body.display.moment.next .sub { text-align: center; }
 </style>
 </head>
 <body>
@@ -128,7 +150,7 @@
   <p class="clock" id="clock">--:--</p>
   <p class="sub" id="status">loading&hellip;</p>
   <p class="sub" id="phase" hidden></p>
-  <div class="celebrate" id="celebrate" hidden><p class="cmsg" id="cmsg"></p><p class="cemoji" id="cemoji"></p><p class="cfrom" id="cfrom" hidden></p></div>
+  <div class="celebrate" id="celebrate" hidden><p class="cmsg" id="cmsg" dir="auto"></p><p class="cemoji" id="cemoji"></p><p class="cfrom" id="cfrom" hidden></p></div>
   <div class="confetti" id="confetti" aria-hidden="true"></div>
   <a class="calendar" id="calendar" hidden download="countdown.ics">Add to Calendar</a>
   <a class="open" id="open" hidden>Open in Timer</a>
@@ -195,6 +217,13 @@
   function paintWarning(stage) {
     const s = WARN_SKIES[stage].map((c) => `rgb(${c[0]},${c[1]},${c[2]})`);
     document.body.style.background = `linear-gradient(180deg, ${s[0]}, ${s[1]} 55%, ${s[2]} 100%)`;
+  }
+
+  // A celebration from zero on: the app's CelebrationSky, sunrise colours from below,
+  // reaching higher than on the phone so a big screen stays bright.
+  function paintMoment() {
+    document.body.style.background =
+      "radial-gradient(130% 96% at 50% 100%, #FFB36B, #E0577A 30%, #5B2A86 66%, #2A1A5E)";
   }
 
   function paintSky(family, drain) {
@@ -740,7 +769,11 @@
       }
     }
     document.body.classList.toggle("done", done);
-    if (celebration) showCelebration(done || recentOccurrence(now) !== null);
+    // Its moment: a finished one-off, or the hour after a repeating one's occurrence.
+    const moment = !!celebration && !Number.isFinite(pausedSeconds) && (done || recentOccurrence(now) !== null);
+    if (celebration) showCelebration(moment);
+    document.body.classList.toggle("moment", moment);
+    document.body.classList.toggle("next", moment && !done);
     // Overtime, like the app (TimerPayload.overtime): a finished plain timer or
     // countdown counts up for an hour. Not sequences or yearly countdowns, never paused.
     const over = done && !sequence && !recurrence && !Number.isFinite(pausedSeconds) ? now - endSeconds : -1;
@@ -749,7 +782,7 @@
     clockEl.textContent = overtime ? "+" + formatRemaining(over) : formatRemaining(remaining);
     fitClock();
     if (displayMode) splitDays();
-    statusEl.textContent = done ? "Time's up" : pending
+    statusEl.textContent = done ? (moment ? "" : "Time's up") : pending
       ? `Starts ${new Date(startSeconds * 1000).toLocaleString()}`
       : Number.isFinite(pausedSeconds) ? "Paused" : sequence ? "counting down"
       : displayMode ? displayEndText(kind === "countdown", annualEnd)
@@ -774,31 +807,37 @@
     const span = currentDuration + (onLinkPhase && Number.isFinite(extraSeconds) && extraSeconds > 0 ? extraSeconds : 0);
     const drained = done || pending || Number.isFinite(pausedSeconds) ? 0 : Math.min(1, Math.max(0, 1 - remaining / Math.max(1, span)));
     // Only while running, like the app: paused, scheduled and finished keep their sky.
-    const stage = displayMode && !done && !pending && !Number.isFinite(pausedSeconds) ? warnStage(roomWarning, remaining) : null;
+    const stage = displayMode && !moment && !done && !pending && !Number.isFinite(pausedSeconds) ? warnStage(roomWarning, remaining) : null;
     if (stage) {
       paintWarning(stage);
       const words = warnWords(stage === "red" ? roomWarning.red : roomWarning.amber);
       statusEl.textContent = words;
-    } else paintSky(family, drained);
-    if (displayMode) showDisplayState(done ? "Time's up" : pending ? "Scheduled" : Number.isFinite(pausedSeconds) ? "Paused"
+    } else if (moment) paintMoment();
+    else paintSky(family, drained);
+    if (displayMode) showDisplayState(moment ? null : done ? "Time's up" : pending ? "Scheduled" : Number.isFinite(pausedSeconds) ? "Paused"
       : kind === "countdown" ? "Countdown" : "Timer",
-      done || pending ? null : Number.isFinite(pausedSeconds) ? Math.min(1, Math.max(0, 1 - pausedSeconds / Math.max(1, span))) : drained);
+      moment || done || pending ? null : Number.isFinite(pausedSeconds) ? Math.min(1, Math.max(0, 1 - pausedSeconds / Math.max(1, span))) : drained);
+    if (moment !== momentShown) { momentShown = moment; fitMoment(); }
     return (!done && !Number.isFinite(pausedSeconds)) || overtime;
   }
   // A celebration's words at zero, and its effect once per page (confetti or emoji rain
-  // fall; fireworks and the calm glow are the sky alone here).
-  let celebrated = false;
+  // fall, fireworks burst; the calm glow is the sky alone here). With no message of its
+  // own, its name is what the screen says.
+  let celebrated = false, momentShown = false;
   function showCelebration(done) {
     const el = document.getElementById("celebrate");
     if (!el) return;
-    el.hidden = !done || (!celebration.message && !celebration.emoji.length);
+    const words = celebration.message.trim() ? celebration.message : label;
+    el.hidden = !done;
+    labelEl.hidden = done && words === label;
     if (!done || celebrated) return;
     celebrated = true;
-    document.getElementById("cmsg").textContent = celebration.message;
+    document.getElementById("cmsg").textContent = words;
     document.getElementById("cemoji").textContent = celebration.emoji.join(" ");
     const fromEl = document.getElementById("cfrom");
     if (celebration.from) { fromEl.textContent = "From " + celebration.from; fromEl.hidden = false; }
     const layer = document.getElementById("confetti");
+    if (layer && celebration.effect === "fireworks") launchFireworks(layer);
     if (!layer || (celebration.effect !== "confetti" && celebration.effect !== "emoji")) return;
     const colors = ["#FFD166", "#FF8A4C", "#EF476F", "#8CE1FF", "#B69CFF", "#FFFFFF"];
     const emojiRain = celebration.effect === "emoji" && celebration.emoji.length > 0;
@@ -812,6 +851,86 @@
       layer.appendChild(piece);
     }
   }
+
+  // The app's fireworks (CelebrationEffect), sized to the window: six bursts as on the
+  // phone, a longer show on a big screen. Drawn from the time passed, so a slow TV only
+  // skips frames; the canvas goes when the last spark has. None with Reduce Motion.
+  function launchFireworks(layer) {
+    const canvas = document.createElement("canvas");
+    if (!canvas.getContext || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    layer.appendChild(canvas);
+    const colors = ["#FFD166", "#FF8A4C", "#FF6F91", "#8CE1FF", "#B69CFF", "#FFFFFF"];
+    const r = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+    const bursts = displayMode ? 30 : 6, every = 0.55, life = 1.9, density = displayMode ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    const eased = p => 1 - Math.pow(1 - Math.max(0, p), 3);
+    let start = null;
+    function frame(time) {
+      if (start === null) start = time;
+      const t = (time - start) / 1000, w = window.innerWidth, h = window.innerHeight;
+      if (t > (bursts - 1) * every + life) { canvas.remove(); return; }
+      if (canvas.width !== Math.round(w * density) || canvas.height !== Math.round(h * density)) {
+        canvas.width = Math.round(w * density); canvas.height = Math.round(h * density);
+      }
+      ctx.setTransform(density, 0, 0, density, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineCap = "round";
+      const unit = Math.min(w, h);
+      for (let b = 0; b < bursts; b++) {
+        const p = (t - b * every) / life;
+        if (p < 0 || p > 1) continue;
+        const cx = (0.1 + r(b, 7) * 0.8) * w, cy = (0.1 + r(b, 8) * 0.4) * h, reach = unit * (0.2 + r(b, 9) * 0.12);
+        for (let ring = 0; ring < 2; ring++) {
+          const sparks = ring ? 18 : 36, far = reach * (ring ? 0.55 : 1);
+          ctx.strokeStyle = colors[(b + ring * 2) % colors.length];
+          ctx.lineWidth = Math.max(1.5, unit * 0.0055) * (1 - p * 0.5);
+          ctx.globalAlpha = 1 - p * p;
+          ctx.beginPath();
+          for (let k = 0; k < sparks; k++) {
+            const angle = k / sparks * 2 * Math.PI + r(b, k + ring * 40) * 0.2;
+            const head = eased(p) * far, tail = eased(p - 0.09) * far, fall = p * p * unit * 0.08;
+            ctx.moveTo(cx + Math.cos(angle) * tail, cy + Math.sin(angle) * tail + fall * 0.8);
+            ctx.lineTo(cx + Math.cos(angle) * head, cy + Math.sin(angle) * head + fall);
+          }
+          ctx.stroke();
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // The moment's words as large as the window allows: shrinks from the biggest size until
+  // no word is cut and everything fits above and below. On a big screen the QR card keeps
+  // its corner (or the bottom, held upright) and the words get the rest.
+  function fitMoment() {
+    const words = document.getElementById("cmsg"), root = document.body.style;
+    if (!momentShown || !words || !words.getBoundingClientRect || !root.setProperty) return;
+    const w = window.innerWidth, h = window.innerHeight, tall = h >= w;
+    let top = 24, bottom = 48;
+    if (displayMode) {
+      const card = document.getElementById("qrcard");
+      const box = card && !card.hidden ? card.getBoundingClientRect() : null;
+      top = h * 0.06;
+      bottom = box && tall ? h - box.top + h * 0.03 : top;
+      root.setProperty("--mbottom", bottom + "px");
+      root.setProperty("--mright", (box && !tall ? w - box.left + w * 0.03 : w * 0.06) + "px");
+    }
+    // offsetTop, not a rectangle: the words are still rising in.
+    const parts = ["label", "celebrate", "clock", "status", "calendar", "open"].map(id => document.getElementById(id));
+    const fits = () => {
+      const shown = parts.filter(el => el && el.offsetHeight > 0);
+      return words.scrollWidth <= words.clientWidth + 1 &&
+        Math.max(...shown.map(el => el.offsetTop + el.offsetHeight)) - Math.min(...shown.map(el => el.offsetTop)) <= h - top - bottom;
+    };
+    let size = displayMode ? Math.min(w * (tall ? 0.17 : 0.11), h * 0.26) : Math.min(w * 0.16, h * 0.2, 110);
+    words.style.overflowWrap = "normal";
+    root.setProperty("--msize", size + "px");
+    while (size > 18 && !fits()) { size *= 0.95; root.setProperty("--msize", size + "px"); }
+    words.style.overflowWrap = "";
+  }
+  if (window.addEventListener) window.addEventListener("resize", fitMoment);
 
   // The link the display's QR code carries: this page's own link without `display`
   // (phones get the normal page) and without `ckshare` (a code shown across a room must
@@ -893,12 +1012,12 @@
     return countdown ? when : "Ends " + when;
   }
 
-  // Show on Screen's caption word and Corner's progress line (hidden while scheduled or
-  // finished, like the app's).
+  // Show on Screen's caption word (none during a celebration's moment) and Corner's
+  // progress line (hidden while scheduled or finished, like the app's).
   function showDisplayState(caption, elapsed) {
     const captionEl = document.getElementById("dcaption");
     const bar = document.getElementById("dbar");
-    if (captionEl) { captionEl.hidden = false; captionEl.textContent = caption; }
+    if (captionEl) { captionEl.hidden = caption === null; captionEl.textContent = caption || ""; }
     if (!bar) return;
     bar.hidden = elapsed === null;
     const fill = document.getElementById("dbarfill");
@@ -947,6 +1066,7 @@
           document.body.classList.toggle("bigqr", side > 200);
           card.classList.toggle("big", side > 240);
           card.hidden = false;
+          fitMoment();
         });
       };
       document.head.appendChild(loader);
