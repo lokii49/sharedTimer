@@ -65,6 +65,17 @@
   .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--ink-faint); font-size: 12px; margin: 0 0 8px; }
   .sw { display: inline-block; width: 18px; border-top: 2px solid var(--bar); vertical-align: middle; margin-right: 6px; }
   .sw.dash { border-top-style: dashed; }
+  /* Download sources: fixed order, one colour per source whatever is showing. */
+  .src-search { fill: #338ced; background: #338ced; }
+  .src-browse { fill: #e76624; background: #e76624; }
+  .src-appReferrer { fill: #00a888; background: #00a888; }
+  .src-webReferrer { fill: #d28e05; background: #d28e05; }
+  .src-appClip { fill: #e24d8b; background: #e24d8b; }
+  .src-other { fill: #8a90a8; background: #8a90a8; }
+  .seg.dim { opacity: 0.45; }
+  .key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: baseline; margin-right: 6px; }
+  .card details { margin-top: 10px; }
+  .card summary { font-size: 13px; font-weight: 500; color: var(--ink-soft); }
   .scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
   th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -112,6 +123,21 @@
     <div class="chart" id="c-weekly"></div>
   </div>
 
+  <h2>Where downloads come from</h2>
+  <p class="section-sub" id="s-sources">Apple's App Downloads report. Its totals run within a few of the sales figures above, so this covers nearly every download.</p>
+  <div class="card">
+    <h3>First-time downloads each week, by source</h3>
+    <p class="chart-sub">Search and browse are inside the App Store. An app referrer is another app opening Timer's store page; a web referrer is a link on a website. Weeks start Monday; a faded bar is a part week.</p>
+    <div class="legend" id="lg-sources"></div>
+    <div class="chart" id="c-sources"></div>
+    <details><summary>Show as a table</summary><div class="scroll"><table><thead id="th-sources"></thead><tbody id="tb-sources"></tbody></table></div></details>
+  </div>
+  <div class="card">
+    <h3>Named apps and sites</h3>
+    <p class="chart-sub">Who sent people, where Apple names them. Apple drops small rows from these reports, so most referrers are never named: a number here is a floor, and "not shown" can still be many. A month names more than a week does.</p>
+    <div class="scroll"><table><thead><tr><th>Period</th><th>From</th><th>Downloads</th><th>Store page views</th></tr></thead><tbody id="tb-referrers"></tbody></table></div>
+  </div>
+
   <h2>Milestones</h2>
   <p class="section-sub">What-ifs from today's total. "Today's pace" holds the 28-day rate flat; the other columns grow monthly downloads by that much each month.</p>
   <div>
@@ -153,6 +179,7 @@
       <li>Sales reports: product type 1 (1, 1F) is a first-time download, 3 a redownload, 7 an update. Apple's sales day is Pacific time, and each day is posted about a day later.</li>
       <li>Most redownloads are the Watch app installing beside the iPhone app, not people coming back.</li>
       <li>This page keeps every day since launch. It refreshes every 3 hours with the public status page and keeps sessions days after Apple stops serving them (about 35 days).</li>
+      <li>Download sources come from Apple's App Downloads report, which tracks the sales reports closely. The named apps and sites come from the detailed reports, where Apple drops small rows, so they undercount. Apple serves each day for about 35 days; this page keeps them from the first day it read.</li>
       <li>Projections assume the last 28 days' pace, or a fixed monthly growth on top of it. They are what-ifs, not forecasts.</li>
       <li>Only you can open this page: Cloudflare Access signs you in, and the server checks that sign-in again.</li>
     </ul>
@@ -406,6 +433,81 @@
     });
   }
 
+  // ---------- download sources ----------
+  const SOURCES = [["search", "App Store search"], ["browse", "App Store browse"], ["appReferrer", "App referrer"], ["webReferrer", "Web referrer"], ["appClip", "App Clip"], ["other", "Other"]];
+  const REFERRER_NAMES = { "net.appraven.app": "AppRaven", "com.openai.chat": "ChatGPT", "com.apple.CloudKit.ShareBear": "iCloud share link", "com.apple.mobilesafari": "Safari", "com.apple.MobileSMS": "Messages", "com.tijo.opener.Opener.ActionExtension": "Opener" };
+  const referrerName = (id) => (REFERRER_NAMES[id] ? REFERRER_NAMES[id] + " (" + id + ")" : id);
+
+  function computeSources(src) {
+    const weeks = new Map();
+    for (const d of src.days || []) {
+      if (!d.downloads) continue;
+      const k = addDays(d.date, -((utc(d.date).getUTCDay() + 6) % 7));
+      const w = weeks.get(k) || { week: k, total: 0, by: {} };
+      for (const key in d.downloads) { w.by[key] = (w.by[key] || 0) + d.downloads[key]; w.total += d.downloads[key]; }
+      weeks.set(k, w);
+    }
+    const list = [...weeks.values()].sort((a, b) => a.week.localeCompare(b.week));
+    const first = (src.days || []).find((d) => d.downloads);
+    list.forEach((w, i) => { w.part = (i === 0 && first && first.date > w.week) || (i === list.length - 1 && src.reportedThrough < addDays(w.week, 6)); });
+    const used = SOURCES.filter(([k]) => list.some((w) => w.by[k]));
+
+    // Named referrers: the six newest weekly files, then each stored month.
+    const periods = [...(src.weeks || [])].reverse().slice(0, 6).map((w) => ["Week of " + dayLabel(w.week), w]);
+    for (const m of [...(src.months || [])].reverse()) periods.push([utc(m.month + "-01").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }), m]);
+    const table = [];
+    for (const [label, p] of periods) {
+      const names = [...new Set([...Object.keys(p.referrers || {}), ...Object.keys(p.pageViews || {})])]
+        .sort((a, b) => ((p.referrers || {})[b] || 0) - ((p.referrers || {})[a] || 0) || ((p.pageViews || {})[b] || 0) - ((p.pageViews || {})[a] || 0));
+      if (!names.length) table.push([label, "None named", "—", "—"]);
+      names.forEach((n, i) => table.push([i ? "" : label, referrerName(n), (p.referrers || {})[n] ? fmt.format(p.referrers[n]) : "not shown", (p.pageViews || {})[n] ? fmt.format(p.pageViews[n]) : "not shown"]));
+    }
+    return { weeks: list, used, table, first: first ? first.date : null };
+  }
+
+  function stackedChart(host, s) {
+    if (!s.weeks.length) return empty(host, "No source data yet.");
+    const W = Math.max(280, host.clientWidth), H = W < 500 ? 190 : 230, m = { t: 20, r: 6, b: 22, l: 36 };
+    const plotW = W - m.l - m.r, plotH = H - m.t - m.b;
+    const max = niceMax(Math.max(...s.weeks.map((w) => w.total)));
+    const slot = plotW / s.weeks.length, barW = Math.min(56, Math.max(2, slot - 6));
+    const svg = el("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "First-time downloads per week, stacked by source, from people who share analytics" });
+    for (let i = 0; i <= 4; i++) {
+      const v = max / 4 * i, yy = m.t + plotH - v / max * plotH;
+      svg.append(el("line", { class: "grid", x1: m.l, x2: W - m.r, y1: yy, y2: yy }), el("text", { class: "axis-label", x: m.l - 6, y: yy + 4, "text-anchor": "end" }, fmt.format(v)));
+    }
+    const step = Math.max(1, Math.ceil(s.weeks.length / Math.max(1, Math.floor(plotW / 56))));
+    s.weeks.forEach((w, i) => {
+      const x = m.l + i * slot + (slot - barW) / 2;
+      const g = el("g", {});
+      let base = m.t + plotH;
+      for (const [k] of s.used) {
+        const n = w.by[k] || 0;
+        if (!n) continue;
+        const h = n / max * plotH;
+        // A 2 px gap between segments, taken from the segment's own top.
+        g.append(el("rect", { class: "seg src-" + k + (w.part ? " dim" : ""), x: x, y: base - h, width: barW, height: Math.max(1, h - 2), rx: 2 }));
+        base -= h;
+      }
+      svg.append(g, el("text", { class: "value-label", x: x + barW / 2, y: base - 5, "text-anchor": "middle" }, fmt.format(w.total)));
+      const hit = el("rect", { class: "hit", x: m.l + i * slot, y: m.t, width: slot, height: plotH });
+      hover(hit, () => ["Week of " + dayLabel(w.week) + ": " + fmt.format(w.total)].concat(s.used.filter(([k]) => w.by[k]).map(([k, name]) => name + " " + fmt.format(w.by[k])), w.part ? ["part week"] : []), g);
+      svg.append(hit);
+      if (i % step === 0) svg.append(el("text", { class: "axis-label", x: x + barW / 2, y: H - 6, "text-anchor": "middle" }, dayLabel(w.week)));
+    });
+    host.replaceChildren(svg);
+  }
+
+  function fillSources(s) {
+    $("lg-sources").replaceChildren(...s.used.map(([k, name]) => { const span = document.createElement("span"); const sw = document.createElement("span"); sw.className = "key src-" + k; span.append(sw, name); return span; }));
+    const head = document.createElement("tr");
+    for (const t of ["Week of"].concat(s.used.map(([, name]) => name), ["All"])) { const th = document.createElement("th"); th.textContent = t; head.appendChild(th); }
+    $("th-sources").replaceChildren(head);
+    rows($("tb-sources"), [...s.weeks].reverse().map((w) => [dayLabel(w.week) + (w.part ? " (part)" : "")].concat(s.used.map(([k]) => fmt.format(w.by[k] || 0)), [fmt.format(w.total)])));
+    rows($("tb-referrers"), s.table);
+    if (s.first) set("s-sources", "Apple's App Downloads report. Its totals run within a few of the sales figures above, so this covers nearly every download. Kept since " + longDay(s.first) + "; Apple had dropped earlier days.");
+  }
+
   function rows(tbody, list) {
     tbody.replaceChildren(...list.map((cells) => {
       const tr = document.createElement("tr");
@@ -415,7 +517,7 @@
   }
 
   // ---------- page ----------
-  let data = null, c = null;
+  let data = null, c = null, src = null;
   const set = (id, text) => { const n = $(id); if (n) n.textContent = text; };
 
   function fill() {
@@ -450,6 +552,7 @@
       label: w.week, value: w.n, faded: w.days < 7 && w === lastWeek,
       tip: ["Week of " + dayLabel(w.week), fmt.format(w.n) + " first-time downloads"].concat(w.days < 7 ? ["part week: " + w.days + " days"] : []),
     })), { aria: "First-time downloads per week", tick: (it, i) => (i % wStep === 0 ? dayLabel(it.label) : ""), peakLabel: (it) => fmt.format(it.value) });
+    if (src) stackedChart($("c-sources"), src); else empty($("c-sources"), "No source data yet.");
     hbarChart($("c-countries"), c.top);
     const days = data.sales.days;
     barChart($("c-updates"), days.map((d) => ({ label: d.date, value: d.updates, tip: [longDay(d.date), fmt.format(d.updates) + " updates", fmt.format(d.redownloads) + " redownloads"] })), {
@@ -478,7 +581,7 @@
   const updated = $("updated");
   const stamp = () => {
     if (!data) return;
-    const stale = [data.sales && data.sales.staleSince && "sales", data.usage && data.usage.staleSince && "sessions"].filter(Boolean);
+    const stale = [data.sales && data.sales.staleSince && "sales", data.usage && data.usage.staleSince && "sessions", data.sources && data.sources.staleSince && "sources"].filter(Boolean);
     updated.textContent = "Updated " + ago(data.computedAt) + " · sales through " + longDay(data.sales.reportedThrough) + " · refreshes every 3 hours" + (stale.length ? " · " + stale.join(" and ") + " couldn't be refreshed" : "");
     updated.classList.toggle("error", stale.length > 0);
   };
@@ -490,7 +593,8 @@
       const next = await res.json();
       if (next.version !== 1 || !next.sales || !Array.isArray(next.sales.days)) throw new Error("format");
       data = next; c = compute(data);
-      fill(); draw(); stamp();
+      src = data.sources && Array.isArray(data.sources.days) ? computeSources(data.sources) : null;
+      fill(); if (src) fillSources(src); draw(); stamp();
     } catch (e) {
       updated.classList.add("error");
       updated.textContent = data ? "Couldn't refresh. Showing numbers from " + ago(data.computedAt) + "." : "Couldn't load the numbers. Try again in a minute.";
