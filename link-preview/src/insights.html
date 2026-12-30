@@ -138,6 +138,12 @@
     <div class="scroll"><table><thead><tr><th>Period</th><th>From</th><th>Downloads</th><th>Store page views</th></tr></thead><tbody id="tb-referrers"></tbody></table></div>
   </div>
 
+  <div class="card">
+    <h3>Downloads from shared timers</h3>
+    <p class="chart-sub">People who got Timer from a timer someone sent them. The timer web page tags its two App Store links: the page's own button (shared-timer-page) and Safari's banner (shared-timer-banner). Tagged since Dec 30, 2026. Apple drops small rows here too, so a number is a floor.</p>
+    <div class="scroll"><table><thead><tr><th>Period</th><th>Campaign</th><th>Downloads</th></tr></thead><tbody id="tb-campaigns"></tbody></table></div>
+  </div>
+
   <h2>Milestones</h2>
   <p class="section-sub">What-ifs from today's total. "Today's pace" holds the 28-day rate flat; the other columns grow monthly downloads by that much each month.</p>
   <div>
@@ -462,7 +468,13 @@
       if (!names.length) table.push([label, "None named", "—", "—"]);
       names.forEach((n, i) => table.push([i ? "" : label, referrerName(n), (p.referrers || {})[n] ? fmt.format(p.referrers[n]) : "not shown", (p.pageViews || {})[n] ? fmt.format(p.pageViews[n]) : "not shown"]));
     }
-    return { weeks: list, used, table, first: first ? first.date : null };
+    const campaigns = [];
+    for (const [label, p] of periods) {
+      const names = Object.keys(p.campaigns || {}).sort((a, b) => p.campaigns[b] - p.campaigns[a]);
+      names.forEach((n, i) => campaigns.push([i ? "" : label, n, fmt.format(p.campaigns[n])]));
+    }
+    if (!campaigns.length) campaigns.push(["—", "None reported yet", "—"]);
+    return { weeks: list, used, table, campaigns, first: first ? first.date : null };
   }
 
   function stackedChart(host, s) {
@@ -505,6 +517,7 @@
     $("th-sources").replaceChildren(head);
     rows($("tb-sources"), [...s.weeks].reverse().map((w) => [dayLabel(w.week) + (w.part ? " (part)" : "")].concat(s.used.map(([k]) => fmt.format(w.by[k] || 0)), [fmt.format(w.total)])));
     rows($("tb-referrers"), s.table);
+    rows($("tb-campaigns"), s.campaigns);
     if (s.first) set("s-sources", "Apple's App Downloads report. Its totals run within a few of the sales figures above, so this covers nearly every download. Kept since " + longDay(s.first) + "; Apple had dropped earlier days.");
   }
 

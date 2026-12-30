@@ -170,9 +170,9 @@ async function instanceRows(reportId, granularity, since = null) {
 // reports). Daily for the chart; weekly and monthly too, because a longer file names
 // referrers whose daily rows Apple drops as too small.
 const SOURCE_REPORTS = {
-  downloads: { name: /^app downloads standard$/i, grains: ["DAILY"] },
-  referrers: { name: /^app downloads detailed$/i, grains: ["DAILY", "WEEKLY", "MONTHLY"] },
-  pageViews: { name: /^app store discovery and engagement detailed$/i, grains: ["DAILY", "WEEKLY", "MONTHLY"] },
+  downloads: { name: /^app downloads standard$/i, grains: ["DAILY"], fields: ["downloads"] },
+  referrers: { name: /^app downloads detailed$/i, grains: ["DAILY", "WEEKLY", "MONTHLY"], fields: ["referrers", "campaigns"] },
+  pageViews: { name: /^app store discovery and engagement detailed$/i, grains: ["DAILY", "WEEKLY", "MONTHLY"], fields: ["pageViews"] },
 };
 
 async function sourceStats() {
@@ -180,18 +180,19 @@ async function sourceStats() {
   const reports = await ascAll(`/v1/analyticsReportRequests/${id}/reports?limit=200`);
   const since = addDays(days[0], -10);
   const out = { daily: {}, weekly: {}, monthly: {}, reportedThrough: null };
-  for (const [field, want] of Object.entries(SOURCE_REPORTS)) {
+  for (const [key, want] of Object.entries(SOURCE_REPORTS)) {
     const report = reports.find((r) => want.name.test(r.attributes.name.trim()));
     if (!report) {
-      console.warn(`No report found for download sources (${field})`);
+      console.warn(`No report found for download sources (${key})`);
       continue;
     }
     for (const grain of want.grains) {
       const instances = await instanceRows(report.id, grain, grain === "DAILY" ? since : null);
-      const merged = mergeInstances(instances.map((i) => ({ processingDate: i.processingDate, byDate: sourceReducers[field](i.rows) })));
-      out[grain.toLowerCase()][field] = merged;
+      for (const field of want.fields) {
+        out[grain.toLowerCase()][field] = mergeInstances(instances.map((i) => ({ processingDate: i.processingDate, byDate: sourceReducers[field](i.rows) })));
+      }
       console.log(`${report.attributes.name}: ${instances.length} ${grain.toLowerCase()} instances`);
-      if (grain === "DAILY" && field === "downloads") {
+      if (grain === "DAILY" && key === "downloads") {
         const newest = instances.map((i) => i.processingDate).sort().pop();
         if (newest) out.reportedThrough = addDays(newest, -1);
       }
