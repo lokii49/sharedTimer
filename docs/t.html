@@ -10,7 +10,7 @@
 <meta property="og:image" content="https://mirrornotes.org/timer-preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta name="apple-itunes-app" content="app-id=6804558361, app-clip-bundle-id=com.lokesh.sharedTimer.Clip, app-clip-display=card">
+<meta name="apple-itunes-app" content="app-id=6804558361, app-clip-bundle-id=com.lokesh.sharedTimer.Clip, app-clip-display=card, affiliate-data=pt=128488188&amp;ct=shared-timer-banner">
 <style>
   /* "Horizon" — time as light. The page IS the timer's sky, matching Sky.swift:
      ember (<1h), dusk (<1d), night (days+), mist (paused), overcast (done). */
@@ -712,6 +712,17 @@
       (startSeconds > Date.now() / 1000 && (sequence.phaseIndex !== 0 || sequence.loopIndex !== 0 || Number.isFinite(pausedSeconds) || endSeconds <= startSeconds)))) {
     invalidSequence = true;
   }
+  // App Store campaign tag: Apple counts downloads that came through this page, as whole
+  // numbers per campaign (never per link or person). `pt` is the App Store Connect
+  // provider number, `ct` the campaign's name; Apple reports a campaign only with both,
+  // so with no provider number the plain link is used. The Smart App Banner's tag is the
+  // `affiliate-data` in the apple-itunes-app meta tag (ct=shared-timer-banner).
+  // The link's shape is the one App Store Connect's campaign link generator gives.
+  const STORE_PROVIDER = "128488188";
+  function storeURL(campaign, provider = STORE_PROVIDER) {
+    return /^\d+$/.test(provider) ? "https://apps.apple.com/app/apple-store/id6804558361?pt=" + provider + "&ct=" + encodeURIComponent(campaign) + "&mt=8"
+      : "https://apps.apple.com/app/id6804558361";
+  }
   let timer = null;
   const calendarEl = document.getElementById("calendar");
   // "Open in Timer" for people Safari's App Clip banner doesn't reach (Android,
@@ -723,7 +734,7 @@
     const agent = typeof navigator === "undefined" ? "" : navigator.userAgent || "";
     const touchMac = typeof navigator !== "undefined" && navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
     const ios = /iPhone|iPad|iPod/.test(agent) || touchMac;
-    const store = "https://apps.apple.com/app/id6804558361";
+    const store = storeURL("shared-timer-page");
     const host = (window.location && window.location.host) || "";
     openEl.href = ios && host !== "lokii49.github.io" ? "https://lokii49.github.io/sharedTimer/t.html" + window.location.search : store;
     openEl.textContent = ios ? "Open in Timer" : "Get Timer for iPhone";

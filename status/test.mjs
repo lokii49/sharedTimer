@@ -176,6 +176,10 @@ test("source reducers count first-time downloads by source and named referrer, p
     ["2026-11-11", "First-time download", "Institutional purchase", "", "1"], ["bad", "First-time download", "App Store browse", "", "7"]));
   assert.deepEqual([...sourceReducers.downloads(dl)], [["2026-11-10", { search: 3, appReferrer: 6 }], ["2026-11-11", { other: 1 }]]);
   assert.deepEqual([...sourceReducers.referrers(dl)], [["2026-11-10", { "net.appraven.app": 6 }]]);
+  const tagged = parseTsv(tsv(["Date", "Download Type", "Source Type", "Campaign", "Counts"],
+    ["2026-12-31", "First-time download", "Web referrer", "shared-timer-page", "5"], ["2026-12-31", "First-time download", "App Store search", "", "9"],
+    ["2026-12-31", "Redownload", "Web referrer", "shared-timer-page", "7"], ["2026-12-31", "First-time download", "App Clip", "shared-timer-banner", "6"]));
+  assert.deepEqual([...sourceReducers.campaigns(tagged)], [["2026-12-31", { "shared-timer-page": 5, "shared-timer-banner": 6 }]]);
   const views = parseTsv(tsv(["Date", "Event", "Source Type", "Source Info", "Counts"],
     ["2026-11-10", "Page view", "Web referrer", "google.com", "5"], ["2026-11-10", "Impression", "App Store search", "", "900"], ["2026-11-10", "Tap", "App referrer", "x.y", "8"]));
   assert.deepEqual([...sourceReducers.pageViews(views)], [["2026-11-10", { "google.com": 5 }]]);

@@ -357,9 +357,9 @@ test('Open in Timer goes through the old host on iPhone and to the App Store els
   assert(onPhone.elements.open.href.startsWith('https://lokii49.github.io/sharedTimer/t.html?'));
   assert(onPhone.elements.open.href.includes('end=' + (epoch + 60)));
   const oldHost = page({}, { navigator: iphone, host: 'lokii49.github.io' });
-  assert.equal(oldHost.elements.open.href, 'https://apps.apple.com/app/id6804558361');
+  assert.equal(oldHost.elements.open.href, 'https://apps.apple.com/app/apple-store/id6804558361?pt=128488188&ct=shared-timer-page&mt=8');
   const android = page({}, { navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 15)', platform: 'Linux', maxTouchPoints: 5 } });
-  assert.equal(android.elements.open.href, 'https://apps.apple.com/app/id6804558361');
+  assert.equal(android.elements.open.href, 'https://apps.apple.com/app/apple-store/id6804558361?pt=128488188&ct=shared-timer-page&mt=8');
   assert.equal(android.elements.open.textContent, 'Get Timer for iPhone');
   const invalid = page({ seq: 'bad' }, { navigator: iphone });
   assert.equal(invalid.elements.open.hidden, true);
@@ -747,4 +747,14 @@ test('a timer never shows a celebration', () => {
   const p = page({ kind: 'timer', end: String(epoch + 5), dur: '60', cel: cel() });
   p.advance(6);
   assert.equal(p.elements.celebrate.hidden, true);
+});
+
+test('the App Store link carries the campaign tag only with a provider number', () => {
+  const p = page();
+  assert.equal(p.context.storeURL('shared-timer-page', '123456789'), 'https://apps.apple.com/app/apple-store/id6804558361?pt=123456789&ct=shared-timer-page&mt=8');
+  // The Smart App Banner carries the same provider number under its own campaign name.
+  const html = fs.readFileSync(path.join(__dirname, '../t.html'), 'utf8');
+  assert(html.includes('affiliate-data=pt=' + p.context.storeURL('x').match(/pt=(\d+)/)[1] + '&amp;ct=shared-timer-banner"'));
+  assert.equal(p.context.storeURL('shared-timer-page', ''), 'https://apps.apple.com/app/id6804558361');
+  assert.equal(p.context.storeURL('shared-timer-page', 'x&y'), 'https://apps.apple.com/app/id6804558361');
 });
