@@ -52,7 +52,7 @@ Each language has its own header and Search Results image: English in
 
 ```
 python3 -I header.py <WORK>/<store>/shots fastlane/product_page/<store>/header.png
-python3 -I search_results.py fastlane/screenshots/<store> fastlane/product_page/<store>/search_results.png
+python3 -I search_results.py <WORK>/<store>/shots <store> fastlane/product_page/<store>/search_results.png
 ```
 
 Both go into App Store Connect by hand, per language. Check every set by eye: the
@@ -63,3 +63,8 @@ should date it: the celebration seed's message has no year.
 
 `place_product_page.rb` uploads the headers and Search Results images to App Store
 Connect and places them on the editable version, every language (see its header).
+
+The Search Results image is the owner's pick S1 (2026-12-30): the Timers slide's words
+beside Mine, everything that matters inside the slot's safe area (`--guide` draws it).
+It needs the language's iPhone captures (`mine`), so a run that shot only the iPad
+can't make it.

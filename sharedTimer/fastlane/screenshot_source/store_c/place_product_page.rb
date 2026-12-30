@@ -12,7 +12,8 @@
 #     ruby screenshot_source/store_c/place_product_page.rb api_key.json product_page [en-GB,fr-FR,…]
 #
 # English's files are product_page/header.png and search_results.png; the others' are in
-# product_page/<locale>/. Edit the version check below for the next version.
+# product_page/<locale>/. ASC_VERSION names the version (default 1.0.18); ASC_ONLY=search or
+# ASC_ONLY=header places just that one.
 require "spaceship"; require "json"; require "net/http"; require "uri"
 key, root, only = ARGV[0], ARGV[1], ARGV[2]
 k = JSON.parse(File.read(key))
@@ -52,11 +53,18 @@ locs.select! { |l| only.split(",").include?(l.locale) } if only
 locs.each do |l|
   dir = l.locale == "en-GB" ? root : File.join(root, l.locale)
   plan = {"PRODUCT_PAGE_HEADER_ASSET" => "header.png", "APP_STORE_SEARCH_RESULTS_ASSET" => "search_results.png"}
-  existing = c.get("v1/appStoreVersionLocalizations/#{l.id}/placements").body["data"] rescue (puts "no placements route: #{$!.message[0,200]}"; [])
+  plan.select! { |type, _| type.start_with?(ENV["ASC_ONLY"] == "search" ? "APP_STORE_SEARCH" : "PRODUCT_PAGE") } if ENV["ASC_ONLY"]
+  existing = c.get("v1/appStoreVersionLocalizations/#{l.id}/placements", {include: "image"}).body["data"] rescue (puts "no placements route: #{$!.message[0,200]}"; [])
   plan.each do |type, file|
     path = File.join(dir, file)
-    img, state = upload(c, lib, path, "#{l.locale}-#{file}")
-    existing.select { |p| p["attributes"]["placementType"] == type }.each { |p| c.delete("v1/appAssetLibraryPlacements/#{p['id']}") }
+    # Reference names must be unique in the library, so each upload carries its time.
+    img, state = upload(c, lib, path, "#{l.locale}-#{File.basename(file, '.png')}-#{Time.now.utc.strftime('%Y%m%d%H%M%S')}.png")
+    existing.select { |p| p["attributes"]["placementType"] == type }.each do |p|
+      old = p.dig("relationships", "image", "data", "id")
+      c.delete("v1/appAssetLibraryPlacements/#{p['id']}")
+      # The replaced image goes too, unless another version still places it (refused).
+      (c.delete("v1/appAssetLibraryImages/#{old}") rescue puts("  kept #{old}: #{$!.message[0, 80]}")) if old
+    end
     pl = c.post("v1/appAssetLibraryPlacements", {data: {type: "appAssetLibraryPlacements", attributes: {placementType: type},
           relationships: {image: {data: {type: "appAssetLibraryImages", id: img}},
                           appStoreVersionLocalization: {data: {type: "appStoreVersionLocalizations", id: l.id}}}}}).body["data"]
