@@ -18,7 +18,7 @@ import { createSign, createPrivateKey } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { DAYS, LINK_COUNTING_SINCE, appBlock, buildStatus, firstReportedDate, lastDays, linkSeries, mergeInstances, parseTsv, reducers, addDays, salesBlock } from "./lib.mjs";
-import { buildInsights, mergeSales, mergeUsage, salesDay, salesDaysToFetch } from "./insights.mjs";
+import { buildInsights, mergeSales, mergeSources, mergeUsage, salesDay, salesDaysToFetch, sourceReducers } from "./insights.mjs";
 
 const env = process.env;
 const outIndex = process.argv.indexOf("--out");
@@ -146,6 +146,58 @@ async function appStats() {
     if (start && (!reportedFrom || start < reportedFrom)) reportedFrom = start;
   }
   return appBlock({ days, ...merged, latestProcessingDate, reportedFrom });
+}
+
+// One report's instances at a granularity → [{ processingDate, rows }].
+async function instanceRows(reportId, granularity, since = null) {
+  const all = await ascAll(`/v1/analyticsReports/${reportId}/instances?filter[granularity]=${granularity}&limit=200`);
+  const out = [];
+  for (const inst of all.filter((i) => !since || i.attributes.processingDate >= since)) {
+    const segments = await ascAll(`/v1/analyticsReportInstances/${inst.id}/segments`);
+    const rows = [];
+    for (const seg of segments) {
+      // Segment URLs are pre-signed and expire after five minutes: download at once.
+      const raw = Buffer.from(await (await request(seg.attributes.url)).arrayBuffer());
+      rows.push(...parseTsv((raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw).toString("utf8")));
+    }
+    out.push({ processingDate: inst.attributes.processingDate, rows });
+  }
+  return out;
+}
+
+// Where downloads come from, for insights.json only: first-time downloads by source type
+// (App Downloads Standard), and the named apps and sites behind them (the Detailed
+// reports). Daily for the chart; weekly and monthly too, because a longer file names
+// referrers whose daily rows Apple drops as too small.
+const SOURCE_REPORTS = {
+  downloads: { name: /^app downloads standard$/i, grains: ["DAILY"] },
+  referrers: { name: /^app downloads detailed$/i, grains: ["DAILY", "WEEKLY", "MONTHLY"] },
+  pageViews: { name: /^app store discovery and engagement detailed$/i, grains: ["DAILY", "WEEKLY", "MONTHLY"] },
+};
+
+async function sourceStats() {
+  const { id } = await ongoingRequestId();
+  const reports = await ascAll(`/v1/analyticsReportRequests/${id}/reports?limit=200`);
+  const since = addDays(days[0], -10);
+  const out = { daily: {}, weekly: {}, monthly: {}, reportedThrough: null };
+  for (const [field, want] of Object.entries(SOURCE_REPORTS)) {
+    const report = reports.find((r) => want.name.test(r.attributes.name.trim()));
+    if (!report) {
+      console.warn(`No report found for download sources (${field})`);
+      continue;
+    }
+    for (const grain of want.grains) {
+      const instances = await instanceRows(report.id, grain, grain === "DAILY" ? since : null);
+      const merged = mergeInstances(instances.map((i) => ({ processingDate: i.processingDate, byDate: sourceReducers[field](i.rows) })));
+      out[grain.toLowerCase()][field] = merged;
+      console.log(`${report.attributes.name}: ${instances.length} ${grain.toLowerCase()} instances`);
+      if (grain === "DAILY" && field === "downloads") {
+        const newest = instances.map((i) => i.processingDate).sort().pop();
+        if (newest) out.reportedThrough = addDays(newest, -1);
+      }
+    }
+  }
+  return out;
 }
 
 // Sales and Trends (what App Store Connect's Units chart shows): one daily summary file
@@ -304,7 +356,18 @@ async function insights() {
   let usage = stored?.usage ?? null;
   if (fetchedSessions) usage = mergeUsage(usage?.days, fetchedSessions.merged, fetchedSessions.reportedThrough);
   else if (usage) usage = { ...usage, staleSince: usage.staleSince || stored.computedAt };
-  return buildInsights({ now, sales, usage });
+  let sources = stored?.sources ?? null;
+  try {
+    if (!haveASC) throw new Error("no App Store Connect key");
+    sources = mergeSources(sources, await sourceStats());
+    delete sources.staleSince;
+    console.log(`Insights sources: ${sources.days.length} days, ${sources.weeks.length} weeks, ${sources.months.length} months, through ${sources.reportedThrough ?? "(none)"}`);
+  } catch (e) {
+    failed = true;
+    console.error("Download sources failed:", e.message);
+    if (sources) sources = { ...sources, staleSince: sources.staleSince || stored.computedAt };
+  }
+  return buildInsights({ now, sales, usage, sources });
 }
 
 if (insightsFile || (haveCF && !outFile)) {
