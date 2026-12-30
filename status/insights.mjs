@@ -131,17 +131,20 @@ export const sourceReducers = {
   downloads: (rows) => countByDate(rows, firstTime, (r) => sourceKey(r["source type"])),
   // App Downloads Detailed: first-time downloads by the named app or site that sent them.
   referrers: (rows) => countByDate(rows, firstTime, (r) => (r["source info"] || "").trim()),
+  // App Downloads Detailed: first-time downloads by campaign (the `ct` of a tagged App Store
+  // link, such as the shared-timer page's button and Smart App Banner).
+  campaigns: (rows) => countByDate(rows, firstTime, (r) => (r["campaign"] || "").trim()),
   // App Store Discovery and Engagement Detailed: product page views by named app or site.
   pageViews: (rows) => countByDate(rows, (r) => /page view/i.test(r["event"] || ""), (r) => (r["source info"] || "").trim()),
 };
 
-// Stored periods + this run's merged reports ({ downloads, referrers, pageViews }: each a
+// Stored periods + this run's merged reports ({ downloads, referrers, campaigns, pageViews }: each a
 // Map date → counts, or undefined when not fetched) → the periods, oldest first. A fetched
 // field replaces the stored one for its date; everything Apple no longer serves is kept.
 // `label` turns Apple's date into the stored key (a day, a week's first day, or "2026-11").
 export function mergeSourcePeriods(stored, fetched, key = "date", label = (d) => d) {
   const by = new Map((stored || []).map((p) => [p[key], { ...p }]));
-  for (const field of ["downloads", "referrers", "pageViews"]) {
+  for (const field of ["downloads", "referrers", "campaigns", "pageViews"]) {
     for (const [date, counts] of fetched[field] || []) {
       const k = label(date);
       const p = by.get(k) || { [key]: k };
