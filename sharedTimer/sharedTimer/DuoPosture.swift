@@ -110,3 +110,41 @@ struct DuoListPane: ViewModifier {
         }
     }
 }
+
+/// iPhone Duo open: the list pane's own horizontal safe area, measured outside its
+/// navigation stack. nil everywhere else.
+private struct DuoPaneInsetsKey: EnvironmentKey {
+    static let defaultValue: EdgeInsets? = nil
+}
+
+extension EnvironmentValues {
+    var duoPaneInsets: EdgeInsets? {
+        get { self[DuoPaneInsetsKey.self] }
+        set { self[DuoPaneInsetsKey.self] = newValue }
+    }
+}
+
+/// iPhone Duo open: inside the list pane's navigation stack the system hands the
+/// content the whole window's trailing safe area (the tab rail's 84 pt at the far right
+/// of the screen), though the pane ends at the middle, so every card came out 84 pt
+/// narrower with a dark band before the timer (iOS 27.3 simulator, flat and bent). The
+/// stack's root takes the pane's own insets instead. Off the open Duo it does nothing.
+struct DuoPaneSafeArea: ViewModifier {
+    @Environment(\.duoPaneInsets) private var insets
+
+    func body(content: Content) -> some View {
+        if let insets {
+            content
+                .safeAreaPadding(.leading, insets.leading)
+                .safeAreaPadding(.trailing, insets.trailing)
+                .ignoresSafeArea(.container, edges: .horizontal)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// See `DuoPaneSafeArea`: on each root and pushed screen of a list pane's stack.
+    func duoPaneSafeArea() -> some View { modifier(DuoPaneSafeArea()) }
+}

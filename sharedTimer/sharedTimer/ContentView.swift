@@ -51,6 +51,8 @@ struct ContentView: View {
     /// and the list pane's frame, which toasts, the banner and the New panel keep to.
     @State private var rootSize: CGSize = .zero
     @State private var duoListFrame: CGRect = .zero
+    /// The list pane's own safe area (open Duo): `DuoPaneSafeArea`.
+    @State private var duoListInsets: EdgeInsets?
     @State private var launchRoutineRan = false
     @State private var deletingDaysSinceID: String?
     /// A link or Quick Action that would present a sheet while another is open waits for
@@ -1026,6 +1028,8 @@ struct ContentView: View {
             left()
                 .environment(\.horizontalSizeClass, .compact)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { duoListFrame = $0 }
+                .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { duoListInsets = $0 }
+                .environment(\.duoPaneInsets, duoListInsets)
         } secondary: {
             NavigationStack { splitDetail }
                 .environment(\.horizontalSizeClass, .compact)
@@ -1040,6 +1044,7 @@ struct ContentView: View {
                         NavigationStack {
                             columnContent
                                 .toolbarVisibility(.visible, for: .tabBar)
+                                .duoPaneSafeArea()
                         }
                     }
                     .overlay { newPanelBackdrop }
@@ -1077,6 +1082,7 @@ struct ContentView: View {
                                     }
                                 }
                                 .toolbarVisibility(.visible, for: .tabBar)
+                                .duoPaneSafeArea()
                         }
                     }
                     .overlay { newPanelBackdrop }

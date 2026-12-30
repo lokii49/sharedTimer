@@ -409,5 +409,33 @@ extension sharedTimerUITests {
         }
         app.terminate()
     }
+
+    /// Open, the list's cards run to the edge of their pane, flat and bent. The list's
+    /// stack used to take the whole window's trailing safe area (the rail's 84 pt at the
+    /// far right), so every card stopped 84 pt short with a dark band before the timer.
+    @MainActor
+    func testDuoRealHingeListCardsReachThePaneEdge() throws {
+        guard let hinge = XCUIDevice.shared.hinge else { throw XCTSkip("no hinge: only the iPhone Duo has one") }
+        hinge.angle = .pi
+        defer { hinge.angle = .pi }
+        sleep(2)
+        let app = XCUIApplication()
+        app.launch()
+        let id = try importDuoTimer(app, label: "Edge probe", seconds: 600)
+        defer { removeDuoTimer(app, id: id); app.terminate() }
+        for (pose, angle) in [("flat", Double.pi), ("bent", Double.pi * 0.62)] {
+            hinge.angle = angle
+            sleep(3)
+            let card = duoCard(app, "Edge probe")
+            XCTAssertTrue(card.waitForExistence(timeout: 10), pose)
+            let list = app.collectionViews.firstMatch
+            XCTAssertTrue(list.exists, pose)
+            let textEnd = card.staticTexts.allElementsBoundByIndex.map(\.frame.maxX).max() ?? 0
+            // The digits end inside the card's own padding (16 pt margin + about 20 pt).
+            XCTAssertGreaterThan(textEnd, list.frame.maxX - 60,
+                                 "\(pose): the card's text ends at \(textEnd), the pane at \(list.frame.maxX)")
+            duoShot("list-edge-\(pose)")
+        }
+    }
 }
 #endif
