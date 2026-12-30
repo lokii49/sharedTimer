@@ -165,3 +165,39 @@ test("mergeUsage keeps days Apple no longer serves and takes the newest numbers 
   assert.deepEqual(out.days.map((x) => [x.date, x.sessions]), [["2026-10-01", 9], ["2026-11-01", 8], ["2026-11-02", 10]]);
   assert.equal(mergeUsage(stored, new Map(), null).reportedThrough, "2026-11-01");
 });
+
+// ---------- insights.json: where downloads come from ----------
+import { mergeSources, sourceKey, sourceReducers } from "./insights.mjs";
+
+test("source reducers count first-time downloads by source and named referrer, page views by referrer", () => {
+  const dl = parseTsv(tsv(["Date", "Download Type", "Source Type", "Source Info", "Counts"],
+    ["2026-11-10", "First-time download", "App Store search", "", "3"], ["2026-11-10", "First-time download", "App referrer", "net.appraven.app", "6"],
+    ["2026-11-10", "Auto-update", "App Store search", "", "50"], ["2026-11-10", "Redownload", "App referrer", "net.appraven.app", "9"],
+    ["2026-11-11", "First-time download", "Institutional purchase", "", "1"], ["bad", "First-time download", "App Store browse", "", "7"]));
+  assert.deepEqual([...sourceReducers.downloads(dl)], [["2026-11-10", { search: 3, appReferrer: 6 }], ["2026-11-11", { other: 1 }]]);
+  assert.deepEqual([...sourceReducers.referrers(dl)], [["2026-11-10", { "net.appraven.app": 6 }]]);
+  const views = parseTsv(tsv(["Date", "Event", "Source Type", "Source Info", "Counts"],
+    ["2026-11-10", "Page view", "Web referrer", "google.com", "5"], ["2026-11-10", "Impression", "App Store search", "", "900"], ["2026-11-10", "Tap", "App referrer", "x.y", "8"]));
+  assert.deepEqual([...sourceReducers.pageViews(views)], [["2026-11-10", { "google.com": 5 }]]);
+  assert.deepEqual(["App Store Search", "App Store browse", "App referrer", "Web referrer", "App Clip", ""].map(sourceKey), ["search", "browse", "appReferrer", "webReferrer", "appClip", "other"]);
+});
+
+test("mergeSources keeps days and months Apple no longer serves; a fetched field replaces only itself", () => {
+  const stored = { reportedThrough: "2026-11-11", days: [{ date: "2026-11-10", downloads: { search: 1 }, pageViews: { "a.b": 5 } }], months: [{ month: "2026-10", referrers: { "a.b": 6 } }] };
+  const fetched = {
+    daily: { downloads: new Map([["2026-11-10", { search: 2 }], ["2026-11-12", { browse: 1 }]]) },
+    weekly: { pageViews: new Map([["2026-11-09", { "com.openai.chat": 6 }]]) },
+    monthly: { referrers: new Map([["2026-11-01", { "net.appraven.app": 28 }]]) },
+    reportedThrough: "2026-11-12",
+  };
+  const out = mergeSources(stored, fetched);
+  assert.deepEqual(out, {
+    reportedThrough: "2026-11-12",
+    days: [{ date: "2026-11-10", downloads: { search: 2 }, pageViews: { "a.b": 5 } }, { date: "2026-11-12", downloads: { browse: 1 } }],
+    weeks: [{ week: "2026-11-09", pageViews: { "com.openai.chat": 6 } }],
+    months: [{ month: "2026-10", referrers: { "a.b": 6 } }, { month: "2026-11", referrers: { "net.appraven.app": 28 } }],
+  });
+  assert.deepEqual(mergeSources(out, fetched), out);
+  assert.deepEqual(mergeSources(out, {}), out);
+  assert.deepEqual(mergeSources(null, {}), { reportedThrough: null, days: [], weeks: [], months: [] });
+});

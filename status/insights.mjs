@@ -86,6 +86,80 @@ export function mergeUsage(storedDays, merged, reportedThrough) {
   return { reportedThrough: through, days };
 }
 
-export function buildInsights({ now, sales, usage }) {
-  return { version: 1, computedAt: now.toISOString(), sales, usage };
+// ---------- Where downloads come from ----------
+// Apple's analytics reports. App Downloads Standard tracks the sales reports closely (170
+// against 177 first-time downloads over 35 days, measured 2026-12-30), so the source split
+// covers nearly every download. The Detailed reports, which name the app or site, drop
+// small rows (per day, version, device and country), so most names never show: a named
+// count is a floor, and a missing name says nothing.
+
+// Apple's "Source Type" → the page's five sources (fixed order; anything new is "other").
+export const SOURCE_KEYS = ["search", "browse", "appReferrer", "webReferrer", "appClip"];
+export function sourceKey(type) {
+  const t = (type || "").toLowerCase();
+  if (t.includes("search")) return "search";
+  if (t.includes("browse")) return "browse";
+  if (t.includes("app referrer")) return "appReferrer";
+  if (t.includes("web referrer")) return "webReferrer";
+  if (t.includes("app clip")) return "appClip";
+  return "other";
+}
+
+const isoDay = (r) => {
+  const d = (r["date"] || "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+};
+const firstTime = (r) => /first-time/i.test(r["download type"] || "");
+
+function countByDate(rows, keep, keyOf) {
+  const out = new Map();
+  for (const r of rows) {
+    const date = isoDay(r);
+    if (!date || !keep(r)) continue;
+    const key = keyOf(r);
+    if (!key) continue;
+    const acc = out.get(date) || {};
+    acc[key] = (acc[key] || 0) + num(r["counts"]);
+    out.set(date, acc);
+  }
+  return out;
+}
+
+// One report instance's rows → Map(date → { key: n }), for mergeInstances.
+export const sourceReducers = {
+  // App Downloads Standard: first-time downloads by source type.
+  downloads: (rows) => countByDate(rows, firstTime, (r) => sourceKey(r["source type"])),
+  // App Downloads Detailed: first-time downloads by the named app or site that sent them.
+  referrers: (rows) => countByDate(rows, firstTime, (r) => (r["source info"] || "").trim()),
+  // App Store Discovery and Engagement Detailed: product page views by named app or site.
+  pageViews: (rows) => countByDate(rows, (r) => /page view/i.test(r["event"] || ""), (r) => (r["source info"] || "").trim()),
+};
+
+// Stored periods + this run's merged reports ({ downloads, referrers, pageViews }: each a
+// Map date → counts, or undefined when not fetched) → the periods, oldest first. A fetched
+// field replaces the stored one for its date; everything Apple no longer serves is kept.
+// `label` turns Apple's date into the stored key (a day, a week's first day, or "2026-11").
+export function mergeSourcePeriods(stored, fetched, key = "date", label = (d) => d) {
+  const by = new Map((stored || []).map((p) => [p[key], { ...p }]));
+  for (const field of ["downloads", "referrers", "pageViews"]) {
+    for (const [date, counts] of fetched[field] || []) {
+      const k = label(date);
+      const p = by.get(k) || { [key]: k };
+      p[field] = counts;
+      by.set(k, p);
+    }
+  }
+  return [...by.values()].sort((a, b) => a[key].localeCompare(b[key]));
+}
+
+export function mergeSources(stored, { daily = {}, weekly = {}, monthly = {}, reportedThrough = null }) {
+  const days = mergeSourcePeriods(stored?.days, daily);
+  const weeks = mergeSourcePeriods(stored?.weeks, weekly, "week");
+  const months = mergeSourcePeriods(stored?.months, monthly, "month", (d) => d.slice(0, 7));
+  const through = [stored?.reportedThrough, reportedThrough, days.at(-1)?.date].filter(Boolean).sort().pop() ?? null;
+  return { reportedThrough: through, days, weeks, months };
+}
+
+export function buildInsights({ now, sales, usage, sources = null }) {
+  return { version: 1, computedAt: now.toISOString(), sales, usage, ...(sources ? { sources } : {}) };
 }
