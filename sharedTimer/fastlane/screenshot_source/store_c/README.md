@@ -60,3 +60,6 @@ iPad People sheet once didn't open in time (zh-Hans), and the celebration's conf
 have fallen by the capture (iPad): reshoot that device's set rather than keep an older
 slide, since an older celebration slide can carry a year already past. Nothing on a slide
 should date it: the celebration seed's message has no year.
+
+`place_product_page.rb` uploads the headers and Search Results images to App Store
+Connect and places them on the editable version, every language (see its header).
