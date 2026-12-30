@@ -593,7 +593,12 @@ test('the display QR is drawn in Timer\'s style and grows for long links', () =>
   const svg = p.context.qrSVG(short);
   const n = short.getModuleCount();
   assert(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (n + 2) + ' ' + (n + 2) + '"'));
-  assert(svg.includes('fill="#E8743A"'), 'the hourglass tile');
+  assert(svg.includes('fill="#E8743A"'), 'the drawn tile when the icon is missing');
+  // With the app icon: drawn in the middle, clipped to its rounded shape; no drawn tile.
+  const withIcon = p.context.qrSVG(short, 'data:image/png;base64,iVBORw0KGgo=');
+  assert(withIcon.includes('<image href="data:image/png;base64,iVBORw0KGgo="'), 'the app icon');
+  assert(withIcon.includes('clip-path="url(#ic)"'));
+  assert(!withIcon.includes('#E8743A'));
   assert.equal((svg.match(/fill-rule="evenodd"/g) || []).length, 3, 'three finder squares');
   // Every dark module outside the finders and the logo is one dot.
   let hole = Math.floor(n * 0.22); if (hole % 2 === 0) hole += 1;

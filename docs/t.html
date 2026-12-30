@@ -831,10 +831,12 @@
   }
 
   // Timer's QR style (the app's StyledQRCode, owner's pick 2026-12-26): round dots, round
-  // finder squares and the hourglass on an ember tile over about a fifth of the side
-  // (odd, centred), black on white with one module of white around it. Error correction
-  // stays M: a logo this size read like the plain code at every length.
-  function qrSVG(code) {
+  // finder squares and the app icon over about a fifth of the side (odd, centred), black
+  // on white with one module of white around it. Error correction stays M: a logo this
+  // size read like the plain code at every length. `icon` is timer-icon.jpg as a data URL
+  // (the real app icon, owner 2026-12-30; an SVG shown through <img> loads no outside
+  // file); without it the drawn hourglass tile stands in.
+  function qrSVG(code, icon) {
     const n = code.getModuleCount(), q = 1, T = n + 2 * q;
     const finder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
     let hole = Math.floor(n * 0.22); if (hole % 2 === 0) hole += 1;
@@ -851,9 +853,27 @@
     }
     const x = h0 + q + 0.6, w = hole - 1.2;
     const glass = `M${x + w * 0.3} ${x + w * 0.25}H${x + w * 0.7}L${x + w / 2} ${x + w / 2}L${x + w * 0.7} ${x + w * 0.75}H${x + w * 0.3}L${x + w / 2} ${x + w / 2}Z`;
+    const logo = icon
+      ? `<clipPath id="ic"><path d="${roundRect(x, x, w, w * 0.2237)}"/></clipPath>` +
+        `<image href="${icon}" x="${x}" y="${x}" width="${w}" height="${w}" clip-path="url(#ic)" preserveAspectRatio="xMidYMid slice"/>`
+      : `<path d="${roundRect(x, x, w, w * 0.24)}" fill="#E8743A"/><path d="${glass}" fill="#fff"/>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${T} ${T}" shape-rendering="geometricPrecision">` +
-      `<rect width="${T}" height="${T}" fill="#fff"/><g fill="#000">${dots}${eyes}</g>` +
-      `<path d="${roundRect(x, x, w, w * 0.24)}" fill="#E8743A"/><path d="${glass}" fill="#fff"/></svg>`;
+      `<rect width="${T}" height="${T}" fill="#fff"/><g fill="#000">${dots}${eyes}</g>${logo}</svg>`;
+  }
+  // The app icon for the QR's middle, read once as a data URL; null when the browser
+  // can't fetch or read it, or after 3 s (the code then shows with the drawn tile).
+  function qrIcon(done) {
+    let settled = false;
+    const finish = value => { if (!settled) { settled = true; done(value); } };
+    if (typeof fetch !== "function" || typeof FileReader !== "function") return finish(null);
+    setTimeout(() => finish(null), 3000);
+    fetch("timer-icon.jpg").then(r => r.ok ? r.blob() : null).then(blob => {
+      if (!blob) return finish(null);
+      const reader = new FileReader();
+      reader.onload = () => finish(typeof reader.result === "string" ? reader.result : null);
+      reader.onerror = () => finish(null);
+      reader.readAsDataURL(blob);
+    }).catch(() => finish(null));
   }
   function roundRect(x, y, s, r) {
     return `M${x + r} ${y}H${x + s - r}A${r} ${r} 0 0 1 ${x + s} ${y + r}V${y + s - r}A${r} ${r} 0 0 1 ${x + s - r} ${y + s}` +
@@ -918,14 +938,16 @@
         code.addData(qrURL, "Byte");
         code.make();
         const modules = code.getModuleCount();
-        document.getElementById("qr").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(qrSVG(code));
-        const side = qrMinPx(modules);
-        if (document.body.style.setProperty) document.body.style.setProperty("--qrmin", side + "px");
-        // Past today's size the clock makes room (landscape); past the row's width
-        // (240, the app's portraitRowLimit) the words go under the code (portrait).
-        document.body.classList.toggle("bigqr", side > 200);
-        card.classList.toggle("big", side > 240);
-        card.hidden = false;
+        qrIcon(icon => {
+          document.getElementById("qr").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(qrSVG(code, icon));
+          const side = qrMinPx(modules);
+          if (document.body.style.setProperty) document.body.style.setProperty("--qrmin", side + "px");
+          // Past today's size the clock makes room (landscape); past the row's width
+          // (240, the app's portraitRowLimit) the words go under the code (portrait).
+          document.body.classList.toggle("bigqr", side > 200);
+          card.classList.toggle("big", side > 240);
+          card.hidden = false;
+        });
       };
       document.head.appendChild(loader);
     }
