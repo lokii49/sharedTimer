@@ -900,6 +900,15 @@ enum TimeFormat {
         return String(format: "%02d:%02d", m, s)
     }
 
+    /// "23:59:38": the clock within the day, shown under the calendar's "29d" or "4mo 2d"
+    /// on the screens that tick each second (timer screen, Messages, App Clip), so a far-out
+    /// countdown visibly moves. Nil below `calendarThreshold`, where `display` has seconds.
+    static func dayClock(_ interval: TimeInterval) -> String? {
+        guard interval >= calendarThreshold else { return nil }
+        let total = max(0, Int(interval))
+        return String(format: "%02d:%02d:%02d", (total % 86400) / 3600, (total % 3600) / 60, total % 60)
+    }
+
     /// "3d 4h" — a coarse duration for surfaces that refresh on a timeline rather than every
     /// second; never claims a minutes/seconds precision it can't actually keep live.
     static func daysHours(_ interval: TimeInterval) -> String {
