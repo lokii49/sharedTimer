@@ -645,6 +645,49 @@ test('at zero the celebration shows its words and drops confetti once', () => in
   p.advance(7);
   assert.equal(p.elements.confetti.children.length, 60);
 }));
+test('the moment leads at zero: a bright sky and its words, no "Time\'s up"', () => inZone('Europe/London', () => {
+  const p = page({ kind: 'countdown', label: 'New Year', end: String(epoch + 5), dur: '60', display: '1', warn: '30,10', cel: cel({ effect: 'fireworks' }) });
+  assert(!p.classes.has('moment'));
+  assert.equal(p.elements.dcaption.textContent, 'Countdown');
+  p.advance(6);
+  assert(p.classes.has('moment') && !p.classes.has('next'));
+  assert(p.document.body.style.background.includes('#FFB36B'));
+  assert.equal(p.elements.status.textContent, '');
+  assert.equal(p.elements.dcaption.hidden, true);
+  assert.equal(p.elements.dbar.hidden, true);
+  assert.equal(p.elements.label.hidden, false);
+  // Opened the next day: still the moment, never the grey sky.
+  const late = page({ kind: 'countdown', end: String(epoch - 86400), dur: '60', cel: cel({ floating: false }) });
+  assert(late.classes.has('moment'));
+  assert.equal(late.intervalCount, 0);
+}));
+test('a celebration with no message shows its name in its place', () => inZone('Europe/London', () => {
+  const p = page({ kind: 'countdown', label: 'Launch', end: String(epoch + 5), dur: '60', cel: cel({ message: '', emoji: [] }) });
+  p.advance(6);
+  assert.equal(p.elements.celebrate.hidden, false);
+  assert.equal(p.elements.cmsg.textContent, 'Launch');
+  assert.equal(p.elements.label.hidden, true);
+}));
+test('a plain countdown and a paused celebration keep their finish', () => inZone('Europe/London', () => {
+  const plain = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', display: '1' });
+  plain.advance(6);
+  assert(!plain.classes.has('moment') && plain.classes.has('overtime'));
+  assert.equal(plain.elements.dcaption.textContent, "Time's up");
+  const paused = page({ kind: 'countdown', end: String(epoch - 5), dur: '60', paused: '0', cel: cel() });
+  assert(!paused.classes.has('moment'));
+}));
+test('fireworks draw on a canvas and never with Reduce Motion', () => inZone('Europe/London', () => {
+  for (const [reduced, drawn] of [[false, 1], [true, 0]]) {
+    const p = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', cel: cel({ effect: 'fireworks' }) });
+    let frames = 0;
+    p.context.requestAnimationFrame = () => { frames++; };
+    p.context.window.matchMedia = () => ({ matches: reduced });
+    p.document.createElement = tag => ({ tag, style: {}, getContext: () => ({}) });
+    p.advance(6);
+    assert.equal(p.elements.confetti.children.length, drawn);
+    assert.equal(frames, drawn);
+  }
+}));
 test('an unreadable celebration leaves a plain countdown', () => {
   for (const bad of ['{nope', cel({ floating: true, zone: null }), cel({ emoji: ['🎆', '🥂', '✨', '🎉'] }), cel({ zone: 'Mars/Base' })]) {
     const p = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', cel: bad });
@@ -664,6 +707,12 @@ test('a yearly celebration shows its moment for the hour after each occurrence (
   assert.equal(p.elements.cmsg.textContent, 'Merry Christmas!');
   assert.equal(p.elements.confetti.children.length, 60);
   assert(p.elements.clock.textContent.startsWith('364d'));
+  // Its words lead for the hour, then the countdown to the next one is back.
+  assert(p.classes.has('moment') && p.classes.has('next'));
+  p.advance(3700);
+  assert(!p.classes.has('moment') && !p.classes.has('next'));
+  assert.equal(p.elements.celebrate.hidden, true);
+  assert.equal(p.elements.label.hidden, false);
   // Opened within the hour, a link whose end is the occurrence that just passed.
   const late = page({ kind: 'countdown', annual: rule, end: String(epoch - 600), dur: '60', cel: cel() });
   assert.equal(late.elements.celebrate.hidden, false);
