@@ -4,925 +4,1112 @@
     "" : {
       "shouldTranslate" : false
     },
-    "%@ ends %@" : {
-      "comment" : "Mine's status line: the soonest timer's name and end time",
+    "%lld min left" : {
+      "comment" : "Show on Screen warning, under the time",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ ends %2$@"
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ينتهي %1$@ %2$@"
+            "value" : "متبقٍ %lld د"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ শেষ হবে %2$@"
+            "value" : "%lld মিনিট বাকি"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ termina %2$@"
+            "value" : "Quedan %lld min"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ se termine à %2$@"
+            "value" : "Plus que %lld min"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ %2$@ पर खत्म"
+            "value" : "%lld मिनट बाकी"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ berakhir %2$@"
+            "value" : "Sisa %lld mnt"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ termina às %2$@"
+            "value" : "Faltam %lld min"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ закончится в %2$@"
+            "value" : "Осталось %lld мин"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ %2$@ 结束"
+            "value" : "剩 %lld 分钟"
           }
         }
       }
     },
-    "%lld running" : {
-      "comment" : "Mine's status line: how many timers are running",
+    "%lld sec" : {
+      "comment" : "Warn the room threshold",
       "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld running"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld running"
-                }
-              }
-            }
-          }
-        },
         "ar" : {
-          "variations" : {
-            "plural" : {
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld قيد التشغيل"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld قيد التشغيل"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld قيد التشغيل"
-                }
-              },
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld قيد التشغيل"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld قيد التشغيل"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld قيد التشغيل"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ث"
           }
         },
         "bn" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lldটি চলছে"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lldটি চলছে"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld সেকেন্ড"
           }
         },
         "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld en marcha"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld en marcha"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
           }
         },
         "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld en cours"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld en cours"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
           }
         },
         "hi" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld चल रहा है"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld चल रहे हैं"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld सेकंड"
           }
         },
         "id" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld berjalan"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dtk"
           }
         },
         "pt-BR" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld em andamento"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld em andamento"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
           }
         },
         "ru" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld идёт"
-                }
-              },
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld идут"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld идут"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld идут"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld с"
           }
         },
         "zh-Hans" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld 个运行中"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 秒"
           }
         }
       }
     },
-    "%lld×%lld · h %@ v %@ · hinge %@ · %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld×%2$lld · h %3$@ v %4$@ · hinge %5$@ · %6$@"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
-    "A small window on top of other apps. Its pause button does nothing on a shared timer." : {
+    "%lld sec left" : {
+      "comment" : "Show on Screen warning, under the time",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "نافذة صغيرة فوق التطبيقات الأخرى. زر الإيقاف المؤقت فيها لا يفعل شيئًا في مؤقت مشترك."
+            "value" : "متبقٍ %lld ث"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "অন্য অ্যাপের উপরে একটি ছোট উইন্ডো। শেয়ার করা টাইমারে এর বিরতি বোতাম কিছু করে না।"
+            "value" : "%lld সেকেন্ড বাকি"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una ventana pequeña encima de otras apps. Su botón de pausa no hace nada en un temporizador compartido."
+            "value" : "Quedan %lld s"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une petite fenêtre au-dessus des autres apps. Son bouton Pause ne fait rien sur un minuteur partagé."
+            "value" : "Plus que %lld s"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "दूसरी ऐप्स के ऊपर एक छोटी विंडो। शेयर किए गए टाइमर पर इसका पॉज़ बटन कुछ नहीं करता।"
+            "value" : "%lld सेकंड बाकी"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jendela kecil di atas app lain. Tombol jedanya tidak berfungsi pada timer bersama."
+            "value" : "Sisa %lld dtk"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma janela pequena sobre outros apps. O botão de pausa dela não faz nada num timer compartilhado."
+            "value" : "Faltam %lld s"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Маленькое окно поверх других приложений. Его кнопка паузы ничего не делает с общим таймером."
+            "value" : "Осталось %lld с"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其他 App 上方的一个小窗口。在共享的计时器上，它的暂停按钮不起作用。"
+            "value" : "剩 %lld 秒"
           }
         }
       }
     },
-    "A small window that stays on top while you use other apps." : {
+    "Amber at" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "نافذة صغيرة تبقى في الأعلى أثناء استخدامك تطبيقات أخرى."
+            "value" : "كهرماني عند"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "একটি ছোট উইন্ডো, অন্য অ্যাপ ব্যবহারের সময় উপরে থাকে।"
+            "value" : "অ্যাম্বার হবে"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una ventana pequeña que se queda encima mientras usas otras apps."
+            "value" : "Ámbar a los"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une petite fenêtre qui reste au-dessus pendant que vous utilisez d’autres apps."
+            "value" : "Ambre à"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "एक छोटी विंडो, जो दूसरी ऐप्स इस्तेमाल करते समय ऊपर बनी रहती है।"
+            "value" : "एम्बर होने पर"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jendela kecil yang tetap di atas saat Anda memakai app lain."
+            "value" : "Kuning saat"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma janela pequena que fica por cima enquanto você usa outros apps."
+            "value" : "Âmbar com"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Маленькое окно, которое остаётся поверх, пока вы пользуетесь другими приложениями."
+            "value" : "Янтарный при"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一个小窗口，在你使用其他 App 时保持在最上层。"
+            "value" : "变为琥珀色"
           }
         }
       }
     },
-    "A TV is showing a timer. Stop it first to float one." : {
+    "Colors as time runs out" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يعرض تلفزيون مؤقتًا. أوقفه أولًا لعرض مؤقت عائم."
+            "value" : "ألوان مع اقتراب النهاية"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "একটি টিভিতে টাইমার দেখানো হচ্ছে। ভাসাতে আগে সেটি বন্ধ করুন।"
+            "value" : "সময় ফুরিয়ে এলে রং বদলায়"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un televisor está mostrando un temporizador. Detenlo primero para hacer flotar uno."
+            "value" : "Colores cuando se acaba el tiempo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un téléviseur affiche un minuteur. Arrêtez-le d’abord pour en faire flotter un."
+            "value" : "Des couleurs quand le temps presse"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "एक TV पर टाइमर दिख रहा है। तैराने के लिए पहले उसे बंद करें।"
+            "value" : "समय ख़त्म होने पर रंग"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TV sedang menampilkan timer. Hentikan dulu untuk mengambangkan timer."
+            "value" : "Warna saat waktu hampir habis"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma TV está mostrando um timer. Pare-a primeiro para flutuar um."
+            "value" : "Cores quando o tempo está acabando"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Таймер сейчас показывается на телевизоре. Сначала остановите показ."
+            "value" : "Цвета, когда время на исходе"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "电视正在显示计时器。请先停止，才能浮动显示。"
+            "value" : "时间快到时变色"
           }
         }
       }
     },
-    "Float it over other apps" : {
+    "Everything ready at once" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اجعله عائمًا فوق التطبيقات الأخرى"
+            "value" : "كل شيء جاهز معًا"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "অন্য অ্যাপের উপরে ভাসিয়ে রাখুন"
+            "value" : "সব একসাথে তৈরি"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déjalo flotando sobre otras apps"
+            "value" : "Todo listo a la vez"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Faites-le flotter au-dessus des autres apps"
+            "value" : "Tout prêt en même temps"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इसे दूसरी ऐप्स के ऊपर तैराएँ"
+            "value" : "सब कुछ एक साथ तैयार"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mengambang di atas app lain"
+            "value" : "Semua siap bersamaan"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deixe flutuando sobre outros apps"
+            "value" : "Tudo pronto ao mesmo tempo"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поверх других приложений"
+            "value" : "Всё готово одновременно"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "让它浮在其他 App 上方"
+            "value" : "一切同时就绪"
           }
         }
       }
     },
-    "Float over other apps" : {
+    "Greens" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عرض عائم فوق التطبيقات الأخرى"
+            "value" : "الخضار"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "অন্য অ্যাপের উপরে ভাসিয়ে রাখুন"
+            "value" : "শাকসবজি"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flotar sobre otras apps"
+            "value" : "Verduras"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flotter au-dessus des autres apps"
+            "value" : "Légumes verts"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "दूसरी ऐप्स के ऊपर तैराएँ"
+            "value" : "हरी सब्ज़ियाँ"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mengambang di atas app lain"
+            "value" : "Sayuran"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Flutuar sobre outros apps"
+            "value" : "Verduras"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поверх других приложений"
+            "value" : "Зелень"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "浮动在其他 App 上方"
+            "value" : "青菜"
           }
         }
       }
     },
-    "On iPhone Duo, an open phone shows your timers beside the one you pick. Closed, it's the phone you know." : {
+    "Mom’s birthday 3 May" : {
+      "comment" : "What's New: typed into the typing bar; must read as a yearly countdown to 3 May in this language",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "على iPhone Duo، عند فتح الهاتف تظهر مؤقتاتك بجانب المؤقت الذي تختاره. وعند إغلاقه، يبقى الهاتف الذي تعرفه."
+            "value" : "عيد ميلاد أمي 3 مايو"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhone Duo-তে ফোন খুললে আপনার বেছে নেওয়া টাইমারের পাশে সব টাইমার দেখা যায়। বন্ধ করলে, চেনা সেই ফোন।"
+            "value" : "মায়ের জন্মদিন ৩ মে"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En el iPhone Duo, al abrirlo verás tus temporizadores junto al que elijas. Cerrado, es el teléfono de siempre."
+            "value" : "cumpleaños de mamá 3 de mayo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur l’iPhone Duo, téléphone ouvert, vos minuteurs s’affichent à côté de celui que vous choisissez. Fermé, c’est le téléphone que vous connaissez."
+            "value" : "anniversaire de maman 3 mai"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhone Duo पर फ़ोन खोलने पर आपके टाइमर आपके चुने टाइमर के बगल में दिखते हैं। बंद करने पर वही फ़ोन, जिसे आप जानते हैं।"
+            "value" : "माँ का जन्मदिन 3 मई"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di iPhone Duo, saat ponsel dibuka, timer-mu tampil di samping timer yang kamu pilih. Saat ditutup, ponselnya seperti biasa."
+            "value" : "ulang tahun ibu 3 Mei"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No iPhone Duo, com o aparelho aberto, seus timers aparecem ao lado do que você escolher. Fechado, é o iPhone de sempre."
+            "value" : "aniversário da mamãe 3 de maio"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На iPhone Duo в раскрытом виде ваши таймеры видны рядом с выбранным. В сложенном — привычный телефон."
+            "value" : "день рождения мамы 3 мая"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 iPhone Duo 上，展开手机时，计时器列表会显示在你选中的计时器旁边。合上时，一切照旧。"
+            "value" : "妈妈生日 5月3日"
           }
         }
       }
     },
-    "Open it up" : {
+    "pasta 8 min" : {
+      "comment" : "What's New: a typing-bar example; must read as an 8-minute timer in this language",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "افتحه"
+            "value" : "معكرونة 8 دقائق"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "খুলে দেখুন"
+            "value" : "পাস্তা ৮ মিনিট"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ábrelo"
+            "value" : "pasta 8 min"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrez-le"
+            "value" : "pâtes 8 min"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "इसे खोलें"
+            "value" : "पास्ता 8 मिनट"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buka lebar"
+            "value" : "pasta 8 menit"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abra"
+            "value" : "macarrão 8 min"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Раскройте его"
+            "value" : "паста 8 мин"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开它"
+            "value" : "意面 8 分钟"
           }
         }
       }
     },
-    "Stop Floating" : {
+    "Pick when dinner should be ready and add what needs cooking. Timer tells you when to start each one, with a full alarm." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "إيقاف العرض العائم"
+            "value" : "اختر متى يجب أن يجهز العشاء وأضف ما يلزم طهيه. يخبرك Timer متى تبدأ كل طبق، بمنبه كامل."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ভাসানো বন্ধ করুন"
+            "value" : "রাতের খাবার কখন তৈরি হবে বেছে নিন এবং যা রান্না করতে হবে যোগ করুন। Timer পুরো অ্যালার্ম দিয়ে জানায় কখন কোনটা শুরু করতে হবে।"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dejar de flotar"
+            "value" : "Elige cuándo debe estar lista la cena y añade lo que hay que cocinar. Timer te avisa cuándo empezar cada cosa, con una alarma completa."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ne plus flotter"
+            "value" : "Choisissez l’heure du dîner et ajoutez ce qu’il faut cuire. Timer vous dit quand lancer chaque plat, avec une vraie alarme."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "तैराना बंद करें"
+            "value" : "चुनें कि खाना कब तैयार होना चाहिए और जो पकाना है उसे जोड़ें। Timer पूरे अलार्म के साथ बताता है कि हर चीज़ कब शुरू करनी है।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Berhenti Mengambang"
+            "value" : "Pilih kapan makan malam harus siap dan tambahkan yang perlu dimasak. Timer memberi tahu kapan memulai masing-masing, dengan alarm penuh."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parar de flutuar"
+            "value" : "Escolha quando o jantar deve ficar pronto e adicione o que precisa cozinhar. O Timer avisa quando começar cada um, com um alarme completo."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Убрать окно"
+            "value" : "Выберите, когда ужин должен быть готов, и добавьте, что нужно приготовить. Timer скажет, когда начинать каждое блюдо, полноценным будильником."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停止浮动"
+            "value" : "选择晚饭何时上桌，再添加要做的菜。Timer 会用完整的闹钟提醒你每道菜何时开始。"
           }
         }
       }
     },
-    "The timer keeps counting in a small window while you use other apps. Pause or play it from there." : {
+    "Potatoes" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يواصل المؤقت العد في نافذة صغيرة أثناء استخدامك تطبيقات أخرى. أوقفه مؤقتًا أو شغّله من هناك."
+            "value" : "البطاطس"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "অন্য অ্যাপ ব্যবহার করার সময় টাইমার একটি ছোট উইন্ডোতে চলতে থাকে। সেখান থেকেই থামান বা চালান।"
+            "value" : "আলু"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El temporizador sigue contando en una ventana pequeña mientras usas otras apps. Páusalo o reanúdalo desde ahí."
+            "value" : "Patatas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le minuteur continue de tourner dans une petite fenêtre pendant que vous utilisez d’autres apps. Mettez-le en pause ou relancez-le depuis là."
+            "value" : "Pommes de terre"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "दूसरी ऐप्स इस्तेमाल करते समय टाइमर एक छोटी विंडो में चलता रहता है। वहीं से उसे रोकें या चलाएँ।"
+            "value" : "आलू"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Timer tetap berjalan di jendela kecil saat kamu memakai app lain. Jeda atau lanjutkan dari sana."
+            "value" : "Kentang"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O timer continua contando em uma janela pequena enquanto você usa outros apps. Pause ou retome por ali."
+            "value" : "Batatas"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Таймер продолжает отсчёт в маленьком окне, пока вы пользуетесь другими приложениями. Ставьте его на паузу или запускайте прямо оттуда."
+            "value" : "Картофель"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用其他 App 时，计时器会在小窗口中继续计时。你可以在那里暂停或继续。"
+            "value" : "土豆"
           }
         }
       }
     },
-    "Under Mine: how many timers are running, and which one ends next." : {
+    "Red at" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تحت «مؤقتاتي»: كم مؤقتًا يعمل، وأيّها ينتهي أولًا."
+            "value" : "أحمر عند"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“আমার”-এর নিচে: কয়টি টাইমার চলছে, আর কোনটি পরের শেষ হবে।"
+            "value" : "লাল হবে"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bajo Míos: cuántos temporizadores están en marcha y cuál termina primero."
+            "value" : "Rojo a los"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sous Les miens : combien de minuteurs tournent, et lequel se termine en premier."
+            "value" : "Rouge à"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“मेरे” के नीचे: कितने टाइमर चल रहे हैं और अगला कौन-सा ख़त्म होगा।"
+            "value" : "लाल होने पर"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di bawah Milikku: berapa timer yang berjalan, dan mana yang berakhir berikutnya."
+            "value" : "Merah saat"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abaixo de Meus: quantos timers estão rodando e qual termina primeiro."
+            "value" : "Vermelho com"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Под «Мои»: сколько таймеров идёт и какой закончится первым."
+            "value" : "Красный при"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“我的”下方会显示：有几个计时器正在运行，以及哪个最先结束。"
+            "value" : "变为红色"
           }
         }
       }
     },
-    "What's next, at a glance" : {
+    "Roast" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ما التالي، بنظرة واحدة"
+            "value" : "اللحم المشوي"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "এরপর কী, এক নজরে"
+            "value" : "রোস্ট"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo siguiente, de un vistazo"
+            "value" : "Asado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La suite, d’un coup d’œil"
+            "value" : "Rôti"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "आगे क्या है, एक नज़र में"
+            "value" : "रोस्ट"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apa berikutnya, sekilas"
+            "value" : "Daging panggang"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O que vem a seguir, num relance"
+            "value" : "Assado"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Что дальше — с первого взгляда"
+            "value" : "Жаркое"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接下来是什么，一眼可见"
+            "value" : "烤肉"
+          }
+        }
+      }
+    },
+    "run 30 min" : {
+      "comment" : "What's New: a typing-bar example; must read as a 30-minute timer in this language",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جري 30 دقيقة"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "দৌড় ৩০ মিনিট"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "correr 30 min"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "course 30 min"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दौड़ 30 मिनट"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lari 30 menit"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "corrida 30 min"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "бег 30 мин"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "跑步 30 分钟"
+          }
+        }
+      }
+    },
+    "Tap +, type “%@” or “%@”, and Start. Nothing starts until you tap it." : {
+      "comment" : "What's New: the typing bar. Both examples are typed text the bar reads in this language.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط +، واكتب “%1$@” أو “%2$@”، ثم اضغط بدء. لا يبدأ شيء حتى تضغط."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ এ ট্যাপ করুন, “%1$@” বা “%2$@” লিখুন, তারপর শুরু-তে ট্যাপ করুন। আপনি ট্যাপ না করা পর্যন্ত কিছু শুরু হয় না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca +, escribe “%1$@” o “%2$@” y toca Iniciar. Nada empieza hasta que lo tocas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez +, tapez « %1$@ » ou « %2$@ », puis Démarrer. Rien ne démarre avant que vous touchiez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+ पर टैप करें, “%1$@” या “%2$@” लिखें, और शुरू करें पर टैप करें। आपके टैप किए बिना कुछ शुरू नहीं होता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ketuk +, ketik “%1$@” atau “%2$@”, lalu Mulai. Tidak ada yang mulai sebelum Anda mengetuk."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em +, digite “%1$@” ou “%2$@” e toque em Iniciar. Nada começa até você tocar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Коснитесь +, напишите «%1$@» или «%2$@» и нажмите «Старт». Без нажатия ничего не запустится."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点 +，输入“%1$@”或“%2$@”，然后轻点“开始”。不轻点就不会开始。"
+          }
+        }
+      }
+    },
+    "tea 4 min" : {
+      "comment" : "What's New: typed into the typing bar; must read as a 4-minute timer in this language",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شاي 4 دقائق"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "চা ৪ মিনিট"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "té 4 min"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "thé 4 min"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चाय 4 मिनट"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "teh 4 menit"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "chá 4 min"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "чай 4 мин"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "茶 4 分钟"
+          }
+        }
+      }
+    },
+    "The screen turns amber, then red, with the time left in words, so color isn't the only sign. The browser link carries it too." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتحول الشاشة إلى الكهرماني ثم الأحمر، مع الوقت المتبقي مكتوبًا بالكلمات، فلا يكون اللون الإشارة الوحيدة. ورابط المتصفح يحمل ذلك أيضًا."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "স্ক্রিন প্রথমে অ্যাম্বার, পরে লাল হয়, বাকি সময় লেখায়ও দেখায়, তাই শুধু রঙই একমাত্র সংকেত নয়। ব্রাউজারের লিংকেও এটি থাকে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pantalla se vuelve ámbar y luego roja, con el tiempo restante en palabras, para que el color no sea la única señal. El enlace para el navegador también lo incluye."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'écran passe à l'ambre, puis au rouge, avec le temps restant écrit en toutes lettres : la couleur n'est pas le seul signal. Le lien pour navigateur l'inclut aussi."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्क्रीन पहले एम्बर, फिर लाल हो जाती है, और बचा समय शब्दों में भी दिखता है, ताकि रंग ही अकेला संकेत न रहे। ब्राउज़र लिंक में भी यह शामिल रहता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layar berubah kuning lalu merah, dengan sisa waktu ditulis dalam kata, jadi warna bukan satu-satunya tanda. Tautan browser juga membawanya."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tela fica âmbar e depois vermelha, com o tempo restante escrito em palavras, para que a cor não seja o único sinal. O link para navegador também inclui isso."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экран становится янтарным, затем красным, а оставшееся время показано словами, так что цвет — не единственный знак. Ссылка для браузера тоже это передаёт."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕先变成琥珀色，再变成红色，并用文字显示剩余时间，因此颜色不是唯一的提示。浏览器链接也会带上这一设置。"
+          }
+        }
+      }
+    },
+    "Type it, start it" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتبه وابدأ"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "লিখুন, শুরু করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escríbelo y empieza"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez, lancez"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लिखें और शुरू करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ketik, lalu mulai"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite e comece"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Напишите и запустите"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入即开始"
+          }
+        }
+      }
+    },
+    "Warn the room" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنبيه الحاضرين"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ঘরের সবাইকে সতর্ক করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisar a la sala"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prévenir la salle"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कमरे को चेताएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peringatkan ruangan"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisar a sala"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предупреждать зал"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒在场的人"
           }
         }
       }
@@ -1224,6 +1411,7 @@
       "shouldTranslate" : false
     },
     "%@ · %@" : {
+      "comment" : "Mine's status line: a countdown's name and day",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1283,6 +1471,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · %@"
+          }
+        }
+      }
+    },
+    "%@ · %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ · %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ · %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ · %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ · %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ · %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ · %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ · %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ · %@"
           }
         }
       }
@@ -2183,6 +2435,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 已编辑"
+          }
+        }
+      }
+    },
+    "%@ ends %@" : {
+      "comment" : "Mine's status line: the soonest timer's name and end time",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينتهي %1$@ %2$@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ শেষ হবে %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ ends %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ termina %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ se termine à %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ पर खत्म"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ berakhir %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ termina às %2$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ закончится в %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 结束"
           }
         }
       }
@@ -3811,6 +4128,64 @@
     "%lld" : {
       "shouldTranslate" : false
     },
+    "%lld h" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 小时"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld घं"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld س"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ঘ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ч"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld j"
+          }
+        }
+      }
+    },
     "%lld hr" : {
       "localizations" : {
         "ar" : {
@@ -4286,6 +4661,7 @@
       }
     },
     "%lld min" : {
+      "comment" : "Warn the room threshold",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -4551,6 +4927,215 @@
         }
       }
     },
+    "%lld running" : {
+      "comment" : "Mine's status line: how many timers are running",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld قيد التشغيل"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld قيد التشغيل"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld قيد التشغيل"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld قيد التشغيل"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld قيد التشغيل"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld قيد التشغيل"
+                }
+              }
+            }
+          }
+        },
+        "bn" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lldটি চলছে"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lldটি চলছে"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld running"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld running"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld en marcha"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld en marcha"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld en cours"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld en cours"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld चल रहा है"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld चल रहे हैं"
+                }
+              }
+            }
+          }
+        },
+        "id" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld berjalan"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld em andamento"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld em andamento"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld идут"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld идут"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld идёт"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld идут"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 个运行中"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld watching" : {
       "localizations" : {
         "ar" : {
@@ -4666,6 +5251,17 @@
           }
         }
       }
+    },
+    "%lld×%lld · h %@ v %@ · hinge %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld×%2$lld · h %3$@ v %4$@ · hinge %5$@ · %6$@"
+          }
+        }
+      },
+      "shouldTranslate" : false
     },
     "%lldd" : {
       "comment" : "Compact days",
@@ -6683,6 +7279,122 @@
         }
       }
     },
+    "A small window on top of other apps. Its pause button does nothing on a shared timer." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نافذة صغيرة فوق التطبيقات الأخرى. زر الإيقاف المؤقت فيها لا يفعل شيئًا في مؤقت مشترك."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অন্য অ্যাপের উপরে একটি ছোট উইন্ডো। শেয়ার করা টাইমারে এর বিরতি বোতাম কিছু করে না।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una ventana pequeña encima de otras apps. Su botón de pausa no hace nada en un temporizador compartido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une petite fenêtre au-dessus des autres apps. Son bouton Pause ne fait rien sur un minuteur partagé."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दूसरी ऐप्स के ऊपर एक छोटी विंडो। शेयर किए गए टाइमर पर इसका पॉज़ बटन कुछ नहीं करता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jendela kecil di atas app lain. Tombol jedanya tidak berfungsi pada timer bersama."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma janela pequena sobre outros apps. O botão de pausa dela não faz nada num timer compartilhado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Маленькое окно поверх других приложений. Его кнопка паузы ничего не делает с общим таймером."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他 App 上方的一个小窗口。在共享的计时器上，它的暂停按钮不起作用。"
+          }
+        }
+      }
+    },
+    "A small window that stays on top while you use other apps." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نافذة صغيرة تبقى في الأعلى أثناء استخدامك تطبيقات أخرى."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি ছোট উইন্ডো, অন্য অ্যাপ ব্যবহারের সময় উপরে থাকে।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una ventana pequeña que se queda encima mientras usas otras apps."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une petite fenêtre qui reste au-dessus pendant que vous utilisez d’autres apps."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक छोटी विंडो, जो दूसरी ऐप्स इस्तेमाल करते समय ऊपर बनी रहती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jendela kecil yang tetap di atas saat Anda memakai app lain."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma janela pequena que fica por cima enquanto você usa outros apps."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Маленькое окно, которое остаётся поверх, пока вы пользуетесь другими приложениями."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个小窗口，在你使用其他 App 时保持在最上层。"
+          }
+        }
+      }
+    },
     "A spare iPhone or iPad at the screen" : {
       "localizations" : {
         "ar" : {
@@ -6737,6 +7449,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放在屏幕旁的一部闲置 iPhone 或 iPad"
+          }
+        }
+      }
+    },
+    "A TV is showing a timer. Stop it first to float one." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض تلفزيون مؤقتًا. أوقفه أولًا لعرض مؤقت عائم."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "একটি টিভিতে টাইমার দেখানো হচ্ছে। ভাসাতে আগে সেটি বন্ধ করুন।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un televisor está mostrando un temporizador. Detenlo primero para hacer flotar uno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un téléviseur affiche un minuteur. Arrêtez-le d’abord pour en faire flotter un."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक TV पर टाइमर दिख रहा है। तैराने के लिए पहले उसे बंद करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV sedang menampilkan timer. Hentikan dulu untuk mengambangkan timer."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma TV está mostrando um timer. Pare-a primeiro para flutuar um."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таймер сейчас показывается на телевизоре. Сначала остановите показ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电视正在显示计时器。请先停止，才能浮动显示。"
           }
         }
       }
@@ -7205,6 +7975,64 @@
         }
       }
     },
+    "Add each thing and how long it takes. You're told when to start each one." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加每件事及其所需时间。到时会提醒你何时开始每一件。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर काम और उसमें लगने वाला समय जोड़ें। हर एक को कब शुरू करना है, यह आपको बताया जाएगा।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade cada cosa y cuánto tarda. Se te avisará cuándo empezar cada una."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أضف كل شيء والمدة التي يستغرقها. سيُنبّهك التطبيق متى تبدأ كل واحد."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez chaque chose et sa durée. On vous dira quand commencer chacune."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রতিটি কাজ ও তার সময় যোগ করুন। কখন কোনটা শুরু করতে হবে, তা জানানো হবে।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione cada coisa e quanto tempo leva. Você será avisado de quando começar cada uma."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавьте каждое дело и сколько оно занимает. Вам подскажут, когда начинать каждое."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan tiap hal dan berapa lama waktunya. Anda akan diberi tahu kapan memulai masing-masing."
+          }
+        }
+      }
+    },
     "Add Phase" : {
       "localizations" : {
         "ar" : {
@@ -7259,6 +8087,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加阶段"
+          }
+        }
+      }
+    },
+    "Add Something" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加一项"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कुछ जोड़ें"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir algo"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة شيء"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter quelque chose"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কিছু যোগ করুন"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar algo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambah sesuatu"
           }
         }
       }
@@ -7909,6 +8795,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部"
+          }
+        }
+      }
+    },
+    "All ready at" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部就绪时间"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब तैयार"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo listo a las"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل شيء جاهز في"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout prêt à"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সব তৈরি"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo pronto às"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё готово к"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua siap pada"
+          }
+        }
+      }
+    },
+    "All started · ready %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已全部开始 · %@ 就绪"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब शुरू · %@ पर तैयार"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo empezado · listo a las %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدأ الكل · جاهز %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout est lancé · prêt à %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সব শুরু · %@-এ তৈরি"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo iniciado · pronto às %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё запущено · готово к %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua dimulai · siap %@"
           }
         }
       }
@@ -8779,6 +9781,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已请求加入"
+          }
+        }
+      }
+    },
+    "at %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a las %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "à %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "às %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "в %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pukul %@"
           }
         }
       }
@@ -12031,6 +13091,122 @@
         }
       }
     },
+    "Countdown · %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倒计时 · %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "काउंटडाउन · %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta atrás · %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عد تنازلي · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte à rebours · %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কাউন্টডাউন · %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contagem regressiva · %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обратный отсчёт · %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitung mundur · %@"
+          }
+        }
+      }
+    },
+    "Countdown · %@ · every year" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倒计时 · %@ · 每年"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "काउंटडाउन · %@ · हर साल"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta atrás · %@ · cada año"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عد تنازلي · %@ · كل سنة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte à rebours · %@ · chaque année"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কাউন্টডাউন · %@ · প্রতি বছর"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contagem regressiva · %@ · todo ano"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обратный отсчёт · %@ · каждый год"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hitung mundur · %@ · tiap tahun"
+          }
+        }
+      }
+    },
     "Countdown · reached %@" : {
       "localizations" : {
         "ar" : {
@@ -12959,64 +14135,6 @@
         }
       }
     },
-    "Days Since…" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أيام منذ…"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "কত দিন হলো…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Días desde…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jours depuis…"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कितने दिन हुए…"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hari Sejak…"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dias desde…"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Дней с…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已过天数…"
-          }
-        }
-      }
-    },
     "Delete" : {
       "localizations" : {
         "ar" : {
@@ -13191,6 +14309,64 @@
         }
       }
     },
+    "Delete Plan" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除计划"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "योजना हटाएँ"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar plan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف الخطة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le plan"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরিকল্পনা মুছুন"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar plano"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить план"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus Rencana"
+          }
+        }
+      }
+    },
     "Delete Tag" : {
       "localizations" : {
         "ar" : {
@@ -13303,6 +14479,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除此计数？"
+          }
+        }
+      }
+    },
+    "Delete this plan?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除此计划？"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह योजना हटाएँ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar este plan?"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف هذه الخطة؟"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer ce plan ?"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই পরিকল্পনা মুছবেন?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar este plano?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить этот план?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus rencana ini?"
           }
         }
       }
@@ -13651,6 +14885,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
+          }
+        }
+      }
+    },
+    "Done · %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成 · %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हो गया · %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hecho · %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé · %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শেষ · %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto · %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово · %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selesai · %@"
           }
         }
       }
@@ -15767,6 +17059,122 @@
         }
       }
     },
+    "Everything ready" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部就绪"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब तैयार"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo listo"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل شيء جاهز"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout est prêt"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সব তৈরি"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo pronto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё готово"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua siap"
+          }
+        }
+      }
+    },
+    "Everything's started" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部已开始"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब शुरू हो गया"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo ha empezado"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدأ كل شيء"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout est lancé"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সব শুরু হয়েছে"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo foi iniciado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё запущено"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua sudah dimulai"
+          }
+        }
+      }
+    },
     "Export" : {
       "localizations" : {
         "ar" : {
@@ -16463,60 +17871,60 @@
         }
       }
     },
-    "Focus" : {
+    "Float over other apps" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تركيز"
+            "value" : "عرض عائم فوق التطبيقات الأخرى"
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ফোকাস"
+            "value" : "অন্য অ্যাপের উপরে ভাসিয়ে রাখুন"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Concentración"
+            "value" : "Flotar sobre otras apps"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Concentration"
+            "value" : "Flotter au-dessus des autres apps"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "फ़ोकस"
+            "value" : "दूसरी ऐप्स के ऊपर तैराएँ"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fokus"
+            "value" : "Mengambang di atas app lain"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Foco"
+            "value" : "Flutuar sobre outros apps"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Фокус"
+            "value" : "Поверх других приложений"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "专注"
+            "value" : "浮动在其他 App 上方"
           }
         }
       }
@@ -19479,6 +20887,64 @@
         }
       }
     },
+    "It was due at %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本应在 %@ 开始"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसे %@ पर शुरू होना था"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tocaba a las %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كان موعده %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C'était prévu à %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এটি %@-এ শুরু হওয়ার কথা ছিল"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Era para às %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужно было в %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seharusnya pukul %@"
+          }
+        }
+      }
+    },
     "It would need a server holding your timers. Timer keeps none, so use one of the ways above." : {
       "localizations" : {
         "ar" : {
@@ -19533,6 +20999,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这需要一台保存你计时器的服务器。Timer 不保存任何计时器，因此请使用上面的方法之一。"
+          }
+        }
+      }
+    },
+    "Item" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आइटम"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elemento"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنصر"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élément"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আইটেম"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пункт"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item"
           }
         }
       }
@@ -22037,6 +23561,122 @@
         }
       }
     },
+    "Name, like Dinner" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称，例如：晚餐"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नाम, जैसे रात का खाना"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, como Cena"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاسم، مثل العشاء"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom, par ex. Dîner"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "নাম, যেমন রাতের খাবার"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome, como Jantar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название, например «Ужин»"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nama, misalnya Makan malam"
+          }
+        }
+      }
+    },
+    "Name, like Potatoes" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名称，例如：土豆"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नाम, जैसे आलू"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, como Patatas"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاسم، مثل البطاطس"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom, par ex. Pommes de terre"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "নাম, যেমন আলু"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome, como Batatas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Название, например «Картошка»"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nama, misalnya Kentang"
+          }
+        }
+      }
+    },
     "Never" : {
       "localizations" : {
         "ar" : {
@@ -23083,6 +24723,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一年"
+          }
+        }
+      }
+    },
+    "Next: %@ at %@ · %lld of %lld to start" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Next: %1$@ at %2$@ · %3$lld of %4$lld to start"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一项：%@，%@ · 还有 %lld/%lld 项待开始"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगला: %@, %@ पर · %lld/%lld शुरू होने बाकी"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente: %@ a las %@ · faltan %lld de %lld"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التالي: %@ في %@ · بقي %lld من %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite : %@ à %@ · %lld sur %lld à lancer"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরের: %@, %@-এ · %lld/%lld বাকি"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo: %@ às %@ · faltam %lld de %lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Далее: %@ в %@ · осталось %lld из %lld"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berikutnya: %@ pukul %@ · %lld dari %lld belum dimulai"
           }
         }
       }
@@ -24185,6 +25889,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通知已关闭"
+          }
+        }
+      }
+    },
+    "Now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الآن"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenant"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এখন"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekarang"
           }
         }
       }
@@ -25349,6 +27111,64 @@
         }
       }
     },
+    "Opens it to change before starting" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开以在开始前修改"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शुरू करने से पहले बदलने के लिए खोलता है"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo abre para cambiarlo antes de empezar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يفتحه لتغييره قبل البدء"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'ouvre pour le modifier avant de démarrer"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "শুরু করার আগে বদলাতে খোলে"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre para alterar antes de iniciar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откроет, чтобы изменить перед запуском"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membukanya untuk diubah sebelum mulai"
+          }
+        }
+      }
+    },
     "Opens on your phone. No app needed." : {
       "localizations" : {
         "ar" : {
@@ -25519,6 +27339,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在电脑、电视或数字标牌播放器的浏览器中全屏打开此计时器。它显示的是计时器当前的状态：暂停或延长后，请重新打开链接。"
+          }
+        }
+      }
+    },
+    "Or pick" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或选择"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "या चुनें"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O elige"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو اختر"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou choisissez"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "অথবা বেছে নিন"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou escolha"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Или выберите"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atau pilih"
           }
         }
       }
@@ -25873,64 +27751,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "绘制"
-          }
-        }
-      }
-    },
-    "Pasta" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "معكرونة"
-          }
-        },
-        "bn" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "পাস্তা"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pasta"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pâtes"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "पास्ता"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pasta"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macarrão"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Паста"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "意面"
           }
         }
       }
@@ -27403,6 +29223,64 @@
         }
       }
     },
+    "Pick a time ahead." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择一个将来的时间。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आगे का कोई समय चुनें।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una hora futura."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر وقتًا لاحقًا."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une heure à venir."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সামনের কোনো সময় বেছে নিন।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha um horário futuro."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите время позже."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih waktu yang akan datang."
+          }
+        }
+      }
+    },
     "Pick a timer on the left, or start a new one with +." : {
       "localizations" : {
         "ar" : {
@@ -27631,6 +29509,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择电视。"
+          }
+        }
+      }
+    },
+    "Plan" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计划"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "योजना"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "خطة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরিকল্পনা"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plano"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "План"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rencana"
           }
         }
       }
@@ -28327,6 +30263,180 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "读取计时器的剩余时间。返回秒数，可用于其他快捷指令操作；对于序列，返回当前阶段的剩余时间。"
+          }
+        }
+      }
+    },
+    "Ready" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就绪"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तैयार"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جاهز"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêt"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তৈরি"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siap"
+          }
+        }
+      }
+    },
+    "Ready at" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "就绪时间"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तैयार होने का समय"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo a las"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جاهز في"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêt à"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "তৈরি হবে"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto às"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово к"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siap pada"
+          }
+        }
+      }
+    },
+    "Ready at %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 就绪"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर तैयार"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo a las %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جاهز في %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêt à %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ তৈরি"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto às %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Готово к %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siap pukul %@"
           }
         }
       }
@@ -30937,6 +33047,128 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "运行中"
+          }
+        }
+      }
+    },
+    "Running · started %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进行中 · %@ 开始"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चल रहा है · %@ पर शुरू"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En marcha · empezó a las %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قيد التشغيل · بدأ %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours · lancé à %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "চলছে · %@-এ শুরু"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em andamento · iniciado às %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Идёт · начато в %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berjalan · dimulai %@"
+          }
+        }
+      }
+    },
+    "Running %@ late: ready %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Running %1$@ late: ready %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "晚了 %@：%@ 就绪"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ देर: %@ पर तैयार"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vas %@ tarde: listo a las %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متأخر %@: جاهز %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de retard : prêt à %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ দেরি: %@-এ তৈরি"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ de atraso: pronto às %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Опаздывает на %@: готово к %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terlambat %@: siap %@"
           }
         }
       }
@@ -35697,6 +37929,64 @@
         }
       }
     },
+    "Start %@ now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在开始 %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ अभी शुरू करें"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza %@ ahora"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ %@ الآن"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancez %@ maintenant"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ এখনই শুরু করুন"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie %@ agora"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начните %@ сейчас"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai %@ sekarang"
+          }
+        }
+      }
+    },
     "Start a timer, then share it from here or from its screen." : {
       "localizations" : {
         "ar" : {
@@ -36045,6 +38335,128 @@
         }
       }
     },
+    "Start it now for %@ at %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Start it now for %1$@ at %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在开始，%@ 将在 %@ 就绪。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ के लिए अभी शुरू करें, %@ पर।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empiézalo ya para %@ a las %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأه الآن لـ %@ في %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancez-le maintenant pour %@ à %@."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এর জন্য এখনই শুরু করুন, %@-এ।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie agora para %@ às %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начните сейчас — %@ в %@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai sekarang untuk %@ pukul %@."
+          }
+        }
+      }
+    },
+    "Start it now to be ready at %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在开始，才能在 %@ 就绪。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ तक तैयार होने के लिए अभी शुरू करें।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empiézalo ya para que esté listo a las %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأه الآن ليكون جاهزًا في %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancez-le maintenant pour être prêt à %@."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এ তৈরি হতে এখনই শুরু করুন।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie agora para ficar pronto às %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начните сейчас, чтобы успеть к %@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai sekarang agar siap pukul %@."
+          }
+        }
+      }
+    },
     "Start later" : {
       "localizations" : {
         "ar" : {
@@ -36219,6 +38631,64 @@
         }
       }
     },
+    "Start Plan Item" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始计划项目"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "योजना का आइटम शुरू करें"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar elemento del plan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدء عنصر الخطة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer un élément du plan"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরিকল্পনার আইটেম শুরু করুন"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar item do plano"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запустить пункт плана"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai Item Rencana"
+          }
+        }
+      }
+    },
     "Start Recent Timer" : {
       "localizations" : {
         "ar" : {
@@ -36389,6 +38859,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始点什么"
+          }
+        }
+      }
+    },
+    "Start the plan" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始计划"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "योजना शुरू करें"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar el plan"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابدأ الخطة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer le plan"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "পরিকল্পনা শুরু করুন"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar o plano"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начать план"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulai rencana"
           }
         }
       }
@@ -37033,6 +39561,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止"
+          }
+        }
+      }
+    },
+    "Stop Floating" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف العرض العائم"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ভাসানো বন্ধ করুন"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de flotar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus flotter"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "तैराना बंद करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berhenti Mengambang"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar de flutuar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать окно"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止浮动"
           }
         }
       }
@@ -39125,6 +41711,64 @@
         }
       }
     },
+    "Things done by one time: dinner at 7:30" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多件事同时完成：晚餐 7:30"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब एक समय तक: रात का खाना 7:30"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo listo a una hora: cena a las 7:30"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل شيء في وقت واحد: العشاء 7:30"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout prêt à la même heure : dîner à 19h30"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সব এক সময়ে: রাতের খাবার ৭:৩০"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo pronto num horário: jantar às 19h30"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё к одному времени: ужин в 19:30"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua siap di satu waktu: makan malam 19.30"
+          }
+        }
+      }
+    },
     "This link can't be opened." : {
       "localizations" : {
         "ar" : {
@@ -39295,6 +41939,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此人"
+          }
+        }
+      }
+    },
+    "This plan was deleted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此计划已删除。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह योजना हटा दी गई।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este plan se eliminó."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم حذف هذه الخطة."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce plan a été supprimé."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এই পরিকল্পনা মুছে ফেলা হয়েছে।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este plano foi apagado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот план удалён."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rencana ini sudah dihapus."
           }
         }
       }
@@ -40053,6 +42755,64 @@
         }
       }
     },
+    "Timer · %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "计时器 · %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमर · %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temporizador · %@"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مؤقت · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuteur · %@"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টাইমার · %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer · %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таймер · %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer · %@"
+          }
+        }
+      }
+    },
     "Timer can't check who has this timer or make an invite right now. A copy works without iCloud, but whoever gets one can change their own version." : {
       "localizations" : {
         "ar" : {
@@ -40455,6 +43215,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全屏闹钟关闭时，计时器无法在静音模式或专注模式下响铃。"
+          }
+        }
+      }
+    },
+    "Timers it already started keep running." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已开始的计时器会继续运行。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जो टाइमर शुरू हो चुके हैं, वे चलते रहेंगे।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los temporizadores ya empezados siguen en marcha."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تستمر المؤقتات التي بدأت بالفعل."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les minuteurs déjà lancés continuent."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "যে টাইমারগুলো শুরু হয়েছে, সেগুলো চলবে।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os timers já iniciados continuam."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уже запущенные таймеры продолжат идти."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer yang sudah dimulai tetap berjalan."
           }
         }
       }
@@ -41213,6 +44031,128 @@
         }
       }
     },
+    "Too soon for the longest: it needs %@. Ready at %@ or later." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Too soon for the longest: it needs %1$@. Ready at %2$@ or later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对最长的一项来说太早：它需要 %@。请设为 %@ 或更晚。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सबसे लंबे काम के लिए बहुत जल्दी: उसे %@ चाहिए। %@ या बाद में रखें।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy pronto para el más largo: necesita %@. Listo a las %@ o más tarde."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مبكر جدًا للأطول: يحتاج %@. جاهز في %@ أو بعده."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop tôt pour le plus long : il lui faut %@. Prêt à %@ ou plus tard."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "সবচেয়ে লম্বাটির জন্য খুব তাড়াতাড়ি: লাগবে %@। %@ বা পরে রাখুন।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cedo demais para o mais longo: precisa de %@. Pronto às %@ ou depois."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Слишком рано для самого долгого: нужно %@. Готово к %@ или позже."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terlalu cepat untuk yang terlama: perlu %@. Siap pukul %@ atau setelahnya."
+          }
+        }
+      }
+    },
+    "Try “tea 4 min”" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试试“茶 4 分钟”"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज़माएँ “चाय 4 मिनट”"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba “té 4 min”"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جرّب “شاي 4 دقائق”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayez « thé 4 min »"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "চেষ্টা করুন “চা ৪ মিনিট”"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimente “chá 4 min”"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Попробуйте «чай 4 мин»"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coba “teh 4 menit”"
+          }
+        }
+      }
+    },
     "Try again" : {
       "localizations" : {
         "ar" : {
@@ -41847,6 +44787,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "类型"
+          }
+        }
+      }
+    },
+    "Type a timer or a date" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入计时器或日期"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमर या तारीख लिखें"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un temporizador o una fecha"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب مؤقتًا أو تاريخًا"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez un minuteur ou une date"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "টাইমার বা তারিখ লিখুন"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite um timer ou uma data"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите таймер или дату"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ketik timer atau tanggal"
           }
         }
       }
@@ -42775,6 +45773,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "对方可以做什么？"
+          }
+        }
+      }
+    },
+    "What needs to be ready" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要准备好的事"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्या तैयार होना है"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué tiene que estar listo"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما يجب أن يكون جاهزًا"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui doit être prêt"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কী তৈরি হতে হবে"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que precisa ficar pronto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что должно быть готово"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yang perlu siap"
           }
         }
       }
@@ -44235,6 +47291,128 @@
         }
       }
     },
+    "You're told when to start each one. First: %@, in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You're told when to start each one. First: %1$@, in %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到时会提醒你开始每一件。第一件：%@，%@ 后。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर एक को कब शुरू करना है, बताया जाएगा। पहला: %@, %@ में।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se te avisará cuándo empezar cada una. Primero: %@, en %@."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيُنبّهك متى تبدأ كل واحد. الأول: %@، بعد %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On vous dira quand lancer chacune. D'abord : %@, dans %@."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কখন কোনটা শুরু করতে হবে জানানো হবে। প্রথম: %@, %@ পরে।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você será avisado de quando iniciar cada uma. Primeiro: %@, em %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вам подскажут, когда начинать каждое. Первое: %@, через %@."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda akan diberi tahu kapan memulai masing-masing. Pertama: %@, dalam %@."
+          }
+        }
+      }
+    },
+    "You're told when to start each one. First: %@, now." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到时会提醒你开始每一件。第一件：%@，现在。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हर एक को कब शुरू करना है, बताया जाएगा। पहला: %@, अभी।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se te avisará cuándo empezar cada una. Primero: %@, ahora."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيُنبّهك متى تبدأ كل واحد. الأول: %@، الآن."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On vous dira quand lancer chacune. D'abord : %@, maintenant."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "কখন কোনটা শুরু করতে হবে জানানো হবে। প্রথম: %@, এখনই।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você será avisado de quando iniciar cada uma. Primeiro: %@, agora."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вам подскажут, когда начинать каждое. Первое: %@, сейчас."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anda akan diberi tahu kapan memulai masing-masing. Pertama: %@, sekarang."
+          }
+        }
+      }
+    },
     "Your alarms ring. You're set." : {
       "localizations" : {
         "ar" : {
@@ -44405,6 +47583,180 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的计时器会同步到登录同一 iCloud 账户的其他设备。每台设备都会响铃。"
+          }
+        }
+      }
+    },
+    "“%@” will go quiet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”即将不再响铃"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” जल्द ही चुप हो जाएगा"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” va a dejar de sonar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتوقف “%@” عن الرنين"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » va bientôt se taire"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” শীঘ্রই আর বাজবে না"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” vai parar de tocar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» скоро перестанет звонить"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” akan berhenti berbunyi"
+          }
+        }
+      }
+    },
+    "Its alarms are set for one more phase. Open Timer to keep it ringing." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的闹钟只设到下一个阶段。打开“计时器”让它继续响铃。"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इसके अलार्म बस एक और चरण तक सेट हैं। इसे बजते रहने देने के लिए Timer खोलें।"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus alarmas cubren solo una fase más. Abre Timer para que siga sonando."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "منبهاته مضبوطة لمرحلة واحدة أخرى فقط. افتح Timer ليواصل الرنين."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ses alarmes ne couvrent plus qu’une phase. Ouvrez Timer pour qu’elle continue de sonner."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "এর অ্যালার্ম আর মাত্র একটি ধাপের জন্য সেট আছে। বাজতে থাকার জন্য Timer খুলুন।"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os alarmes cobrem só mais uma fase. Abra o Timer para continuar tocando."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Будильники заданы ещё только на одну фазу. Откройте Timer, чтобы она продолжала звонить."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alarmnya hanya disetel untuk satu fase lagi. Buka Timer agar tetap berbunyi."
+          }
+        }
+      }
+    },
+    "Your sequence will go quiet" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的序列即将不再响铃"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका क्रम जल्द ही चुप हो जाएगा"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu secuencia va a dejar de sonar"
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتوقف تسلسلك عن الرنين"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre séquence va bientôt se taire"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনার সিকোয়েন্স শীঘ্রই আর বাজবে না"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua sequência vai parar de tocar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ваша последовательность скоро перестанет звонить"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Urutan Anda akan berhenti berbunyi"
           }
         }
       }

@@ -42,6 +42,75 @@ enum DisplayLayout: String {
     static let showsQRKey = "displayModeShowsQR"
 }
 
+/// Warn the room (1.0.18 A3, owner's pick A, 2026-12-26): as a running timer nears
+/// its end, the whole sky behind the time turns amber, then red, with the time left
+/// in words under the digits so colour is never the only sign. A setting on this
+/// phone (never in the payload or CloudKit); the TV link carries it as `warn`.
+/// Paused, scheduled and finished screens stay as they were. A run shorter than a
+/// threshold wears that colour from its start.
+struct RoomWarning: Equatable {
+    enum Stage: Equatable { case none, amber, red }
+
+    /// Seconds left when the sky turns amber, and red. `amberAt` > `redAt`.
+    var amberAt: TimeInterval
+    var redAt: TimeInterval
+
+    static let enabledKey = "displayRoomWarning"
+    static let amberKey = "displayRoomWarningAmber"
+    static let redKey = "displayRoomWarningRed"
+    static let amberChoices: [TimeInterval] = [120, 300, 600, 900]
+    static let redChoices: [TimeInterval] = [30, 60, 120, 300]
+    static let standard = RoomWarning(amberAt: 300, redAt: 60)
+
+    /// The red choices that stay below an amber threshold.
+    static func redChoices(below amberAt: TimeInterval) -> [TimeInterval] {
+        redChoices.filter { $0 < amberAt }
+    }
+
+    /// A pair from stored or linked values, or nil when it isn't a valid pair.
+    static func valid(amberAt: TimeInterval, redAt: TimeInterval) -> RoomWarning? {
+        guard amberAt.isFinite, redAt.isFinite, redAt >= 1, amberAt > redAt, amberAt <= 86_400 else { return nil }
+        return RoomWarning(amberAt: amberAt, redAt: redAt)
+    }
+
+    /// The setting on this phone: nil while it's off.
+    static func stored(_ defaults: UserDefaults = .standard) -> RoomWarning? {
+        guard defaults.bool(forKey: enabledKey) else { return nil }
+        let amber = defaults.object(forKey: amberKey) as? Double ?? standard.amberAt
+        let red = defaults.object(forKey: redKey) as? Double ?? standard.redAt
+        return valid(amberAt: amber, redAt: red) ?? standard
+    }
+
+    func stage(remaining: TimeInterval) -> Stage {
+        if remaining <= redAt { return .red }
+        if remaining <= amberAt { return .amber }
+        return .none
+    }
+
+    /// "5 min left", "30 sec left": the threshold just crossed, in words.
+    static func words(_ threshold: TimeInterval) -> String {
+        let seconds = Int(threshold.rounded())
+        if seconds < 60 { return String(localized: "\(seconds) sec left", comment: "Show on Screen warning, under the time") }
+        return String(localized: "\(seconds / 60) min left", comment: "Show on Screen warning, under the time")
+    }
+
+    /// The TV link's suffix: `&warn=<amber>,<red>` in whole seconds.
+    var linkSuffix: String { "&warn=\(Int(amberAt)),\(Int(redAt))" }
+
+    /// The sky for a stage, top to bottom (the board's colours).
+    static func colors(_ stage: Stage) -> [Color]? {
+        switch stage {
+        case .none: nil
+        case .amber: [Color(red: 0x3a / 255, green: 0x22 / 255, blue: 0x08 / 255),
+                      Color(red: 0x8a / 255, green: 0x4b / 255, blue: 0x0c / 255),
+                      Color(red: 0xf2 / 255, green: 0xa3 / 255, blue: 0x3a / 255)]
+        case .red: [Color(red: 0x3a / 255, green: 0x08 / 255, blue: 0x10 / 255),
+                    Color(red: 0x8a / 255, green: 0x14 / 255, blue: 0x24 / 255),
+                    Color(red: 1, green: 0x4a / 255, blue: 0x4a / 255)]
+        }
+    }
+}
+
 /// What the screen says at a moment: pure, so the states are unit-tested.
 struct DisplayContent: Equatable {
     enum Status: Equatable { case running, paused, pending, finished }
@@ -61,8 +130,11 @@ struct DisplayContent: Equatable {
     /// 0…1, how much of the run has passed; nil when there's no bar to draw.
     var elapsed: Double?
     var isOvertime: Bool
+    /// The room warning's stage: only ever set on a running timer.
+    var warning: RoomWarning.Stage = .none
 
-    static func make(_ stored: TimerPayload, at now: Date, acknowledgedEnd: Date? = nil) -> DisplayContent {
+    static func make(_ stored: TimerPayload, at now: Date, acknowledgedEnd: Date? = nil,
+                     warning: RoomWarning? = nil) -> DisplayContent {
         let payload = stored.advancedSequence(at: now)
         let kindWord = payload.kind == .countdown ? String(localized: "Countdown") : String(localized: "Timer")
 
@@ -95,10 +167,16 @@ struct DisplayContent: Equatable {
         }
 
         let split = Self.split(remaining)
+        let stage = warning?.stage(remaining: remaining) ?? .none
+        var detail = phase ?? Self.endText(payload, finished: false)
+        if let warning, stage != .none {
+            let words = RoomWarning.words(stage == .red ? warning.redAt : warning.amberAt)
+            detail = phase.map { "\(words) · \($0)" } ?? words
+        }
         return DisplayContent(status: .running, caption: kindWord, title: payload.label,
                               digits: TimeFormat.remaining(remaining), days: split.days, clock: split.clock,
-                              detail: phase ?? Self.endText(payload, finished: false),
-                              elapsed: 1 - payload.progress(at: now), isOvertime: false)
+                              detail: detail, elapsed: 1 - payload.progress(at: now), isOvertime: false,
+                              warning: stage)
     }
 
     /// "99d" + "07:38:12" beyond a day, else no day line.
@@ -161,11 +239,11 @@ enum DisplayQR {
     /// code (too long, or the switch off), so the page draws none either. Appended to
     /// the encoded link rather than rebuilt from query items, which would re-encode
     /// the label.
-    static func tvURL(for payload: TimerPayload, showsQR: Bool) -> URL? {
+    static func tvURL(for payload: TimerPayload, showsQR: Bool, warning: RoomWarning? = nil) -> URL? {
         guard !TimerStore.isReadOnly(id: payload.id),
               payload.sequence.map(TimerSequenceWire.isValid) ?? true else { return nil }
         let qr = showsQR && url(for: payload) != nil
-        return URL(string: payload.url().absoluteString + "&display=1" + (qr ? "" : "&qr=0"))
+        return URL(string: payload.url().absoluteString + "&display=1" + (qr ? "" : "&qr=0") + (warning?.linkSuffix ?? ""))
     }
 }
 
@@ -226,12 +304,13 @@ struct DisplayStage: View {
     let payload: TimerPayload
     let showsQR: Bool
     let acknowledgedEnd: Date?
+    var warning: RoomWarning? = nil
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             GeometryReader { proxy in
                 DisplayFrame(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd,
-                             date: context.date, size: proxy.size)
+                             date: context.date, size: proxy.size, warning: warning)
             }
         }
     }
@@ -248,18 +327,22 @@ struct DisplayFrame: View {
     /// The TV is sounding this finish (TVStream): "Alarm sounding" under the time, as on
     /// the approved board (2026-12-12). Never on this phone's own screen.
     var sounding = false
+    /// Warn the room: passed in (never read here), since TVStream renders this frame
+    /// with ImageRenderer.
+    var warning: RoomWarning? = nil
 
     var body: some View {
-        let content = DisplayContent.make(payload, at: date, acknowledgedEnd: acknowledgedEnd)
+        let content = DisplayContent.make(payload, at: date, acknowledgedEnd: acknowledgedEnd, warning: warning)
         let current = payload.advancedSequence(at: date)
         let layout = DisplayLayout.fitting(size)
         let canvas = layout.canvas(for: size)
         let scale = min(size.width / canvas.width, size.height / canvas.height)
         ZStack {
-            LinearGradient(colors: Sky.colors(for: current, at: date), startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: RoomWarning.colors(content.warning) ?? Sky.colors(for: current, at: date),
+                           startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
             DisplayCanvas(layout: layout, size: canvas, content: content,
-                          qr: showsQR ? DisplayQR.url(for: current).flatMap(QRCode.image(for:)) : nil,
+                          qr: showsQR ? DisplayQR.url(for: current).flatMap(QRCode.matrix(for:)) : nil,
                           u: scale, sounding: sounding)
                 .frame(width: canvas.width * scale, height: canvas.height * scale)
                 .accessibilityElement(children: .contain)
@@ -284,6 +367,9 @@ struct DisplayModeView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
+    /// Read once: the setting can't change while the screen is up.
+    private let roomWarning = RoomWarning.stored()
+
     init(payload: TimerPayload) {
         _payload = State(initialValue: payload)
     }
@@ -299,13 +385,13 @@ struct DisplayModeView: View {
         Group {
             if spreads {
                 DuoSplit {
-                    DisplayStage(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd)
+                    DisplayStage(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd, warning: roomWarning)
                 } secondary: {
                     DisplayStandPane(payload: payload, showsQR: $showsQR, acknowledgedEnd: $acknowledgedEnd,
                                      onDone: { dismiss() })
                 }
             } else {
-                DisplayStage(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd)
+                DisplayStage(payload: payload, showsQR: showsQR, acknowledgedEnd: acknowledgedEnd, warning: roomWarning)
                 .contentShape(Rectangle())
                 .onTapGesture { revealControls() }
                 .overlay(alignment: .top) { if showingControls { controls } }
@@ -429,7 +515,7 @@ private struct DisplayCanvas: View {
     /// The canvas in points: 720 on the short side, the long side following the screen.
     let size: CGSize
     let content: DisplayContent
-    let qr: UIImage?
+    let qr: QRMatrix?
     let u: CGFloat
     var sounding = false
 
@@ -441,6 +527,14 @@ private struct DisplayCanvas: View {
     }
 
     // MARK: Corner
+
+    /// Corner's code: 200 as before, bigger for a long link (QRCode.displaySide).
+    private var cornerSide: CGFloat { qr.map { QRCode.displaySide(base: 200, modules: $0.size) } ?? 0 }
+    /// Portrait's code: 176 as before, bigger for a long link. The words stay beside it
+    /// while the row still fits (up to 240) and go under it beyond.
+    private var portraitSide: CGFloat { qr.map { QRCode.displaySide(base: 176, modules: $0.size) } ?? 0 }
+    private var portraitStacks: Bool { portraitSide > Self.portraitRowLimit }
+    static let portraitRowLimit: CGFloat = 240
 
     private var corner: some View {
         ZStack(alignment: .topLeading) {
@@ -461,7 +555,8 @@ private struct DisplayCanvas: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, 64 * u)
             .padding(.top, 52 * u)
-            .padding(.trailing, 64 * u)
+            // A grown code reaches up beside the time: the text keeps clear of its card.
+            .padding(.trailing, (cornerSide > 200 ? cornerSide + 36 + 56 + 24 : 64) * u)
 
             if sounding {
                 soundingLabel
@@ -472,14 +567,14 @@ private struct DisplayCanvas: View {
 
             if let elapsed = content.elapsed {
                 // Runs from the left margin to the QR card (or the right margin).
-                progressBar(elapsed, width: size.width - 128 - (qr == nil ? 0 : 392))
+                progressBar(elapsed, width: size.width - 128 - (qr == nil ? 0 : cornerSide + 36 + 156))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .padding(.leading, 64 * u)
                     .padding(.bottom, 64 * u)
             }
 
             if let qr {
-                qrCard(qr, side: 200)
+                qrCard(qr, side: cornerSide)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .padding(56 * u)
             }
@@ -502,30 +597,47 @@ private struct DisplayCanvas: View {
             title(56, lines: 3)
                 .multilineTextAlignment(.center)
                 .padding(.top, 18 * u)
-            bigNumbers(days: 280, clock: 64, alignment: .center)
-                .padding(.top, 64 * u)
+            // A big code steps the time down a size (the board, 2026-12-26).
+            bigNumbers(days: portraitStacks ? 224 : 280, clock: portraitStacks ? 52 : 64, alignment: .center)
+                .padding(.top, (portraitStacks ? 36 : 64) * u)
             detailText(20)
                 .multilineTextAlignment(.center)
                 .padding(.top, 14 * u)
             if sounding { soundingLabel.padding(.top, 28 * u) }
             Spacer(minLength: 0)
             if let qr {
-                HStack(spacing: 22 * u) {
-                    qrImage(qr, side: 176)
-                    VStack(alignment: .leading, spacing: 6 * u) {
+                if portraitStacks {
+                    VStack(spacing: 12 * u) {
+                        qrImage(qr, side: portraitSide)
                         Text("Scan to follow along")
                             .font(.system(size: 24 * u, weight: .semibold))
                         Text("Opens on your phone. No app needed.")
                             .font(.system(size: 15 * u))
                             .opacity(0.7)
                     }
+                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Sky.room)
+                    .padding(16 * u)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 24 * u))
+                } else {
+                    HStack(spacing: 22 * u) {
+                        qrImage(qr, side: portraitSide)
+                        VStack(alignment: .leading, spacing: 6 * u) {
+                            Text("Scan to follow along")
+                                .font(.system(size: 24 * u, weight: .semibold))
+                            Text("Opens on your phone. No app needed.")
+                                .font(.system(size: 15 * u))
+                                .opacity(0.7)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(Sky.room)
+                    .padding(.leading, 16 * u)
+                    .padding(.trailing, 28 * u)
+                    .padding(.vertical, 16 * u)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 24 * u))
                 }
-                .foregroundStyle(Sky.room)
-                .padding(.leading, 16 * u)
-                .padding(.trailing, 28 * u)
-                .padding(.vertical, 16 * u)
-                .background(.white, in: RoundedRectangle(cornerRadius: 24 * u))
             }
         }
         .padding(.horizontal, 64 * u)
@@ -595,18 +707,15 @@ private struct DisplayCanvas: View {
         .accessibilityHidden(true)
     }
 
-    private func qrImage(_ image: UIImage, side: CGFloat) -> some View {
-        Image(uiImage: image)
-            .interpolation(.none)
-            .resizable()
-            .scaledToFit()
+    private func qrImage(_ matrix: QRMatrix, side: CGFloat) -> some View {
+        StyledQRCode(matrix: matrix)
             .frame(width: side * u, height: side * u)
             .accessibilityLabel("QR code for \(content.title)")
     }
 
-    private func qrCard(_ image: UIImage, side: CGFloat) -> some View {
+    private func qrCard(_ matrix: QRMatrix, side: CGFloat) -> some View {
         VStack(spacing: 12 * u) {
-            qrImage(image, side: side)
+            qrImage(matrix, side: side)
             Text("Scan to count down on your phone")
                 .font(.system(size: 16 * u, weight: .semibold))
                 .multilineTextAlignment(.center)
@@ -617,7 +726,7 @@ private struct DisplayCanvas: View {
         }
         .foregroundStyle(Sky.room)
         .padding(18 * u)
-        .frame(width: 236 * u)
+        .frame(width: (side + 36) * u)
         .background(.white, in: RoundedRectangle(cornerRadius: 22 * u))
     }
 }

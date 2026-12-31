@@ -126,19 +126,33 @@ struct TimerDetailView: View {
                                 .font(.caption)
                                 .foregroundStyle(.white.opacity(Sky.captionOpacity(contrast)))
                         }
-                        Text(pending ? (payload.scheduledStartDate.map { Sky.pendingStartText(for: $0, at: context.date) } ?? "") : overtime ?? TimeFormat.display(remaining))
-                            .skyDigits(72, weight: .thin)
-                            .contentTransition(reduceMotion ? .identity : .numericText(value: remaining))
-                            .foregroundStyle(overtime == nil ? Color.white : Sky.overtimeInk)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.4)
-                            .padding(.horizontal, 24)
-                            // Text, not String: a String branch here made the whole label
-                            // a String, and "Starts %@" / "%@ left" stopped being translated.
-                            .accessibilityLabel(pending ? Text("Starts \(payload.scheduledStartDate?.formatted(date: .abbreviated, time: .shortened) ?? "")")
-                                                : overtime != nil ? Text(verbatim: Sky.overtimeAccessibilityText(for: payload, at: context.date))
-                                                : Text("\(Duration.seconds(max(0, remaining.rounded())).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide, maximumUnitCount: 2))) left"))
-                            .accessibilityAddTraits(.updatesFrequently)
+                        // Seven days or more out the big line is the calendar's ("29d", "4mo 2d"),
+                        // which never moved: the day's clock ticks under it (owner's pick A, 2026-12-30).
+                        VStack(spacing: 0) {
+                            Text(pending ? (payload.scheduledStartDate.map { Sky.pendingStartText(for: $0, at: context.date) } ?? "") : overtime ?? TimeFormat.display(remaining))
+                                .skyDigits(72, weight: .thin)
+                                .contentTransition(reduceMotion ? .identity : .numericText(value: remaining))
+                                .foregroundStyle(overtime == nil ? Color.white : Sky.overtimeInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.4)
+                                .padding(.horizontal, 24)
+                                // Text, not String: a String branch here made the whole label
+                                // a String, and "Starts %@" / "%@ left" stopped being translated.
+                                .accessibilityLabel(pending ? Text("Starts \(payload.scheduledStartDate?.formatted(date: .abbreviated, time: .shortened) ?? "")")
+                                                    : overtime != nil ? Text(verbatim: Sky.overtimeAccessibilityText(for: payload, at: context.date))
+                                                    : Text("\(Duration.seconds(max(0, remaining.rounded())).formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .wide, maximumUnitCount: 2))) left"))
+                                .accessibilityAddTraits(.updatesFrequently)
+                            if !pending, overtime == nil, let clock = TimeFormat.dayClock(remaining) {
+                                Text(verbatim: clock)
+                                    .skyDigits(44, weight: .thin)
+                                    .contentTransition(reduceMotion ? .identity : .numericText(value: remaining))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.5)
+                                    // The big line's label already speaks the days and hours.
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         Text(subtitle(done: done, pending: pending))
                             .font(.subheadline)
                             // Wraps centred at the largest sizes ("termina a las / 10:48 p.m."),

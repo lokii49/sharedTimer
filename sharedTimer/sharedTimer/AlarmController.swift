@@ -658,6 +658,9 @@ enum AlarmController {
         // empty window, and every alarm from it on, a ringing one too, was cancelled
         // (alarms audit #3). Idempotent for a copy already current.
         let payload = handed.advancedSequence()
+        // The run-out warning (A6) is re-planned below; gone with the run otherwise.
+        let warningID = NotificationScheduler.runOutWarningID(id: payload.id)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [warningID])
         guard let sequence = payload.sequence, let current = payload.sequenceGlobalIndex else { return }
         let total = sequence.phases.count * sequence.loopCount
         let existing = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -759,6 +762,52 @@ enum AlarmController {
             // Pre-arm notifications only for phases AlarmKit did not cover. This
             // includes quiet phases and scheduling failures, without double alerts.
             await NotificationScheduler.scheduleAlertAwaiting(for: payload, excludingSequenceIndices: covered)
+            // Added after: that call cancels the timer's notifications first.
+            await scheduleRunOutWarning(for: payload, window: window, covered: covered, id: warningID)
+        }
+    }
+
+    /// When to warn that a sequence is about to go quiet (1.0.18 A6): at the end of
+    /// the second-to-last occurrence AlarmKit holds, when only one armed alarm is left,
+    /// and only when a ringing phase lies past them (the window couldn't hold the
+    /// rest of the run). Background refresh tops the window up when iOS runs it; this
+    /// covers the times it doesn't. Nil otherwise. Pure.
+    static func runOutWarningDate(window: [ScheduledPhase], covered: Set<Int>,
+                                  sequence: SequenceInfo, now: Date = Date()) -> Date? {
+        let total = sequence.phases.count * sequence.loopCount
+        guard let last = window.last, last.globalIndex < total - 1 else { return nil }
+        let rings: (SequencePhase) -> Bool = { $0.alarmEnabled || $0.vibrationEnabled }
+        // A ringing occurrence past the window, within one loop of it (phases repeat).
+        let later = (last.globalIndex + 1..<min(total, last.globalIndex + 1 + sequence.phases.count))
+        guard later.contains(where: { rings(sequence.phases[$0 % sequence.phases.count]) }) else { return nil }
+        let armed = window.filter { covered.contains($0.globalIndex) }
+        guard armed.count >= 2 else { return nil }
+        let date = armed[armed.count - 2].endDate
+        return date > now ? date : nil
+    }
+
+    private static func scheduleRunOutWarning(for payload: TimerPayload, window: [ScheduledPhase],
+                                              covered: Set<Int>, id: String) async {
+        guard let sequence = payload.sequence,
+              let date = runOutWarningDate(window: window, covered: covered, sequence: sequence) else { return }
+        let content = UNMutableNotificationContent()
+        let name = sequence.phases.first?.label.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        content.title = name.isEmpty ? String(localized: "Your sequence will go quiet") : String(localized: "“\(name)” will go quiet")
+        content.body = String(localized: "Its alarms are set for one more phase. Open Timer to keep it ringing.")
+        content.sound = .default
+        // Not "timerID": finish handling reads that key; this is no finish.
+        content.userInfo = ["runOutTimerID": payload.id]
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
+        let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            NotificationScheduler.addReminders([request], timerID: id, add: { picked, added in
+                let group = DispatchGroup()
+                for request in picked {
+                    group.enter()
+                    UNUserNotificationCenter.current().add(request) { _ in group.leave() }
+                }
+                group.notify(queue: .global(), execute: added)
+            }, completion: { done.resume() })
         }
     }
 
@@ -1182,8 +1231,11 @@ enum AlarmController {
         // which would make every alarm look ownerless.
         guard TimerStore.hasStoredData,
               let alarms = try? AlarmManager.shared.alarms, !alarms.isEmpty,
-              let stored = TimerStore.loadAllIfComplete() else { return [] }
-        let owners = AlarmOwners(stored)
+              let stored = TimerStore.loadAllIfComplete(),
+              // Ready at's start alarms belong to plans: an unreadable plan would leave
+              // its alarms looking ownerless.
+              ReadyPlanStore.readsWhole() else { return [] }
+        let owners = AlarmOwners(stored, plans: ReadyPlanStore.all())
         var cancelled: [UUID] = []
         for alarm in alarms where alarm.state != .alerting {
             let strayID = alarm.id
@@ -1206,7 +1258,7 @@ enum AlarmController {
             } else {
                 // Re-read: the paused branch above awaits, and an orphan may have started
                 // ringing meanwhile — ringing alarms are the person's to dismiss.
-                guard let fresh = TimerStore.loadAllIfComplete(), AlarmOwners(fresh).owner(of: strayID) == nil,
+                guard let fresh = TimerStore.loadAllIfComplete(), AlarmOwners(fresh, plans: ReadyPlanStore.all()).owner(of: strayID) == nil,
                       let state = (try? AlarmManager.shared.alarms)?.first(where: { $0.id == strayID })?.state,
                       state != .alerting else { continue }
                 // Counting down although it already fired: someone tapped Repeat on its
@@ -1228,9 +1280,16 @@ enum AlarmController {
         private var direct: [UUID: String] = [:]
         private var annualTimerIDs: [String] = []
 
-        init(_ stored: [TimerPayload]) {
+        init(_ stored: [TimerPayload], plans: [ReadyPlan] = []) {
             // Settings' test alarm belongs to no stored timer but must still ring.
             direct[AlarmController.alarmID(for: AlarmController.testAlarmTimerID)] = AlarmController.testAlarmTimerID
+            // Ready at: each item's start alarm belongs to its plan (never paused, so
+            // the sweep's paused branch, which reads the timer store, never sees one).
+            for plan in plans {
+                for item in plan.items {
+                    direct[AlarmController.planStartID(planID: plan.id, itemID: item.id)] = plan.id
+                }
+            }
             for payload in stored {
                 direct[AlarmController.alarmID(for: payload.id)] = payload.id
                 direct[AlarmController.tvBackupID(for: payload.id)] = payload.id
@@ -1619,6 +1678,105 @@ enum AlarmController {
     }
 
     /// Name-based (SHA-256, version 5 layout) UUID from arbitrary text.
+    // MARK: - Ready at start alarms (1.0.18)
+
+    /// One alarm per waiting item, ringing at its planned start.
+    static func planStartID(planID: String, itemID: String) -> UUID { derivedUUID("\(planID)#start#\(itemID)") }
+
+    /// What arming a plan did: the items whose start has an alarm. Every other waiting
+    /// item gets the notification with Start (`ReadyPlanNotifications`), whether alarms
+    /// aren't allowed, AlarmKit's limit was reached or one alarm failed.
+    struct PlanArmResult: Equatable, CustomStringConvertible {
+        var authorized = true
+        var limitReached = false
+        var covered: Set<String> = []
+        var description: String { "authorized \(authorized), limit \(limitReached), armed \(covered.count)" }
+    }
+
+    /// Arms a full alarm at each waiting item's planned start still ahead (owner's
+    /// pick: a full alarm, whose Start begins that item's timer). Alarms for items
+    /// started, removed or already past are cancelled. Runs on the plan's serializer.
+    @discardableResult
+    static func armPlanStarts(_ plan: ReadyPlan, now: Date = Date()) async -> PlanArmResult {
+        let result = OSAllocatedUnfairLock<PlanArmResult>(initialState: PlanArmResult())
+        await Serializer.shared.runAndWait("plan:" + plan.id) {
+            let armed = await performPlanStarts(plan, now: now)
+            result.withLock { $0 = armed }
+        }
+        return result.withLock { $0 }
+    }
+
+    private static func performPlanStarts(_ plan: ReadyPlan, now: Date) async -> PlanArmResult {
+        let listed = Dictionary(((try? AlarmManager.shared.alarms) ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let wanted = plan.waiting.filter { plan.plannedStart(of: $0) > now.addingTimeInterval(1) }
+        let wantedIDs = Set(wanted.map { planStartID(planID: plan.id, itemID: $0.id) })
+        // Started, removed or late: their alarms go (a ringing one is the person's).
+        for item in plan.items {
+            let id = planStartID(planID: plan.id, itemID: item.id)
+            if !wantedIDs.contains(id), let alarm = listed[id], alarm.state != .alerting { try? AlarmManager.shared.cancel(id: id) }
+        }
+        var result = PlanArmResult()
+        guard !wanted.isEmpty else { return result }
+        guard await ensureAuthorized() else { result.authorized = false; return result }
+        for item in wanted {
+            let id = planStartID(planID: plan.id, itemID: item.id)
+            let start = plan.plannedStart(of: item)
+            let signature = "start|\(item.label)|\(AlarmTone.selected.fileName)"
+            // Kept when unchanged: same time and wording.
+            let recorded: String? = record(signatureKey, for: id)
+            if let alarm = listed[id], case .fixed(let fixed)? = alarm.schedule, abs(fixed.timeIntervalSince(start)) < 1,
+               recorded == signature {
+                result.covered.insert(item.id)
+                continue
+            }
+            if listed[id] != nil { try? AlarmManager.shared.cancel(id: id) }
+            switch await schedulePlanStart(plan: plan, item: item, id: id, at: start, signature: signature) {
+            case .scheduled: result.covered.insert(item.id)
+            case .limitReached: result.limitReached = true; return result
+            case .failed: continue
+            }
+        }
+        return result
+    }
+
+    /// An alert-only alarm at the item's start (the yearly countdown's proven shape):
+    /// its secondary button is Start (`.custom` + `StartPlanItemIntent`); `stopIntent`
+    /// stays nil, or AlarmKit resolves it without showing anything (see scheduleAlarm).
+    private static func schedulePlanStart(plan: ReadyPlan, item: ReadyPlan.Item, id: UUID, at start: Date, signature: String) async -> ScheduleResult {
+        let name = TimerPayload.clampedLabel(item.label.isEmpty ? String(localized: "Timer") : item.label, maxBytes: 200)
+        let title = TimerPayload.clampedLabel(String(localized: "Start \(name)"), maxBytes: 256)
+        let alert = AlarmPresentation.Alert(title: LocalizedStringResource("\(title)"),
+            secondaryButton: AlarmButton(text: "Start", textColor: .white, systemImageName: "play.fill"),
+            secondaryButtonBehavior: .custom)
+        let attributes = AlarmAttributes<TimerAlarmMetadata>(
+            presentation: AlarmPresentation(alert: alert),
+            metadata: TimerAlarmMetadata(timerID: item.timerID, label: title, kind: .timer, span: item.duration),
+            tintColor: TimerKind.timer.accentColor)
+        let config: AlarmManager.AlarmConfiguration<TimerAlarmMetadata> = .alarm(
+            schedule: .fixed(start), attributes: attributes, stopIntent: nil,
+            secondaryIntent: StartPlanItemIntent(planID: plan.id, itemID: item.id),
+            sound: .named(AlarmTone.selected.fileName))
+        do {
+            _ = try await AlarmManager.shared.schedule(id: id, configuration: config)
+            recordScheduled(signature: signature, end: start, for: id)
+            return .scheduled
+        } catch AlarmManager.AlarmError.maximumLimitReached {
+            print("AlarmController: AlarmKit alarm limit reached for plan \(plan.id)")
+            return .limitReached
+        } catch {
+            print("AlarmController: plan start failed for \(plan.id): \(error)")
+            return .failed
+        }
+    }
+
+    /// Cancels every start alarm of a plan (deleted), or of one item (started in the
+    /// app before its alarm rang). A ringing one too: the plan or item is gone.
+    static func cancelPlanStarts(planID: String, itemIDs: [String]) async {
+        await Serializer.shared.runAndWait("plan:" + planID) {
+            for itemID in itemIDs { try? AlarmManager.shared.cancel(id: planStartID(planID: planID, itemID: itemID)) }
+        }
+    }
+
     private static func derivedUUID(_ text: String) -> UUID {
         let d = Array(SHA256.hash(data: Data(text.utf8)))  // 32 bytes
         let bytes: uuid_t = (d[0], d[1], d[2], d[3], d[4], d[5],

@@ -125,3 +125,47 @@ struct TVStreamPlaylistTests {
         Attachment.record(quiet, named: "tv-quiet.png")
     }
 }
+
+/// Warn the room (1.0.18 A3): the amber and red frames in both layouts, attached for a
+/// look (white text on the bright end of each sky is the contrast to check).
+@Suite @MainActor struct RoomWarningFrameTests {
+    private func render(left: TimeInterval, size: CGSize, warning: RoomWarning?) throws -> UIImage {
+        let now = Date()
+        let timer = TimerPayload(id: UUID().uuidString, label: "Pasta", endDate: now.addingTimeInterval(left), duration: 900)
+        let view = DisplayFrame(payload: timer, showsQR: true, acknowledgedEnd: nil, date: now, size: size, warning: warning)
+            .foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        return try #require(renderer.uiImage)
+    }
+
+    /// The frame's bottom-left pixel, where every sky is at its brightest stop.
+    private func corner(_ image: UIImage) -> (r: CGFloat, g: CGFloat, b: CGFloat) {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        // CGContext's origin is the bottom left: drawing at (-2, -2) puts the pixel two
+        // in from the image's bottom-left corner at (0, 0).
+        context.draw(image.cgImage!, in: CGRect(x: -2, y: -2, width: image.size.width, height: image.size.height))
+        return (CGFloat(pixel[0]) / 255, CGFloat(pixel[1]) / 255, CGFloat(pixel[2]) / 255)
+    }
+
+    @Test func amberAndRedFramesInBothLayouts() throws {
+        let warning = RoomWarning(amberAt: 300, redAt: 60)
+        for (name, size) in [("corner", TVStreamEncoder.size), ("portrait", CGSize(width: 720, height: 1280))] {
+            let calm = try render(left: 600, size: size, warning: warning)
+            let amber = try render(left: 298, size: size, warning: warning)
+            let red = try render(left: 42, size: size, warning: warning)
+            let off = try render(left: 42, size: size, warning: nil)
+            let a = corner(amber), r = corner(red), o = corner(off)
+            #expect(a.r > 0.9 && a.g > 0.6 && a.b < 0.3, "\(name) amber \(a)")
+            #expect(r.r > 0.9 && r.g < 0.35, "\(name) red \(r)")
+            #expect(abs(o.r - r.r) + abs(o.g - r.g) + abs(o.b - r.b) > 0.1, "\(name): off keeps the timer's own sky")
+            for (state, image) in [("calm", calm), ("amber", amber), ("red", red)] {
+                Attachment.record(try #require(image.pngData()), named: "room-\(name)-\(state).png")
+            }
+        }
+    }
+}

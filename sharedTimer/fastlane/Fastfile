@@ -374,7 +374,9 @@ platform :ios do
        "(via `release`); use this after setting the App Clip Default Experience in App Store " \
        "Connect (required by hand every version). Idempotent — no-ops if already in review."
   desc "Submit the build `beta` put in TestFlight: create this version on App Store Connect if needed, upload its metadata, attach the build and submit (manual release)"
-  lane :submit_beta do
+  # `fastlane submit_beta automatic_release:true` releases on approval (owner's call per
+  # release); without it the version stays MANUAL (which hasn't held anyway: approval is release).
+  lane :submit_beta do |options|
     auth
     # `update_metadata` skips creating the version, and `resubmit` needs one: after
     # `beta` there is none yet (1.0.12 found this). No binary upload — it's already there.
@@ -386,7 +388,7 @@ platform :ios do
       skip_screenshots: true,
       skip_app_version_update: false,
       submit_for_review: false,
-      automatic_release: false,
+      automatic_release: options[:automatic_release].to_s == "true",
       run_precheck_before_submit: false
     )
     ensure_testflight_group

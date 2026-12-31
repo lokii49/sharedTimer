@@ -10,8 +10,8 @@
    "Elige quién puede cambiarlo\ny quién solo puede verlo."
   ],
   [
-   "Flota sobre\notras apps.",
-   "Imagen dentro de imagen\nmantiene la hora a la vista."
+   "Todo listo\na la vez.",
+   "Te avisa cuándo empezar\ncada cosa, con una alarma."
   ],
   [
    "Llévalo a la\npantalla grande.",
@@ -36,8 +36,8 @@
    "Elige quién puede cambiarlo y quién solo puede verlo."
   ],
   [
-   "Flota sobre otras apps.",
-   "Imagen dentro de imagen mantiene la hora a la vista."
+   "Todo listo a la vez.",
+   "Elige cuándo estará lista la cena: te avisa cuándo empezar cada cosa, con una alarma."
   ],
   [
    "El reloj de toda la sala.",
@@ -51,5 +51,6 @@
    "Cuenta regresiva hasta el momento.",
    "Confeti a medianoche, esté donde esté cada uno."
   ]
- ]
+ ],
+ "duo_show": "Despliégalo y ponlo de pie: la hora en una mitad, Pausa y +1:00 en la otra."
 }

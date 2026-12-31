@@ -28,7 +28,9 @@ final class StoreScreenshotTests: XCTestCase {
         if let lang = env["STORE_SHOTS_LANG"] { args += ["-AppleLanguages", "(\(lang))"] }
         if let locale = env["STORE_SHOTS_LOCALE"] { args += ["-AppleLocale", locale] }
         app.launchArguments = args
-        if let zone = env["STORE_SHOTS_TZ"] { app.launchEnvironment["TZ"] = zone }
+        // STORE_SHOTS_CLOCK_TZ (the Duo run): one afternoon clock for every language's
+        // screens; the celebration keeps the language's own city (`celebration`).
+        if let zone = [env["STORE_SHOTS_CLOCK_TZ"], env["STORE_SHOTS_TZ"]].compactMap({ $0 }).first(where: { !$0.isEmpty }) { app.launchEnvironment["TZ"] = zone }
         return app
     }
 
@@ -68,6 +70,21 @@ final class StoreScreenshotTests: XCTestCase {
         return true
     }
 
+    /// Laundry's People sheet. Share's tap sometimes opened nothing and the detail screen
+    /// was saved as the People slide (zh-Hans and pt-BR iPad, 2026-12-28): wait for the
+    /// sheet's list, tap again, and keep the screen when it never opens.
+    private func openPeople(_ app: XCUIApplication) -> Bool {
+        guard openShare(app, timer: ids.laundry) else { return false }
+        let list = element(app, "peopleList")
+        for _ in 0..<3 {
+            if list.waitForExistence(timeout: 6) { return true }
+            let share = app.buttons["ShareTimer"].firstMatch
+            if share.exists, share.isHittable { share.tap() }
+        }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "People didn't open"; shot.lifetime = .keepAlways; add(shot)
+        return false
+    }
+
     private func openShowOnScreen(_ app: XCUIApplication) -> Bool {
         guard openShare(app, timer: ids.pasta) else { return false }
         if app.buttons["SendInvite"].waitForExistence(timeout: 8) {
@@ -83,13 +100,32 @@ final class StoreScreenshotTests: XCTestCase {
 
     private func celebration(_ name: String) {
         let party = app(["-SeedCelebration", "6", "-CelebrationShowsMidnight"])
+        if let zone = env["STORE_SHOTS_TZ"] { party.launchEnvironment["TZ"] = zone }
         party.launch()
         XCTAssertTrue(party.buttons["celebrationDone"].waitForExistence(timeout: 30), "the celebration didn't show")
+        // Play the confetti again from the top: on a loaded Mac the first play had fallen
+        // by the capture (pt-BR and es-MX iPad, 2026-12-28).
+        let again = party.buttons["celebrationPlayAgain"]
+        if again.exists, again.isHittable { again.tap() }
         save(name, settle: 2)
         party.terminate()
     }
 
-    /// iPhone 6.9" (1320×2868): mine, people, focus, show-sheet (+ time), celebration.
+    /// Opens the seeded Ready at plan from its row at the top of Mine (1.0.18).
+    private func openPlan(_ app: XCUIApplication) -> Bool {
+        let row = element(app, "planRow-Dinner")
+        guard row.waitForExistence(timeout: 10) else { return false }
+        // A tap while the list still settled opened nothing (Arabic iPhone, Bengali iPad,
+        // 2026-12-28): tap again, and keep the screen when it never opens.
+        for _ in 0..<3 {
+            if row.exists, row.isHittable { row.tap() }
+            if element(app, "planStartNow").waitForExistence(timeout: 6) { return true }
+        }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "plan didn't open"; shot.lifetime = .keepAlways; add(shot)
+        return false
+    }
+
+    /// iPhone 6.9" (1320×2868): mine, plan, people, focus, show-sheet (+ time), celebration.
     func testIPhoneStoreScreens() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPhone set")
         XCUIDevice.shared.orientation = .portrait
@@ -97,13 +133,18 @@ final class StoreScreenshotTests: XCTestCase {
         list.launch(); allowAlerts(); allowAlerts()
         XCTAssertTrue(list.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
         save("mine")
+        if openPlan(list) { save("plan") } else { XCTFail("the plan didn't open") }
+        list.terminate()
+        let again = app()
+        again.launch()
+        XCTAssertTrue(again.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
         openTimer(ids.focus)
         save("focus")
-        list.terminate()
+        again.terminate()
 
         let people = app(["-SeedPeople", ids.laundry, "people"])
         people.launch()
-        if openShare(people, timer: ids.laundry) { save("people") } else { XCTFail("People didn't open") }
+        if openPeople(people) { save("people") } else { XCTFail("People didn't open") }
         people.terminate()
 
         let show = app(["-ForcePiPRow"])
@@ -122,15 +163,20 @@ final class StoreScreenshotTests: XCTestCase {
         let list = app(["-SeedJoined", ids.laundry])
         list.launch(); allowAlerts(); allowAlerts()
         XCTAssertTrue(list.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
+        if openPlan(list) { save("plan") } else { XCTFail("the plan didn't open") }
+        list.terminate()
+        let again = app(["-SeedJoined", ids.laundry])
+        again.launch()
+        XCTAssertTrue(again.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
         openTimer(ids.pasta)
         save("mine")
         openTimer(ids.focus)
         save("focus")
-        list.terminate()
+        again.terminate()
 
         let people = app(["-SeedPeople", ids.laundry, "people"])
         people.launch()
-        if openShare(people, timer: ids.laundry) { save("people") } else { XCTFail("People didn't open") }
+        if openPeople(people) { save("people") } else { XCTFail("People didn't open") }
         people.terminate()
 
         let show = app(["-ForcePiPRow"])
@@ -230,4 +276,59 @@ final class StoreScreenshotTests: XCTestCase {
     private func any(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
     }
+
+    #if compiler(>=6.4)
+    /// iPhone Duo (1.0.18), through the Duo simulator's real hinge: open flat (951×669 pt,
+    /// 2853×2007; the capture is the portrait framebuffer) mine (Pasta picked), plan, focus,
+    /// people, show (Show on Screen's two halves), celebration; then show-bent (the hinge
+    /// half open) and closed-mine (the cover). `XCUIDevice.hinge` is new in Xcode 27.
+    func testDuoStoreScreens() throws {
+        guard let hinge = XCUIDevice.shared.hinge else { throw XCTSkip("no hinge: only the iPhone Duo has one") }
+        hinge.angle = .pi
+        defer { hinge.angle = .pi }
+        sleep(2)
+        let list = app(["-SeedJoined", ids.laundry])
+        list.launch(); allowAlerts(); allowAlerts()
+        XCTAssertTrue(list.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
+        openTimer(ids.pasta)
+        save("open-mine")
+        if openPlan(list) { save("open-plan") } else { XCTFail("the plan didn't open") }
+        list.terminate()
+        let again = app()
+        again.launch()
+        XCTAssertTrue(again.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
+        openTimer(ids.focus)
+        save("open-focus")
+        again.terminate()
+
+        let people = app(["-SeedPeople", ids.laundry, "people"])
+        people.launch()
+        if openPeople(people) { save("open-people") } else { XCTFail("People didn't open") }
+        people.terminate()
+
+        let show = app()
+        show.launch(); allowAlerts()
+        if openShowOnScreen(show) {
+            show.buttons["StartDisplay"].tap()
+            if show.descendants(matching: .any)["DisplayStandPane"].waitForExistence(timeout: 10) {
+                save("open-show", settle: 3)
+                hinge.angle = .pi * 0.62
+                save("show-bent", settle: 3)
+                hinge.angle = .pi
+                sleep(2)
+            } else { XCTFail("Show on Screen's halves didn't show") }
+        } else { XCTFail("Show on Screen didn't open") }
+        show.terminate()
+
+        celebration("open-celebration")
+
+        hinge.angle = 0
+        sleep(3)
+        let cover = app()
+        cover.launch()
+        XCTAssertTrue(cover.staticTexts["Pasta"].firstMatch.waitForExistence(timeout: 10))
+        save("closed-mine")
+        cover.terminate()
+    }
+    #endif
 }

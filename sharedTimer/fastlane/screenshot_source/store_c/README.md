@@ -11,8 +11,8 @@ IPHONE_SIM=<6.9" iPhone UDID> IPAD_SIM=<13" iPad UDID> \
 
 What it does, per locale:
 
-1. `seed.py` writes six timers (Pasta, Laundry, Focus, Bread proof, Trip to Goa,
-   Mom's birthday) into the simulator's App Group through its preferences daemon, and
+1. `seed.py` writes seven timers (Pasta, Laundry, Focus, Bread proof, Trip to Goa,
+   Mom's birthday, Roast) and a Ready at plan (Dinner) into the simulator's App Group through its preferences daemon, and
    `seed.json` with Pasta's end. The app must already be installed on the simulator.
 2. `StoreScreenshotTests` (UI tests, skipped unless this script runs them) captures the
    real screens: Mine, People, the Focus sequence, the Show on Screen sheet (iPhone) or
@@ -43,3 +43,28 @@ safe area (1646×661 at x 1097, y 493), where Mine's title, its status line and 
 en-GB render is `fastlane/product_page/header.png`; fastlane can't upload it: it goes in
 App Store Connect by hand (the version's Product Page Information › Header and Search
 Results).
+
+## Per-language header and Search Results image (1.0.18)
+
+Each language has its own header and Search Results image: English in
+`fastlane/product_page/header.png` and `search_results.png`, the other ten in
+`fastlane/product_page/<store locale>/`. After a language's `shoot.sh` run:
+
+```
+python3 -I header.py <WORK>/<store>/shots fastlane/product_page/<store>/header.png
+python3 -I search_results.py <WORK>/<store>/shots <store> fastlane/product_page/<store>/search_results.png
+```
+
+Both go into App Store Connect by hand, per language. Check every set by eye: the
+iPad People sheet once didn't open in time (zh-Hans), and the celebration's confetti can
+have fallen by the capture (iPad): reshoot that device's set rather than keep an older
+slide, since an older celebration slide can carry a year already past. Nothing on a slide
+should date it: the celebration seed's message has no year.
+
+`place_product_page.rb` uploads the headers and Search Results images to App Store
+Connect and places them on the editable version, every language (see its header).
+
+The Search Results image is the owner's pick S1 (2026-12-30): the Timers slide's words
+beside Mine, everything that matters inside the slot's safe area (`--guide` draws it).
+It needs the language's iPhone captures (`mine`), so a run that shot only the iPad
+can't make it.

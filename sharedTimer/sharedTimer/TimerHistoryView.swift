@@ -51,6 +51,7 @@ struct TimerHistoryView: View {
                     }
                 }
             }
+            .duoPaneSafeArea()
             .background(GlassRoomBackground())
             .overlay(alignment: .bottom) { undoToast }
             .navigationTitle("History")
@@ -58,6 +59,7 @@ struct TimerHistoryView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .navigationDestination(for: TimerHistory.Group.self) { group in
                 groupDetail(group)
+                    .duoPaneSafeArea()
             }
             .toolbar {
                 if showsDone {

@@ -10,8 +10,8 @@
    "Choisissez qui peut le modifier\net qui peut seulement le voir."
   ],
   [
-   "Flottant\nau-dessus\ndes autres apps.",
-   "Image dans l’image garde\nl’heure sous les yeux."
+   "Tout prêt\nen même temps.",
+   "Il vous dit quand lancer\nchaque plat, avec une alarme."
   ],
   [
    "Sur le\ngrand écran.",
@@ -36,8 +36,8 @@
    "Choisissez qui peut le modifier et qui peut seulement le voir."
   ],
   [
-   "Flottant au-dessus des autres apps.",
-   "Image dans l’image garde l’heure sous les yeux."
+   "Tout prêt en même temps.",
+   "Choisissez l’heure du dîner : il vous dit quand lancer chaque plat, avec une alarme."
   ],
   [
    "L’horloge de toute la pièce.",
@@ -51,5 +51,6 @@
    "Le compte à rebours jusqu’au moment.",
    "Des confettis à minuit, où que soit chacun."
   ]
- ]
+ ],
+ "duo_show": "Dépliez-le, posez-le : l’heure d’un côté, Pause et +1:00 de l’autre."
 }

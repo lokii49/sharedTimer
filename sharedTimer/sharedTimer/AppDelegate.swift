@@ -84,7 +84,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             CloudLinkStore.noteGoneShares(["seeded-gone": ProcessInfo.processInfo.arguments[i + 1]])
         }
         // Celebration UI test: `-SeedCelebration <seconds>` stores a New Year celebration
-        // (made by "Sam") that reaches zero that many seconds after launch.
+        // (made by "Sam") that reaches zero that many seconds after launch. No year in its
+        // message: the store slides are shot from it and stay up for months.
         // Without the flag, a seed a failed test left behind is removed: unacknowledged,
         // it would open every later test under its moment.
         if !ProcessInfo.processInfo.arguments.contains("-SeedCelebration") {
@@ -95,7 +96,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedCelebration"), i + 1 < ProcessInfo.processInfo.arguments.count {
             let seconds = Double(ProcessInfo.processInfo.arguments[i + 1]) ?? 8
             var seeded = TimerPayload.composeCelebration(label: "New Year", target: Date().addingTimeInterval(seconds),
-                                                         message: "Happy New Year 2027!", emoji: ["🎆", "🥂", "✨"], effect: .confetti,
+                                                         message: "Happy New Year!", emoji: ["🎆", "🥂", "✨"], effect: .confetti,
                                                          floating: false, yearly: false, alarmEnabled: false, from: "Sam")
             // A fresh id each launch: the previous test's process, still dying, can
             // save its copy of an old seed id after this one is written.
@@ -148,6 +149,40 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             let summary: PeopleSummary
             if case .invites(let people)? = ShareInvites.seeded[id] { summary = ShareInvites.summary(of: people) } else { summary = PeopleSummary(joined: 3) }
             ShareInviteMemoryStore.update(id) { $0.summary = summary }
+        }
+        #endif
+        #if DEBUG
+        // Ready at device test: `-SeedReadyPlan <seconds>` stores a one-item plan whose
+        // start alarm rings that many seconds after launch. A seed left behind goes, with
+        // the timer its Start made and every alarm of both, on a launch with this flag or
+        // `-ClearReadyPlanSeeds` (never on a plain launch: a tap on a seed's notification
+        // launches without arguments, and must find its plan).
+        let arguments = ProcessInfo.processInfo.arguments
+        let clearsSeeds = arguments.contains("-SeedReadyPlan") || arguments.contains("-ClearReadyPlanSeeds")
+        let seededPlans = clearsSeeds ? ReadyPlanStore.all().filter { $0.id.hasPrefix("plan-seed") } : []
+        if clearsSeeds { NSLog("ReadyPlan seed: clearing %ld", seededPlans.count) }
+        for plan in seededPlans {
+            ReadyPlanStore.delete(id: plan.id)
+            ReadyPlanNotifications.cancel(plan)
+            Task { await AlarmController.cancelPlanStarts(planID: plan.id, itemIDs: plan.items.map(\.id)) }
+            for item in plan.items {
+                AlarmController.clear(id: item.timerID)
+                TimerStore.delete(id: item.timerID)
+            }
+        }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SeedReadyPlan"), i + 1 < ProcessInfo.processInfo.arguments.count,
+           let seconds = Double(ProcessInfo.processInfo.arguments[i + 1]) {
+            let item = ReadyPlan.Item(label: "Potatoes test", duration: 120)
+            let plan = ReadyPlan(id: "plan-seed-" + UUID().uuidString, name: "Dinner test",
+                                 readyAt: Date().addingTimeInterval(seconds + item.duration), items: [item])
+            ReadyPlanStore.save(plan)
+            // As making a plan does: an alarm where AlarmKit takes one, else the
+            // notification with Start (the simulator's path).
+            Task {
+                let result = await AlarmController.armPlanStarts(plan)
+                await ReadyPlanNotifications.schedule(plan, skipping: result.covered)
+                NSLog("ReadyPlan seed: %@ · stored %ld", result.description, ReadyPlanStore.all().count)
+            }
         }
         #endif
         // N15: a push whose change lost to a newer one elsewhere put the server's copy in
@@ -300,7 +335,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             intentIdentifiers: [],
             options: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory, vibrationFinishStopOnlyCategory, accessRequestCategory])
+        UNUserNotificationCenter.current().setNotificationCategories([vibrationFinishCategory, vibrationFinishStopOnlyCategory, accessRequestCategory,
+                                                                    ReadyPlanNotifications.category])
     }
 
     /// Without this, a notification delivered while the app is foregrounded shows
@@ -314,7 +350,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         if notification.request.content.categoryIdentifier == LiveActivityActions.startedCategoryID
-            || notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID {
+            || notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID
+            || notification.request.content.categoryIdentifier == ReadyPlanNotifications.categoryID {
             completionHandler([.banner, .list, .sound])
         } else if AlarmController.presentsFallbackFinishInFront(userInfo: notification.request.content.userInfo) {
             // A loud finish that fell back from AlarmKit: nothing else sounds it here.
@@ -334,6 +371,25 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             ShareInvites.openPeopleFor = id
             DispatchQueue.main.async { NotificationCenter.default.post(name: ShareInvites.openPeopleRequested, object: id) }
             return completionHandler()
+        }
+        // Ready at's start when alarms aren't allowed: Start makes the item's timer; a
+        // tap opens the plan.
+        if response.notification.request.content.categoryIdentifier == ReadyPlanNotifications.categoryID {
+            let info = response.notification.request.content.userInfo
+            guard let planID = info["planID"] as? String, let itemID = info["itemID"] as? String else { return completionHandler() }
+            if response.actionIdentifier == ReadyPlanNotifications.startAction {
+                Task {
+                    await LiveActivityActions.startPlanItem(planID: planID, itemID: itemID)
+                    completionHandler()
+                }
+            } else {
+                // Kept until the list opens it: on a cold launch the post comes before
+                // anything listens.
+                ReadyPlanStore.pendingOpenID = planID
+                DispatchQueue.main.async { NotificationCenter.default.post(name: ReadyPlanStore.openRequested, object: planID) }
+                completionHandler()
+            }
+            return
         }
         if response.notification.request.content.categoryIdentifier == NotificationScheduler.accessRequestCategoryID {
             let requesterID = response.notification.request.content.userInfo["requesterID"] as? String ?? ""

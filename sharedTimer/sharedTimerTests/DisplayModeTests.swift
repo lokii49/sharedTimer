@@ -82,6 +82,61 @@ struct DisplayModeTests {
         #expect(content.detail == sequence.advancedSequence(at: now.addingTimeInterval(70)).sequenceCaption)
     }
 
+    /// Warn the room (1.0.18 A3): amber at or under its threshold, red at or under its
+    /// own, only while running, with the threshold in words under the time.
+    @Test func roomWarningTurnsAmberThenRedWhileRunning() {
+        let warning = RoomWarning(amberAt: 300, redAt: 60)
+        let timer = TimerPayload(id: "display-warn", label: "Pasta", endDate: now.addingTimeInterval(600), duration: 600)
+        let table: [(TimeInterval, RoomWarning.Stage, String?)] = [
+            (0, .none, nil), (299, .none, nil), (300, .amber, "5 min left"), (302, .amber, "5 min left"),
+            (539, .amber, "5 min left"), (540, .red, "1 min left"), (599, .red, "1 min left")
+        ]
+        for (elapsed, stage, words) in table {
+            let content = DisplayContent.make(timer, at: now.addingTimeInterval(elapsed), warning: warning)
+            #expect(content.warning == stage, "at +\(elapsed)")
+            if let words { #expect(content.detail == words, "at +\(elapsed)") }
+        }
+        // Off: never a stage, the detail as before.
+        let off = DisplayContent.make(timer, at: now.addingTimeInterval(580))
+        #expect(off.warning == .none)
+        #expect(off == DisplayContent.make(timer, at: now.addingTimeInterval(580), warning: nil))
+        // Paused, finished and scheduled keep their own screens.
+        #expect(DisplayContent.make(timer.paused(at: now.addingTimeInterval(580)), at: now.addingTimeInterval(590), warning: warning).warning == .none)
+        #expect(DisplayContent.make(timer, at: now.addingTimeInterval(700), warning: warning).warning == .none)
+        // A run shorter than the thresholds is red from its start.
+        let short = TimerPayload(id: "display-warn-short", label: "Plank", endDate: now.addingTimeInterval(45), duration: 45)
+        #expect(DisplayContent.make(short, at: now, warning: warning).warning == .red)
+        // A sequence keeps its phase beside the words.
+        let phases = [SequencePhase(label: "Work", duration: 240), SequencePhase(label: "Rest", duration: 30)]
+        let sequence = TimerPayload(id: "display-warn-seq", label: "Work", endDate: now.addingTimeInterval(240), duration: 240,
+                                    sequence: SequenceInfo(phases: phases, loopCount: 2, phaseIndex: 0, loopIndex: 0))
+        let phase = DisplayContent.make(sequence, at: now, warning: warning)
+        #expect(phase.warning == .amber)
+        #expect(phase.detail == "5 min left · " + sequence.sequenceCaption!)
+        #expect(RoomWarning.words(30) == "30 sec left")
+    }
+
+    @Test func roomWarningSettingAndLink() throws {
+        let defaults = try #require(UserDefaults(suiteName: "room-warning-\(UUID().uuidString)"))
+        #expect(RoomWarning.stored(defaults) == nil, "off until switched on")
+        defaults.set(true, forKey: RoomWarning.enabledKey)
+        #expect(RoomWarning.stored(defaults) == .standard)
+        defaults.set(600.0, forKey: RoomWarning.amberKey)
+        defaults.set(120.0, forKey: RoomWarning.redKey)
+        #expect(RoomWarning.stored(defaults) == RoomWarning(amberAt: 600, redAt: 120))
+        defaults.set(900.0, forKey: RoomWarning.redKey)
+        #expect(RoomWarning.stored(defaults) == .standard, "red not under amber falls back")
+        #expect(RoomWarning.valid(amberAt: 60, redAt: 60) == nil)
+        #expect(RoomWarning.valid(amberAt: .infinity, redAt: 60) == nil)
+        #expect(RoomWarning.redChoices(below: 120) == [30, 60])
+        for amber in RoomWarning.amberChoices { #expect(!RoomWarning.redChoices(below: amber).isEmpty) }
+
+        let timer = TimerPayload(id: "display-warn-tv-\(UUID().uuidString)", label: "Pasta", endDate: now.addingTimeInterval(600), duration: 600)
+        let tv = try #require(DisplayQR.tvURL(for: timer, showsQR: true, warning: RoomWarning(amberAt: 300, redAt: 60)))
+        #expect(tv.absoluteString == timer.url().absoluteString + "&display=1&warn=300,60")
+        #expect(DisplayQR.tvURL(for: timer, showsQR: true)!.absoluteString == timer.url().absoluteString + "&display=1")
+    }
+
     @Test func qrIsTheSnapshotLinkAndNeverForAViewOnlyShare() {
         let timer = TimerPayload(id: "display-qr-\(UUID().uuidString)", label: "Market", endDate: now.addingTimeInterval(600), duration: 600)
         let url = try! #require(DisplayQR.url(for: timer))
@@ -116,6 +171,7 @@ struct DisplayModeTests {
             let live = payload.url(liveShare: share)
             let variants = [
                 URL(string: base.absoluteString + "&display=1"),
+                URL(string: base.absoluteString + "&display=1&qr=0&warn=300,60"),
                 URL(string: base.absoluteString.replacingOccurrences(of: "?" + query, with: "?display=1&" + query)),
                 URL(string: live.absoluteString + "&display=1"),
                 live

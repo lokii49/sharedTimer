@@ -10,8 +10,8 @@
    "Pilih siapa yang bisa mengubah\ndan siapa yang hanya melihat."
   ],
   [
-   "Mengambang di\natas app lain.",
-   "Gambar dalam Gambar menjaga\nwaktu tetap terlihat."
+   "Semua siap\nbersamaan.",
+   "Memberi tahu kapan memulai\nmasing-masing, dengan alarm."
   ],
   [
    "Tampilkan di\nlayar besar.",
@@ -36,8 +36,8 @@
    "Pilih siapa yang bisa mengubah dan siapa yang hanya melihat."
   ],
   [
-   "Mengambang di atas app lain.",
-   "Gambar dalam Gambar menjaga waktu tetap terlihat."
+   "Semua siap bersamaan.",
+   "Pilih kapan makan malam siap: Timer memberi tahu kapan memulai masing-masing, dengan alarm."
   ],
   [
    "Jadikan jam untuk seisi ruangan.",
@@ -51,5 +51,6 @@
    "Hitung mundur ke momennya.",
    "Konfeti tengah malam, di mana pun setiap orang."
   ]
- ]
+ ],
+ "duo_show": "Buka dan berdirikan: waktu di satu sisi, Jeda dan +1:00 di sisi lain."
 }

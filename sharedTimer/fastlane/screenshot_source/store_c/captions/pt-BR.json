@@ -10,8 +10,8 @@
    "Escolha quem pode alterar\ne quem só pode ver."
   ],
   [
-   "Flutue sobre\noutros apps.",
-   "Picture in Picture mantém\na hora à vista."
+   "Tudo pronto\nao mesmo tempo.",
+   "Ele avisa quando começar\ncada coisa, com um alarme."
   ],
   [
    "Leve para a\ntela grande.",
@@ -36,8 +36,8 @@
    "Escolha quem pode alterar e quem só pode ver."
   ],
   [
-   "Flutue sobre outros apps.",
-   "Picture in Picture mantém a hora à vista."
+   "Tudo pronto ao mesmo tempo.",
+   "Escolha a hora do jantar: ele avisa quando começar cada coisa, com um alarme."
   ],
   [
    "O relógio da sala inteira.",
@@ -51,5 +51,6 @@
    "Contagem regressiva para o momento.",
    "Confete à meia-noite, onde quer que cada um esteja."
   ]
- ]
+ ],
+ "duo_show": "Abra e deixe em pé: o tempo de um lado, Pausar e +1:00 do outro."
 }

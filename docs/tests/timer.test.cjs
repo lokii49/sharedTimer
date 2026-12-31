@@ -357,9 +357,9 @@ test('Open in Timer goes through the old host on iPhone and to the App Store els
   assert(onPhone.elements.open.href.startsWith('https://lokii49.github.io/sharedTimer/t.html?'));
   assert(onPhone.elements.open.href.includes('end=' + (epoch + 60)));
   const oldHost = page({}, { navigator: iphone, host: 'lokii49.github.io' });
-  assert.equal(oldHost.elements.open.href, 'https://apps.apple.com/app/id6804558361');
+  assert.equal(oldHost.elements.open.href, 'https://apps.apple.com/app/apple-store/id6804558361?pt=128488188&ct=shared-timer-page&mt=8');
   const android = page({}, { navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 15)', platform: 'Linux', maxTouchPoints: 5 } });
-  assert.equal(android.elements.open.href, 'https://apps.apple.com/app/id6804558361');
+  assert.equal(android.elements.open.href, 'https://apps.apple.com/app/apple-store/id6804558361?pt=128488188&ct=shared-timer-page&mt=8');
   assert.equal(android.elements.open.textContent, 'Get Timer for iPhone');
   const invalid = page({ seq: 'bad' }, { navigator: iphone });
   assert.equal(invalid.elements.open.hidden, true);
@@ -500,7 +500,7 @@ test('display=1 shows the timer for a room and loads the QR library; the normal 
   assert(shown.classes.has('display'));
   assert.equal(shown.elements.dhint.hidden, false);
   assert.deepEqual(shown.appended.map(node => node.src), ['timer-qr.js']);
-  assert.equal(shown.elements.clock.style.fontSize, 'min(16vw, 30vh, calc(88vw / 3.10))');
+  assert.equal(shown.elements.clock.style.fontSize, 'min(16vw, 30vh, calc((88vw - var(--qrspace, 0px)) / 3.10))');
   assert.equal(shown.elements.clock.textContent, '01:00');
 
   // Upright, the day count gets its own line: marked here, stacked by the portrait CSS.
@@ -554,6 +554,69 @@ test('the display QR link drops display and ckshare and keeps every other byte',
   assert.equal(long.appended.length, 0);
 });
 
+// Warn the room (1.0.18, the app's RoomWarning): `warn=<amber>,<red>` under display=1.
+test('warn turns the display sky amber, then red, with the words, only while running', () => {
+  const p = page({ display: '1', warn: '300,60', end: String(epoch + 600), dur: '600' });
+  assert(!p.document.body.style.background.includes('rgb(242,163,58)'), 'not yet: 10 min left');
+  p.advance(301);
+  assert(p.document.body.style.background.includes('rgb(242,163,58)'), 'amber at 4:59');
+  assert.equal(p.elements.status.textContent, '5 min left');
+  p.advance(541);
+  assert(p.document.body.style.background.includes('rgb(255,74,74)'), 'red at 0:59');
+  assert.equal(p.elements.status.textContent, '1 min left');
+  p.advance(700);
+  assert(!p.document.body.style.background.includes('rgb(255,74,74)'), 'finished keeps the overcast sky');
+  // Paused, the normal page, and malformed pairs: no warning.
+  const paused = page({ display: '1', warn: '300,60', paused: '30' });
+  assert(!paused.document.body.style.background.includes('rgb(255,74,74)'));
+  assert.equal(paused.elements.status.textContent, 'Paused');
+  const normal = page({ warn: '300,60', end: String(epoch + 30) });
+  assert(!normal.document.body.style.background.includes('rgb(255,74,74)'));
+  for (const bad of ['60,300', '60,60', '300,0', '300', '300,60,1', '1e3,60', '-300,60', '99999,60'])
+    assert(!page({ display: '1', warn: bad, end: String(epoch + 30) }).document.body.style.background.includes('rgb(255,74,74)'), bad);
+  // A short run is red from its start; 30 s reads in seconds.
+  const plank = page({ display: '1', warn: '120,30', end: String(epoch + 25), dur: '45' });
+  assert.equal(plank.elements.status.textContent, '30 sec left');
+});
+test('the display QR link drops warn too', () => {
+  const p = page({}, { search: '?id=a&label=T&end=1800000060&display=1&qr=1&warn=300,60' });
+  assert.equal(p.context.displayQRURL(p.context.window.location), 'https://mirrornotes.org/timer?id=a&label=T&end=1800000060');
+});
+
+test('the display QR is drawn in Timer\'s style and grows for long links', () => {
+  const p = page({});
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../timer-qr.js'), 'utf8') + ';this.qrcode = qrcode;', p.context);
+  const qr = p.context.qrcode;
+  qr.stringToBytes = qr.stringToBytesFuncs['UTF-8'];
+  const make = url => { const c = qr(0, 'M'); c.addData(url, 'Byte'); c.make(); return c; };
+  const short = make('https://mirrornotes.org/timer?id=a&label=Pasta&end=1800000060&dur=600&kind=timer');
+  const svg = p.context.qrSVG(short);
+  const n = short.getModuleCount();
+  assert(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (n + 2) + ' ' + (n + 2) + '"'));
+  assert(svg.includes('fill="#E8743A"'), 'the drawn tile when the icon is missing');
+  // With the app icon: drawn in the middle, clipped to its rounded shape; no drawn tile.
+  const withIcon = p.context.qrSVG(short, 'data:image/png;base64,iVBORw0KGgo=');
+  assert(withIcon.includes('<image href="data:image/png;base64,iVBORw0KGgo="'), 'the app icon');
+  assert(withIcon.includes('clip-path="url(#ic)"'));
+  assert(!withIcon.includes('#E8743A'));
+  assert.equal((svg.match(/fill-rule="evenodd"/g) || []).length, 3, 'three finder squares');
+  // Every dark module outside the finders and the logo is one dot.
+  let hole = Math.floor(n * 0.22); if (hole % 2 === 0) hole += 1;
+  const h0 = (n - hole) >> 1;
+  let expected = 0;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    const finder = (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+    const logo = r >= h0 && r < h0 + hole && c >= h0 && c < h0 + hole;
+    if (short.isDark(r, c) && !finder && !logo) expected++;
+  }
+  assert.equal((svg.match(/<circle /g) || []).length, expected);
+  // Size: an ordinary link keeps the card's own size; a long one gets 3 px a module.
+  assert(p.context.qrMinPx(n) <= 200);
+  const long = make('https://mirrornotes.org/timer?id=a&end=1800000060&label=' + 'x'.repeat(1100));
+  assert(p.context.qrMinPx(long.getModuleCount()) > 380);
+  assert.equal(p.context.qrMinPx(200), 420);
+});
+
 // Celebrations (Glass Room stage 9): `cel`, Celebration.swift's envelope.
 function cel(c) { return JSON.stringify({ version: 1, celebration: { message: 'Happy New Year 2027!', emoji: ['🎆', '🥂', '✨'], effect: 'confetti', floating: true, zone: 'Europe/London', from: 'Sam', ...c } }); }
 function inZone(zone, fn) {
@@ -587,6 +650,49 @@ test('at zero the celebration shows its words and drops confetti once', () => in
   p.advance(7);
   assert.equal(p.elements.confetti.children.length, 60);
 }));
+test('the moment leads at zero: a bright sky and its words, no "Time\'s up"', () => inZone('Europe/London', () => {
+  const p = page({ kind: 'countdown', label: 'New Year', end: String(epoch + 5), dur: '60', display: '1', warn: '30,10', cel: cel({ effect: 'fireworks' }) });
+  assert(!p.classes.has('moment'));
+  assert.equal(p.elements.dcaption.textContent, 'Countdown');
+  p.advance(6);
+  assert(p.classes.has('moment') && !p.classes.has('next'));
+  assert(p.document.body.style.background.includes('#FFB36B'));
+  assert.equal(p.elements.status.textContent, '');
+  assert.equal(p.elements.dcaption.hidden, true);
+  assert.equal(p.elements.dbar.hidden, true);
+  assert.equal(p.elements.label.hidden, false);
+  // Opened the next day: still the moment, never the grey sky.
+  const late = page({ kind: 'countdown', end: String(epoch - 86400), dur: '60', cel: cel({ floating: false }) });
+  assert(late.classes.has('moment'));
+  assert.equal(late.intervalCount, 0);
+}));
+test('a celebration with no message shows its name in its place', () => inZone('Europe/London', () => {
+  const p = page({ kind: 'countdown', label: 'Launch', end: String(epoch + 5), dur: '60', cel: cel({ message: '', emoji: [] }) });
+  p.advance(6);
+  assert.equal(p.elements.celebrate.hidden, false);
+  assert.equal(p.elements.cmsg.textContent, 'Launch');
+  assert.equal(p.elements.label.hidden, true);
+}));
+test('a plain countdown and a paused celebration keep their finish', () => inZone('Europe/London', () => {
+  const plain = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', display: '1' });
+  plain.advance(6);
+  assert(!plain.classes.has('moment') && plain.classes.has('overtime'));
+  assert.equal(plain.elements.dcaption.textContent, "Time's up");
+  const paused = page({ kind: 'countdown', end: String(epoch - 5), dur: '60', paused: '0', cel: cel() });
+  assert(!paused.classes.has('moment'));
+}));
+test('fireworks draw on a canvas and never with Reduce Motion', () => inZone('Europe/London', () => {
+  for (const [reduced, drawn] of [[false, 1], [true, 0]]) {
+    const p = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', cel: cel({ effect: 'fireworks' }) });
+    let frames = 0;
+    p.context.requestAnimationFrame = () => { frames++; };
+    p.context.window.matchMedia = () => ({ matches: reduced });
+    p.document.createElement = tag => ({ tag, style: {}, getContext: () => ({}) });
+    p.advance(6);
+    assert.equal(p.elements.confetti.children.length, drawn);
+    assert.equal(frames, drawn);
+  }
+}));
 test('an unreadable celebration leaves a plain countdown', () => {
   for (const bad of ['{nope', cel({ floating: true, zone: null }), cel({ emoji: ['🎆', '🥂', '✨', '🎉'] }), cel({ zone: 'Mars/Base' })]) {
     const p = page({ kind: 'countdown', end: String(epoch + 5), dur: '60', cel: bad });
@@ -606,6 +712,12 @@ test('a yearly celebration shows its moment for the hour after each occurrence (
   assert.equal(p.elements.cmsg.textContent, 'Merry Christmas!');
   assert.equal(p.elements.confetti.children.length, 60);
   assert(p.elements.clock.textContent.startsWith('364d'));
+  // Its words lead for the hour, then the countdown to the next one is back.
+  assert(p.classes.has('moment') && p.classes.has('next'));
+  p.advance(3700);
+  assert(!p.classes.has('moment') && !p.classes.has('next'));
+  assert.equal(p.elements.celebrate.hidden, true);
+  assert.equal(p.elements.label.hidden, false);
   // Opened within the hour, a link whose end is the occurrence that just passed.
   const late = page({ kind: 'countdown', annual: rule, end: String(epoch - 600), dur: '60', cel: cel() });
   assert.equal(late.elements.celebrate.hidden, false);
@@ -635,4 +747,14 @@ test('a timer never shows a celebration', () => {
   const p = page({ kind: 'timer', end: String(epoch + 5), dur: '60', cel: cel() });
   p.advance(6);
   assert.equal(p.elements.celebrate.hidden, true);
+});
+
+test('the App Store link carries the campaign tag only with a provider number', () => {
+  const p = page();
+  assert.equal(p.context.storeURL('shared-timer-page', '123456789'), 'https://apps.apple.com/app/apple-store/id6804558361?pt=123456789&ct=shared-timer-page&mt=8');
+  // The Smart App Banner carries the same provider number under its own campaign name.
+  const html = fs.readFileSync(path.join(__dirname, '../t.html'), 'utf8');
+  assert(html.includes('affiliate-data=pt=' + p.context.storeURL('x').match(/pt=(\d+)/)[1] + '&amp;ct=shared-timer-banner"'));
+  assert.equal(p.context.storeURL('shared-timer-page', ''), 'https://apps.apple.com/app/id6804558361');
+  assert.equal(p.context.storeURL('shared-timer-page', 'x&y'), 'https://apps.apple.com/app/id6804558361');
 });

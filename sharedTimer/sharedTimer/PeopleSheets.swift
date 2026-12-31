@@ -588,7 +588,7 @@ struct PeopleShareSection: View {
             }
             .accessibilityLabel("Send a Copy")
             .accessibilityIdentifier("SendCopy")
-            if QRCode.image(for: snapshot) != nil {
+            if QRCode.matrix(for: snapshot) != nil {
                 Button {
                     withAnimation { showingCopy.toggle() }
                 } label: {
@@ -615,11 +615,8 @@ struct PeopleShareSection: View {
         .minimumScaleFactor(0.75)
         .clearListRow()
 
-        if showingCopy, let image = QRCode.image(for: snapshot) {
-            Image(uiImage: image)
-                .interpolation(.none)
-                .resizable()
-                .scaledToFit()
+        if showingCopy, let matrix = QRCode.matrix(for: snapshot) {
+            StyledQRCode(matrix: matrix)
                 .frame(width: 220, height: 220)
                 .padding(12)
                 .background(.white, in: RoundedRectangle(cornerRadius: 16))

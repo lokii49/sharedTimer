@@ -1,4 +1,4 @@
-• Déjalo flotando sobre otras apps: abre un temporizador, toca Compartir, luego Pantalla y luego Flotar sobre otras apps. El temporizador sigue contando en una ventana pequeña mientras usas otras apps, y puedes pausarlo o reanudarlo desde ahí.
-• Lo siguiente, de un vistazo: bajo Míos, ves cuántos temporizadores están en marcha y cuál termina primero.
-• iPhone Duo: abre el teléfono para ver tus temporizadores junto al que elijas. Cerrado, es el teléfono de siempre.
-• Correcciones en botones difíciles de tocar en los iPad más grandes y en algunas hojas.
+• Escríbelo y empieza: toca + y escribe “té 4 min” o “cumpleaños de mamá 3 de mayo”. Una vista previa muestra lo que se creará, y nada empieza hasta que tocas Iniciar.
+• Todo listo a la vez: toca + y luego Listo a las, elige cuándo debe estar lista la cena y agrega lo que hay que cocinar. Timer suena con una alarma completa cuando toca empezar cada cosa.
+• Avisar a la sala: Mostrar en pantalla puede ponerse ámbar y luego rojo cuando se acaba el tiempo, con el tiempo restante en palabras.
+• Códigos QR con el estilo de Timer; en pantallas grandes crecen con las secuencias largas para que se puedan escanear desde lejos.

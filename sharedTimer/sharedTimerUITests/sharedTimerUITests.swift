@@ -162,6 +162,16 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(shareLink.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["QRCodeButton"].exists)
         XCTAssertTrue(app.buttons["ShowOnScreen"].exists)
+        // The QR (1.0.18: dots + the hourglass) shows as one labelled image.
+        app.buttons["QRCodeButton"].tap()
+        let code = app.images["QR code for Share Sheet Test"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        let qrShot = XCTAttachment(screenshot: app.screenshot())
+        qrShot.name = "People · QR code"
+        qrShot.lifetime = .keepAlways
+        add(qrShot)
+        app.buttons["QRCodeButton"].tap()
+        XCTAssertTrue(code.waitForNonExistence(timeout: 5))
         shareLink.tap()
         // The system sheet's Copy action, not our own row's "Copy" label (People is a
         // collection view too; on iPad the share popover covers it).
@@ -1399,6 +1409,247 @@ final class sharedTimerUITests: XCTestCase {
 
     /// Glass Room G2: "+" opens the glass New panel and turns into ×; a tap outside or ×
     /// closes it; From Calendar opens New Countdown straight into Import from Calendar.
+    /// 1.0.18 Ready at (picks A + B, way in 1): + → Ready at makes a plan (board A), its
+    /// row sits at the top of Mine, the plan screen (board B) starts the next item as an
+    /// ordinary timer, and Delete Plan leaves that timer running.
+    @MainActor
+    func testReadyAtPlanStartsItsItems() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let name = "Plan \(Int.random(in: 1000...9999))"
+        let item = "Pasta \(Int.random(in: 1000...9999))"
+        let plus = plusButton(app)
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        plus.tap()
+        let choice = app.buttons["New Ready At"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "Ready at is a choice in the New panel")
+        choice.tap()
+        let planName = app.textFields["planName"]
+        XCTAssertTrue(planName.waitForExistence(timeout: 5))
+        planName.tap()
+        planName.typeText(name)
+        let itemField = app.textFields["Name, like Potatoes"]
+        XCTAssertTrue(itemField.waitForExistence(timeout: 3))
+        // On iPad the sheet slides while the keyboard comes up: a tap mid-slide misses.
+        for _ in 0..<4 where !(itemField.value(forKey: "hasKeyboardFocus") as? Bool ?? false) {
+            itemField.tap()
+            sleep(1)
+        }
+        itemField.typeText(item)
+        let made = XCTAttachment(screenshot: app.screenshot()); made.name = "Ready at A"; made.lifetime = .keepAlways; add(made)
+        // An upright iPhone and the iPad keep the picked layout while typing: the big
+        // Start at the foot, never the top bar (that's the open Duo's and a turned
+        // phone's).
+        XCTAssertFalse(app.navigationBars.buttons["planStart"].exists, "the big Start stays while typing")
+        let start = app.buttons["planStart"]
+        XCTAssertTrue(start.isEnabled)
+        start.tap()
+
+        let row = app.descendants(matching: .any)["planRow-\(name)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "the plan is a row on Mine")
+        XCTAssertTrue(row.value as? String ?? "" != "", "the row says what's next")
+        let mine = XCTAttachment(screenshot: app.screenshot()); mine.name = "Ready at on Mine"; mine.lifetime = .keepAlways; add(mine)
+
+        row.tap()
+        let startNow = app.buttons["planStartNow"]
+        XCTAssertTrue(startNow.waitForExistence(timeout: 5), "the plan screen offers the next start")
+        let planShot = XCTAttachment(screenshot: app.screenshot()); planShot.name = "Ready at B"; planShot.lifetime = .keepAlways; add(planShot)
+        startNow.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Everything's started")).firstMatch
+            .waitForExistence(timeout: 8), "the only item started")
+        let started = XCTAttachment(screenshot: app.screenshot()); started.name = "Ready at B, started"; started.lifetime = .keepAlways; add(started)
+
+        // Delete the plan; its timer keeps running.
+        app.buttons["More"].tap()
+        app.buttons["Delete Plan"].firstMatch.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == %@", "Delete Plan")).element(boundBy: 0)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        confirm.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 8), "the plan's row went")
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", item)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "the item's timer is on Mine")
+        card.tap()
+        let delete = app.buttons["Delete"]
+        if delete.waitForExistence(timeout: 5) {
+            if !delete.isHittable { app.swipeUp() }
+            delete.tap()
+        }
+        app.terminate()
+    }
+
+    /// 1.0.18 Ready at, device only (AlarmKit): a seeded plan's start alarm rings 25 s
+    /// after launch with the app in the background; its Start makes the item's timer.
+    /// `TEST_RUNNER_START_LOCKED=1` locks the phone first and checks the Lock Screen
+    /// card instead (unlock it afterwards; the next launch removes the seed).
+    @MainActor
+    func testDeviceStartAlarmStartsTheItem() throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("AlarmKit alarms ring only on a device")
+        #else
+        let locked = ProcessInfo.processInfo.environment["START_LOCKED"] == "1"
+        let app = XCUIApplication()
+        app.launchArguments = ["-SeedReadyPlan", "25"]
+        app.launch()
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        if locked { XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")) }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let start = springboard.buttons.matching(NSPredicate(format: "label == %@", "Start")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 60), "the start alarm rang with a Start button")
+        let rang = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); rang.name = "Start alarm"; rang.lifetime = .keepAlways; add(rang)
+        XCTAssertTrue(springboard.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Potatoes test")).firstMatch.exists,
+                      "its title names the item")
+        start.tap()
+        sleep(4)
+        let after = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); after.name = "After Start"; after.lifetime = .keepAlways; add(after)
+        if locked {
+            // The timer's own AlarmKit card now counts down on the Lock Screen.
+            XCTAssertTrue(springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Potatoes test")).firstMatch
+                .waitForExistence(timeout: 10), "the item's timer runs")
+            return
+        }
+        app.activate()
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Potatoes test")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "Start made the item's timer")
+        let mine = XCTAttachment(screenshot: app.screenshot()); mine.name = "Mine after Start"; mine.lifetime = .keepAlways; add(mine)
+        // Clean up: -ClearReadyPlanSeeds removes the seed, its timer and alarms.
+        app.terminate()
+        app.launchArguments = ["-ClearReadyPlanSeeds"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Potatoes test")).firstMatch
+            .waitForNonExistence(timeout: 10))
+        app.terminate()
+        #endif
+    }
+
+    /// Ready at without AlarmKit (the simulator): each start is a notification whose
+    /// Start action makes the item's timer, and a tap on one opens the plan, even on a
+    /// cold launch.
+    @MainActor
+    func testReadyAtNotificationStartsAndOpens() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("A device with AlarmKit gets the start alarm instead")
+        #else
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let app = XCUIApplication()
+        func banner() -> XCUIElement {
+            springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Start Potatoes test")).firstMatch
+        }
+
+        // A process the simulator started in the background (no arguments) was once
+        // taken over by launch(), so the seed never ran: relaunch until it shows.
+        func launchSeeded(_ seconds: Int) {
+            for _ in 0..<3 {
+                app.launchArguments = ["-SeedReadyPlan", "\(seconds)"]
+                app.launch()
+                if app.descendants(matching: .any)["planRow-Dinner test"].waitForExistence(timeout: 6) { return }
+                app.terminate()
+            }
+            XCTFail("the seeded plan never showed")
+        }
+        // -ClearReadyPlanSeeds removes the seeds and their timers. Before the test too: a
+        // plan an earlier failed run left showed as "the seeded plan" while no seed ran
+        // (iPad Air 13, 2026-12-26), and its start had passed, so nothing arrived.
+        func clearSeeds() {
+            app.terminate()
+            app.launchArguments = ["-ClearReadyPlanSeeds"]
+            app.launch()
+            XCTAssertTrue(app.descendants(matching: .any)["planRow-Dinner test"].waitForNonExistence(timeout: 10), "the seeds were cleared")
+            app.terminate()
+        }
+        clearSeeds()
+        addTeardownBlock { @MainActor in clearSeeds() }
+
+        // 1. Start from the notification.
+        launchSeeded(20)
+        // A first run asks for notification permission.
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(banner().waitForExistence(timeout: 40), "the start notification arrived")
+        let shown = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shown.name = "Start notification"; shown.lifetime = .keepAlways; add(shown)
+        banner().press(forDuration: 1.2)
+        let start = springboard.buttons["Start"]
+        if !start.waitForExistence(timeout: 5) {
+            // The banner left before the press (iPad Air 13: found, then gone from the
+            // screenshot): the notification waits in Notification Center.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.001))
+                .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.6)))
+            if banner().waitForExistence(timeout: 5) { banner().press(forDuration: 1.2) }
+        }
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "the notification offers Start")
+        let actions = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); actions.name = "Its actions"; actions.lifetime = .keepAlways; add(actions)
+        start.tap()
+        sleep(3)
+        app.activate()
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Potatoes test")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "Start made the item's timer")
+        let mine = XCTAttachment(screenshot: app.screenshot()); mine.name = "Mine after Start"; mine.lifetime = .keepAlways; add(mine)
+
+        // 2. A tap with Timer not running opens the plan.
+        app.terminate()
+        launchSeeded(15)
+        app.terminate()
+        XCTAssertTrue(banner().waitForExistence(timeout: 40), "the second start notification arrived")
+        banner().tap()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(app.buttons["planStartNow"].waitForExistence(timeout: 10), "the tap opened the plan")
+        let opened = XCTAttachment(screenshot: app.screenshot()); opened.name = "Plan opened from the notification"; opened.lifetime = .keepAlways; add(opened)
+
+        // Clean up: the teardown block clears the seeds (and the timer Start made).
+        #endif
+    }
+
+    /// 1.0.18 typing bar (pick B; iPad pick 2, a popover): what's typed shows as a
+    /// preview, which opens New Timer filled in; Start makes it as typed.
+    @MainActor
+    func testTypingBarStartsWhatWasTyped() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let name = "Typed tea \(Int.random(in: 1000...9999))"
+        let plus = plusButton(app)
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        plus.tap()
+        let field = app.textFields["quickEntryField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the field is in the panel")
+        field.tap()
+        field.typeText(name + " 4 min")
+        let preview = app.buttons["quickEntryPreview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertTrue(preview.label.contains(name), preview.label)
+        XCTAssertTrue(preview.label.contains("4:00"), preview.label)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Typing bar"; shot.lifetime = .keepAlways; add(shot)
+
+        // The preview opens New Timer filled in.
+        preview.tap()
+        XCTAssertTrue(app.navigationBars["New Timer"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value == %@", name)).firstMatch.waitForExistence(timeout: 3), "the name came along")
+        let sheet = XCTAttachment(screenshot: app.screenshot()); sheet.name = "Typing bar: Change"; sheet.lifetime = .keepAlways; add(sheet)
+        app.navigationBars["New Timer"].buttons["Cancel"].tap()
+
+        // Start makes it as typed.
+        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+        plus.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String ?? "", field.placeholderValue ?? "", "a closed panel forgets what was typed")
+        field.tap()
+        field.typeText(name + " 4 min")
+        let start = app.buttons["quickEntryStart"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        let card = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "the timer is on Mine")
+
+        // Remove it.
+        card.tap()
+        let delete = app.buttons["Delete"]
+        if delete.waitForExistence(timeout: 5) {
+            if !delete.isHittable { app.swipeUp() }
+            delete.tap()
+        }
+        app.terminate()
+    }
+
     @MainActor
     func testPlusMenuOffersEveryNewThing() throws {
         let app = XCUIApplication()
@@ -1409,7 +1660,7 @@ final class sharedTimerUITests: XCTestCase {
         for id in ["New Timer", "New Countdown", "New Sequence", "Days Since…", "Stopwatch", "From Calendar", "New Celebration"] {
             XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 3), id)
         }
-        // iPad's + is a plain menu (no panel, no ×): its seven choices, then From Calendar.
+        // iPad's + is a popover with the same panel (no ×): its seven choices, then From Calendar.
         if UIDevice.current.userInterfaceIdiom != .phone {
             app.buttons["From Calendar"].tap()
             XCTAssertTrue(app.navigationBars["Import from Calendar"].waitForExistence(timeout: 8))
@@ -1507,7 +1758,7 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Every year"].exists)
         app.navigationBars["New Celebration"].buttons["Cancel"].tap()
 
-        XCTAssertTrue(app.staticTexts["Happy New Year 2027!"].waitForExistence(timeout: 40))
+        XCTAssertTrue(app.staticTexts["Happy New Year!"].waitForExistence(timeout: 40))
         sleep(1)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Celebration moment"; shot.lifetime = .keepAlways; add(shot)
         XCTAssertTrue(app.buttons["celebrationDone"].exists)
@@ -1917,6 +2168,22 @@ final class sharedTimerUITests: XCTestCase {
                 let back = app.buttons["BackButton"].firstMatch
                 if back.exists { back.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
                 if !start.waitForExistence(timeout: 3) || !start.isHittable { app.swipeDown() }
+                // Warn the room (1.0.18): off by default; on shows its two thresholds.
+                let warn = app.switches["RoomWarningToggle"]
+                if !warn.exists || !warn.isHittable { app.swipeUp() }
+                XCTAssertTrue(warn.waitForExistence(timeout: 3))
+                // The setting outlives the app: a run stopped between here and the
+                // switch-off below left it on (iPad Air 11, 2026-12-28). Start from off.
+                if warn.value as? String == "1" {
+                    let note = XCTAttachment(string: "Warn the room was left on by an earlier run; switched off first")
+                    note.lifetime = .keepAlways; add(note)
+                    warn.switches.firstMatch.tap()
+                }
+                XCTAssertEqual(warn.value as? String, "0", "Warn the room starts off")
+                warn.switches.firstMatch.tap()
+                XCTAssertTrue(app.buttons["RoomWarningAmber"].waitForExistence(timeout: 3) || app.otherElements["RoomWarningAmber"].exists)
+                shot("Show on Screen · warn the room")
+                if !start.isHittable { app.swipeDown() }
                 sheetShot = true
             }
             start.tap()
@@ -1965,12 +2232,29 @@ final class sharedTimerUITests: XCTestCase {
         turn(.portrait, expect: "portrait"); shot("Portrait · paused")
         close()
 
+        // Warned: 4 minutes left is amber, with the words under the time.
+        let pasta = try importTimer("Pasta", end: 240, dur: "600", kind: "timer")
+        try openDisplay(pasta)
+        turn(.landscapeLeft, expect: "corner")
+        XCTAssertTrue(app.staticTexts["5 min left"].waitForExistence(timeout: 3), "the warning's words under the time")
+        shot("Corner · warn the room, amber")
+        reveal(app.buttons["DisplayDone"])
+        app.buttons["DisplayDone"].tap()
+        XCUIDevice.shared.orientation = .portrait
+        // Back to off, so other runs start from the default.
+        let warn = app.switches["RoomWarningToggle"]
+        if !warn.waitForExistence(timeout: 3) || !warn.isHittable { app.swipeUp() }
+        warn.switches.firstMatch.tap()
+        XCTAssertEqual(warn.value as? String, "0")
+        if app.buttons["ShowOnScreenClose"].waitForExistence(timeout: 3) { app.buttons["ShowOnScreenClose"].tap() }
+        if app.buttons["Done"].firstMatch.waitForExistence(timeout: 3) { app.buttons["Done"].firstMatch.tap() }
+
         let over = try importTimer("Doors open", end: -95, dur: "600", kind: "timer")
         try openDisplay(over)
         turn(.landscapeLeft, expect: "corner"); shot("Corner · finished, overtime")
         close()
 
-        for id in [countdown, short, paused, over] {
+        for id in [countdown, short, paused, pasta, over] {
             app.open(try XCTUnwrap(URL(string: "sharedtimer://timer/" + id)))
             let delete = app.buttons["Delete"]
             // Cleanup only: under load the confirmation's button was found, then gone
@@ -2870,7 +3154,7 @@ final class sharedTimerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ShowWhatsNew"]
         app.launch()
-        let titles = ["Float it over other apps", "What's next, at a glance"]
+        let titles = ["Type it, start it", "Everything ready at once"]
         for (index, title) in titles.enumerated() {
             XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: index == 0 ? 10 : 5), title)
             // The label is drawn in capitals; match it case-insensitively.
@@ -2892,18 +3176,12 @@ final class sharedTimerUITests: XCTestCase {
         XCTAssertTrue(app.buttons["New"].waitForExistence(timeout: 5) || app.navigationBars["Mine"].waitForExistence(timeout: 5))
         for title in titles { XCTAssertFalse(app.staticTexts[title].exists, title) }
         // The same pages at the largest text size and in Arabic (screenshots only).
-        // An iPhone Duo adds "Open it up" (forced here: no hinge in this simulator).
-        var looks = [("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], titles.count),
-                     ("iPhone Duo page", ["-WhatsNewOnDuo"], titles.count + 1)]
+        var looks = [("largest text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], titles.count)]
         if UIDevice.current.userInterfaceIdiom == .phone { looks.append(("Arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"], titles.count)) }
         for (name, args, count) in looks {
             app.terminate()
             app.launchArguments = ["-ShowWhatsNew"] + args
             app.launch()
-            if count > titles.count {
-                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@",
-                    "New in \(WhatsNewVersion.current) · 1 of \(count)")).firstMatch.waitForExistence(timeout: 10), name)
-            }
             for index in 0..<count {
                 XCTAssertTrue(app.buttons["whatsNewNext"].waitForExistence(timeout: 10), name)
                 sleep(4)
@@ -3154,7 +3432,7 @@ private extension XCUIElement {
 
 /// The tour's version, kept beside the UI test so a new tour updates both.
 enum WhatsNewVersion {
-    static let current = "1.0.17"
+    static let current = "1.0.18"
 }
 
 extension XCUIElement {

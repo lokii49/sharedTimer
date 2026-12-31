@@ -773,7 +773,7 @@ final class TVStream: ObservableObject {
         #endif
         let view = DisplayFrame(payload: stored, showsQR: showsQR, acknowledgedEnd: nil,
                                 date: Date(timeIntervalSince1970: Double(second)), size: TVStreamEncoder.size,
-                                sounding: sounding)
+                                sounding: sounding, warning: RoomWarning.stored())
             .foregroundStyle(.white)
             .environment(\.colorScheme, .dark)
         let renderer = ImageRenderer(content: view)
